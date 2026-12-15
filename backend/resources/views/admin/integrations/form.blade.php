@@ -3,7 +3,7 @@
         $properties = collect($manifest->schema['properties'] ?? [])->sortBy(fn ($def) => $def['x-order'] ?? 99);
         $required = $manifest->requiredFields();
         $action = $instance ? route('admin.integrations.update', $instance->id) : route('admin.integrations.store', $manifest->id);
-        $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm';
+        $inputClass = 'ds-input mt-1 w-full';
         // A choice of a connector setting as words (the stored value stays the plain key).
         $optionWords = ['starttls' => 'StartTLS', 'ssl' => 'SSL/TLS', 'tls' => 'TLS', 'ldaps' => 'LDAPS', 'none' => 'None', 'tcp' => 'TCP', 'udp' => 'UDP', 'http' => 'HTTP', 'https' => 'HTTPS'];
         $returnMarker = $returnMarker ?? null;
@@ -15,11 +15,21 @@
         @if ($returnMarker !== null)<x-ui.button variant="secondary" icon="arrow-right" :href="$backUrl">Back to Printing</x-ui.button>@else<x-ui.button variant="secondary" icon="arrow-right" :href="route('admin.integrations.index')">Back to Integrations</x-ui.button>@endif
     </x-ui.page-header>
 
-    <form method="POST" action="{{ $action }}" class="rounded-2xl bg-white border border-slate-200 p-4 grid gap-4 md:grid-cols-2" autocomplete="off" data-integration-form>
+    <x-ui.hero tone="accent" icon="plug" :eyebrow="$instance ? 'Edit integration' : 'Add integration'" :title="$manifest->name" :text="$manifest->description">
+        @if ($instance)
+            <x-ui.badge :tone="['enabled' => 'success', 'degraded' => 'warning'][$instance->state] ?? 'neutral'" :label="\App\Models\ConnectorInstance::stateLabel($instance->state)" />
+        @else
+            <p class="text-sm text-slate-600">Saving does not switch the integration on; test it first.</p>
+        @endif
+    </x-ui.hero>
+
+    <form method="POST" action="{{ $action }}" class="grid gap-4" autocomplete="off" data-integration-form>
         @csrf
         @if ($returnMarker !== null)<input type="hidden" name="return" value="{{ $returnMarker }}">@endif
+        <x-ui.card title="Connection details" icon="sliders-horizontal" description="Fields marked with a star are required.">
+        <div class="grid gap-4 md:grid-cols-2">
         <div class="md:col-span-2">
-            <label class="text-xs uppercase text-slate-500" for="name">Name <span class="text-red-600">*</span></label>
+            <label class="ds-label" for="name">Name <span class="text-red-600">*</span></label>
             <input id="name" name="name" value="{{ old('name', $instance->name ?? app(\App\Support\UiTextLocalizer::class)->translatePlain($manifest->name, app()->getLocale())['text']) }}" maxlength="120" required class="{{ $inputClass }}" />
             @error('name')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
         </div>
@@ -41,7 +51,7 @@
                         </span>
                     </label>
                 @else
-                    <label class="text-xs uppercase text-slate-500" for="{{ $inputId }}">{{ $def['title'] ?? $field }} @if($isRequired)<span class="text-red-600">*</span>@endif</label>
+                    <label class="ds-label" for="{{ $inputId }}">{{ $def['title'] ?? $field }} @if($isRequired)<span class="text-red-600">*</span>@endif</label>
                     @if(isset($def['enum']))
                         <select id="{{ $inputId }}" name="config[{{ $field }}]" class="{{ $inputClass }}">
                             @foreach($def['enum'] as $option)
@@ -73,10 +83,12 @@
             </div>
         @endforeach
 
-        <div class="md:col-span-2 flex gap-2">
-            <button class="rounded bg-skyline text-white px-4 py-2 text-sm">Save</button>
-            <a href="{{ $backUrl }}" class="rounded bg-slate-100 text-slate-700 px-4 py-2 text-sm">Cancel</a>
-        </div>
         <p class="md:col-span-2 text-xs text-slate-500">Secret values are stored encrypted and are never shown again after saving. Saving does not switch the integration on; test it first.</p>
+        </div>
+        </x-ui.card>
+        <div class="flex flex-wrap gap-2">
+            <x-ui.button variant="primary" type="submit" icon="save">Save</x-ui.button>
+            <x-ui.button variant="secondary" icon="x" :href="$backUrl">Cancel</x-ui.button>
+        </div>
     </form>
 </x-admin-layout>

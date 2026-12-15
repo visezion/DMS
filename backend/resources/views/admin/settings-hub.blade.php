@@ -6,6 +6,12 @@
     @if (count($categories) === 0)
         <x-ui.empty title="Nothing to configure with your permissions" text="Ask an administrator for a role that includes settings access." icon="lock-keyhole" />
     @else
+        @php $hubPages = collect($categories)->sum(fn ($c) => count($c['entries'])); @endphp
+        <section class="ds-stats">
+            <x-ui.stat label="Categories" :value="count($categories)" icon="layout-grid" />
+            <x-ui.stat label="Settings pages you can open" :value="$hubPages" icon="settings" tone="info" />
+        </section>
+
         <div class="hub-filter">
             <label class="sr-only" for="hub-filter">Filter settings</label>
             <input id="hub-filter" type="search" class="ds-input" placeholder="Filter settings on this page" autocomplete="off" data-hub-filter>
@@ -31,7 +37,7 @@
                 </x-ui.card>
             @endforeach
         </div>
-        <p id="hub-none" class="hub-pending" hidden>No setting matches that filter.</p>
+        <div id="hub-none" hidden><x-ui.empty icon="search" title="No setting matches that filter" text="Try a shorter word, or clear the filter." /></div>
 
         <script>
             (function () {

@@ -9,47 +9,41 @@
 
     <section class="ds-stats">
         <x-ui.stat label="Total" :value="$notes->total()" icon="notebook-pen" />
-        <x-ui.stat label="Pinned" :value="$pinnedOnPage" hint="On this page." icon="tags" />
+        <x-ui.stat label="Pinned" :value="$pinnedOnPage" hint="On this page." icon="tags" :tone="$pinnedOnPage > 0 ? 'warning' : null" />
         <x-ui.stat label="Updated Today" :value="$updatedToday" hint="On this page." icon="clock" />
     </section>
 
-    <section class="mt-4 grid gap-4 xl:grid-cols-[340px,1fr]">
-        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h4 class="text-sm font-semibold text-slate-900">Create Note</h4>
-            <p class="mt-1 text-xs text-slate-500">Use pinned notes for priority instructions.</p>
-
-            <form method="POST" action="{{ route('admin.notes.create') }}" class="mt-4 grid gap-3">
+    <section class="grid gap-4 xl:grid-cols-[340px,1fr] xl:items-start">
+        <x-ui.card title="Create Note" icon="notebook-pen" description="Use pinned notes for priority instructions.">
+            <form method="POST" action="{{ route('admin.notes.create') }}" class="grid gap-3">
                 @csrf
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-600">Title</label>
-                    <input name="title" value="{{ old('title') }}" required maxlength="180" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm @error('title') is-invalid @enderror" />
+                    <label class="ds-label" for="note-title">Title</label>
+                    <input id="note-title" name="title" value="{{ old('title') }}" required maxlength="180" class="ds-input mt-1 w-full @error('title') is-invalid @enderror" />
                     <x-ui.field-error name="title" />
                 </div>
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-600">Note Body</label>
-                    <textarea name="body" rows="8" required maxlength="20000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm @error('body') is-invalid @enderror">{{ old('body') }}</textarea>
+                    <label class="ds-label" for="note-body">Note Body</label>
+                    <textarea id="note-body" name="body" rows="8" required maxlength="20000" class="ds-input mt-1 w-full @error('body') is-invalid @enderror">{{ old('body') }}</textarea>
                     <x-ui.field-error name="body" />
                 </div>
-                <label class="inline-flex items-center gap-2 text-xs text-slate-700">
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700">
                     <input type="checkbox" name="is_pinned" value="1" @checked(old('is_pinned')) class="rounded border-slate-300">
                     Pin this note
                 </label>
-                <button class="rounded-lg bg-skyline px-3 py-2 text-xs font-medium text-white">Save Note</button>
+                <div><x-ui.button variant="primary" type="submit" icon="save">Save Note</x-ui.button></div>
             </form>
-        </div>
+        </x-ui.card>
 
-        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center">
-                <h4 class="font-semibold text-slate-900">Notes Board</h4>
-                <form method="GET" action="{{ route('admin.notes') }}" class="flex items-center gap-2">
-                    <input type="text" name="q" value="{{ $searchQuery ?? '' }}" placeholder="Search title or note content..." class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
-                    <button class="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white">Search</button>
-                    @if(!empty($searchQuery))
-                        <a href="{{ route('admin.notes') }}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Clear</a>
-                    @endif
-                </form>
-                <p class="text-xs text-slate-500 lg:text-right">Showing {{ $notes->count() }} / {{ $notes->total() }}</p>
-            </div>
+        <x-ui.card title="Notes Board" icon="clipboard-list">
+            <x-slot:actions><span class="text-xs text-slate-500">Showing {{ $notes->count() }} / {{ $notes->total() }}</span></x-slot:actions>
+            <form method="GET" action="{{ route('admin.notes') }}" class="mb-4 flex flex-wrap items-center gap-2">
+                <input type="text" name="q" value="{{ $searchQuery ?? '' }}" placeholder="Search title or note content..." aria-label="Search notes" class="ds-input min-w-0 flex-1" />
+                <x-ui.button variant="secondary" type="submit" icon="search">Search</x-ui.button>
+                @if(!empty($searchQuery))
+                    <x-ui.button variant="ghost" icon="x" :href="route('admin.notes')">Clear</x-ui.button>
+                @endif
+            </form>
 
             <div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                 @forelse($notes as $note)
@@ -57,7 +51,7 @@
                         <div class="flex items-start justify-between gap-2">
                             <h5 class="text-sm font-semibold text-slate-900 leading-tight" translate="no">{{ $note->title }}</h5>
                             @if($note->is_pinned)
-                                <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">Pinned</span>
+                                <x-ui.badge tone="warning" icon="tags" label="Pinned" />
                             @endif
                         </div>
                         <p class="mt-2 line-clamp-6 whitespace-pre-wrap text-xs text-slate-700" translate="no">{{ $note->body }}</p>
@@ -66,40 +60,40 @@
                         </p>
 
                         <details class="mt-2 rounded-md border border-slate-200 bg-white">
-                            <summary class="cursor-pointer px-2 py-1.5 text-[11px] font-medium text-slate-600">Edit</summary>
+                            <summary class="cursor-pointer px-2 py-1.5 text-xs font-medium text-slate-600">Edit</summary>
                             <form method="POST" action="{{ route('admin.notes.update', $note->id) }}" class="grid gap-2 border-t border-slate-200 px-2 py-2">
                                 @csrf
                                 @method('PATCH')
-                                <input name="title" value="{{ $note->title }}" maxlength="180" required class="w-full rounded-md border border-slate-300 px-2 py-1 text-xs" />
-                                <textarea name="body" rows="5" maxlength="20000" required class="w-full rounded-md border border-slate-300 px-2 py-1 text-xs">{{ $note->body }}</textarea>
-                                <label class="inline-flex items-center gap-2 text-[11px] text-slate-700">
+                                <input name="title" value="{{ $note->title }}" maxlength="180" required aria-label="Title" class="ds-input w-full" />
+                                <textarea name="body" rows="5" maxlength="20000" required aria-label="Note Body" class="ds-input w-full">{{ $note->body }}</textarea>
+                                <label class="inline-flex items-center gap-2 text-xs text-slate-700">
                                     <input type="checkbox" name="is_pinned" value="1" @checked($note->is_pinned) class="rounded border-slate-300">
                                     Pin this note
                                 </label>
-                                <button class="rounded-md bg-ink px-2.5 py-1 text-[11px] font-medium text-white">Update</button>
+                                <div><x-ui.button variant="secondary" size="sm" type="submit" icon="save">Update</x-ui.button></div>
                             </form>
                         </details>
 
                         <form method="POST" action="{{ route('admin.notes.delete', $note->id) }}" class="mt-2" onsubmit="return confirm('Delete this note?');">
                             @csrf
                             @method('DELETE')
-                            <button class="rounded-md border border-red-300 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50">Delete</button>
+                            <x-ui.button variant="danger" size="sm" type="submit" icon="trash-2">Delete</x-ui.button>
                         </form>
                     </article>
                 @empty
-                    <div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+                    <div class="col-span-full">
                         @if(!empty($searchQuery))
-                            <p class="text-sm font-medium text-slate-700">No notes match your search</p>
-                            <p class="mt-1 text-xs text-slate-500">Try other words, or clear the search to see every note.</p>
+                            <x-ui.empty icon="search" title="No notes match your search" text="Try other words, or clear the search to see every note.">
+                                <x-ui.button variant="secondary" icon="x" :href="route('admin.notes')">Clear</x-ui.button>
+                            </x-ui.empty>
                         @else
-                            <p class="text-sm font-medium text-slate-700">No notes yet</p>
-                            <p class="mt-1 text-xs text-slate-500">Create your first admin note from the left panel.</p>
+                            <x-ui.empty icon="notebook-pen" title="No notes yet" text="Create your first admin note from the left panel." />
                         @endif
                     </div>
                 @endforelse
             </div>
 
             <div class="mt-5">{{ $notes->links() }}</div>
-        </div>
+        </x-ui.card>
     </section>
 </x-admin-layout>

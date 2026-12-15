@@ -1,6 +1,6 @@
 @extends('setup.layout')
 @section('content')
-    <h2>3. Server address</h2>
+    <h2><span class="ico"><x-icon name="globe" :size="18" /></span>3. Server address</h2>
     <p>How will computers and browsers reach this server? One address per line, the first is the main one, for example <span class="mono">https://dms.example.org</span> or <span class="mono">https://10.0.0.5</span>. Add every name or IP that people or agents use: the server certificate is issued for exactly these.</p>
     <form method="POST" action="{{ route('setup.urls.save') }}">
         @csrf
