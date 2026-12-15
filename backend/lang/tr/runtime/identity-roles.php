@@ -82,7 +82,7 @@ return [
     // RoleRuleService messages
     'Give the rule a name (at most 120 characters).' => 'Kurala bir ad verin (en fazla 120 karakter).',
     'The priority is a number from 1 to 100000 (lower runs first).' => 'Öncelik 1 ile 100000 arasında bir sayıdır (düşük olan önce çalışır).',
-    'A rule needs at least one condition, for example attr.eduPersonAffiliation has student.' => 'Bir kuralın en az bir koşulu olmalı; örneğin attr.eduPersonAffiliation şu değere sahiptir student.',
+    'A rule needs at least one condition, for example attr.department has Sales.' => 'Bir kuralın en az bir koşulu olmalı; örneğin attr.department şu değere sahiptir Sales.',
     'Choose a target OU, groups, or both. Otherwise the rule does nothing.' => 'Bir hedef OU, gruplar ya da ikisini birden seçin. Aksi halde kural hiçbir şey yapmaz.',
     'This rule gives administrator rights (it is marked privileged, or one of its groups is). Such a rule must require membership of a named directory group or list the people (user name in ...), with "all of" the conditions. An attribute alone, such as title = admin, is not enough.' => 'Bu kural yönetici hakları veriyor (ayrıcalıklı olarak işaretli ya da gruplarından biri öyle). Böyle bir kural, koşulların "tümü" ile, adı belirtilmiş bir dizin grubunun üyeliğini şart koşmalı ya da kişileri listelemelidir (kullanıcı adı şunlardan biri ...). title = admin gibi tek başına bir öznitelik yeterli değildir.',
     'The group' => 'Grup',

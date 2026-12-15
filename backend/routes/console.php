@@ -102,7 +102,7 @@ Schedule::command('dms:intelligence:prune')->dailyAt('03:20')->withoutOverlappin
 Schedule::command('dms:patch:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:automation:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:classroom:tick')->everyMinute()->withoutOverlapping(10);
-// Power schedules: wake PCs before the first class and shut them down after the last one (each action once, at most 10 minutes late).
+// Power schedules: wake PCs before the working day and shut them down after it (each action once, at most 10 minutes late).
 Schedule::command('dms:power:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:network:tick')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('dms:gpo:tick')->hourly()->withoutOverlapping(10);

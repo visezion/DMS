@@ -298,7 +298,7 @@ return [
     'Choose Computer (MACHINE) or User (USER).' => 'Bilgisayar (MACHINE) veya Kullanıcı (USER) seçin.',
     'Choose SNMP credentials for this switch first.' => 'Önce bu anahtar için SNMP kimlik bilgilerini seçin.',
     'Choose a CSV file or paste its contents.' => 'Bir CSV dosyası seçin veya içeriğini yapıştırın.',
-    'Choose a PC or a room (group).' => 'Bir PC veya oda (grup) seçin.',
+    'Choose a PC or a group.' => 'Bir PC veya grup seçin.',
     'Choose a certificate option.' => 'Bir sertifika seçeneği belirleyin.',
     'Choose a checked driver pack zip' => 'Denetlenmiş bir sürücü paketi zip dosyası seçin',
     'Choose a computer on this subnet to do the scan.' => 'Taramayı yapmak için bu alt ağdaki bir bilgisayarı seçin.',

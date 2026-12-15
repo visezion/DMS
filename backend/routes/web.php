@@ -411,7 +411,7 @@ require __DIR__.'/relays.php';
 // Network visibility: subnets, devices seen on the network, switches and ports (docs/strategy/NETWORK.md).
 require __DIR__.'/network.php';
 
-// Power schedules: wake PCs before the first class, shut them down after the last one.
+// Power schedules: wake PCs before the working day, shut them down after it.
 require __DIR__.'/power.php';
 
 // Printing: printers deployed to PCs by the agent, print servers, settings (docs/strategy/PRINTING.md).

@@ -76,7 +76,7 @@ class RoleRuleService
         }
         $conditions = $this->conditions($input['conditions'] ?? [], (($input['match'] ?? 'all') === 'any') ? 'any' : 'all');
         if ($conditions['conditions'] === []) {
-            throw new RoleRuleException('A rule needs at least one condition, for example attr.eduPersonAffiliation has student.');
+            throw new RoleRuleException('A rule needs at least one condition, for example attr.department has Sales.');
         }
         $exceptions = $this->conditions($input['exceptions'] ?? [], 'any')['conditions'];
         $targetOu = self::normaliseOuPath((string) ($input['target_ou'] ?? ''));

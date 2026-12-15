@@ -1118,7 +1118,7 @@ Users
                 <h2>Power schedules</h2>
                 <p class="dk-lead">Turn lab PCs off at night and on in the morning, and see roughly how much energy that saves. Open <strong>Devices, Power schedules</strong>.</p>
                 <ol class="dk-steps">
-                    <li>Create a schedule: pick rooms (groups) or single PCs, the weekdays, a wake time, a shutdown time, the time zone and any holidays.</li>
+                    <li>Create a schedule: pick groups or single PCs, the weekdays, a wake time, a shutdown time, the time zone and any holidays.</li>
                     <li>At the shutdown time each online PC that is not busy gets the normal shutdown command. A PC is busy when a session is running in its room, in a maintenance window, during an update run or in a blackout period.</li>
                     <li>At the wake time, offline PCs get a Wake-on-LAN signal sent through another online PC on the same network. If there is no such PC, the page says so plainly.</li>
                 </ol>
