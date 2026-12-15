@@ -2,6 +2,8 @@
 
 // Power schedules overview page: the day timeline, the summary tiles and the schedule cards.
 return [
+    'Wake PCs before they are needed, shut them down when the day is over' => 'PC’leri ihtiyaç duyulmadan önce uyandırın, gün bitince kapatın',
+    'A power schedule wakes its PCs before people start work and shuts them down when the day is over, on the weekdays you choose. A PC that someone is signed in on is never shut down unless you chose otherwise. Power schedules are the better replacement for the blunt Recurring power schedule policy preset, which shuts PCs down at a fixed time even when someone is working.' => 'Bir güç zamanlaması, seçtiğiniz günlerde PC’lerini insanlar işe başlamadan önce uyandırır ve gün bitince kapatır. Oturum açmış biri olan bir PC, siz aksini seçmedikçe asla kapatılmaz. Güç zamanlamaları, biri çalışırken bile PC’leri sabit bir saatte kapatan kaba Yinelenen güç zamanlaması ilke ön ayarının daha iyi bir alternatifidir.',
     'Today' => 'Bugün',
     'PCs on' => 'PC’ler açık',
     'PCs off' => 'PC’ler kapalı',

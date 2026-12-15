@@ -15,7 +15,7 @@
         $ordered = $schedules->sortBy(fn ($s) => [$s->enabled ? 0 : 1, $s->name])->values();
     @endphp
     <div class="space-y-6" data-power-page>
-        <x-ui.page-header title="Power schedules" description="Wake PCs before class, shut them down after" icon="power">
+        <x-ui.page-header title="Power schedules" description="Wake PCs before they are needed, shut them down when the day is over" icon="power">
             @if ($can['manage'])<x-ui.button variant="primary" size="sm" icon="plus" :href="route('admin.power.create')">New power schedule</x-ui.button>@endif
         </x-ui.page-header>
 
@@ -138,7 +138,7 @@
                 <div class="flex flex-wrap items-end justify-between gap-2">
                     <h3 class="text-base font-semibold text-slate-900">All power schedules</h3>
                 </div>
-                <p class="text-sm text-slate-600">A power schedule wakes its PCs before the first class and shuts them down after the last one, on the weekdays you choose. A PC that someone is signed in on is never shut down unless you chose otherwise. Power schedules are the better replacement for the blunt Recurring power schedule policy preset, which shuts PCs down at a fixed time even when someone is working.</p>
+                <p class="text-sm text-slate-600">A power schedule wakes its PCs before people start work and shuts them down when the day is over, on the weekdays you choose. A PC that someone is signed in on is never shut down unless you chose otherwise. Power schedules are the better replacement for the blunt Recurring power schedule policy preset, which shuts PCs down at a fixed time even when someone is working.</p>
                 <div class="grid gap-4 lg:grid-cols-2">
                     @foreach ($ordered as $s)
                         @php $n = $next[$s->id] ?? null; $lr = $lastRuns[$s->id] ?? []; $p = $plans[$s->id]; $z = $Times::zone($s); @endphp
@@ -209,7 +209,7 @@
                                         @php $left = $Plan::timeLeft($now, $n['at']); @endphp
                                         <p class="flex items-center gap-2 text-slate-700">
                                             <x-icon name="clock" :size="14" />
-                                            <span>Next action</span>:
+                                            <span>Next action</span>
                                             <span class="font-medium">{{ $n['action'] === 'wake' ? 'Wake' : 'Shut down' }}</span>
                                             <span translate="no">{{ $n['at']->setTimezone($z)->format('Y-m-d H:i') }}</span>
                                         </p>
