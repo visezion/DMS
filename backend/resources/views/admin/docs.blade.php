@@ -400,7 +400,7 @@
         .dk-nav a:hover { color: var(--ds-text); background: var(--ds-hover); }
         .dk-nav a[aria-current="true"] { color: var(--ds-accent-text); border-left-color: var(--ds-accent-text); background: var(--ds-accent-soft); font-weight: 600; }
         .dk-nav a[hidden], .dk-nav .dk-nav-group[hidden] { display: none; }
-        .dk-content { min-width: 0; max-width: 60rem; color: var(--ds-text); font-size: .95rem; line-height: 1.65; }
+        .dk-content { min-width: 0; color: var(--ds-text); font-size: .95rem; line-height: 1.65; }
         .dk-section { scroll-margin-top: 5rem; padding: 1.5rem 1.5rem 1.75rem; margin-bottom: 1.25rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-xl); background: var(--ds-surface); box-shadow: var(--ds-shadow); min-width: 0; }
         @media (max-width: 640px) { .dk-section { padding: 1rem 1rem 1.25rem; } }
         .dk-section > .dk-eyebrow { display: inline-flex; padding: .1rem .55rem; border-radius: 999px; background: var(--ds-accent-soft); color: var(--ds-accent-text); }
