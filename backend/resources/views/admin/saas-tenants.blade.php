@@ -4,174 +4,146 @@
         $activeTenant = $activeTenantId ? $tenantMap->get($activeTenantId) : null;
     @endphp
 
-    <x-ui.page-header title="SaaS tenants" description="Create and switch tenants" help="Create tenants and choose which tenant scope the platform super-admin works in." icon="building-2" />
+    <x-ui.page-header title="SaaS tenants" description="Create and switch tenants" help="Create tenants and choose which tenant scope the platform super-admin works in." icon="building-2">
+        <x-ui.button variant="secondary" icon="layout-dashboard" :href="route('admin.saas.dashboard')">Back To SaaS Dashboard</x-ui.button>
+    </x-ui.page-header>
 
     <div class="grid gap-4 xl:grid-cols-3">
-        <section class="rounded-2xl border border-slate-200 bg-white p-4 xl:col-span-2">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3 class="text-sm font-semibold text-slate-900">Platform Context</h3>
-                <a href="{{ route('admin.saas.dashboard') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                    Back To SaaS Dashboard
-                </a>
-            </div>
-            <p class="mt-1 text-xs text-slate-500">
-                Choose which tenant scope the platform super-admin operates under in daily admin pages.
-            </p>
-            <div class="mt-3 flex flex-wrap items-center gap-2">
+        <x-ui.hero :tone="$activeTenant ? 'success' : 'accent'" icon="building-2" title="Platform Context" text="Choose which tenant scope the platform super-admin operates under in daily admin pages." class="xl:col-span-2">
+            <div class="flex flex-wrap items-center gap-3">
                 @if($activeTenant)
-                    <span class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                        Active Tenant: {{ $activeTenant->name }} ({{ $activeTenant->slug }})
-                    </span>
+                    <x-ui.badge tone="success" icon="building-2">Active Tenant: {{ $activeTenant->name }} ({{ $activeTenant->slug }})</x-ui.badge>
                 @else
-                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                        Active Scope: Platform (no tenant filter)
-                    </span>
+                    <x-ui.badge tone="neutral" icon="globe">Active Scope: Platform (no tenant filter)</x-ui.badge>
                 @endif
 
                 <form method="POST" action="{{ route('admin.saas.tenants.switch.platform') }}">
                     @csrf
-                    <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                        Switch To Platform Scope
-                    </button>
+                    <x-ui.button type="submit" variant="secondary" size="sm" icon="globe">Switch To Platform Scope</x-ui.button>
                 </form>
             </div>
-        </section>
+        </x-ui.hero>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-4">
-            <h3 class="text-sm font-semibold text-slate-900">Create Tenant</h3>
-            <form method="POST" action="{{ route('admin.saas.tenants.create') }}" class="mt-3 space-y-3">
+        <x-ui.card title="Create Tenant" icon="plus">
+            <form method="POST" action="{{ route('admin.saas.tenants.create') }}" class="space-y-3">
                 @csrf
-                <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-600">Tenant Name</label>
-                    <input name="name" value="{{ old('name') }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Acme Corporation">
+                <div class="ds-field">
+                    <label class="ds-label">Tenant Name</label>
+                    <input name="name" value="{{ old('name') }}" required class="ds-input" placeholder="Acme Corporation">
                 </div>
-                <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-600">Slug</label>
-                    <input name="slug" value="{{ old('slug') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="acme-corp">
+                <div class="ds-field">
+                    <label class="ds-label">Slug</label>
+                    <input name="slug" value="{{ old('slug') }}" class="ds-input" placeholder="acme-corp">
                 </div>
-                <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-600">Status</label>
-                    <select name="status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <div class="ds-field">
+                    <label class="ds-label">Status</label>
+                    <select name="status" class="ds-select">
                         <option value="active" @selected(old('status', 'active') === 'active')>active</option>
                         <option value="inactive" @selected(old('status') === 'inactive')>inactive</option>
                     </select>
                 </div>
-                <button class="w-full rounded-lg bg-ink px-3 py-2 text-sm font-medium text-white">Create Tenant</button>
+                <x-ui.button type="submit" variant="primary" icon="plus" class="w-full">Create Tenant</x-ui.button>
             </form>
-        </section>
+        </x-ui.card>
     </div>
 
-    <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-        <h3 class="text-sm font-semibold text-slate-900">Tenants</h3>
-        <div class="mt-3 overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-sm">
-                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+    <x-ui.card title="Tenants" icon="building-2" flush>
+        @if (count($tenants ?? []) === 0)
+            <x-ui.empty title="No tenants found." text="Use the form above to create the first tenant." icon="building-2" />
+        @else
+        <div class="ds-table-wrap">
+            <table class="ds-table">
+                <thead>
                     <tr>
-                        <th class="px-3 py-2 text-left">Tenant</th>
-                        <th class="px-3 py-2 text-left">Status</th>
-                        <th class="px-3 py-2 text-left">Usage</th>
-                        <th class="px-3 py-2 text-left">Context</th>
-                        <th class="px-3 py-2 text-left">Manage</th>
+                        <th>Tenant</th>
+                        <th>Status</th>
+                        <th>Usage</th>
+                        <th>Context</th>
+                        <th>Manage</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse(($tenants ?? []) as $tenant)
+                <tbody>
+                    @foreach(($tenants ?? []) as $tenant)
                         <tr id="tenant-{{ $tenant->id }}">
-                            <td class="px-3 py-3 align-top">
-                                <p class="font-medium text-slate-900">{{ $tenant->name }}</p>
-                                <p class="font-mono text-xs text-slate-500">{{ $tenant->slug }}</p>
-                                <p class="text-[11px] text-slate-400">ID: {{ $tenant->id }}</p>
+                            <td class="align-top">
+                                <p class="font-medium" translate="no">{{ $tenant->name }}</p>
+                                <p class="font-mono text-xs" style="color:var(--ds-muted)" translate="no">{{ $tenant->slug }}</p>
+                                <p class="text-xs" style="color:var(--ds-muted)">ID: <span translate="no">{{ $tenant->id }}</span></p>
                             </td>
-                            <td class="px-3 py-3 align-top">
-                                <span class="inline-flex rounded-full px-2 py-1 text-xs font-medium {{ $tenant->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' }}">
-                                    {{ $tenant->status }}
-                                </span>
+                            <td class="align-top"><x-ui.badge :tone="$tenant->status === 'active' ? 'success' : 'warning'" :icon="$tenant->status === 'active' ? 'circle-check' : 'pause'">{{ $tenant->status }}</x-ui.badge></td>
+                            <td class="align-top text-xs">
+                                <p>Users: <span class="font-semibold">{{ (int) $tenant->users_count }}</span></p>
+                                <p>Devices: <span class="font-semibold">{{ (int) $tenant->devices_count }}</span></p>
+                                <p>Policies: <span class="font-semibold">{{ (int) $tenant->policies_count }}</span></p>
+                                <p>Jobs: <span class="font-semibold">{{ (int) $tenant->jobs_count }}</span></p>
                             </td>
-                            <td class="px-3 py-3 align-top text-xs text-slate-600">
-                                <p>Users: <span class="font-semibold text-slate-900">{{ (int) $tenant->users_count }}</span></p>
-                                <p>Devices: <span class="font-semibold text-slate-900">{{ (int) $tenant->devices_count }}</span></p>
-                                <p>Policies: <span class="font-semibold text-slate-900">{{ (int) $tenant->policies_count }}</span></p>
-                                <p>Jobs: <span class="font-semibold text-slate-900">{{ (int) $tenant->jobs_count }}</span></p>
-                            </td>
-                            <td class="px-3 py-3 align-top">
+                            <td class="align-top">
                                 @if($activeTenantId === $tenant->id)
-                                    <span class="inline-flex rounded-full bg-sky-100 px-2 py-1 text-xs font-semibold text-sky-700">active context</span>
+                                    <x-ui.badge tone="info" icon="circle-check">active context</x-ui.badge>
                                 @elseif($tenant->status !== 'active')
-                                    <span class="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">inactive tenant</span>
+                                    <x-ui.badge tone="neutral" icon="pause">inactive tenant</x-ui.badge>
                                 @else
                                     <form method="POST" action="{{ route('admin.saas.tenants.switch', $tenant->id) }}">
                                         @csrf
-                                        <button class="rounded-lg border border-sky-300 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50">
-                                            Switch Context
-                                        </button>
+                                        <x-ui.button type="submit" variant="secondary" size="sm">Switch Context</x-ui.button>
                                     </form>
                                 @endif
                             </td>
-                            <td class="px-3 py-3 align-top">
+                            <td class="align-top">
                                 <form method="POST" action="{{ route('admin.saas.tenants.update', $tenant->id) }}" class="space-y-2">
                                     @csrf
                                     @method('PATCH')
-                                    <input name="name" value="{{ old('name', $tenant->name) }}" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" placeholder="Tenant name">
-                                    <input name="slug" value="{{ old('slug', $tenant->slug) }}" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs" placeholder="tenant-slug">
-                                    <select name="status" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+                                    <input name="name" value="{{ old('name', $tenant->name) }}" class="ds-input" placeholder="Tenant name">
+                                    <input name="slug" value="{{ old('slug', $tenant->slug) }}" class="ds-input font-mono" placeholder="tenant-slug">
+                                    <select name="status" class="ds-select">
                                         <option value="active" @selected($tenant->status === 'active')>active</option>
                                         <option value="inactive" @selected($tenant->status !== 'active')>inactive</option>
                                     </select>
-                                    <button class="w-full rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white">Save</button>
+                                    <x-ui.button type="submit" variant="secondary" size="sm" icon="check" class="w-full">Save</x-ui.button>
                                 </form>
                             </td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="px-3 py-6 text-center text-sm text-slate-500">No tenants found.</td>
-                        </tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
         </div>
-    </section>
+        @endif
+    </x-ui.card>
 
-    <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-        <h3 class="text-sm font-semibold text-slate-900">User To Tenant Assignment</h3>
-        <p class="mt-1 text-xs text-slate-500">
-            Assign users to a tenant or keep them in platform scope. When changed, roles from other tenant scopes are removed automatically.
-        </p>
-        <div class="mt-3 overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-sm">
-                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+    <x-ui.card title="User To Tenant Assignment" description="Assign users to a tenant or keep them in platform scope. When changed, roles from other tenant scopes are removed automatically." icon="users" flush>
+        @if (count($users ?? []) === 0)
+            <x-ui.empty title="No users found." icon="users" />
+        @else
+        <div class="ds-table-wrap">
+            <table class="ds-table">
+                <thead>
                     <tr>
-                        <th class="px-3 py-2 text-left">User</th>
-                        <th class="px-3 py-2 text-left">Current Scope</th>
-                        <th class="px-3 py-2 text-left">Assign</th>
+                        <th>User</th>
+                        <th>Current Scope</th>
+                        <th>Assign</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse(($users ?? []) as $user)
+                <tbody>
+                    @foreach(($users ?? []) as $user)
                         <tr>
-                            <td class="px-3 py-3 align-top">
-                                <p class="font-medium text-slate-900">{{ $user->name }}</p>
-                                <p class="text-xs text-slate-500">{{ $user->email }}</p>
-                                <p class="text-[11px] {{ $user->is_active ? 'text-emerald-700' : 'text-rose-700' }}">
-                                    {{ $user->is_active ? 'active' : 'inactive' }}
-                                </p>
+                            <td class="align-top">
+                                <p class="font-medium" translate="no">{{ $user->name }}</p>
+                                <p class="text-xs" style="color:var(--ds-muted)" translate="no">{{ $user->email }}</p>
+                                <x-ui.badge :tone="$user->is_active ? 'success' : 'danger'" :icon="$user->is_active ? 'circle-check' : 'circle-x'">{{ $user->is_active ? 'active' : 'inactive' }}</x-ui.badge>
                             </td>
-                            <td class="px-3 py-3 align-top">
+                            <td class="align-top">
                                 @php($scopeTenant = $user->tenant_id ? $tenantMap->get($user->tenant_id) : null)
                                 @if($scopeTenant)
-                                    <span class="inline-flex rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-700">
-                                        {{ $scopeTenant->name }}
-                                    </span>
+                                    <x-ui.badge tone="success" icon="building-2"><span translate="no">{{ $scopeTenant->name }}</span></x-ui.badge>
                                 @else
-                                    <span class="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
-                                        platform
-                                    </span>
+                                    <x-ui.badge tone="neutral" icon="globe">platform</x-ui.badge>
                                 @endif
                             </td>
-                            <td class="px-3 py-3 align-top">
+                            <td class="align-top">
                                 <form method="POST" action="{{ route('admin.saas.users.tenant.assign') }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
                                     <input type="hidden" name="user_id" value="{{ $user->id }}">
-                                    <select name="tenant_id" class="min-w-[12rem] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+                                    <select name="tenant_id" class="ds-select" style="min-width:12rem;width:auto">
                                         <option value="">platform</option>
                                         @foreach(($tenants ?? []) as $tenant)
                                             <option value="{{ $tenant->id }}" @selected($user->tenant_id === $tenant->id)>
@@ -179,19 +151,14 @@
                                             </option>
                                         @endforeach
                                     </select>
-                                    <button class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                                        Update
-                                    </button>
+                                    <x-ui.button type="submit" variant="secondary" size="sm">Update</x-ui.button>
                                 </form>
                             </td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="3" class="px-3 py-6 text-center text-sm text-slate-500">No users found.</td>
-                        </tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
         </div>
-    </section>
+        @endif
+    </x-ui.card>
 </x-admin-layout>

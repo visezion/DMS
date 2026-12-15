@@ -2,131 +2,104 @@
     @php
         $tenantMap = collect($tenants ?? [])->keyBy('id');
         $activeTenant = $activeTenantId ? $tenantMap->get($activeTenantId) : null;
+        $failedJobs = (int) ($summary['jobs_failed'] ?? 0);
     @endphp
 
-    <x-ui.page-header title="SaaS dashboard" description="Totals across tenants" help="Platform-wide totals across tenants, users, devices and jobs." icon="layout-dashboard" />
+    <x-ui.page-header title="SaaS dashboard" description="Totals across tenants" help="Platform-wide totals across tenants, users, devices and jobs." icon="layout-dashboard">
+        <x-ui.button variant="primary" icon="building-2" :href="route('admin.saas.tenants')">Open Tenant Management</x-ui.button>
+    </x-ui.page-header>
+
+    <x-ui.hero :tone="$activeTenant ? 'success' : 'accent'" icon="building-2" title="Platform Context" text="Scope daily admin operations to a tenant or clear scope for platform-wide actions.">
+        <div class="flex flex-wrap items-center gap-3">
+            @if($activeTenant)
+                <x-ui.badge tone="success" icon="building-2">Active Tenant: {{ $activeTenant->name }} ({{ $activeTenant->slug }})</x-ui.badge>
+            @else
+                <x-ui.badge tone="neutral" icon="globe">Active Scope: Platform (no tenant filter)</x-ui.badge>
+            @endif
+            <form method="POST" action="{{ route('admin.saas.tenants.switch.platform') }}">
+                @csrf
+                <x-ui.button type="submit" variant="secondary" size="sm" icon="globe">Switch To Platform Scope</x-ui.button>
+            </form>
+        </div>
+    </x-ui.hero>
 
     <section class="ds-stats">
         <x-ui.stat label="Tenants" :value="(int) ($summary['tenants_total'] ?? 0)" :hint="'Active '.(int) ($summary['tenants_active'] ?? 0).' / Inactive '.(int) ($summary['tenants_inactive'] ?? 0)" icon="building-2" />
         <x-ui.stat label="Users" :value="(int) ($summary['users_total'] ?? 0)" :hint="'Platform accounts: '.(int) ($summary['platform_users'] ?? 0)" icon="users" />
         <x-ui.stat label="Devices" :value="(int) ($summary['devices_total'] ?? 0)" :hint="'Online now: '.(int) ($summary['devices_online'] ?? 0)" icon="monitor" />
         <x-ui.stat label="Jobs" :value="(int) ($summary['jobs_total'] ?? 0)" :hint="'Active queue: '.(int) ($summary['jobs_active'] ?? 0)" icon="list-checks" />
-        <x-ui.stat label="Failed Jobs" :value="(int) ($summary['jobs_failed'] ?? 0)" hint="Review retries and delivery posture." icon="circle-x" :tone="(int) ($summary['jobs_failed'] ?? 0) > 0 ? 'danger' : null" />
+        <x-ui.stat label="Failed Jobs" :value="$failedJobs" hint="Review retries and delivery posture." icon="circle-x" :tone="$failedJobs > 0 ? 'danger' : null" />
     </section>
 
-    <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h3 class="text-sm font-semibold text-slate-900">Platform Context</h3>
-                <p class="mt-1 text-xs text-slate-500">
-                    Scope daily admin operations to a tenant or clear scope for platform-wide actions.
-                </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('admin.saas.tenants') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                    Open Tenant Management
-                </a>
-                <form method="POST" action="{{ route('admin.saas.tenants.switch.platform') }}">
-                    @csrf
-                    <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                        Switch To Platform Scope
-                    </button>
-                </form>
-            </div>
-        </div>
-        <div class="mt-3">
-            @if($activeTenant)
-                <span class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                    Active Tenant: {{ $activeTenant->name }} ({{ $activeTenant->slug }})
-                </span>
-            @else
-                <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                    Active Scope: Platform (no tenant filter)
-                </span>
-            @endif
-        </div>
-    </section>
-
-    <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-        <div class="flex items-center justify-between gap-3">
-            <div>
-                <h3 class="text-sm font-semibold text-slate-900">Tenant Fleet Monitor</h3>
-                <p class="mt-1 text-xs text-slate-500">Cross-tenant view for operations, health, and quick scope switching.</p>
-            </div>
-            <a href="{{ route('admin.saas.tenants') }}" class="text-xs font-medium text-skyline hover:underline">Advanced tenant management</a>
-        </div>
-
-        <div class="mt-3 overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-sm">
-                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+    <x-ui.card title="Tenant Fleet Monitor" description="Cross-tenant view for operations, health, and quick scope switching." icon="building-2" flush>
+        <x-slot:actions>
+            <x-ui.button variant="secondary" size="sm" :href="route('admin.saas.tenants')">Advanced tenant management</x-ui.button>
+        </x-slot:actions>
+        @if (count($tenants ?? []) === 0)
+            <x-ui.empty title="No tenants found." text="Create the first tenant to separate one organization from another." icon="building-2">
+                <x-ui.button variant="primary" icon="plus" :href="route('admin.saas.tenants')">Open Tenant Management</x-ui.button>
+            </x-ui.empty>
+        @else
+        <div class="ds-table-wrap">
+            <table class="ds-table">
+                <thead>
                     <tr>
-                        <th class="px-3 py-2 text-left">Tenant</th>
-                        <th class="px-3 py-2 text-left">Status</th>
-                        <th class="px-3 py-2 text-left">Users / Devices</th>
-                        <th class="px-3 py-2 text-left">Jobs</th>
-                        <th class="px-3 py-2 text-left">Last Audit Event</th>
-                        <th class="px-3 py-2 text-left">Actions</th>
+                        <th>Tenant</th>
+                        <th>Status</th>
+                        <th>Users / Devices</th>
+                        <th>Jobs</th>
+                        <th>Last Audit Event</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse(($tenants ?? []) as $tenant)
+                <tbody>
+                    @foreach(($tenants ?? []) as $tenant)
                         @php($lastAuditAt = $tenant->last_audit_at ? \Illuminate\Support\Carbon::parse($tenant->last_audit_at) : null)
                         <tr id="tenant-{{ $tenant->id }}">
-                            <td class="px-3 py-3 align-top">
-                                <p class="font-medium text-slate-900">{{ $tenant->name }}</p>
-                                <p class="font-mono text-xs text-slate-500">{{ $tenant->slug }}</p>
-                                <p class="text-[11px] text-slate-400">{{ $tenant->id }}</p>
+                            <td class="align-top">
+                                <p class="font-medium" translate="no">{{ $tenant->name }}</p>
+                                <p class="font-mono text-xs" style="color:var(--ds-muted)" translate="no">{{ $tenant->slug }}</p>
+                                <p class="text-xs" style="color:var(--ds-muted)" translate="no">{{ $tenant->id }}</p>
                             </td>
-                            <td class="px-3 py-3 align-top">
-                                <span class="inline-flex rounded-full px-2 py-1 text-xs font-medium {{ $tenant->status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' }}">
-                                    {{ $tenant->status }}
-                                </span>
+                            <td class="align-top"><x-ui.badge :tone="$tenant->status === 'active' ? 'success' : 'warning'" :icon="$tenant->status === 'active' ? 'circle-check' : 'pause'">{{ $tenant->status }}</x-ui.badge></td>
+                            <td class="align-top text-xs">
+                                <p>Users: <span class="font-semibold">{{ (int) $tenant->users_count }}</span></p>
+                                <p>Devices: <span class="font-semibold">{{ (int) $tenant->devices_count }}</span></p>
+                                <p>Online: <span class="font-semibold">{{ (int) $tenant->online_devices_count }}</span></p>
                             </td>
-                            <td class="px-3 py-3 align-top text-xs text-slate-600">
-                                <p>Users: <span class="font-semibold text-slate-900">{{ (int) $tenant->users_count }}</span></p>
-                                <p>Devices: <span class="font-semibold text-slate-900">{{ (int) $tenant->devices_count }}</span></p>
-                                <p>Online: <span class="font-semibold text-slate-900">{{ (int) $tenant->online_devices_count }}</span></p>
+                            <td class="align-top text-xs">
+                                <p>Total: <span class="font-semibold">{{ (int) $tenant->jobs_total_count }}</span></p>
+                                <p>Active: <span class="font-semibold">{{ (int) $tenant->jobs_active_count }}</span></p>
+                                <p>Failed: <span class="font-semibold {{ (int) $tenant->jobs_failed_count > 0 ? 'text-rose-700' : '' }}">{{ (int) $tenant->jobs_failed_count }}</span></p>
                             </td>
-                            <td class="px-3 py-3 align-top text-xs text-slate-600">
-                                <p>Total: <span class="font-semibold text-slate-900">{{ (int) $tenant->jobs_total_count }}</span></p>
-                                <p>Active: <span class="font-semibold text-slate-900">{{ (int) $tenant->jobs_active_count }}</span></p>
-                                <p>Failed: <span class="font-semibold {{ (int) $tenant->jobs_failed_count > 0 ? 'text-rose-700' : 'text-slate-900' }}">{{ (int) $tenant->jobs_failed_count }}</span></p>
-                            </td>
-                            <td class="px-3 py-3 align-top text-xs text-slate-600">
+                            <td class="align-top text-xs">
                                 @if($lastAuditAt)
                                     <p>{{ $lastAuditAt->diffForHumans() }}</p>
-                                    <p class="text-[11px] text-slate-400">{{ $lastAuditAt->format('Y-m-d H:i:s') }}</p>
+                                    <p style="color:var(--ds-muted)">{{ $lastAuditAt->format('Y-m-d H:i:s') }}</p>
                                 @else
-                                    <p class="text-slate-500">No events</p>
+                                    <p style="color:var(--ds-muted)">No events</p>
                                 @endif
                             </td>
-                            <td class="px-3 py-3 align-top">
+                            <td class="align-top">
                                 <div class="flex flex-wrap items-center gap-2">
                                     @if($activeTenantId === $tenant->id)
-                                        <span class="inline-flex rounded-full bg-sky-100 px-2 py-1 text-xs font-semibold text-sky-700">active context</span>
+                                        <x-ui.badge tone="info" icon="circle-check">active context</x-ui.badge>
                                     @elseif($tenant->status !== 'active')
-                                        <span class="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">inactive tenant</span>
+                                        <x-ui.badge tone="neutral" icon="pause">inactive tenant</x-ui.badge>
                                     @else
                                         <form method="POST" action="{{ route('admin.saas.tenants.switch', $tenant->id) }}">
                                             @csrf
-                                            <button class="rounded-lg border border-sky-300 px-2.5 py-1 text-xs font-medium text-sky-700 hover:bg-sky-50">
-                                                Switch Context
-                                            </button>
+                                            <x-ui.button type="submit" variant="secondary" size="sm">Switch Context</x-ui.button>
                                         </form>
                                     @endif
-                                    <a href="{{ route('admin.saas.tenants') }}#tenant-{{ $tenant->id }}" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                                        Manage
-                                    </a>
+                                    <x-ui.button variant="ghost" size="sm" :href="route('admin.saas.tenants').'#tenant-'.$tenant->id">Manage</x-ui.button>
                                 </div>
                             </td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-3 py-8 text-center text-sm text-slate-500">No tenants found.</td>
-                        </tr>
-                    @endforelse
+                    @endforeach
                 </tbody>
             </table>
         </div>
-    </section>
+        @endif
+    </x-ui.card>
 </x-admin-layout>

@@ -25,48 +25,45 @@
             : ($snapshot?->snapshot_at ?? null);
     @endphp
 
-    <div class="space-y-4 sm:space-y-5">
-        @if ($isLivePreview)
-            <section class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-                Stored intelligence snapshot is not available yet. Showing a live telemetry preview derived from the latest device check-in payload.
-            </section>
-        @endif
-
+    <div class="endpoint-intelligence-shell space-y-4 sm:space-y-5">
         <x-ui.page-header :title="$device->hostname" description="Latest device telemetry" help="Device Telemetry: the latest stored snapshot, or a live preview from the last check-in." icon="activity">
             <x-ui.button variant="secondary" icon="heart-pulse" :href="route('admin.intelligence.health.device', $device->id)">Device Health</x-ui.button>
             <x-ui.button variant="secondary" icon="file-text" :href="route('admin.intelligence.executive', $device->id)">Executive Summary</x-ui.button>
             <x-ui.button variant="secondary" icon="sparkles" :href="route('admin.intelligence.assistant')">AI Assistant</x-ui.button>
         </x-ui.page-header>
 
-        <section class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
-            <div class="flex flex-wrap gap-2 text-[11px] text-slate-600 sm:text-xs">
-                <span class="rounded-lg border border-[#d7deea] px-3 py-1">
-                    {{ $isLivePreview ? 'Live preview generated' : 'Snapshot' }}: {{ optional($displaySnapshotAt)->format('Y-m-d H:i:s') ?? 'Not available' }}
-                </span>
-                <span class="rounded-lg border border-[#d7deea] px-3 py-1">Behavior events: {{ data_get($behaviorSummary, 'recent_event_count', 0) }}</span>
-                @if ($collectorError)
-                    <span class="rounded-lg border border-[#d7deea] px-3 py-1">Collector: {{ $collectorError }}</span>
-                @endif
-            </div>
-            <div class="mt-4 flex max-w-full flex-wrap gap-2 text-[11px] text-slate-600 sm:text-xs">
-                @foreach (array_keys($agentSections) as $sectionTitle)
-                    <a href="#{{ \Illuminate\Support\Str::slug($sectionTitle) }}" class="max-w-full rounded-lg border border-[#d7deea] px-3 py-1 break-words text-left">{{ $sectionTitle }}</a>
-                @endforeach
-                @foreach (array_keys($windowsSections) as $sectionTitle)
-                    <a href="#{{ \Illuminate\Support\Str::slug($sectionTitle) }}" class="max-w-full rounded-lg border border-[#d7deea] px-3 py-1 break-words text-left">{{ $sectionTitle }}</a>
-                @endforeach
-                @if ($collectorError || filled(data_get($windowsTelemetryMeta, 'collector')))
-                    <a href="#collector-metadata" class="max-w-full rounded-lg border border-[#d7deea] px-3 py-1 break-words text-left">Collector Metadata</a>
-                @endif
-                <a href="#raw-snapshot" class="max-w-full rounded-lg border border-[#d7deea] px-3 py-1 break-words text-left">Raw Snapshot</a>
-            </div>
+        @if ($isLivePreview)
+            <x-ui.alert tone="warning">
+                Stored intelligence snapshot is not available yet. Showing a live telemetry preview derived from the latest device check-in payload.
+            </x-ui.alert>
+        @endif
+        @if ($collectorError)
+            <x-ui.alert tone="danger">Collector: {{ $collectorError }}</x-ui.alert>
+        @endif
+
+        <section class="ds-stats">
+            <x-ui.stat :label="$isLivePreview ? 'Live preview generated' : 'Snapshot'" :value="optional($displaySnapshotAt)->format('Y-m-d H:i:s') ?? 'Not available'" icon="clock" :tone="$isLivePreview ? 'warning' : null" :no-translate="true" />
+            <x-ui.stat label="Behavior events" :value="data_get($behaviorSummary, 'recent_event_count', 0)" icon="activity" />
         </section>
 
+        <x-ui.card title="Jump to a section" icon="list-checks">
+            <div class="flex max-w-full flex-wrap gap-2">
+                @foreach (array_keys($agentSections) as $sectionTitle)
+                    <a href="#{{ \Illuminate\Support\Str::slug($sectionTitle) }}" class="ds-chip">{{ $sectionTitle }}</a>
+                @endforeach
+                @foreach (array_keys($windowsSections) as $sectionTitle)
+                    <a href="#{{ \Illuminate\Support\Str::slug($sectionTitle) }}" class="ds-chip">{{ $sectionTitle }}</a>
+                @endforeach
+                @if ($collectorError || filled(data_get($windowsTelemetryMeta, 'collector')))
+                    <a href="#collector-metadata" class="ds-chip">Collector Metadata</a>
+                @endif
+                <a href="#raw-snapshot" class="ds-chip">Raw Snapshot</a>
+            </div>
+        </x-ui.card>
+
         <section class="grid gap-4 xl:grid-cols-[0.95fr,1.05fr] xl:gap-5">
-            <article class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
-                <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Identity</p>
-                <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">Device identity and ownership</h3>
-                <dl class="mt-4 grid gap-3 sm:grid-cols-2">
+            <x-ui.card title="Device identity and ownership" description="Identity" icon="laptop">
+                <dl class="grid gap-3 sm:grid-cols-2">
                     @foreach ([
                         'hostname' => data_get($identity, 'hostname'),
                         'serial_number' => data_get($identity, 'serial_number'),
@@ -77,18 +74,16 @@
                         'bios_uefi_version' => data_get($identity, 'bios_uefi_version'),
                         'physical_location' => data_get($identity, 'physical_location'),
                     ] as $label => $value)
-                        <div class="rounded-lg border border-[#d7deea] bg-slate-50 p-3">
-                            <dt class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">{{ str($label)->replace('_', ' ') }}</dt>
-                            <dd class="mt-1 break-words text-sm font-medium text-slate-900">{{ filled($value) ? $value : 'Not provided' }}</dd>
+                        <div class="ds-stat">
+                            <dt class="ds-stat__label">{{ str($label)->replace('_', ' ') }}</dt>
+                            <dd class="mt-1 break-words text-sm font-medium">{{ filled($value) ? $value : 'Not provided' }}</dd>
                         </div>
                     @endforeach
                 </dl>
-            </article>
+            </x-ui.card>
 
-            <article class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
-                <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Derived Metrics</p>
-                <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">Engine input metrics</h3>
-                <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <x-ui.card title="Engine input metrics" description="Derived Metrics" icon="cpu">
+                <div class="grid gap-3 sm:grid-cols-2">
                     @foreach ([
                         'cpu_usage_percent',
                         'memory_usage_percent',
@@ -99,62 +94,44 @@
                         'running_process_count',
                         'installed_software_count',
                     ] as $metricKey)
-                        <div class="rounded-lg border border-[#d7deea] bg-slate-50 p-3">
-                            <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">{{ str($metricKey)->replace('_', ' ') }}</p>
-                            <p class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">
+                        <div class="ds-stat">
+                            <p class="ds-stat__label">{{ str($metricKey)->replace('_', ' ') }}</p>
+                            <p class="ds-stat__value">
                                 @php($value = data_get($metrics, $metricKey))
                                 {{ ($value === null || $value === '') ? 'N/A' : $value }}
                             </p>
                         </div>
                     @endforeach
                 </div>
-            </article>
+            </x-ui.card>
         </section>
 
-        <section class="space-y-4">
-            <div>
-                <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Agent Payload</p>
-                <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">Everything the endpoint agent stored for this snapshot</h3>
-            </div>
-            <div class="grid gap-4 xl:grid-cols-2 xl:gap-5">
-                @foreach ($agentSections as $sectionTitle => $sectionData)
-                    <article id="{{ \Illuminate\Support\Str::slug($sectionTitle) }}" class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
-                        <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Agent Section</p>
-                        <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">{{ $sectionTitle }}</h3>
-                        <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($sectionData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
-                    </article>
-                @endforeach
-            </div>
-        </section>
+        <x-ui.section title="Everything the endpoint agent stored for this snapshot" text="Agent Payload" icon="database" />
+        <div class="grid gap-4 xl:grid-cols-2 xl:gap-5">
+            @foreach ($agentSections as $sectionTitle => $sectionData)
+                <x-ui.card :title="$sectionTitle" description="Agent Section" icon="file-text" id="{{ \Illuminate\Support\Str::slug($sectionTitle) }}">
+                    <pre class="max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border p-3 text-xs leading-5" style="border-color:var(--ds-border);background:var(--ds-surface-2)">{{ json_encode($sectionData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+                </x-ui.card>
+            @endforeach
+        </div>
 
-        <section class="space-y-4">
-            <div>
-                <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Windows Telemetry</p>
-                <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">Full collected Windows telemetry sections</h3>
-            </div>
-            <div class="grid gap-4 xl:grid-cols-2 xl:gap-5">
-                @foreach ($windowsSections as $sectionTitle => $sectionData)
-                    <article id="{{ \Illuminate\Support\Str::slug($sectionTitle) }}" class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
-                        <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Windows Section</p>
-                        <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">{{ $sectionTitle }}</h3>
-                        <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($sectionData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
-                    </article>
-                @endforeach
-            </div>
-        </section>
+        <x-ui.section title="Full collected Windows telemetry sections" text="Windows Telemetry" icon="monitor" />
+        <div class="grid gap-4 xl:grid-cols-2 xl:gap-5">
+            @foreach ($windowsSections as $sectionTitle => $sectionData)
+                <x-ui.card :title="$sectionTitle" description="Windows Section" icon="file-text" id="{{ \Illuminate\Support\Str::slug($sectionTitle) }}">
+                    <pre class="max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border p-3 text-xs leading-5" style="border-color:var(--ds-border);background:var(--ds-surface-2)">{{ json_encode($sectionData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+                </x-ui.card>
+            @endforeach
+        </div>
 
         @if ($collectorError || filled(data_get($windowsTelemetryMeta, 'collector')))
-            <section id="collector-metadata" class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
-                <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Collector Metadata</p>
-                <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">Windows telemetry collector state</h3>
-                <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($windowsTelemetryMeta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
-            </section>
+            <x-ui.card title="Collector Metadata" description="Windows telemetry collector state" icon="server" id="collector-metadata">
+                <pre class="max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border p-3 text-xs leading-5" style="border-color:var(--ds-border);background:var(--ds-surface-2)">{{ json_encode($windowsTelemetryMeta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+            </x-ui.card>
         @endif
 
-        <section id="raw-snapshot" class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
-            <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Raw Snapshot</p>
-            <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">Complete stored payload</h3>
-            <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($rawPayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
-        </section>
+        <x-ui.card title="Raw Snapshot" description="Complete stored payload" icon="database" id="raw-snapshot">
+            <pre class="max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border p-3 text-xs leading-5" style="border-color:var(--ds-border);background:var(--ds-surface-2)">{{ json_encode($rawPayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+        </x-ui.card>
     </div>
 </x-admin-layout>
