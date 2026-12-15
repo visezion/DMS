@@ -20,6 +20,7 @@ use App\Support\Admin\AuthorizesAdminAccess;
 use App\Support\Admin\ReadsControlPlaneSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -46,7 +47,32 @@ class PolicyController extends Controller
         $versions->whereNull('execution_class')->each(fn (PolicyVersion $version) => $privileged->syncClassification($version, auth()->id()));
         $privilegedPolicyIds = PolicyVersion::query()->whereIn('policy_id', $policyIds)->where('execution_class', 'privileged')->pluck('policy_id')->unique()->flip()->all();
 
+        // What each listed policy reaches: assignments hang off versions, and the versions above are already tenant-scoped.
+        $policyOfVersion = $versions->pluck('policy_id', 'id');
+        $assignedByPolicy = [];
+        if ($policyOfVersion->isNotEmpty()) {
+            DB::table('policy_assignments')
+                ->whereIn('policy_version_id', $policyOfVersion->keys())
+                ->select('policy_version_id', 'target_type', 'target_id')
+                ->get()
+                ->each(function ($row) use ($policyOfVersion, &$assignedByPolicy): void {
+                    $type = $row->target_type === 'group' ? 'groups' : 'devices';
+                    $assignedByPolicy[$policyOfVersion[$row->policy_version_id]][$type][$row->target_id] = true;
+                });
+        }
+        $assignedByPolicy = array_map(fn (array $t): array => ['groups' => count($t['groups'] ?? []), 'devices' => count($t['devices'] ?? [])], $assignedByPolicy);
+
+        // Totals over every policy of the tenant, not only this page.
+        $totals = [
+            'all' => $policies->total(),
+            'active' => Policy::query()->where('status', 'active')->count(),
+            'assigned' => PolicyVersion::query()->whereIn('id', DB::table('policy_assignments')->select('policy_version_id'))->distinct()->count('policy_id'),
+            'privileged' => PolicyVersion::query()->where('execution_class', 'privileged')->distinct()->count('policy_id'),
+        ];
+
         return view('admin.policies', [
+            'assignedByPolicy' => $assignedByPolicy,
+            'totals' => $totals,
             'privilegedPolicyIds' => $privilegedPolicyIds,
             'policies' => $policies,
             'versionsByPolicy' => $versions->groupBy('policy_id'),

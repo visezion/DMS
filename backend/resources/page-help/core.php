@@ -450,18 +450,18 @@ return [
     'admin.policies' => [
         'purpose' => 'Create policies and manage the ones you have made. A policy holds versions of rules that devices apply and can remove again.',
         'actions' => [
-            'One-Click Fill buttons copy a preset from the catalog into the create form.',
+            'Your policies comes first. Search it, or use the All, Active, Draft and Disabled buttons to narrow the list.',
+            'New policy jumps to Create Policy. Pick a preset card (filter them by area or search them) or Start blank; the card fills in the name, slug and category.',
             'Create Policy needs a name, slug and category. Use Create to save it.',
-            'Search Created Policies filters the cards.',
             'Open shows the policy page where you edit it and publish versions.',
-            'Delete removes a policy after confirmation.',
+            'The bin button deletes a policy after confirmation.',
             'The Policy Catalog link opens the preset library.',
             'A policy with the "Privileged (runs as SYSTEM)" badge has a version that can run a free-form command on devices. It cannot be sent to a device until an administrator with the privileged execution permission confirms it with their own password on the policy page.',
         ],
         'sees' => [
-            'The preset library, each with the target it applies to and how it is removed.',
-            'One card per policy with name, slug, category, status, number of versions and last update.',
-            'The total number of policies.',
+            'Totals over all your policies: how many there are, how many are active, assigned and privileged.',
+            'One row per policy with name, status, category, number of versions, what it is assigned to (groups and PCs, or Not assigned yet) and last update.',
+            'The preset gallery: each card says what it does and whether it is for groups, PCs or both. The selected preset also says whether removing the policy sets the PCs back.',
         ],
         'know' => [
             'Delete versions first. A policy that still has versions cannot be deleted.',

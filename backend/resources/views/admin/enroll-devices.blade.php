@@ -8,17 +8,6 @@
 <div class="enroll-shell space-y-5">
     <x-ui.page-header title="Enroll Devices" description="Add new PCs" help="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
     @include('admin.partials.trust-root-warning')
-    <x-ui.hero :tone="$activeRelease ? 'accent' : 'warning'" icon="monitor-up" eyebrow="Windows 10, Windows 11 and Windows Server" title="Add a computer to DMS" text="Run one command on the computer and it enrolls itself. It shows up under Devices within a few minutes." data-enroll-hero>
-        <div class="flex flex-wrap items-center gap-2">
-            @if($activeRelease)
-                <x-ui.badge tone="success" icon="circle-check" label="Installer ready" />
-            @else
-                <x-ui.badge tone="warning" icon="triangle-alert" label="No active release" />
-                <x-ui.button variant="secondary" icon="download" :href="$agentPage">Open Agent Delivery</x-ui.button>
-            @endif
-            <x-ui.button variant="ghost" icon="monitor" :href="route('admin.devices')">All devices</x-ui.button>
-        </div>
-    </x-ui.hero>
 
     @if (! empty($fromNetwork))
         <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-enroll-from-network role="note">
@@ -35,7 +24,30 @@
 
     <section class="enroll-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-        <div class="px-5 pt-3"></div>
+        <div class="px-5 pt-3">
+            <div class="flex flex-wrap gap-4 border-b border-slate-200 text-sm">
+                <span class="inline-flex items-center gap-1.5 px-1 py-2 text-slate-500">
+                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 8a5 5 0 0 1 10 0v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8Z"/><path d="M9 5 7 3M15 5l2-2M9 12h.01M15 12h.01"/></svg>
+                    Any Android Device
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-1 py-2 text-slate-500">
+                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10 5h4M11 18h2"/></svg>
+                    iPad & iPhone
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-1 py-2 text-slate-500">
+                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 7.5c.8-1 1.2-2.2 1.1-3.5-1.2.1-2.4.7-3.2 1.7-.7.8-1.2 2-1 3.2 1.2.1 2.3-.5 3.1-1.4Z"/><path d="M18 12.5c0 3.6-2.4 7.3-4.8 7.3-1.1 0-1.8-.6-2.9-.6-1.1 0-1.9.6-3 .6-2.4 0-4.8-3.6-4.8-7.2 0-2.8 1.8-4.6 3.6-4.6 1.1 0 2 .7 3 .7.9 0 2-.8 3.3-.8 1.2 0 2.2.5 2.9 1.4-2.6 1.4-2.3 4.9.7 6.1-.3.9-.7 1.8-1 2.1"/></svg>
+                    macOS
+                </span>
+                <span class="inline-flex items-center gap-1.5 border-b-2 border-sky-500 px-1 py-2 font-semibold text-slate-900">
+                    <svg viewBox="0 0 24 24" class="h-4 w-4 text-sky-600" fill="currentColor" aria-hidden="true"><path d="M2 4.5 11 3v8H2v-6.5Zm10 6.5V2.9l10-1.4V11H12ZM2 13h9v8l-9-1.3V13Zm10 0h10v10.5L12 22v-9Z"/></svg>
+                    Windows
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-1 py-2 text-slate-500">
+                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v4M7.5 5l2 2M16.5 5l-2 2"/><path d="M4 10h16v3a8 8 0 0 1-16 0v-3Z"/><path d="M9 18h6"/></svg>
+                    Linux
+                </span>
+            </div>
+        </div>
 
         <div class="grid gap-0 p-5 lg:grid-cols-12">
             <div class="lg:col-span-7 lg:pr-5">
@@ -50,28 +62,37 @@
                         <p class="mt-1 text-sm text-slate-700">Click the button below to generate a fresh token and open the PowerShell install script.</p>
                     </div>
 
-                    <div class="enroll-feature-panel rounded-2xl border px-5 py-5 text-sm" style="border-color:var(--ds-border);background:var(--ds-surface)">
+                    <div class="enroll-feature-panel rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-sky-50/70 px-5 py-5 text-sm text-slate-700 shadow-sm">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <p class="ds-hero__eyebrow">One-Click Windows Installer</p>
-                                <h4 class="text-lg font-semibold">PowerShell Install Script</h4>
-                                <p class="mt-1 text-xs ds-help">Generates a fresh enrollment token, then opens the install script.</p>
+                                <p class="text-[11px] uppercase tracking-[0.2em] text-slate-500">One-Click Windows Installer</p>
+                                <h4 class="text-lg font-semibold text-slate-900">PowerShell Install Script</h4>
+                                <p class="mt-1 text-xs text-slate-600">Generates a fresh enrollment token, then opens the install script.</p>
                             </div>
-                            <div class="flex flex-col items-end gap-1.5 text-xs">
-                                @if($activeRelease)
-                                    <x-ui.badge tone="success" icon="circle-check"><span>Active release:</span> <span translate="no">{{ $activeRelease->file_name }}</span></x-ui.badge>
-                                @else
-                                    <x-ui.badge tone="warning" icon="triangle-alert"><span>Active release:</span> <span>None</span></x-ui.badge>
-                                @endif
-                                <x-ui.badge tone="neutral" icon="scroll-text" label="Mode: Script" />
+                            <div class="flex flex-col items-end gap-1 text-xs">
+                                <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-slate-600">Active release: {{ $activeRelease?->file_name ?? 'None' }}</span>
+                                <span class="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-slate-700">Mode: Script</span>
                             </div>
                         </div>
 
-                        <ol class="ds-steps mt-4">
-                            <x-ui.step :number="1" state="current" title="Prepare token">A fresh token is generated for this install session.</x-ui.step>
-                            <x-ui.step :number="2" title="Launch installer">Downloads the installer and requests admin approval.</x-ui.step>
-                            <x-ui.step :number="3" title="Verify enrollment">Device appears in the Devices list automatically.</x-ui.step>
-                        </ol>
+                        <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                            <div class="rounded-xl border border-slate-200 bg-white/80 p-3">
+                                <p class="text-[11px] uppercase tracking-wide text-slate-500">Step 1</p>
+                                <p class="text-sm font-semibold text-slate-900">Prepare token</p>
+                                <p class="mt-1 text-xs text-slate-600">A fresh token is generated for this install session.</p>
+                            </div>
+                            <div class="rounded-xl border border-slate-200 bg-white/80 p-3">
+                                <p class="text-[11px] uppercase tracking-wide text-slate-500">Step 2</p>
+                                <p class="text-sm font-semibold text-slate-900">Launch installer</p>
+                                <p class="mt-1 text-xs text-slate-600">Downloads the installer and requests admin approval.</p>
+                            </div>
+                            <div class="rounded-xl border border-slate-200 bg-white/80 p-3">
+                                <p class="text-[11px] uppercase tracking-wide text-slate-500">Step 3</p>
+                                <p class="text-sm font-semibold text-slate-900">Verify enrollment</p>
+                                <p class="mt-1 text-xs text-slate-600">Device appears in the Devices list automatically.</p>
+                            </div>
+                        </div>
+
 @php $plainHttpServer = str_starts_with(strtolower((string) $defaultApiBase), 'http://'); @endphp
                         @if($plainHttpServer)
                             <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-plain-http-notice>
@@ -91,14 +112,14 @@
                                     data-release-id="{{ $activeRelease->id }}"
                                     data-api-base-url="{{ $defaultApiBase }}"
                                     data-public-base-url="{{ $defaultPublicBase }}"
-                                    class="ds-btn ds-btn--primary"
+                                    class="rounded-lg bg-skyline px-4 py-2 text-sm font-medium text-white"
                                 >
                                     One-Click Install Agent
                                 </button>
                             @else
                                 <span class="text-xs text-amber-700">No active release found. Activate a release in Agent Delivery first.</span>
                             @endif
-                            <a href="{{ $agentPage }}" class="ds-btn ds-btn--secondary">Open Agent Delivery</a>
+                            <a href="{{ $agentPage }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700">Open Agent Delivery</a>
                         </div>
                         <div id="browser-one-click-status" class="mt-3 hidden rounded-lg border px-3 py-2 text-xs"></div>
                     </div>
@@ -115,7 +136,7 @@
                     </ol>
 
                     <div class="mt-6">
-                        <button type="submit" form="generate-install-script-form" class="ds-btn ds-btn--primary">Generate Install Script</button>
+                        <button type="submit" form="generate-install-script-form" class="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">Generate Install Script</button>
                     </div>
 
                     <div class="enroll-side-panel mt-8 rounded-lg border border-slate-200 bg-white p-4">
@@ -141,8 +162,8 @@
                         <form id="generate-install-script-form" method="POST" action="{{ route('admin.agent.releases.generate') }}" class="space-y-3">
                             @csrf
                             <div>
-                                <label class="ds-label mb-1 block">Release</label>
-                                <select name="release_id" required class="ds-input">
+                                <label class="mb-1 block text-xs uppercase text-slate-500">Release</label>
+                                <select name="release_id" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                                     @foreach($releases as $release)
                                         <option value="{{ $release->id }}" @selected($activeRelease && $activeRelease->id === $release->id)>
                                             {{ $release->version }} ({{ $release->file_name }})
@@ -151,16 +172,16 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="ds-label mb-1 block">Expires (Hours)</label>
-                                <input name="expires_hours" type="number" min="1" max="168" value="24" class="ds-input" />
+                                <label class="mb-1 block text-xs uppercase text-slate-500">Expires (Hours)</label>
+                                <input name="expires_hours" type="number" min="1" max="168" value="24" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                             </div>
                             <div>
-                                <label class="ds-label mb-1 block">API Base URL</label>
-                                <input name="api_base_url" value="{{ old('api_base_url', $defaultApiBase) }}" class="ds-input" />
+                                <label class="mb-1 block text-xs uppercase text-slate-500">API Base URL</label>
+                                <input name="api_base_url" value="{{ old('api_base_url', $defaultApiBase) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                             </div>
                             <div>
-                                <label class="ds-label mb-1 block">Public Base URL</label>
-                                <input name="public_base_url" value="{{ old('public_base_url', $defaultPublicBase) }}" class="ds-input" />
+                                <label class="mb-1 block text-xs uppercase text-slate-500">Public Base URL</label>
+                                <input name="public_base_url" value="{{ old('public_base_url', $defaultPublicBase) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                             </div>
                             <label class="flex items-start gap-2 text-xs text-slate-600">
                                 <input type="checkbox" name="lab_allow_http" value="1" class="mt-0.5" @checked(old('lab_allow_http')) />
@@ -213,16 +234,20 @@
         </section>
     @endif
 
-    <x-ui.card class="enroll-table-panel mt-5" title="Recent Enrollment Tokens" icon="key-round" description="Latest 5 generated tokens." flush>
-        <div class="ds-table-wrap">
-            <table class="ds-table">
+    <section class="enroll-table-panel mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="mb-3 flex items-center justify-between">
+            <h3 class="text-lg font-semibold">Recent Enrollment Tokens</h3>
+            <p class="text-xs text-slate-500">Latest 5 generated tokens.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
                 <thead>
-                    <tr>
-                        <th>Token ID</th>
-                        <th>Created</th>
-                        <th>Expires</th>
-                        <th>Status</th>
-                        <th>Used By Device</th>
+                    <tr class="border-b text-left text-slate-500">
+                        <th class="py-2">Token ID</th>
+                        <th class="py-2">Created</th>
+                        <th class="py-2">Expires</th>
+                        <th class="py-2">Status</th>
+                        <th class="py-2">Used By Device</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -231,32 +256,30 @@
                             $isExpired = $token->expires_at && $token->expires_at->isPast();
                             $isUsed = !empty($token->used_by_device_id);
                         @endphp
-                        <tr>
-                            <td class="font-mono text-xs" translate="no">{{ $token->id }}</td>
-                            <td class="text-xs" translate="no">{{ $token->created_at?->isoFormat('YYYY-MM-DD HH:mm') }}</td>
-                            <td class="text-xs" translate="no">{{ $token->expires_at?->isoFormat('YYYY-MM-DD HH:mm') }}</td>
-                            <td>
+                        <tr class="border-b align-top">
+                            <td class="py-2 font-mono text-xs text-slate-700">{{ $token->id }}</td>
+                            <td class="py-2 text-xs text-slate-600">{{ $token->created_at?->isoFormat('YYYY-MM-DD HH:mm') }}</td>
+                            <td class="py-2 text-xs text-slate-600">{{ $token->expires_at?->isoFormat('YYYY-MM-DD HH:mm') }}</td>
+                            <td class="py-2">
                                 @if($isUsed)
-                                    <x-ui.badge tone="success" icon="circle-check" label="Used" />
+                                    <span class="rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-700">Used</span>
                                 @elseif($isExpired)
-                                    <x-ui.badge tone="danger" icon="circle-x" label="Expired" />
+                                    <span class="rounded-full bg-rose-100 px-2 py-1 text-xs text-rose-700">Expired</span>
                                 @else
-                                    <x-ui.badge tone="info" icon="clock" label="active" />
+                                    <span class="rounded-full bg-sky-100 px-2 py-1 text-xs text-sky-700">active</span>
                                 @endif
                             </td>
-                            <td class="text-xs" translate="no">{{ $token->used_by_device_id ?: '-' }}</td>
+                            <td class="py-2 text-xs text-slate-600">{{ $token->used_by_device_id ?: '-' }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" style="padding:0">
-                                <x-ui.empty icon="key-round" title="No enrollment tokens created yet." text="A token is created each time you generate an install script above." />
-                            </td>
+                            <td colspan="5" class="py-4 text-sm text-slate-500">No enrollment tokens created yet.</td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-    </x-ui.card>
+    </section>
 
     <script>
         (function () {
