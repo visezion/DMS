@@ -66,6 +66,9 @@ class PoliciesPageTest extends TestCase
         $this->assertStringContainsString('class="pol-preset quick-blank-btn"', $html);
         $this->assertMatchesRegularExpression('/class="pol-preset quick-catalog-btn"[^>]*data-area="security"/', $html);
         $this->assertStringContainsString('No preset matches this search.', $html);
+        // Rows and cards set their own display, so the filters' hidden class must win explicitly, and the removal chips sit in plain wrappers.
+        $this->assertStringContainsString('.pol-row.hidden, .pol-preset.hidden { display: none; }', $html);
+        $this->assertStringContainsString('<span class="hidden" data-removal="1"><span class="ds-chip">', $html);
         // The delete prompt reads the name from a data attribute, so a quote in a name cannot break the script.
         $this->assertStringNotContainsString("onsubmit=\"return confirm('Delete policy", $html);
     }

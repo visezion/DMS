@@ -42,6 +42,8 @@
         .pol-preset__text { font-size: 0.8125rem; color: var(--ds-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .pol-preset__foot { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: auto; padding-top: 0.25rem; font-size: 0.6875rem; color: var(--ds-muted); }
         .pol-picked { border: 1px dashed var(--ds-border-strong); border-radius: var(--ds-radius); padding: 0.875rem 1rem; background: var(--ds-surface-2); }
+        /* Filters toggle the hidden class; these components set their own display, so hidden has to win explicitly. */
+        .pol-row.hidden, .pol-preset.hidden { display: none; }
         @media (prefers-reduced-motion: reduce) { .pol-preset { transition: none; } }
     </style>
 
@@ -201,8 +203,8 @@
                         <p class="mt-1 text-sm" style="color: var(--ds-text-2)" id="catalog-info-description"></p>
                         <div class="mt-2 flex flex-wrap gap-2 text-xs">
                             <span class="ds-chip"><x-icon name="users" :size="13" /><span>For:</span> <span id="catalog-info-applies"></span></span>
-                            <span class="ds-chip hidden" data-removal="1"><x-icon name="refresh-cw" :size="13" /><span>Removing the policy sets the PCs back</span></span>
-                            <span class="ds-chip hidden" data-removal="0"><x-icon name="triangle-alert" :size="13" /><span>Removing the policy leaves the setting as it is</span></span>
+                            <span class="hidden" data-removal="1"><span class="ds-chip"><x-icon name="refresh-cw" :size="13" /><span>Removing the policy sets the PCs back</span></span></span>
+                            <span class="hidden" data-removal="0"><span class="ds-chip"><x-icon name="triangle-alert" :size="13" /><span>Removing the policy leaves the setting as it is</span></span></span>
                         </div>
                     </div>
                     <form method="POST" action="{{ route('admin.policies.create') }}" class="create-policy-form grid gap-3 lg:grid-cols-12">
