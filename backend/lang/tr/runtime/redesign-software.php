@@ -11,8 +11,6 @@ return [
     'Setup steps done' => 'Tamamlanan kurulum adımları',
     'Criteria met' => 'Karşılanan ölçütler',
     'Choose the computers' => 'Bilgisayarları seçin',
-    'Review' => 'Gözden geçirin',
-    'Confirm' => 'Onaylayın',
     // Jobs
     'Job dispatch is paused' => 'İş gönderimi duraklatıldı',
     'Some jobs failed' => 'Bazı işler başarısız oldu',

@@ -6,7 +6,7 @@
     </section>
     @forelse ($rooms as $room)
         @php $members = ($links->get($room->id) ?? collect())->keyBy('device_id'); @endphp
-        <x-ui.card :title="$room->name" icon="graduation-cap" data-room-row data-room-name="{{ $room->name }}">
+        <x-ui.card :title="$room->name" icon="graduation-cap" dataTitle data-room-row data-room-name="{{ $room->name }}">
             <x-slot:actions><x-ui.badge tone="neutral" icon="monitor">{{ $members->count() }} PC(s)</x-ui.badge></x-slot:actions>
             @if ($can['manage'])
                 @include('admin.classroom.partials.room-form', ['room' => $room, 'members' => $members, 'action' => route('admin.classroom.rooms.update', ['roomId' => $room->id])])

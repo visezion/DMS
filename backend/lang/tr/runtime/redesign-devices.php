@@ -31,7 +31,6 @@ return [
 
     // Relays
     'Relay summary' => 'Aktarıcı özeti',
-    'Registered' => 'Kayıtlı',
     'Heartbeat received' => 'Sinyal alındı',
     'Items held at branches' => 'Şubelerde bekleyen öğeler',
     'Needs a look' => 'Bakılması gerekiyor',
@@ -53,4 +52,6 @@ return [
     'Devices on this page' => 'Bu sayfadaki cihazlar',
     'Assigned on this page' => 'Bu sayfada atanmış',
     'Search groups' => 'Grup ara',
+    'Queue waiting' => 'Kuyrukta bekleyen',
+    'Refused by server' => 'Sunucunun reddettiği',
 ];

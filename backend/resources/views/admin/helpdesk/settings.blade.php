@@ -2,7 +2,7 @@
     <x-ui.card title="SLA targets" icon="clock" data-sla-settings>
         <p class="text-sm text-slate-600">Minutes from when the ticket is created (calendar time, no business-hours calendar). Leave a field empty for no target; with no target a ticket has no due time and cannot breach.</p>
         <form method="post" action="{{ route('admin.helpdesk.settings.sla') }}" class="mt-3">@csrf
-            <div class="ds-table-wrap"><table class="ds-table max-w-xl"><thead><tr><th>Priority</th><th>First response (minutes)</th><th>Resolution (minutes)</th></tr></thead><tbody>
+            <div class="ds-table-wrap overflow-x-auto"><table class="ds-table max-w-xl"><thead><tr><th>Priority</th><th>First response (minutes)</th><th>Resolution (minutes)</th></tr></thead><tbody>
                 @foreach (\App\Models\Helpdesk\Ticket::PRIORITIES as $k => $l)
                     <tr><td>{{ $l }}</td><td><input class="pr-field w-full" type="number" min="1" max="525600" name="sla[{{ $k }}][response_minutes]" value="{{ old('sla.'.$k.'.response_minutes', $sla[$k]['response_minutes']) }}"></td><td><input class="pr-field w-full" type="number" min="1" max="525600" name="sla[{{ $k }}][resolve_minutes]" value="{{ old('sla.'.$k.'.resolve_minutes', $sla[$k]['resolve_minutes']) }}"></td></tr>
                 @endforeach

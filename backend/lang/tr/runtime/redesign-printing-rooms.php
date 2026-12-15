@@ -20,7 +20,6 @@ return [
     'Learning what your PCs run' => 'Bilgisayarlarınızın ne çalıştırdığı öğreniliyor',
     'Nothing is blocked yet. Approve the apps you need, then turn blocking on.' => 'Henüz hiçbir şey engellenmiyor. İhtiyacınız olan uygulamaları onaylayın, sonra engellemeyi açın.',
     'Application control is not set up' => 'Uygulama denetimi kurulmadı',
-    'Danger zone' => 'Tehlikeli işlemler',
 
     // Rooms
     'Sessions running' => 'Çalışan oturumlar',
@@ -30,12 +29,9 @@ return [
     'Screens locked' => 'Kilitli ekranlar',
     'Users signed in' => 'Oturum açmış kullanıcılar',
     'Coming up' => 'Yaklaşanlar',
-    'Running now' => 'Şu an çalışıyor',
-    'Scheduled sessions' => 'Planlı oturumlar',
     'Sign-ins' => 'Oturum açmalar',
     'Recent sessions' => 'Son oturumlar',
     'Room profiles' => 'Oda profilleri',
-    'Strict profiles' => 'Katı profiller',
     'No PCs in this room' => 'Bu odada bilgisayar yok',
     'Add PCs to this room under Rooms and PCs.' => 'Bu odaya Odalar ve bilgisayarlar bölümünden bilgisayar ekleyin.',
     'Add a room and its PCs below.' => 'Aşağıdan bir oda ve bilgisayarlarını ekleyin.',

@@ -6,7 +6,6 @@ return [
     'Active on this page' => 'Bu sayfada etkin',
     'Privileged on this page' => 'Bu sayfada ayrıcalıklı',
     'Run as SYSTEM' => 'SYSTEM olarak çalışır',
-    'Presets' => 'Hazır ayarlar',
     'Start from a preset, or type your own.' => 'Hazır bir ayarla başlayın ya da kendiniz yazın.',
     'Name it and create it' => 'Adlandırın ve oluşturun',
     'Created policies' => 'Oluşturulan ilkeler',

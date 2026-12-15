@@ -75,7 +75,9 @@ class UiLeftoversTest extends TestCase
             $start = (int) strrpos(substr($html, 0, $at), '<form');
             $form = substr($html, $start, (int) strpos($html, '</form>', $at) - $start);
             preg_match_all('/<label for="([^"]+)"/', $form, $labels);
-            $this->assertGreaterThanOrEqual(4, count($labels[1]), $url);
+            // A choice card (<label class="ds-choice"><input ...>) wraps its own field, so it is bound without "for".
+            $wrapped = preg_match_all('/<label class="ds-choice">\s*<input\b/', $form);
+            $this->assertGreaterThanOrEqual(4, count($labels[1]) + min(1, $wrapped), $url);
             foreach ($labels[1] as $id) {
                 $this->assertMatchesRegularExpression('/<(input|select|textarea)\b[^>]*\bid="'.preg_quote($id, '/').'"/', $form, "label for=$id has no field on $url");
             }

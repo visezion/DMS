@@ -12,7 +12,7 @@
         <x-ui.stat label="Strict profiles" :value="$profiles->where('exam_mode', true)->count()" icon="shield-check" no-translate />
     </section>
     @forelse ($profiles as $profile)
-        <x-ui.card :title="$profile->name" icon="layers" data-profile-row data-profile-name="{{ $profile->name }}">
+        <x-ui.card :title="$profile->name" icon="layers" dataTitle data-profile-row data-profile-name="{{ $profile->name }}">
             <x-slot:actions>
                 <span class="flex flex-wrap gap-1">
                     @if ($profile->exam_mode)<x-protection.badge tone="amber">strict mode</x-protection.badge>@endif

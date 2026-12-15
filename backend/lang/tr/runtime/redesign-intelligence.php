@@ -129,4 +129,5 @@ return [
     // Platform (SaaS)
     'Create the first tenant to separate one organization from another.' => 'Bir kuruluşu diğerinden ayırmak için ilk kiracıyı oluşturun.',
     'Use the form above to create the first tenant.' => 'İlk kiracıyı oluşturmak için yukarıdaki formu kullanın.',
+    'Steps appear here as the run reaches them.' => 'Adımlar, çalıştırma onlara ulaştıkça burada görünür.',
 ];

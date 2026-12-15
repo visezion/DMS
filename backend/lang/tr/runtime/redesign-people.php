@@ -54,7 +54,6 @@ return [
     'Your details are only used to answer your request.' => 'Bilgileriniz yalnızca talebinizi yanıtlamak için kullanılır.',
     'Sessions' => 'Oturumlar',
     'Open now' => 'Şu anda açık',
-    'Waiting for approval' => 'Onay bekliyor',
     'Declined' => 'Reddedildi',
     'No remote sessions yet' => 'Henüz uzak oturum yok',
     'Open a computer under Devices and choose Remote support.' => 'Cihazlar altında bir bilgisayar açın ve Uzaktan destek’i seçin.',
@@ -70,7 +69,4 @@ return [
     'Groups with a rule' => 'Kuralı olan gruplar',
     'Groups' => 'Gruplar',
     'Rules per group' => 'Grup başına kurallar',
-    'Rule set' => 'Kural ayarlı',
-    'Details' => 'Ayrıntılar',
-    'Actions' => 'İşlemler',
 ];
