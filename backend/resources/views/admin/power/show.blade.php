@@ -156,7 +156,9 @@
                         @foreach ($relayRows as $row)
                             <li class="rounded-xl border p-3 {{ $row['relay'] === null ? 'border-rose-200 bg-rose-50 dark:border-rose-400/30 dark:bg-rose-500/10' : 'border-slate-200 bg-slate-50' }}" data-relay-row="{{ $row['segment'] }}">
                                 <p class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5 font-medium text-slate-800"><x-icon name="network" :size="14" /><span translate="no">{{ $row['segment'] }}</span></span><span class="text-xs text-slate-500"><span translate="no">{{ $row['pcs'] }}</span> <span>{{ (int) $row['pcs'] === 1 ? 'PC' : 'PCs' }}</span></span></p>
-                                @if ($row['relay'] === null)
+                                @if ($row['kind'] === 'alone')
+                                    <p class="mt-1 font-medium text-rose-700 dark:text-rose-300" data-relay-alone>The only PC of this schedule in this network. It is shut down, but no PC is left on to send the wake-up signal, so the wake-up will fail. Add a second PC with the DMS agent to this network, or mark a PC there that always stays on as wake relay.</p>
+                                @elseif ($row['relay'] === null)
                                     <p class="mt-1 font-medium text-rose-700 dark:text-rose-300">No relay: wake-up will fail for these PCs.</p>
                                 @else
                                     <p class="mt-1 flex flex-wrap items-center gap-1.5"><span class="text-slate-600">Relay:</span> <span class="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-800 dark:bg-sky-500/15 dark:text-sky-200" translate="no">{{ $row['relay'] }}</span> <span class="text-xs text-slate-500">{{ ['marked' => '(marked)', 'recent' => '(most recently seen)', 'outside' => '(another PC that stays on)'][$row['kind']] ?? '' }}</span></p>

@@ -109,6 +109,7 @@ return [
     '; one that has not checked in after thirty minutes as' => '; otuz dakika sonra bağlanmamış olan ise şöyle:',
     'Keep one PC on per network' => 'Her ağda bir PC’yi açık tut',
     'off only if another PC there always stays on.' => 'yalnızca orada başka bir PC her zaman açık kalıyorsa.',
+    'off only if another PC there always stays on. The schedule’s only PC in a network is not kept on (it would wake nobody): it is shut down, and the schedule page warns that nothing is left to wake it.' => 'yalnızca orada başka bir PC her zaman açık kalıyorsa. Programın bir ağdaki tek PC’si açık bırakılmaz (kimseyi uyandırmaz): kapatılır ve program sayfası onu uyandıracak bir şey kalmadığı konusunda uyarır.',
     'Proof:' => 'Kanıt:',
     'after a wake, a PC that checks in is shown as' => 'uyandırmadan sonra bağlanan bir PC şöyle gösterilir:',
     ', with what to check. Wake-on-LAN is called' => ', neyin kontrol edileceğiyle birlikte. Wake-on-LAN şöyle adlandırılır:',

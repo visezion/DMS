@@ -108,8 +108,11 @@ A magic packet has to be sent by a PC that is on in the same network. When a shu
 (the IPAM subnet when DMS knows it, else the /24), DMS keeps **one** PC of the schedule on: a PC marked **Wake relay for its network** on its device
 page first (needs `power.manage`, audited), otherwise the PC seen most recently. Its entry reads "Kept on as wake relay". A network where another
 PC stays on anyway needs no relay. Turn **Keep one PC on per network as the wake relay** off in the schedule only if an always-on PC does it. The
-schedule page lists the relay per network, or "No relay: wake-up will fail for these PCs.". A network with a single PC keeps that PC on, because
-nothing else could wake it.
+schedule page lists the relay per network, or "No relay: wake-up will fail for these PCs.". A relay is kept only when the schedule has at least
+one other PC in that network (PCs that are already off count, they need waking too). The schedule's only PC in a network is shut down like any
+other: keeping it on would wake nobody and would only cancel its shutdown every day. The schedule page then says in red that nothing is left on
+to wake it; add a second PC with the agent there, or mark an always-on PC of that network as wake relay. (Before 2026-12-15 such a PC was kept
+on, so its schedule never shut it down; found on TESTPC.)
 
 ### Proof of a wake
 

@@ -132,6 +132,10 @@ The release workflow copies the section of a version into its GitHub release, so
   properties that only exist as PowerShell display names (MacAddress, MediaConnectionState), so listing the network cards failed
   and Check and Prepare could not see or set the card. Agent 1.15.1 reads PermanentAddress and MediaConnectState, and a property
   that a Windows version lacks no longer fails the whole list. Not yet verified on TESTPC.
+- **A schedule never shut down a PC that was alone in its network.** Found on TESTPC: as the schedule's only PC in 172.16.43.0/24 it was kept
+  on as "wake relay" at every shutdown, although there was no other PC for it to wake, so the schedule did nothing. A relay is now kept only
+  when the schedule has another PC in that network (also one that is already off). A lone PC is shut down, and the schedule page says in red
+  that nothing is left on to wake it.
 - **A shutdown that kept a PC on as wake relay showed only "0 sent".** The run summary on Power schedules and on the schedule page
   now also says how many PCs were kept on as wake relay.
 - **A wake-up right after a confirmed shutdown said "The PC is already on".** Found on TESTPC: the wake ran 7 minutes after a confirmed shutdown,

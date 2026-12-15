@@ -313,6 +313,30 @@ class PowerWakeReadinessTest extends TestCase
         $this->assertSame('sent', $e[$a2->id]['outcome']);
     }
 
+    public function test_the_only_pc_of_a_schedule_in_its_network_is_shut_down_and_the_page_says_nothing_can_wake_it(): void
+    {
+        // Found on TESTPC (2026-12-15): alone in its network it was kept on as "relay" at every shutdown, so the schedule never shut it down.
+        $alone = $this->makeDevice(['hostname' => 'ALONE', 'tags' => $this->tags('10.9.0.11', '001A2B3C4D21'), 'last_seen_at' => now()]);
+        $s = $this->schedule([$alone->id]);
+        $this->runner()->start($s, 'shutdown', now()->startOfSecond(), 'manual', null);
+        $this->assertSame('sent', PowerScheduleRun::query()->firstOrFail()->entries()[$alone->id]['outcome']);
+
+        $html = $this->actingAs($this->makeSuperAdmin())->get(route('admin.power.show', $s->id))->assertOk()->getContent();
+        $this->assertStringContainsString('data-relay-alone', $html);
+        $this->assertStringContainsString('so the wake-up will fail', $html);
+    }
+
+    public function test_a_pc_whose_network_mates_are_already_off_still_stays_on_to_wake_them(): void
+    {
+        $on = $this->makeDevice(['hostname' => 'ON', 'tags' => $this->tags('10.8.0.11', '001A2B3C4D31'), 'last_seen_at' => now()]);
+        $off = $this->makeDevice(['hostname' => 'OFF', 'tags' => $this->tags('10.8.0.12', '001A2B3C4D32'), 'last_seen_at' => now()->subDays(2)]);
+        $s = $this->schedule([$on->id, $off->id]);
+        $this->runner()->start($s, 'shutdown', now()->startOfSecond(), 'manual', null);
+        $e = PowerScheduleRun::query()->firstOrFail()->entries();
+        $this->assertSame('kept_on_relay', $e[$on->id]['outcome']);
+        $this->assertSame('offline', $e[$off->id]['outcome']);
+    }
+
     public function test_a_wake_after_a_confirmed_shutdown_is_not_told_the_pc_is_already_on(): void
     {
         // The bug of 2026-12-15: the wake came 7 minutes after a confirmed shutdown, but the last check-in was still inside the offline threshold.

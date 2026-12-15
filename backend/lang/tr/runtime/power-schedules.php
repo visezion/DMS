@@ -191,4 +191,5 @@ return [
     'No wake-up or shutdown on these dates.' => 'Bu tarihlerde uyandırma veya kapatma yapılmaz.',
     'Save schedule' => 'Programı kaydet',
     'kept on as wake relay' => 'uyandırma aktarıcısı olarak açık bırakıldı',
+    'The only PC of this schedule in this network. It is shut down, but no PC is left on to send the wake-up signal, so the wake-up will fail. Add a second PC with the DMS agent to this network, or mark a PC there that always stays on as wake relay.' => 'Bu programın bu ağdaki tek PC’si. Kapatılır, ancak uyandırma sinyalini gönderecek açık bir PC kalmaz; bu yüzden uyandırma başarısız olur. Bu ağa DMS ajanlı ikinci bir PC ekleyin veya orada her zaman açık kalan bir PC’yi uyandırma aktarıcısı olarak işaretleyin.',
 ];

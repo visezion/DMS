@@ -163,7 +163,7 @@ final class PowerScheduleRunner
 
         // One relay per network segment: when this shutdown would leave a segment with no PC on, one PC of it stays on to send the wake-up packets.
         if ($schedule->keep_relay && $send !== []) {
-            $keep = $this->relays->choose(array_intersect_key($devices, array_flip($send)), $now);
+            $keep = $this->relays->choose(array_intersect_key($devices, array_flip($send)), $now, $devices);
             foreach ($keep as $id => $segment) {
                 $entries[$id] = $this->entry($devices[$id], self::KEPT_ON_RELAY, 'Kept on to send the wake-up signal to the other PCs of its network.') + ['segment' => $segment];
             }
