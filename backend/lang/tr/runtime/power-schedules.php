@@ -178,4 +178,16 @@ return [
     'No schedule is turned on.' => 'Açık program yok.',
     'Next scheduled action' => 'Sıradaki planlı işlem',
     'From schedule:' => 'Program:',
+    // 2026-12 form redesign
+    'Schedule name' => 'Program adı',
+    'Target devices' => 'Hedef cihazlar',
+    'Choose which PCs follow this schedule. Every PC in a chosen group is included once, even if it is also picked as a single PC.' => 'Bu programı hangi PC’lerin izleyeceğini seçin. Seçilen bir gruptaki her PC, ayrıca tek PC olarak seçilse bile bir kez dahil edilir.',
+    'Apply to whole groups of PCs.' => 'PC gruplarının tamamına uygulayın.',
+    'Apply to specific PCs only.' => 'Yalnızca belirli PC’lere uygulayın.',
+    'Search PCs' => 'PC ara',
+    'Schedule time' => 'Program zamanı',
+    'Set the weekdays, the wake-up and shutdown times, and the time zone.' => 'Hafta günlerini, uyandırma ve kapatma saatlerini ve saat dilimini ayarlayın.',
+    'And how PCs are woken again.' => 'Ve PC’lerin yeniden nasıl uyandırılacağı.',
+    'No wake-up or shutdown on these dates.' => 'Bu tarihlerde uyandırma veya kapatma yapılmaz.',
+    'Save schedule' => 'Programı kaydet',
 ];
