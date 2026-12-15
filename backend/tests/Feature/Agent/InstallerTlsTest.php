@@ -135,7 +135,16 @@ class InstallerTlsTest extends TestCase
         // Files removed by an antivirus right after unpacking are noticed before the install starts.
         $this->assertLessThan(strpos($script, 'windows-service-install.ps1"'), strpos($script, 'Dms.Agent.Service.exe is missing'));
         // A failed service install is a failure, not "completed".
-        $this->assertStringContainsString('if ($LASTEXITCODE -ne 0)', $script);
+        $this->assertStringContainsString('$innerExit = $LASTEXITCODE', $script);
+        $this->assertStringContainsString('if ($innerExit -ne 0)', $script);
+        // An App Control block names the policy from the Code Integrity log; removing a policy is only printed as advice, never run.
+        $this->assertStringContainsString('Show-DmsAppControlBlock', $script);
+        $this->assertStringContainsString('Microsoft-Windows-CodeIntegrity/Operational', $script);
+        foreach (preg_split('/\R/', $script) as $line) {
+            if (str_contains($line, 'CiTool') || str_contains($line, 'Remove-CIPolicy')) {
+                $this->assertStringStartsWith('Write-Host', ltrim($line));
+            }
+        }
         $this->assertStringContainsString('DMS AGENT NOT INSTALLED', $script);
         $this->assertStringContainsString('exit 1', $script);
         // Defender's detections are only read: the script never weakens Defender.
