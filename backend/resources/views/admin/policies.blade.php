@@ -69,7 +69,7 @@
             </div>
 
             @if ($policies->total() > 0)
-                <div class="ds-card__body" style="border-bottom: 1px solid var(--ds-border)">
+                <div style="padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--ds-border)">
                     <div class="flex flex-wrap items-center gap-3">
                         <div class="relative min-w-0 flex-1" style="flex-basis: 16rem">
                             <label for="policy-search" class="sr-only">Search Created Policies</label>
@@ -211,7 +211,7 @@
                             <label class="ds-label" for="policy-name">Policy Name</label>
                             <input id="policy-name" name="name" value="{{ old('name') }}" placeholder="Block USB Storage" required class="ds-input {{ $errors->has('name') ? 'border-red-500 is-invalid' : '' }} create-policy-name"/>@error('name')<p class="ds-error" role="alert">{{ $message }}</p>@enderror
                         </div>
-                        <div class="ds-field lg:col-span-4">
+                        <div class="ds-field lg:col-span-3">
                             <label class="ds-label" for="policy-slug">Slug</label>
                             <input id="policy-slug" name="slug" value="{{ old('slug') }}" placeholder="security-usb-storage-block" required class="ds-input {{ $errors->has('slug') ? 'border-red-500 is-invalid' : '' }} create-policy-slug"/>@error('slug')<p class="ds-error" role="alert">{{ $message }}</p>@enderror
                             <p class="ds-help">Filled from the name. Lowercase letters, digits and dashes.</p>
@@ -226,7 +226,7 @@
                             </select>
                             @error('category')<p class="ds-error" role="alert">{{ $message }}</p>@enderror
                         </div>
-                        <div class="lg:col-span-1 flex items-end">
+                        <div class="lg:col-span-2 flex items-start lg:pt-6">
                             <x-ui.button variant="primary" type="submit" icon="plus" class="w-full justify-center">Create</x-ui.button>
                         </div>
                     </form>
