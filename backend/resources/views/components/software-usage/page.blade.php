@@ -21,14 +21,14 @@
             </nav>
         @endif
         @if (is_string($flash) && $flash !== '')
-            <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-software-usage-status>{{ $flash }}</section>
+            <x-ui.alert tone="success" data-software-usage-status>{{ $flash }}</x-ui.alert>
         @endif
         @if ($errors->any())
-            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-error-summary>
+            <x-ui.alert tone="danger" data-error-summary>
                 @foreach ($errors->messages() as $messages)
                     @foreach ($messages as $message)<p>{{ $message }}</p>@endforeach
                 @endforeach
-            </section>
+            </x-ui.alert>
         @endif
         {{ $slot }}
     </div>

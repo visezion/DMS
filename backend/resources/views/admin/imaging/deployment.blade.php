@@ -14,9 +14,9 @@
                 @if ($deployment->error)<x-ui.alert tone="{{ $deployment->status === 'failed' || $deployment->status === 'stalled' ? 'danger' : 'info' }}">{{ $deployment->error }}</x-ui.alert>@endif
                 <p>Computer name given back: <strong>{{ $deployment->computer_name }}</strong>. Domain join: {{ $deployment->domain_join ? 'offline, with the existing computer account' : 'none (not joined before)' }}.</p>
                 <p class="text-slate-600">Reason: {{ $deployment->reason }}</p>
-                <ol class="mt-2 space-y-1">
+                <ol class="ds-timeline mt-2">
                     @foreach ($timeline as [$label, $at])
-                        <li class="flex gap-2"><span class="w-56">{{ $label }}</span><span class="{{ $at ? '' : 'text-slate-400' }}">{{ $at?->format('Y-m-d H:i:s') ?? 'not yet' }}</span></li>
+                        <x-ui.timeline-item :tone="$at ? 'success' : 'neutral'"><span class="font-medium">{{ $label }}</span> <span class="{{ $at ? '' : 'text-slate-400' }}" translate="no">{{ $at?->format('Y-m-d H:i:s') ?? '' }}</span>@if (! $at) <span class="text-slate-500">not yet</span>@endif</x-ui.timeline-item>
                     @endforeach
                 </ol>
                 @if ($canDeploy && in_array($deployment->status, \App\Models\Imaging\ImageDeployment::CANCELLABLE, true))

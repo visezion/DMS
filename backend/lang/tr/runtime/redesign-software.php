@@ -1,0 +1,48 @@
+<?php
+
+return [
+    // Windows images
+    'Image files not used yet' => 'Henüz kullanılmayan görüntü dosyaları',
+    'Stalled' => 'Takılan',
+    'Approved versions' => 'Onaylı sürümler',
+    'Image summary' => 'Görüntü özeti',
+    'Deployment summary' => 'Dağıtım özeti',
+    'Filter by state' => 'Duruma göre süz',
+    'Setup steps done' => 'Tamamlanan kurulum adımları',
+    'Criteria met' => 'Karşılanan ölçütler',
+    'Choose the computers' => 'Bilgisayarları seçin',
+    'Review' => 'Gözden geçirin',
+    'Confirm' => 'Onaylayın',
+    // Jobs
+    'Job dispatch is paused' => 'İş gönderimi duraklatıldı',
+    'Some jobs failed' => 'Bazı işler başarısız oldu',
+    'Jobs are in progress' => 'İşler sürüyor',
+    'All jobs are in order' => 'Tüm işler yolunda',
+    'The kill switch is on, so no new job reaches a device. Turn it off in Operations Controls.' => 'Acil durdurma açık, bu yüzden hiçbir yeni iş bir cihaza ulaşmıyor. Operasyon Denetimleri bölümünden kapatın.',
+    'Open a failed job to see what went wrong, then re-run it.' => 'Neyin ters gittiğini görmek için başarısız bir işi açın, sonra yeniden çalıştırın.',
+    'Devices pick these up when they next check in.' => 'Cihazlar bunları bir sonraki bağlanışlarında alır.',
+    'Nothing is waiting or failing right now.' => 'Şu anda bekleyen ya da başarısız olan bir şey yok.',
+    'Fill in the form to send an action to a device or a group.' => 'Bir cihaza ya da gruba işlem göndermek için formu doldurun.',
+    'Show all statuses' => 'Tüm durumları göster',
+    'Open a failed run below to see what went wrong.' => 'Neyin ters gittiğini görmek için aşağıdaki başarısız bir çalıştırmayı açın.',
+    'Devices pick this up when they next check in.' => 'Cihazlar bunu bir sonraki bağlanışlarında alır.',
+    'No device has reported on this job yet.' => 'Henüz hiçbir cihaz bu iş hakkında bildirimde bulunmadı.',
+    'Every run has finished.' => 'Tüm çalıştırmalar tamamlandı.',
+    'A run appears here when a device picks the job up.' => 'Bir cihaz işi aldığında çalıştırma burada görünür.',
+    // Packages
+    'No version yet' => 'Henüz sürüm yok',
+    'Some installs failed' => 'Bazı kurulumlar başarısız oldu',
+    'Ready to install' => 'Kuruluma hazır',
+    'Add the first version to start installing this package.' => 'Bu paketi kurmaya başlamak için ilk sürümü ekleyin.',
+    'Open the install history below to see which PCs failed.' => 'Hangi bilgisayarların başarısız olduğunu görmek için aşağıdaki kurulum geçmişini açın.',
+    'Removes the package with all its versions, files and install jobs. PCs that have it get an uninstall job.' => 'Paketi tüm sürümleri, dosyaları ve kurulum işleriyle birlikte kaldırır. Pakete sahip bilgisayarlara kaldırma işi gönderilir.',
+    // Updates
+    'No scan results yet' => 'Henüz tarama sonucu yok',
+    'Critical updates are missing' => 'Kritik güncellemeler eksik',
+    'Approve them and schedule a patch run.' => 'Onaylayın ve bir yama çalıştırması zamanlayın.',
+    'Some updates need your attention' => 'Bazı güncellemeler dikkatinizi bekliyor',
+    'Review what is missing and what waits for a decision.' => 'Nelerin eksik olduğuna ve hangilerinin karar beklediğine göz atın.',
+    'Every scanned PC is up to date' => 'Taranan tüm bilgisayarlar güncel',
+    'Nothing is missing right now.' => 'Şu anda eksik bir şey yok.',
+    'Review updates' => 'Güncellemeleri incele',
+];

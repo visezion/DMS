@@ -238,6 +238,11 @@
             </section>
         @endif
 
+        <x-ui.hero :tone="$statusBadgeTone === 'info' ? 'accent' : $statusBadgeTone" :icon="['success' => 'circle-check', 'danger' => 'circle-x', 'info' => 'refresh-cw', 'warning' => 'clock'][$statusBadgeTone]"
+            :title="\App\Support\Admin\JobTypeLabel::statusLabel($job->status)" :eyebrow="\App\Support\Admin\JobTypeLabel::label($job->job_type)"
+            :text="$runSummary['failed'] > 0 ? 'Open a failed run below to see what went wrong.' : ($runSummary['active'] > 0 ? 'Devices pick this up when they next check in.' : ($runSummary['total'] === 0 ? 'No device has reported on this job yet.' : 'Every run has finished.'))" data-job-summary>
+        </x-ui.hero>
+
         <section class="ds-stats">
             <x-ui.stat label="Target Type" :value="\App\Support\Admin\JobTypeLabel::targetTypeLabel($job->target_type)" icon="server" />
             <x-ui.stat label="Priority" :value="$job->priority" icon="layers" />
@@ -247,9 +252,8 @@
         </section>
 
         <section class="grid gap-4 xl:grid-cols-3 jd-reveal">
-            <div class="jd-panel rounded-2xl p-4 xl:col-span-1">
-                <h3 class="font-semibold text-slate-900">Job Metadata</h3>
-                <div class="mt-3 space-y-3 text-sm">
+            <x-ui.card title="Job Metadata" icon="info" class="xl:col-span-1">
+                <div class="space-y-3 text-sm">
                     @if (filled($targetName ?? null))
                         <div>
                             <p class="jd-label">{{ (string) $job->target_type === 'group' ? 'Group' : 'Device' }}</p>
@@ -273,23 +277,17 @@
                         <p class="mt-1"><x-ui.badge :tone="$statusBadgeTone" :label="\App\Support\Admin\JobTypeLabel::statusLabel($job->status)" /></p>
                     </div>
                 </div>
-            </div>
-            <div class="jd-panel rounded-2xl p-4 xl:col-span-2">
-                <h3 class="font-semibold text-slate-900">Payload</h3>
-                <p class="mt-1 text-xs text-slate-500">Original payload dispatched with this job.</p>
-                <pre class="jd-pre mt-3 max-h-[24rem] overflow-auto whitespace-pre-wrap break-all rounded-xl border border-slate-200 bg-white p-3 text-xs">{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep(\App\Services\Protection\ProtectionPresenter::jobPayload($job->job_type, $job->payload)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
-            </div>
+            </x-ui.card>
+            <x-ui.card title="Payload" description="Original payload dispatched with this job." icon="file-text" class="xl:col-span-2">
+                <pre class="jd-pre max-h-[24rem] overflow-auto whitespace-pre-wrap break-all rounded-xl border border-slate-200 bg-white p-3 text-xs">{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep(\App\Services\Protection\ProtectionPresenter::jobPayload($job->job_type, $job->payload)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+            </x-ui.card>
         </section>
 
-        <section class="jd-panel rounded-2xl p-5 jd-reveal">
-            <div class="mb-3 flex items-center justify-between gap-2">
-                <div>
-                    <h3 class="text-lg font-semibold text-slate-900">Run Outcomes</h3>
-                    <p class="text-xs text-slate-500">Detailed execution timeline per target endpoint.</p>
-                </div>
+        <x-ui.card title="Run Outcomes" description="Detailed execution timeline per target endpoint." icon="history" class="jd-reveal">
+            <x-slot:actions>
                 <span class="jd-chip rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">{{ $runs->count() }} {{ $runs->count() === 1 ? 'run' : 'runs' }}</span>
-            </div>
-            <div class="space-y-3">
+            </x-slot:actions>
+            <ol class="ds-timeline">
                 @forelse($runs as $run)
                     @php
                         $payload = is_array($run->result_payload) ? $run->result_payload : [];
@@ -304,13 +302,14 @@
                         $runStatus = strtolower((string) ($run->status ?? ''));
                         $isFailed = in_array($runStatus, ['failed', 'non_compliant'], true);
                         $runTone = match ($runStatus) {
-                            'success' => 'bg-emerald-100 text-emerald-700',
-                            'failed', 'non_compliant' => 'bg-rose-100 text-rose-700',
-                            'running', 'acked' => 'bg-sky-100 text-sky-700',
-                            default => 'bg-amber-100 text-amber-700',
+                            'success' => 'success',
+                            'failed', 'non_compliant' => 'danger',
+                            'running', 'acked' => 'info',
+                            default => 'warning',
                         };
                     @endphp
 
+                    <x-ui.timeline-item :tone="$runTone">
                     <details class="jd-run-card rounded-xl border border-slate-200 bg-white p-3" {{ $isFailed ? 'open' : '' }}>
                         <summary class="list-none cursor-pointer">
                             <div class="flex flex-wrap items-start justify-between gap-2">
@@ -323,14 +322,14 @@
                                     <p class="mt-1 text-xs text-slate-500"><span>Attempt</span> {{ $run->attempt_count ?? 0 }} | <span>Updated</span> {{ $run->updated_at?->isoFormat('YYYY-MM-DD HH:mm') }}</p>
                                 </div>
                                 <div class="text-right">
-                                    <p><span class="rounded-full px-2 py-1 text-xs {{ $runTone }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($run->status) }}</span></p>
+                                    <p><x-ui.badge :tone="$runTone" :label="\App\Support\Admin\JobTypeLabel::statusLabel($run->status)" /></p>
                                     @if($protectionNotice)
-                                        <p class="mt-1"><span class="rounded-full bg-amber-100 px-2 py-1 text-[11px] text-amber-800">discarded at restart</span></p>
+                                        <p class="mt-1"><x-ui.badge tone="warning" label="discarded at restart" /></p>
                                     @endif
                                     @if($isFailed && ! $isProtectionJob)
                                         <form method="POST" action="{{ route('admin.job-runs.rerun', $run->id) }}" class="mt-2" onsubmit="return confirm('Re-run this failed run for this device?');">
                                             @csrf
-                                            <button class="rounded bg-skyline px-2 py-1 text-[11px] text-white">Re-run This Run</button>
+                                            <x-ui.button type="submit" size="sm" icon="refresh-cw">Re-run This Run</x-ui.button>
                                         </form>
                                     @endif
                                 </div>
@@ -412,10 +411,11 @@
                             </div>
                         </div>
                     </details>
+                    </x-ui.timeline-item>
                 @empty
-                    <p class="jd-empty text-sm text-slate-500">No runs found for this job.</p>
+                    <li class="list-none"><x-ui.empty icon="history" title="No runs found for this job." text="A run appears here when a device picks the job up." /></li>
                 @endforelse
-            </div>
-        </section>
+            </ol>
+        </x-ui.card>
     </div>
 </x-admin-layout>

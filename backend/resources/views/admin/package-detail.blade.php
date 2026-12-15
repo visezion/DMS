@@ -42,6 +42,11 @@
         .pkg-page .pkg-choice { display: flex; flex-wrap: wrap; gap: .5rem; }
         .pkg-page .pkg-choice label { display: flex; align-items: center; gap: .375rem; border: 1px solid #cbd5e1; border-radius: .5rem; padding: .375rem .75rem; font-size: .875rem; cursor: pointer; }
         .pkg-page .pkg-choice label:has(input:checked) { border-color: #0284c7; background: #f0f9ff; }
+        html[data-theme="dark"] .pkg-page .pkg-drop { border-color: var(--ds-border); }
+        html[data-theme="dark"] .pkg-page .pkg-drop.is-over, html[data-theme="dark"] .pkg-page .pkg-choice label:has(input:checked) { background: var(--ds-surface-2, #1e293b); }
+        html[data-theme="dark"] .pkg-page .pkg-chip { background: var(--ds-surface-2, #1e293b); border-color: var(--ds-border); color: inherit; }
+        html[data-theme="dark"] .pkg-page .pkg-choice label { border-color: var(--ds-border); }
+        .pkg-page .pkg-facts dd, .pkg-page code { overflow-wrap: anywhere; }
         @media (min-width: 768px) { .pkg-page .pkg-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pkg-page .pkg-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     </style>
 
@@ -49,12 +54,13 @@
         <x-ui.page-header :title="$package->name" :data-title="true" :description="$typeLabel" icon="package">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.packages')">Back to Packages</x-ui.button>
             <x-ui.button variant="primary" icon="plus" href="#add-version">Add a version</x-ui.button>
-            <form method="POST" action="{{ route('admin.packages.delete', $package->id) }}" onsubmit="return confirm('Delete this package with all its versions, files and install jobs? PCs that have it get an uninstall job.');">
-                @csrf
-                @method('DELETE')
-                <x-ui.button variant="danger" icon="trash-2" type="submit">Delete package</x-ui.button>
-            </form>
         </x-ui.page-header>
+
+        <x-ui.hero :tone="$runTotals['failed'] > 0 ? 'warning' : ($versions->count() === 0 ? 'neutral' : 'success')" :icon="$runTotals['failed'] > 0 ? 'triangle-alert' : ($versions->count() === 0 ? 'package' : 'circle-check')"
+            :title="$versions->count() === 0 ? 'No version yet' : ($runTotals['failed'] > 0 ? 'Some installs failed' : 'Ready to install')"
+            :text="$versions->count() === 0 ? 'Add the first version to start installing this package.' : ($runTotals['failed'] > 0 ? 'Open the install history below to see which PCs failed.' : 'Open Install on PCs under a version to send it to a PC, a group or every PC.')" data-package-summary>
+            @if ($versions->count() === 0)<x-ui.button variant="primary" icon="plus" href="#add-version">Add a version</x-ui.button>@endif
+        </x-ui.hero>
 
         <section class="ds-stats" aria-label="Package summary">
             <x-ui.stat label="Versions" :value="$versions->count()" icon="layers" />
@@ -460,6 +466,16 @@
                 </div>
             @endif
         </x-ui.card>
+
+        <section class="ds-card" style="border-color: var(--ds-danger-bd)">
+            <div class="ds-card__header"><div class="min-w-0"><h2 class="ds-card__title"><x-icon name="trash-2" :size="16" /><span>Delete package</span></h2><p class="ds-card__desc">Removes the package with all its versions, files and install jobs. PCs that have it get an uninstall job.</p></div>
+                <form method="POST" action="{{ route('admin.packages.delete', $package->id) }}" onsubmit="return confirm('Delete this package with all its versions, files and install jobs? PCs that have it get an uninstall job.');">
+                    @csrf
+                    @method('DELETE')
+                    <x-ui.button variant="danger" icon="trash-2" type="submit">Delete package</x-ui.button>
+                </form>
+            </div>
+        </section>
     </div>
 
     {{-- Messages of the scripts below, as page text so they are translated with the rest of the page. --}}

@@ -29,6 +29,11 @@
             <x-ui.badge :tone="$healthLabel === 'stable' ? 'success' : ($healthLabel === 'watch' ? 'warning' : 'danger')" :label="'Health: '.$healthLabel" />
         </x-ui.page-header>
 
+        <x-ui.hero :tone="$ops['kill_switch'] ? 'danger' : ($failedJobs > 0 ? 'warning' : ($activeJobs > 0 ? 'accent' : 'success'))" :icon="$ops['kill_switch'] ? 'power' : ($failedJobs > 0 ? 'triangle-alert' : ($activeJobs > 0 ? 'clock' : 'circle-check'))"
+            :title="$ops['kill_switch'] ? 'Job dispatch is paused' : ($failedJobs > 0 ? 'Some jobs failed' : ($activeJobs > 0 ? 'Jobs are in progress' : 'All jobs are in order'))"
+            :text="$ops['kill_switch'] ? 'The kill switch is on, so no new job reaches a device. Turn it off in Operations Controls.' : ($failedJobs > 0 ? 'Open a failed job to see what went wrong, then re-run it.' : ($activeJobs > 0 ? 'Devices pick these up when they next check in.' : 'Nothing is waiting or failing right now.'))" data-jobs-summary>
+        </x-ui.hero>
+
         <section class="ds-stats">
             <x-ui.stat label="Jobs in View" :value="$totalJobs" hint="Jobs that match the status filter." icon="list-checks" />
             <x-ui.stat label="Active" :value="$activeJobs" hint="Pending + running + acked." icon="clock" />
@@ -38,11 +43,8 @@
         </section>
 
         <section class="grid gap-4 xl:grid-cols-3 jobs-reveal">
-            <div class="jobs-card rounded-2xl p-4">
-                <h3 class="font-semibold text-slate-900">Queue New Job</h3>
-                <p class="mt-1 text-xs text-slate-500">Fill required fields, apply a quick template, then dispatch.</p>
-
-                <form method="POST" action="{{ route('admin.jobs.create') }}" class="mt-4 space-y-3">
+            <x-ui.card title="Queue New Job" description="Fill required fields, apply a quick template, then dispatch." icon="plus">
+                <form method="POST" action="{{ route('admin.jobs.create') }}" class="space-y-3">
                     @csrf
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
@@ -150,35 +152,29 @@
                     </div>
 
                     <p id="job-type-help" class="text-xs text-slate-500">Choose a template to auto-fill payload for the selected job type.</p>
-                    <button class="rounded-lg bg-skyline px-4 py-2 text-sm font-medium text-white">Queue Job</button>
+                    <x-ui.button variant="primary" type="submit" icon="rocket">Queue Job</x-ui.button>
                 </form>
-            </div>
+            </x-ui.card>
 
-            <div class="jobs-card rounded-2xl p-4 xl:col-span-2">
-                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="font-semibold text-slate-900">Jobs Timeline</h3>
-                        <p class="text-xs text-slate-500">Monitor statuses, inspect details, and rerun jobs quickly.</p>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
+            <x-ui.card title="Jobs Timeline" description="Monitor statuses, inspect details, and rerun jobs quickly." icon="list-checks" class="xl:col-span-2">
+                <x-slot:actions>
                         <form method="POST" action="{{ route('admin.jobs.store-clear') }}" onsubmit="return confirm('Store snapshot and clear completed jobs?');">
                             @csrf
                             <input type="hidden" name="scope" value="completed">
                             <input type="hidden" name="store_snapshot" value="1">
-                            <button class="rounded-lg bg-amber-700 px-3 py-2 text-xs text-white">Archive and clear completed</button>
+                            <x-ui.button type="submit" size="sm" icon="history">Archive and clear completed</x-ui.button>
                         </form>
                         <form method="POST" action="{{ route('admin.jobs.store-clear') }}" onsubmit="return confirm('Store snapshot and clear ALL jobs? This cannot be undone in UI.');">
                             @csrf
                             <input type="hidden" name="scope" value="all">
                             <input type="hidden" name="store_snapshot" value="1">
-                            <button class="rounded-lg bg-rose-600 px-3 py-2 text-xs text-white">Archive and clear all</button>
+                            <x-ui.button variant="danger" type="submit" size="sm" icon="trash-2">Archive and clear all</x-ui.button>
                         </form>
-                    </div>
-                </div>
+                </x-slot:actions>
 
                 <div class="mb-3 grid gap-2 sm:grid-cols-3">
-                    <input id="jobs-quick-search" type="text" placeholder="Quick filter by type/target/status" class="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-2" />
-                    <select id="jobs-status-filter" name="status" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <input id="jobs-quick-search" type="text" placeholder="Quick filter by type/target/status" class="ds-input sm:col-span-2" />
+                    <select id="jobs-status-filter" name="status" class="ds-input">
                         <option value="">All statuses</option>
                         @foreach (['pending', 'acked', 'running', 'completed', 'failed', 'non_compliant', 'cancelled', 'awaiting_approval'] as $option)
                             <option value="{{ $option }}" @selected(($status_filter ?? '') === $option)>{{ \App\Support\Admin\JobTypeLabel::statusLabel($option) }}</option>
@@ -186,10 +182,10 @@
                     </select>
                 </div>
 
-                <div class="overflow-x-auto rounded-lg border border-slate-200">
-                    <table class="min-w-full text-sm">
-                        <thead class="bg-slate-50">
-                            <tr class="text-left text-slate-500">
+                <div class="ds-table-wrap">
+                    <table class="ds-table">
+                        <thead>
+                            <tr>
                                 <th class="px-3 py-2">Job</th>
                                 <th class="px-3 py-2">Type</th>
                                 <th class="px-3 py-2">Target</th>
@@ -204,13 +200,18 @@
                                 @php
                                     $status = strtolower((string) $job->status);
                                     $statusTone = match ($status) {
-                                        'success', 'completed' => 'bg-emerald-100 text-emerald-700',
-                                        'failed', 'non_compliant', 'error' => 'bg-rose-100 text-rose-700',
-                                        'running' => 'bg-sky-100 text-sky-700',
-                                        'acked' => 'bg-indigo-100 text-indigo-700',
-                                        'queued', 'pending' => 'bg-amber-100 text-amber-700',
-                                        'cancelled', 'canceled', 'expired' => 'bg-slate-200 text-slate-700',
-                                        default => 'bg-slate-100 text-slate-700',
+                                        'success', 'completed' => 'success',
+                                        'failed', 'non_compliant', 'error' => 'danger',
+                                        'running', 'acked' => 'info',
+                                        'queued', 'pending', 'awaiting_approval' => 'warning',
+                                        default => 'neutral',
+                                    };
+                                    $statusIcon = match ($status) {
+                                        'running' => 'refresh-cw',
+                                        'acked' => 'check',
+                                        'queued', 'pending', 'awaiting_approval' => 'clock',
+                                        'cancelled', 'canceled', 'expired' => 'ban',
+                                        default => null,
                                     };
                                     $targetId = (string) ($job->target_id ?? '');
                                     $targetType = strtolower((string) ($job->target_type ?? ''));
@@ -239,20 +240,20 @@
                                         <p class="jobs-mono text-xs text-slate-500" translate="no">{{ $job->target_id }}</p>
                                     </td>
                                     <td class="px-3 py-2 align-top">
-                                        <span class="rounded-full px-2 py-1 text-xs {{ $statusTone }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($job->status) }}</span>
+                                        <x-ui.badge :tone="$statusTone" :icon="$statusIcon" :label="\App\Support\Admin\JobTypeLabel::statusLabel($job->status)" />
                                         @if(($job->skipped_runs ?? 0) > 0)
-                                            <p class="mt-1"><span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-700">Skipped installed: {{ $job->skipped_runs }}</span></p>
+                                            <p class="mt-1"><x-ui.badge tone="success" icon="check" :label="'Skipped installed: '.$job->skipped_runs" /></p>
                                         @endif
                                     </td>
                                     <td class="px-3 py-2 align-top jobs-mono text-slate-700">{{ $job->priority }}</td>
                                     <td class="px-3 py-2 align-top text-slate-600">{{ $job->created_at?->isoFormat('YYYY-MM-DD HH:mm') }}</td>
                                     <td class="px-3 py-2 align-top">
                                         <div class="flex flex-wrap items-center gap-1">
-                                            <a href="{{ route('admin.jobs.show', $job->id) }}" class="rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-700">Details</a>
+                                            <x-ui.button size="sm" icon="eye" :href="route('admin.jobs.show', $job->id)">Details</x-ui.button>
                                             @unless(\App\Services\Protection\ProtectionActionCatalog::isProtectionJobType($job->job_type))
                                             <form method="POST" action="{{ route('admin.jobs.rerun', $job->id) }}" onsubmit="return confirm('Re-run this job with the same payload and target?');">
                                                 @csrf
-                                                <button class="rounded bg-skyline px-2 py-1 text-xs text-white">Re-run</button>
+                                                <x-ui.button type="submit" size="sm" icon="refresh-cw">Re-run</x-ui.button>
                                             </form>
                                             @endunless
                                         </div>
@@ -263,24 +264,19 @@
                     </table>
                 </div>
                 @if($jobs->total() === 0)
-                    <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
-                        @if(($status_filter ?? '') !== '')
-                            No jobs match this filter.
-                        @else
-                            No jobs have been queued yet.
-                        @endif
-                    </div>
+                    <x-ui.empty icon="list-checks" :title="($status_filter ?? '') !== '' ? 'No jobs match this filter.' : 'No jobs have been queued yet.'" text="Fill in the form to send an action to a device or a group.">
+                        @if(($status_filter ?? '') !== '')<x-ui.button icon="x" :href="route('admin.jobs')">Show all statuses</x-ui.button>@endif
+                    </x-ui.empty>
                 @endif
                 <div id="jobs-empty-filter" class="mt-3 hidden rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
                     No jobs match your quick filter.
                 </div>
                 <div class="mt-4">{{ $jobs->links() }}</div>
-            </div>
+            </x-ui.card>
         </section>
 
-        <section class="jobs-card rounded-2xl p-4 jobs-reveal">
-            <h3 class="font-semibold text-slate-900">Runtime Policy Snapshot</h3>
-            <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        <x-ui.card title="Runtime Policy Snapshot" icon="shield-check" class="jobs-reveal">
+            <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
                     <p class="jobs-kv">Kill Switch</p>
                     <p class="mt-1 text-sm font-medium text-slate-800">{{ $ops['kill_switch'] ? 'Enabled (dispatch paused)' : 'Disabled' }}</p>
@@ -299,7 +295,7 @@
                 </div>
             </div>
             <p class="mt-2 text-xs text-slate-500">Change these in Overview > Operations Controls.</p>
-        </section>
+        </x-ui.card>
     </div>
 
     <script>

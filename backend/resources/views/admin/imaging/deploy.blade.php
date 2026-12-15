@@ -12,17 +12,21 @@
         </x-ui.alert>
         @if ($blocker)<x-ui.alert tone="danger" data-imaging-version-blocker>{{ $blocker }}</x-ui.alert>@endif
 
-        <x-ui.card title="1. Choose the computers" icon="monitor">
+        <ol class="ds-steps">
+        <x-ui.step :number="1" :state="$review ? 'done' : 'current'" title="Choose the computers">
+        <x-ui.card icon="monitor">
             <form method="POST" action="{{ route('admin.imaging.deploy.review', $version) }}" class="grid gap-3 md:grid-cols-2" data-imaging-choose>@csrf
                 <x-ui.field label="A whole group" for="d-group"><select id="d-group" class="ds-select" name="group_id"><option value="">none</option>@foreach ($groups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach</select></x-ui.field>
                 <x-ui.field label="And/or single computers (Ctrl+click for several)" for="d-devices"><select id="d-devices" class="ds-select" name="device_ids[]" multiple size="8">@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }} ({{ __('imaging.agent_label') }} {{ $d->agent_version ?: '?' }})</option>@endforeach</select></x-ui.field>
                 <div class="md:col-span-2"><x-ui.button type="submit" variant="secondary" icon="list-checks">Check these computers</x-ui.button></div>
             </form>
         </x-ui.card>
+        </x-ui.step>
 
         @if ($review)
             @php $ok = $review->filter(fn ($r) => $r['blocker'] === null); @endphp
-            <x-ui.card title="2. Review" icon="list-checks" :description="$ok->count().' of '.$review->count().' computer(s) can be re-imaged.'" flush>
+            <x-ui.step :number="2" :state="($ok->isNotEmpty() && ! $blocker) ? 'done' : 'current'" title="Review">
+            <x-ui.card icon="list-checks" :description="$ok->count().' of '.$review->count().' computer(s) can be re-imaged.'" flush>
                 <div class="ds-table-wrap"><table class="ds-table" data-imaging-review>
                     <thead><tr><th>Computer</th><th>Check</th><th>Driver pack</th></tr></thead>
                     <tbody>
@@ -36,9 +40,11 @@
                     </tbody>
                 </table></div>
             </x-ui.card>
+            </x-ui.step>
 
             @if ($ok->isNotEmpty() && ! $blocker)
-                <x-ui.card title="3. Confirm" icon="triangle-alert">
+                <x-ui.step :number="3" state="current" title="Confirm">
+                <x-ui.card class="border-red-300" icon="triangle-alert">
                     <form method="POST" action="{{ route('admin.imaging.deploy.store', $version) }}" class="grid gap-3 md:grid-cols-2" data-imaging-confirm>@csrf
                         @foreach ($ok as $r)<input type="hidden" name="device_ids[]" value="{{ $r['device']->id }}">@endforeach
                         <x-ui.field label="Reason (kept in the audit log)" for="c-reason"><input id="c-reason" class="ds-input" name="reason" required minlength="5" maxlength="500" value="{{ old('reason') }}" placeholder="New term image for lab 2"></x-ui.field>
@@ -49,7 +55,9 @@
                         <div class="md:col-span-2"><x-ui.button type="submit" variant="danger" icon="triangle-alert">Re-image {{ $ok->count() }} computer(s)</x-ui.button></div>
                     </form>
                 </x-ui.card>
+                </x-ui.step>
             @endif
         @endif
+        </ol>
     </div>
 </x-admin-layout>
