@@ -130,6 +130,11 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **A failed agent install said "completed" and closed its window.** Found on the CIU laptop: the agent was downloaded four times but never
+  enrolled, and nothing showed why. The install script now checks that the agent files are still there after unpacking (an antivirus can
+  remove them), treats a failed service install as a failure, keeps the window open with the reason, and writes a log of every run to
+  `C:\ProgramData\DMS\Diagnostics\agent-install-*.log`. When Microsoft Defender blocked agent files it lists the detection and the files; it
+  only reads Defender's history and never changes Defender. Not yet verified on the CIU laptop.
 - **A PC reinstalled against another DMS server never appeared.** Found on BIM-VICTOR: the agent kept the device id of an old install (in
   `device-id.txt` and the machine variable `DMS_DEVICE_ID`), the new server answered 401 `unknown_device`, and the agent only enrolled again on
   404. Agent 1.15.2 enrolls again on either answer, but only when a fresh enrollment token is on the PC, so a server mistake can never erase a

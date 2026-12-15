@@ -1490,6 +1490,7 @@ sudo dmsctl logs</code></pre><button type="button" data-docs-copy>Copy</button><
                 <ul class="dk-list">
                     <li>If agent install says file not found, rebuild release so updated installer scripts are included.</li>
                     <li>If enrollment token is missing or invalid, regenerate token and rerun script as Administrator.</li>
+                    <li>If the install fails, the window stays open and says why; every run writes a log to C:\ProgramData\DMS\Diagnostics (agent-install-date-time.log). When an antivirus removed agent files, it lists what Microsoft Defender blocked and which files. Send that to the DMS team; do not switch Defender off.</li>
                     <li>If installer URL fails from client, use LAN IP or DNS host reachable from target machine.</li>
                     <li>If agent autobuild fails, verify .NET SDK 10.x (x64) is installed on the build host.</li>
                     <li>If auto-build fails with disk errors, free space or reduce publish footprint.</li>

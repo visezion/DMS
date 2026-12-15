@@ -108,6 +108,35 @@ if (-not (Test-DmsAdmin)) {
 }
 
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
+$StartedAt = Get-Date
+# A log of every run (no secrets are printed), so a failure can be read after the window closed.
+$LogDir = Join-Path $WorkDir "Diagnostics"
+New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+$LogFile = Join-Path $LogDir ("agent-install-" + $StartedAt.ToString("yyyyMMdd-HHmmss") + ".log")
+try { Start-Transcript -Path $LogFile -Force | Out-Null } catch { }
+
+# What Microsoft Defender blocked during this install (or in DMS files during the last day). Read-only: nothing is changed or excluded.
+function Show-DmsDefenderBlocks {
+    try { $detections = @(Get-MpThreatDetection -ErrorAction Stop) } catch { return $false }
+    $hits = @($detections | Where-Object {
+        $files = ($_.Resources -join ";")
+        ($_.InitialDetectionTime -ge $StartedAt.AddMinutes(-2)) -or (($_.InitialDetectionTime -ge $StartedAt.AddDays(-1)) -and ($files -match "(?i)\\DMS|Dms\.Agent|dms-agent|install-dms-agent"))
+    })
+    if ($hits.Count -eq 0) { return $false }
+    Write-Host ""
+    Write-Host " Microsoft Defender blocked part of the DMS agent:" -ForegroundColor Red
+    foreach ($hit in $hits) {
+        $threat = $null
+        try { $threat = (Get-MpThreat -ThreatID $hit.ThreatID -ErrorAction Stop | Select-Object -First 1).ThreatName } catch { }
+        if (-not $threat) { $threat = "Threat " + $hit.ThreatID }
+        Write-Host ("   " + $threat + "  (" + $hit.InitialDetectionTime + ")") -ForegroundColor Red
+        foreach ($resource in @($hit.Resources)) { Write-Host ("     " + $resource) -ForegroundColor Red }
+    }
+    Write-Host " Send these lines to your DMS administrator. Do not switch Defender off." -ForegroundColor Red
+    return $true
+}
+
+try {
 if ($PlainHttpRemote -and $LabAllowHttp) {
     Write-Host ""
     Write-Host "============================================================" -ForegroundColor Yellow
@@ -163,9 +192,16 @@ elseif ($ext -eq ".exe") {
 elseif ($ext -eq ".zip") {
     New-Item -ItemType Directory -Force -Path $ExtractPath | Out-Null
     Expand-Archive -Path $InstallerPath -DestinationPath $ExtractPath -Force
+    # An antivirus can remove files right after they are unpacked: check before installing.
+    if (-not (Get-ChildItem -Path $ExtractPath -Recurse -Filter "Dms.Agent.Service.exe" -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+        throw "The agent files are incomplete after unpacking (Dms.Agent.Service.exe is missing)."
+    }
     $installScript = Join-Path $ExtractPath "installer\\windows-service-install.ps1"
     if (Test-Path $installScript) {
-        powershell -ExecutionPolicy Bypass -File $installScript
+        powershell -NoProfile -ExecutionPolicy Bypass -File $installScript
+        if ($LASTEXITCODE -ne 0) {
+            throw "The agent service installation failed (exit code $LASTEXITCODE). The lines above say why."
+        }
     }
     else {
         throw "Installer zip does not contain installer\\windows-service-install.ps1"
@@ -176,6 +212,26 @@ else {
 }
 
 Write-Host "DMS agent installer completed."
+try { Stop-Transcript | Out-Null } catch { }
+}
+catch {
+    Write-Host ""
+    Write-Host "============================================================" -ForegroundColor Red
+    Write-Host " DMS AGENT NOT INSTALLED" -ForegroundColor Red
+    Write-Host (" " + $_.Exception.Message) -ForegroundColor Red
+    $blocked = Show-DmsDefenderBlocks
+    if (-not $blocked -and ($_.Exception.Message -match "(?i)virus|unwanted software|0x800700E1|missing")) {
+        Write-Host " An antivirus may have blocked the agent files. Check its protection history." -ForegroundColor Red
+    }
+    Write-Host (" Log: " + $LogFile) -ForegroundColor Red
+    Write-Host "============================================================" -ForegroundColor Red
+    try { Stop-Transcript | Out-Null } catch { }
+    # Keep the elevated window open so the reason can be read; never wait in an unattended run.
+    if ([Environment]::UserInteractive -and -not ([Environment]::GetCommandLineArgs() -match "(?i)^-NonInteractive$")) {
+        Read-Host " Press Enter to close" | Out-Null
+    }
+    exit 1
+}
 PS1;
 
         $script = str_replace(
