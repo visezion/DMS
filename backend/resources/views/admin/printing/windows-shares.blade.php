@@ -1,5 +1,5 @@
 <x-printing.page title="Shared printers of a print server" description="Choose the shared printers to add">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-windows-shares>
+    <section class="ds-card p-5" data-windows-shares>
         <h3 class="font-semibold text-slate-900"><span translate="no">{{ \App\Services\Printing\PrintStatusText::serverName($server->name) }}</span> @if (trim((string) data_get($server->config, 'host')) !== '')<span class="font-normal text-slate-600" translate="no">({{ data_get($server->config, 'host') }})</span>@endif</h3>
         <p class="mt-1 text-sm text-slate-600">DMS read this list from the print server. Nothing was changed on the server. Tick the shared printers to add as printers in DMS.</p>
         @if ($shares === [] && ($unusable ?? []) !== [])

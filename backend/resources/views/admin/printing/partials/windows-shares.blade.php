@@ -1,7 +1,7 @@
 @php
     $smbServers = \App\Models\ConnectorInstance::query()->where('connector', 'smb_print_server')->where('enabled', true)->orderBy('name')->get();
 @endphp
-<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-windows-shares-card>
+<section class="ds-card p-5" data-windows-shares-card>
     <h3 class="font-semibold text-slate-900">Shared printers of Windows and Samba print servers</h3>
     <p class="mt-1 text-sm text-slate-600">DMS can read the shared printers of a print server and add the ones you tick, so you do not type share names. This only reads; nothing is changed on the server. A Windows print server usually needs an account: add a username and password in the server settings.</p>
     @if ($smbServers->isEmpty())

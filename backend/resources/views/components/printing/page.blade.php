@@ -22,32 +22,32 @@
         <x-ui.page-header :title="$title" :description="$description" icon="printer" eyebrow="Printing" />
         <x-ui.tabs label="Printing sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
         @if ($printingOff)
-            <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" data-printing-off>
+            <x-ui.alert tone="warning" data-printing-off>
                 Printing is turned off: nothing is sent to PCs until you turn it on.
                 @if ($canManagePrinting) <a class="underline" href="{{ route('admin.printing.settings') }}">Turn it on in Settings</a>. @endif
-            </section>
+            </x-ui.alert>
         @endif
         @if (! request()->routeIs('admin.printing.index') && $papercutAuthority)
-            <section class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-papercut-authority>
+            <x-ui.alert tone="info" data-papercut-authority>
                 <p>PaperCut Print Deploy manages the printers. DMS only sends the PaperCut client settings and never adds or removes a printer.</p>
                 @if (request()->routeIs('admin.printing.printers*'))<p class="mt-1" data-papercut-authority-note>The forms on this page to add and edit printers are not used in this mode: PCs do not get the printers you add here.</p>@endif
                 @if (request()->routeIs('admin.printing.profiles*'))<p class="mt-1" data-papercut-authority-note>The printers of a print profile are not used in this mode: only its PaperCut client settings are sent to PCs.</p>@endif
-            </section>
+            </x-ui.alert>
         @endif
         @if (is_string($printingError) && $printingError !== '')
-            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-printing-error><p class="font-semibold">{{ $printingError }}</p></section>
+            <x-ui.alert tone="danger" data-printing-error><p class="font-semibold">{{ $printingError }}</p></x-ui.alert>
         @endif
         @if (is_string($printingStatus) && $printingStatus !== '')
-            <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-printing-status>{{ $printingStatus }}</section>
+            <x-ui.alert tone="success" data-printing-status>{{ $printingStatus }}</x-ui.alert>
         @endif
         @if ($errors->any())
-            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-error-summary>
+            <x-ui.alert tone="danger" data-error-summary>
                 @foreach ($errors->messages() as $field => $messages)
                     @foreach ($messages as $message)
                         @if ($linkErrors)<p><a class="underline" href="#field-{{ explode('.', (string) $field)[0] }}" data-error-link>{{ $message }}</a></p>@else<p>{{ $message }}</p>@endif
                     @endforeach
                 @endforeach
-            </section>
+            </x-ui.alert>
         @endif
         {{ $slot }}
     </div>

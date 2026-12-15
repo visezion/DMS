@@ -5,7 +5,7 @@
     $bc = fn (string $k): string => $errors->has($k) ? 'border-rose-500' : 'border-slate-300';
 @endphp
 <x-printing.page :title="$editing ? 'Edit printer' : 'Add a printer'" description="Give the printer a name and tell DMS where it is.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="ds-card p-5">
         <form method="post" action="{{ $editing ? route('admin.printing.printers.update', ['printerId' => $printer->id]) : route('admin.printing.printers.store') }}" class="grid gap-3 sm:grid-cols-2" data-printer-form>@csrf
             <label class="text-xs">Name (also the printer name on the PC)<input name="name" value="{{ $v('name') }}" required maxlength="64" class="mt-1 w-full rounded {{ $bc('name') }} text-sm"><x-printing.field-error name="name" /></label>
             <label class="text-xs">Kind
@@ -186,8 +186,8 @@
     </section>
 
     @if ($editing)
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="who-gets-it" data-printer-assignments>
-            <h3 class="font-semibold text-slate-900">Who gets this printer</h3>
+        <section class="ds-card p-5" id="who-gets-it" data-printer-assignments>
+            <h3 class="ds-card__title"><x-icon name="users" :size="16" /><span>Who gets this printer</span></h3>
             <p class="mt-1 text-sm text-slate-600" data-blast-radius><span>This printer reaches {{ $affected }} PC(s) now.</span> @if ($blocked > 0)<span>Of these, {{ $blocked }} cannot get it yet because their agent is too old or they do not run Windows.</span>@endif</p>
             <ul class="mt-3 space-y-1 text-sm">
                 @forelse ($assignments as $a)
@@ -227,8 +227,8 @@
             @endif
         </section>
         @if ($can['manage'])
-            <section class="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm">
-                <h3 class="font-semibold text-rose-900">Delete this printer</h3>
+            <section class="ds-card p-5" style="border-color: var(--ds-danger-bd)">
+                <h3 class="ds-card__title"><x-icon name="trash-2" :size="16" /><span>Delete this printer</span></h3>
                 <p class="mt-1 text-sm text-slate-600">It is removed from the {{ $affected }} PC(s) it reaches, at their next sync.</p>
                 @php
                     $listNames = fn (array $list): string => addslashes(str_replace('"', "'", implode(', ', array_slice(array_column($list, 'name'), 0, 8))));

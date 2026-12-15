@@ -1,6 +1,10 @@
 <x-classroom.page title="Bookings" description="Sessions by room and time" help="Sessions by room and time. When a session starts, its room profile is applied to the room's PCs; when it ends, the profile is taken off and the PCs are cleaned up. Times are in the organization's time zone, or in your browser's when none is set.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-upcoming-runs>
-        <h3 class="text-lg font-semibold text-slate-900">Coming up</h3>
+    <section class="ds-stats" data-bookings-summary>
+        <x-ui.stat label="Coming up" :value="$runs->count()" icon="calendar-clock" no-translate />
+        <x-ui.stat label="Running now" :value="$runs->where('state', 'active')->count()" icon="play" no-translate />
+        <x-ui.stat label="Scheduled sessions" :value="$sessions->count()" icon="list-checks" no-translate />
+    </section>
+    <x-ui.card title="Coming up" icon="calendar-clock" data-upcoming-runs>
         <p class="text-xs text-slate-500">@if ($orgTz)<span>Times are shown in the time zone</span> <span translate="no">{{ $tz }}</span>@else<span>Times are shown in the time zone of your browser:</span> <span translate="no" data-browser-zone>{{ $tz }}</span>@endif</p>
         <ul class="mt-2 divide-y divide-slate-100 text-sm">
             @forelse ($runs as $run)
@@ -12,10 +16,9 @@
                 <li class="py-2 text-slate-500">Nothing scheduled.</li>
             @endforelse
         </ul>
-    </section>
+    </x-ui.card>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-sessions>
-        <h3 class="text-lg font-semibold text-slate-900">Scheduled sessions</h3>
+    <x-ui.card title="Scheduled sessions" icon="list-checks" data-sessions>
         <ul class="mt-2 divide-y divide-slate-100 text-sm">
             @forelse ($sessions as $s)
                 <li class="flex flex-wrap items-center justify-between gap-2 py-2" data-session-row>
@@ -23,14 +26,13 @@
                     @if ($can['manage'])<form method="post" action="{{ route('admin.classroom.timetable.cancel', ['sessionId' => $s->id]) }}" onsubmit="return confirm('Cancel this whole session series? Every coming session of it is canceled.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Cancel series</button></form>@endif
                 </li>
             @empty
-                <li class="py-2 text-slate-500">No sessions yet.</li>
+                <li class="py-2"><x-ui.empty icon="calendar-clock" title="No sessions yet"><span>Add a session below, or book one in the calendar.</span></x-ui.empty></li>
             @endforelse
         </ul>
-    </section>
+    </x-ui.card>
 
     @if ($can['manage'])
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-new-session>
-            <h3 class="text-lg font-semibold text-slate-900">Add a session</h3>
+        <x-ui.card title="Add a session" icon="plus" data-new-session>
             <form method="post" action="{{ route('admin.classroom.timetable.store') }}" class="mt-3 grid gap-3 md:grid-cols-2">
                 @csrf
                 <label class="text-xs text-slate-600">Session title<input class="pr-field w-full" name="title" required maxlength="190" value="{{ old('title') }}"></label>
@@ -46,7 +48,7 @@
                 <label class="text-xs text-slate-600">Repeats until<input class="pr-field w-full" type="date" name="recurrence_until" value="{{ old('recurrence_until') }}"></label>
                 <div class="md:col-span-2"><button class="pr-btn pr-btn-primary" type="submit">Add to bookings</button></div>
             </form>
-        </section>
+        </x-ui.card>
     @endif
 @unless ($orgTz)
     <script>

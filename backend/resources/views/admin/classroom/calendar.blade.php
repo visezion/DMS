@@ -13,9 +13,8 @@
     $fmt = fn ($d) => $d->setTimezone($tz)->format('H:i');
 @endphp
 <x-classroom.page title="Calendar" description="Every room's week at a glance" help="Every room's week at a glance. Book a session in under a minute; strict mode then starts and stops by itself at the booked times. Times are in the organization's time zone.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-room-status>
-        <h3 class="text-sm font-semibold text-slate-900">Rooms right now</h3>
-        <ul class="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+    <x-ui.card title="Rooms right now" icon="graduation-cap" data-room-status>
+        <ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             @forelse ($rooms as $room)
                 @php $st = $status[$room->id] ?? ['now' => null, 'next' => null]; @endphp
                 <li class="rounded-xl border px-3 py-2 text-sm {{ $st['now'] ? ($st['now']['exam'] ? 'border-amber-300 bg-amber-50' : 'border-emerald-200 bg-emerald-50') : 'border-slate-200 bg-slate-50' }}" data-room-status-row data-room-name="{{ $room->name }}">
@@ -32,24 +31,24 @@
                 <li class="text-sm text-slate-500">No rooms yet. Add a room and its PCs under Rooms and PCs.</li>
             @endforelse
         </ul>
-    </section>
+    </x-ui.card>
 
     @if (count($conflicts))
-        <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-booking-conflicts>
+        <x-ui.alert tone="danger" data-booking-conflicts>
             <p class="font-semibold">Already booked in this room at that time:</p>
             <ul class="mt-1 list-disc pl-5">@foreach ($conflicts as $c)<li translate="no">{{ $c }}</li>@endforeach</ul>
             <p class="mt-1">Choose another time, or tick Book anyway to book over it.</p>
-        </section>
+        </x-ui.alert>
     @endif
     @if (count($warnings))
-        <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" role="status" data-booking-warnings>
+        <x-ui.alert tone="warning" data-booking-warnings>
             <p class="font-semibold">Heads up: maintenance is planned for PCs of this room during the booking.</p>
             <ul class="mt-1 list-disc pl-5">@foreach ($warnings as $w)<li translate="no">{{ $w }}</li>@endforeach</ul>
             <p class="mt-1">The booking was made. Move the maintenance window if the PCs must stay available.</p>
-        </section>
+        </x-ui.alert>
     @endif
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-calendar>
+    <section class="ds-card" style="padding:1rem" data-calendar>
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h3 class="text-lg font-semibold text-slate-900"><span>Week of</span> <span translate="no" data-week-start>{{ $weekKey }}</span></h3>
@@ -156,8 +155,7 @@
     </section>
 
     @if ($can['manage'])
-        <section id="book" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-book>
-            <h3 class="text-lg font-semibold text-slate-900">Book a session</h3>
+        <x-ui.card title="Book a session" icon="calendar-clock" id="book" data-book>
             <p class="text-xs text-slate-500">The booking becomes a one-time session. At the start time its room profile is applied to the room's PCs (strict mode included) and at the end time it is taken off again.</p>
             <form method="post" action="{{ route('admin.classroom.calendar.book') }}" class="mt-3 grid gap-3 md:grid-cols-2">
                 @csrf
@@ -192,6 +190,6 @@
                 <label class="md:col-span-2 inline-flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="force" value="1" @checked(old('force'))> <span>Book anyway, even if the room is already booked then</span></label>
                 <div class="md:col-span-2"><button class="pr-btn pr-btn-primary" type="submit" data-book-submit>Book</button></div>
             </form>
-        </section>
+        </x-ui.card>
     @endif
 </x-classroom.page>

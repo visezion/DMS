@@ -10,17 +10,17 @@
     ];
 @endphp
 <x-printing.page title="PCs by printer sync status" description="Which PCs are behind each number">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-printing-pcs="{{ $status }}">
+    <x-ui.card icon="monitor" data-printing-pcs="{{ $status }}">
         <nav class="flex flex-wrap gap-2 text-sm" aria-label="Sync status">
             @foreach ($labels as $key => $label)
-                <a href="{{ route('admin.printing.pcs', ['status' => $key]) }}" class="rounded-full border px-3 py-1 {{ $key === $status ? 'border-sky-500 bg-sky-50 font-semibold text-sky-900' : 'border-slate-200 text-slate-700 hover:bg-slate-50' }}" @if ($key === $status) aria-current="page" @endif><span>{{ $label }}</span> <span>({{ $counts[$key] ?? 0 }})</span></a>
+                <a href="{{ route('admin.printing.pcs', ['status' => $key]) }}" class="rounded-full border px-4 py-2 {{ $key === $status ? 'border-sky-500 bg-sky-50 font-semibold text-sky-900' : 'border-slate-200 text-slate-700 hover:bg-slate-50' }}" @if ($key === $status) aria-current="page" @endif><span>{{ $label }}</span> <span>({{ $counts[$key] ?? 0 }})</span></a>
             @endforeach
         </nav>
-        <p class="mt-3 text-sm text-slate-600">{{ $hints[$status] }}</p>
+        <x-ui.alert tone="{{ in_array($status, ['failed', 'partial', 'refused'], true) ? 'warning' : 'info' }}" class="mt-3"><p>{{ $hints[$status] }}</p></x-ui.alert>
         @if ($rows === [])
-            <p class="mt-3 text-sm text-slate-600">No PC has this status.</p>
+            <x-ui.empty class="mt-3" icon="circle-check" title="No PC has this status."><x-ui.button size="sm" :href="route('admin.printing.index')">Back to Printing</x-ui.button></x-ui.empty>
         @else
-            <div class="mt-3 overflow-x-auto"><table class="min-w-full text-sm">
+            <div class="ds-table-wrap mt-3"><table class="ds-table">
                 <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3">PC</th><th class="py-2 pr-3">Last answer</th><th class="py-2 pr-3">What to know</th></tr></thead>
                 <tbody>
                 @foreach ($rows as $r)
@@ -43,5 +43,5 @@
             @endif
         @endif
         <p class="mt-4 text-sm"><a class="underline" href="{{ route('admin.printing.index') }}">Back to Printing</a></p>
-    </section>
+    </x-ui.card>
 </x-printing.page>

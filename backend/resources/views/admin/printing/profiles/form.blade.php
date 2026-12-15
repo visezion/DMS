@@ -43,15 +43,15 @@
 @endphp
 <x-printing.page :title="$editing ? 'Print profile' : 'New print profile'" description="Which printers PCs get and how they print" :link-errors="true">
     @if ($editing && $rows->isEmpty())
-        <section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" data-profile-no-printers role="status">
+        <section class="ds-alert" data-tone="warning" data-profile-no-printers role="status"><x-icon name="triangle-alert" :size="16" class="mt-0.5" /><div class="min-w-0">
             <p class="font-semibold">This profile has no printers.</p>
             <p class="mt-1">PCs that get it receive no printer from it. Tick printers in step 2 and save.</p>
-        </section>
+        </div></section>
     @endif
 
     @if ($canEdit)
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-quick-add>
-            <h3 class="font-semibold text-slate-900">Missing a printer? Add it by its address</h3>
+        <section class="ds-card p-5" data-quick-add>
+            <h3 class="ds-card__title"><x-icon name="link" :size="16" /><span>Missing a printer? Add it by its address</span></h3>
             <p class="mt-1 text-sm text-slate-600">Paste the address you see on a PC or on the print server. Then tick it below.</p>
             <p class="mt-1 text-xs text-slate-600"><span>Examples:</span> <code>http://print.example.org:631/printers/lab1</code> <code>ipps://print.example.org/printers/lab1</code> <code>\\print.example.org\lab1</code></p>
             <form method="post" action="{{ route('admin.printing.profiles.quick-add') }}" class="mt-3 grid gap-2 sm:grid-cols-5">@csrf
@@ -64,8 +64,8 @@
 
     <form method="post" action="{{ $editing ? route('admin.printing.profiles.update', ['profileId' => $profile->id]) : route('admin.printing.profiles.store') }}" class="space-y-5" data-profile-form>@csrf
         <fieldset @disabled(! $canEdit) class="space-y-5">
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900"><span>Step 1.</span> <span>Name the profile</span></h3>
+        <section class="ds-card p-5">
+            <h3 class="ds-card__title"><x-icon name="tag" :size="16" /><span>Step 1.</span> <span>Name the profile</span></h3>
             <div class="mt-3 grid gap-3 sm:grid-cols-3">
                 <label class="text-xs sm:col-span-2">Name<input id="field-name" name="name" value="{{ $v('name') }}" required maxlength="80" class="mt-1 w-full rounded {{ $bc('name') }} text-sm" placeholder="Computer labs, black and white" @error('name') aria-invalid="true" @enderror><x-printing.field-error name="name" /></label>
                 <label class="text-xs">Priority (0 to 1000, higher wins)<input id="field-priority" name="priority" value="{{ $v('priority', 50) }}" inputmode="numeric" class="mt-1 w-full rounded {{ $bc('priority') }} text-sm" @error('priority') aria-invalid="true" @enderror><x-printing.field-error name="priority" /></label>
@@ -75,7 +75,7 @@
         </section>
 
         <section id="field-printers" class="rounded-2xl border {{ $printerErrors->isNotEmpty() ? 'border-rose-500' : 'border-slate-200' }} bg-white p-5 shadow-sm" data-profile-printers>
-            <h3 class="font-semibold text-slate-900"><span>Step 2.</span> <span>Choose the printers and how they print</span></h3>
+            <h3 class="ds-card__title"><x-icon name="printer" :size="16" /><span>Step 2.</span> <span>Choose the printers and how they print</span></h3>
             <p class="mt-1 text-sm text-slate-600">Tick the printers the PCs get. For each one, pick a ready-made setting or choose the values yourself. "Leave as it is" keeps what the printer already has. These become the printer's defaults for everyone on the PC; people can still change them for one print job.</p>
             @foreach ($printerErrors as $printerError)<p class="mt-2 text-xs font-medium text-rose-700" data-field-error="printers" role="alert">{{ $printerError }}</p>@endforeach
             @if ($printers->isEmpty())
@@ -159,8 +159,8 @@
             </div>
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-profile-default>
-            <h3 class="font-semibold text-slate-900"><span>Step 3.</span> <span>Default printer (optional)</span></h3>
+        <section class="ds-card p-5" data-profile-default>
+            <h3 class="ds-card__title"><x-icon name="star" :size="16" /><span>Step 3.</span> <span>Default printer (optional)</span></h3>
             <p class="mt-1 text-sm text-slate-600">The printer that is chosen first when someone prints. It is set for each person when they sign in.</p>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
                 <label class="text-xs">Default printer
@@ -181,7 +181,7 @@
         </section>
 
         <section id="field-papercut_mode" class="rounded-2xl border {{ $errors->hasAny(['papercut_mode', 'papercut_server']) ? 'border-rose-500' : 'border-slate-200' }} bg-white p-5 shadow-sm" data-profile-papercut>
-            <h3 class="font-semibold text-slate-900"><span>Step 4.</span> <span>PaperCut client (optional)</span></h3>
+            <h3 class="ds-card__title"><x-icon name="plug" :size="16" /><span>Step 4.</span> <span>PaperCut client (optional)</span></h3>
             <p class="mt-1 text-sm text-slate-600">Only if you use PaperCut. The client itself is installed from the PaperCut client page; here you choose which PaperCut server the PCs of this profile use.</p>
             @php $pc = (string) $v('papercut_mode', 'inherit'); $server = (array) ($profile->papercut_server ?? []); @endphp
             <div class="mt-3 grid gap-3 sm:grid-cols-3">
@@ -205,8 +205,8 @@
     </form>
 
     @if ($editing)
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-profile-assignments>
-            <h3 class="font-semibold text-slate-900"><span>Step 5.</span> <span>Who gets this profile</span></h3>
+        <section class="ds-card p-5" data-profile-assignments>
+            <h3 class="ds-card__title"><x-icon name="users" :size="16" /><span>Step 5.</span> <span>Who gets this profile</span></h3>
             <p class="mt-1 text-sm text-slate-600" data-profile-reach>This profile reaches {{ $reach }} PC(s) now.</p>
             @foreach ($conflicts as $c)
                 <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-sm text-amber-950" data-profile-conflict>
@@ -254,8 +254,8 @@
             @endif
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-profile-status>
-            <h3 class="font-semibold text-slate-900">What the PCs report</h3>
+        <section class="ds-card p-5" data-profile-status>
+            <h3 class="ds-card__title"><x-icon name="activity" :size="16" /><span>What the PCs report</span></h3>
             @if ($states->isEmpty())
                 <p class="mt-2 text-sm text-slate-600">No PC has reported these printers yet.</p>
             @else
@@ -278,8 +278,8 @@
     @endif
 
     @if ($canEdit)
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-profile-tools>
-            <h3 class="font-semibold text-slate-900">Tools</h3>
+        <section class="ds-card p-5" data-profile-tools>
+            <h3 class="ds-card__title"><x-icon name="wrench" :size="16" /><span>Tools</span></h3>
             <div class="mt-3 grid gap-5 lg:grid-cols-2">
                 <div data-capture>
                     <h4 class="text-sm font-semibold">Read a printer's options from a PC</h4>
@@ -313,8 +313,8 @@
         </section>
 
         @if ($editing)
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 class="font-semibold text-slate-900">Share or remove</h3>
+            <section class="ds-card p-5" style="border-color: var(--ds-danger-bd)">
+                <h3 class="ds-card__title"><x-icon name="trash-2" :size="16" /><span>Share or remove</span></h3>
                 <div class="mt-3 flex flex-wrap items-end gap-2">
                     <x-ui.button size="sm" :href="route('admin.printing.profiles.export', ['profileId' => $profile->id])">Export to a file</x-ui.button>
                     <form method="post" action="{{ route('admin.printing.profiles.duplicate', ['profileId' => $profile->id]) }}">@csrf<x-ui.button size="sm" type="submit">Make a copy</x-ui.button></form>
