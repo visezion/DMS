@@ -37,6 +37,23 @@
             </section>
         @endif
 
+        @php
+            $relayList = collect($relays);
+            $relayOnline = $relayList->filter(fn ($r) => $r->status === 'active' && $r->isOnline())->count();
+            $relayPending = $relayList->where('status', 'pending')->count();
+            $relayQueue = (int) $relayList->sum(fn ($r) => (int) $r->queue_pending);
+            $relayRefused = (int) $relayList->sum(fn ($r) => (int) $r->queue_rejected);
+        @endphp
+        @if ($relayList->isNotEmpty())
+            <section class="ds-stats" aria-label="Relay summary" data-relays-summary>
+                <x-ui.stat label="Relays" :value="$relayList->count()" icon="router" hint="Registered" />
+                <x-ui.stat label="Online now" :value="$relayOnline" icon="circle-check" hint="Heartbeat received" :tone="$relayOnline < $relayList->where('status', 'active')->count() ? 'warning' : null" />
+                <x-ui.stat label="Waiting to enroll" :value="$relayPending" icon="clock" hint="Pending enrollment" />
+                <x-ui.stat label="Queue waiting" :value="$relayQueue" icon="list-checks" hint="Items held at branches" />
+                <x-ui.stat label="Refused by server" :value="$relayRefused" icon="circle-x" hint="Needs a look" :tone="$relayRefused > 0 ? 'danger' : null" />
+            </section>
+        @endif
+
         @forelse ($relays as $relay)
             @php
                 $online = $relay->isOnline();
@@ -45,7 +62,7 @@
                 $tone = match ($relay->status) { 'active' => $online ? 'emerald' : 'amber', 'pending' => 'slate', 'disabled' => 'amber', default => 'rose' };
                 $label = match ($relay->status) { 'active' => $online ? 'Online' : 'No heartbeat', 'pending' => 'Waiting for enrollment', 'disabled' => 'Disabled', default => 'Revoked' };
             @endphp
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-relay-row data-relay-id="{{ $relay->relay_id }}" data-relay-state="{{ $relay->status }}">
+            <section class="ds-card" style="padding:1.25rem" data-relay-row data-relay-id="{{ $relay->relay_id }}" data-relay-state="{{ $relay->status }}">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="text-lg font-semibold text-slate-900"><span translate="no">{{ $relay->name }}</span> <span class="font-mono text-sm font-normal text-slate-500" translate="no">{{ $relay->relay_id }}</span></h3>
@@ -116,12 +133,12 @@
                 @endif
             </section>
         @empty
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm" data-relays-empty>No relays registered yet.</section>
+            <x-ui.card data-relays-empty><x-ui.empty icon="router" title="No relays registered yet." text="A relay keeps a branch office working when the link to the server is down. Register one below to get its one-time token." /></x-ui.card>
         @endforelse
 
         @if ($can['manage'])
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-new-relay>
-                <h3 class="text-lg font-semibold text-slate-900">Register a relay</h3>
+            <section class="ds-card" style="padding:1.25rem" data-new-relay>
+                <h3 class="ds-card__title"><x-icon name="plus" :size="16" /><span>Register a relay</span></h3>
                 <p class="text-sm text-slate-600">The relay id must be the one set in the relay's <code>Identity:RelayId</code>. A one-time token is created with the relay.</p>
                 <form method="post" action="{{ route('admin.relays.store') }}" class="mt-3 grid gap-2 sm:grid-cols-2">@csrf<input type="hidden" name="_form" value="new">
                     <label class="text-xs">Relay id<input name="relay_id" required maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="branch-north" value="{{ $o('relay_id') }}" title="Letters, digits, dots, dashes and underscores. Start with a letter or digit." class="mt-1 w-full rounded border-slate-300 text-sm"></label>

@@ -20,7 +20,7 @@
         <x-ui.stat label="Quarantined on this page" :value="$quarantinedCount" icon="triangle-alert" :tone="$quarantinedCount > 0 ? 'danger' : null" />
     </section>
 
-    <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section class="ds-card mt-5" style="padding:1rem">
         @error('device_delete')
             <div class="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">{{ $message }}</div>
         @enderror
@@ -36,7 +36,7 @@
             .device-toolbar-wrap > form { flex: 1 1 18rem; }
         </style>
         <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center" style="min-width:0">
-            <h2 class="font-semibold">Device List</h2>
+            <h2 class="ds-card__title"><x-icon name="list-checks" :size="16" /><span>Device List</span></h2>
             <div class="device-toolbar-wrap">
                 <form method="GET" action="{{ route('admin.devices') }}" class="device-toolbar-form">
                     <input
@@ -44,101 +44,85 @@
                         name="q"
                         value="{{ $searchQuery ?? '' }}"
                         placeholder="Search hostname, mesh ID, OS, device ID..."
-                        class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                        class="ds-input w-full"
                     />
-                    <select name="status" aria-label="Status" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                    <select name="status" aria-label="Status" class="ds-select">
                         <option value="">All statuses</option>
                         @foreach(['online' => 'Online', 'offline' => 'Offline', 'pending' => 'Pending', 'quarantined' => 'Quarantined'] as $statusValue => $statusLabel)
                             <option value="{{ $statusValue }}" @selected(($statusFilter ?? '') === $statusValue)>{{ $statusLabel }}</option>
                         @endforeach
                     </select>
-                    <select name="sort" aria-label="Sort by" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                    <select name="sort" aria-label="Sort by" class="ds-select">
                         <option value="">Recently updated</option>
                         <option value="hostname" @selected(($sortKey ?? '') === 'hostname')>Hostname</option>
                         <option value="last_seen" @selected(($sortKey ?? '') === 'last_seen')>Last Check-in</option>
                     </select>
-                    <select name="dir" aria-label="Order" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                    <select name="dir" aria-label="Order" class="ds-select">
                         <option value="" @selected(! in_array(request()->query('dir'), ['asc', 'desc'], true))>Automatic order</option>
                         <option value="asc" @selected(request()->query('dir') === 'asc')>Ascending</option>
                         <option value="desc" @selected(request()->query('dir') === 'desc')>Descending</option>
                     </select>
-                    <button class="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white">Search</button>
+                    <x-ui.button type="submit" variant="primary" icon="search">Search</x-ui.button>
                 </form>
                 @if(!empty($searchQuery))
-                    <a href="{{ route('admin.devices') }}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Clear</a>
+                    <x-ui.button variant="secondary" icon="x" :href="route('admin.devices')">Clear</x-ui.button>
                 @endif
             </div>
-            <p class="text-xs text-slate-500 lg:text-right">Page {{ $devices->currentPage() }} of {{ $devices->lastPage() }} | Showing {{ $devices->count() }} / {{ $devices->total() }}</p>
+            <p class="ds-help lg:text-right">Page {{ $devices->currentPage() }} of {{ $devices->lastPage() }} | Showing {{ $devices->count() }} / {{ $devices->total() }}</p>
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             @forelse($devices as $device)
                 @php
                     $currentStatus = $effectiveStatus($device);
-                    $statusClass = match($currentStatus) {
-                        'online' => 'bg-emerald-100 text-emerald-700',
-                        'quarantined' => 'bg-rose-100 text-rose-700',
-                        'pending' => 'bg-amber-100 text-amber-700',
-                        default => 'bg-slate-100 text-slate-700',
-                    };
-                    $presenceClass = $currentStatus === 'online' ? 'text-emerald-600' : 'text-slate-400';
+                    $badgeTone = ['online' => 'success', 'quarantined' => 'danger', 'pending' => 'info'][$currentStatus] ?? 'neutral';
+                    $badgeIcon = ['online' => 'circle-check', 'quarantined' => 'triangle-alert', 'pending' => 'clock'][$currentStatus] ?? 'circle-dashed';
                 @endphp
-                <article class="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-1.5">
-                                <span class="inline-flex h-4 w-4 items-center justify-center rounded bg-sky-50 text-sky-600">
-                                    <svg viewBox="0 0 24 24" class="h-3 w-3" fill="currentColor" aria-hidden="true">
-                                        <path d="M2 4.5 11 3v8H2v-6.5Zm10 6.5V2.9l10-1.4V11H12ZM2 13h9v8l-9-1.3V13Zm10 0h10v10.5L12 22v-9Z"/>
-                                    </svg>
-                                </span>
-                                <span class="h-2 w-2 rounded-full {{ $presenceClass === 'text-emerald-600' ? 'bg-emerald-500' : 'bg-slate-300' }}"></span>
-                                <h4 class="truncate text-sm font-semibold text-slate-900" translate="no">{{ $device->hostname }}</h4>
+                <article class="ds-card" data-device-card>
+                    <div class="ds-card__body" style="display:grid;gap:0.75rem">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <h4 class="truncate text-sm font-semibold" style="color:var(--ds-text)" translate="no"><a href="{{ route('admin.devices.show', $device->id) }}" style="color:inherit">{{ $device->hostname }}</a></h4>
+                                <p class="ds-help truncate"><span translate="no">{{ trim($device->os_name.' '.$device->os_version) }}</span></p>
                             </div>
-                            <p class="mt-0.5 truncate text-[11px] text-slate-500">{{ $device->os_name }} {{ $device->os_version }}</p>
+                            <x-ui.badge :tone="$badgeTone" :icon="$badgeIcon" :label="\App\Support\Admin\JobTypeLabel::statusLabel($currentStatus)" />
                         </div>
-                        <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $statusClass }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($currentStatus) }}</span>
-                    </div>
 
-                    <div class="mt-2 grid grid-cols-1 gap-1.5 text-[11px]">
-                        <div class="rounded-md border border-slate-200 bg-white px-2 py-1">
-                            <p class="text-slate-500">Last Check-in</p>
-                            <p class="font-medium text-slate-700">{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</p>
+                        <p class="ds-help"><span>Last Check-in</span>: <strong style="color:var(--ds-text)">{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</strong></p>
+
+                        <div class="flex flex-wrap gap-1.5">
+                            <x-ui.button variant="primary" size="sm" icon="arrow-right" :href="route('admin.devices.show', $device->id)">Details</x-ui.button>
+                            <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Existing identity will be revoked.');">
+                                @csrf
+                                <x-ui.button type="submit" variant="secondary" size="sm" icon="refresh-cw">Re-enroll</x-ui.button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.devices.delete', $device->id) }}" class="device-delete-form" data-delete-mode="delete" onsubmit="return handleDeviceDeleteSubmit(event);">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="admin_password" value="">
+                                <x-ui.button type="submit" variant="danger" size="sm" icon="trash-2">Delete</x-ui.button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.devices.force-delete', $device->id) }}" class="device-delete-form" data-delete-mode="force" onsubmit="return handleDeviceDeleteSubmit(event);">
+                                @csrf
+                                <input type="hidden" name="admin_password" value="">
+                                <x-ui.button type="submit" variant="danger" size="sm" icon="shield-alert">Force Delete</x-ui.button>
+                            </form>
                         </div>
-                    </div>
 
-                    <div class="mt-2 flex flex-wrap gap-1.5">
-                        <a href="{{ route('admin.devices.show', $device->id) }}" class="rounded-md bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-white">Details</a>
-                        <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Existing identity will be revoked.');">
-                            @csrf
-                            <button class="rounded-md bg-amber-600 px-2.5 py-1 text-[11px] font-medium text-white">Re-enroll</button>
-                        </form>
-                        <form method="POST" action="{{ route('admin.devices.delete', $device->id) }}" class="device-delete-form" data-delete-mode="delete" onsubmit="return handleDeviceDeleteSubmit(event);">
-                            @csrf
-                            @method('DELETE')
-                            <input type="hidden" name="admin_password" value="">
-                            <button class="rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-medium text-white">Delete</button>
-                        </form>
-                        <form method="POST" action="{{ route('admin.devices.force-delete', $device->id) }}" class="device-delete-form" data-delete-mode="force" onsubmit="return handleDeviceDeleteSubmit(event);">
-                            @csrf
-                            <input type="hidden" name="admin_password" value="">
-                            <button class="rounded-md bg-red-800 px-2.5 py-1 text-[11px] font-medium text-white">Force Delete</button>
-                        </form>
+                        <details class="rounded-md border" style="border-color:var(--ds-border)">
+                            <summary class="cursor-pointer px-2 py-1.5 text-xs font-medium" style="color:var(--ds-text-2)">Quick Edit</summary>
+                            <form method="POST" action="{{ route('admin.devices.update', $device->id) }}" class="grid gap-1.5 border-t px-2 py-2" style="border-color:var(--ds-border)">
+                                @csrf
+                                @method('PATCH')
+                                <select name="status" class="ds-select w-full">
+                                    @foreach(['pending','online','offline','quarantined'] as $status)
+                                        <option value="{{ $status }}" @selected($device->status === $status)>{{ \App\Support\Admin\JobTypeLabel::statusLabel($status) }}</option>
+                                    @endforeach
+                                </select>
+                                <x-ui.button type="submit" variant="secondary" size="sm" icon="save">Save</x-ui.button>
+                            </form>
+                        </details>
                     </div>
-
-                    <details class="mt-2 rounded-md border border-slate-200 bg-white">
-                        <summary class="cursor-pointer px-2 py-1.5 text-[11px] font-medium text-slate-600">Quick Edit</summary>
-                        <form method="POST" action="{{ route('admin.devices.update', $device->id) }}" class="grid gap-1.5 border-t border-slate-200 px-2 py-2">
-                            @csrf
-                            @method('PATCH')
-                            <select name="status" class="w-full rounded-md border border-slate-300 px-2 py-1 text-[11px]">
-                                @foreach(['pending','online','offline','quarantined'] as $status)
-                                    <option value="{{ $status }}" @selected($device->status === $status)>{{ \App\Support\Admin\JobTypeLabel::statusLabel($status) }}</option>
-                                @endforeach
-                            </select>
-                            <button class="rounded-md bg-ink px-2.5 py-1 text-[11px] font-medium text-white">Save</button>
-                        </form>
-                    </details>
                 </article>
             @empty
                 @if(($searchQuery ?? '') !== '' || ($statusFilter ?? '') !== '')

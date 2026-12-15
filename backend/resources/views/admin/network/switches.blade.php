@@ -1,5 +1,5 @@
 <x-network.page title="Switches and ports" description="Switches read over SNMP" help="Switches are read over SNMP by a computer that can reach them (so switches on other networks work too). You see their ports and which devices are plugged into each port.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="ds-card" style="padding:1.25rem">
         @forelse ($switches as $s)
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 first:border-0" data-switch="{{ $s->address }}">
                 <div><a class="font-semibold underline" href="{{ route('admin.network.switches.show', ['switchId' => $s->id]) }}" translate="no">{{ $s->name }}</a>
@@ -7,7 +7,7 @@
                 @if ($can['probe'])<form method="post" action="{{ route('admin.network.switches.poll', ['switchId' => $s->id]) }}">@csrf<x-ui.button type="submit" size="sm">Poll now</x-ui.button></form>@endif
             </div>
         @empty
-            <p class="text-sm text-slate-600">No switches added yet.</p>
+            <x-ui.empty icon="server" title="No switches added yet." text="Add a switch below to see which device is plugged into which port." />
         @endforelse
     </section>
     @if ($can['manage'])

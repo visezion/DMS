@@ -9,33 +9,19 @@
     <x-ui.page-header title="Asset overview" description="Inventory across all devices" help="How many devices report inventory and what software is installed across the fleet. Use the tabs to open hardware, software and the asset register." icon="boxes" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4">
-        <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Asset Control</p>
-        <h2 class="mt-1 text-xl font-semibold text-slate-900">What You Can Do with Assets</h2>
-        <p class="mt-2 text-sm text-slate-600">Track devices, monitor hardware posture, inspect software inventory, and link assets directly to deployment workflows.</p>
-
-        <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Tracked Devices</p>
-                <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $metrics['devices_total'] }}</p>
-                <p class="text-xs text-slate-500">Active {{ $metrics['devices_active'] }} | inactive {{ $metrics['devices_inactive'] }}</p>
-            </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Hardware Snapshots</p>
-                <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $metrics['hardware_snapshots'] }}</p>
-                <p class="text-xs text-slate-500">Updated in last 7 days: {{ $metrics['hardware_snapshots_recent'] }}</p>
-            </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Software Installations</p>
-                <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $metrics['software_installations_total'] }}</p>
-                <p class="text-xs text-slate-500">Titles {{ $metrics['software_titles_total'] }} | unmanaged {{ $metrics['software_unauthorized_total'] }}</p>
-            </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Deployment Linked Assets</p>
-                <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $metrics['deployment_linked_assets'] }}</p>
-                <p class="text-xs text-slate-500">Assets with package/update activity</p>
-            </div>
+    <x-ui.hero tone="accent" icon="boxes" eyebrow="Asset Control" title="What You Can Do with Assets" text="Track devices, monitor hardware posture, inspect software inventory, and link assets directly to deployment workflows." data-assets-hero>
+        <div class="flex flex-wrap gap-2">
+            <x-ui.button variant="secondary" icon="cpu" :href="route('admin.assets.hardware')">Hardware inventory</x-ui.button>
+            <x-ui.button variant="secondary" icon="package" :href="route('admin.assets.software')">Software inventory</x-ui.button>
+            <x-ui.button variant="secondary" icon="monitor" :href="route('admin.assets.clients')">Client management</x-ui.button>
         </div>
+    </x-ui.hero>
+
+    <section class="ds-stats" aria-label="Asset summary">
+        <x-ui.stat label="Tracked Devices" :value="$metrics['devices_total']" icon="monitor" :hint="'Active '.$metrics['devices_active'].' | inactive '.$metrics['devices_inactive']" />
+        <x-ui.stat label="Hardware Snapshots" :value="$metrics['hardware_snapshots']" icon="cpu" :hint="'Updated in last 7 days: '.$metrics['hardware_snapshots_recent']" />
+        <x-ui.stat label="Software Installations" :value="$metrics['software_installations_total']" icon="package" :hint="'Titles '.$metrics['software_titles_total'].' | unmanaged '.$metrics['software_unauthorized_total']" :tone="(int) $metrics['software_unauthorized_total'] > 0 ? 'warning' : null" />
+        <x-ui.stat label="Deployment Linked Assets" :value="$metrics['deployment_linked_assets']" icon="link" hint="Assets with package/update activity" />
     </section>
 
     @if($endpointIntelligenceEnabled)
