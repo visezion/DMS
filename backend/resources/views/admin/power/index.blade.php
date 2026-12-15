@@ -201,7 +201,7 @@
                                     </td>
                                     <td data-label="{{ $UiText::t('PCs') }}" translate="no">{{ $reach[$s->id] ?? 0 }}</td>
                                     <td data-label="{{ $UiText::t('Days') }}">
-                                        @if (count($days) === 7)<span>Every day</span>@else @foreach ($dayNames as $iso => $label)@if (in_array($iso, $days, true))<span>{{ $label }}</span>@if ($iso !== max($days)), @endif @endif @endforeach @endif
+                                        <span>@if (count($days) === 7)<span>Every day</span>@else @foreach ($dayNames as $iso => $label)@if (in_array($iso, $days, true))<span>{{ $label }}</span>@if ($iso !== max($days)), @endif @endif @endforeach @endif</span>
                                     </td>
                                     <td data-label="{{ $UiText::t('Wake') }}">@if ($s->wake_at)<span class="pw-time pw-time--wake" translate="no">{{ $s->wake_at }}</span>@else<span style="color: var(--ds-muted)" translate="no">-</span>@endif</td>
                                     <td data-label="{{ $UiText::t('Shut down') }}">@if ($s->shutdown_at)<span class="pw-time pw-time--off" translate="no">{{ $s->shutdown_at }}</span>@else<span style="color: var(--ds-muted)" translate="no">-</span>@endif</td>
@@ -217,10 +217,9 @@
                                         <div class="space-y-0.5 text-sm">
                                             @foreach (['wake' => 'Wake:', 'shutdown' => 'Shutdown:'] as $a => $label)
                                                 <p>
-                                                    <span class="font-medium">{{ $label }}</span>
                                                     @if (isset($lr[$a]))
                                                         @php $r = $lr[$a]; $skipped = $r->skipped_signed_in + $r->skipped_busy; @endphp
-                                                        <span class="pw-nowrap"><span translate="no">{{ $r->scheduled_for->setTimezone($z)->format('m-d H:i') }}</span>, <span translate="no">{{ $r->sent }}</span> <span>sent</span></span>
+                                                        <span class="pw-nowrap"><span class="font-medium">{{ $label }}</span> <span translate="no">{{ $r->scheduled_for->setTimezone($z)->format('m-d H:i') }}</span>, <span translate="no">{{ $r->sent }}</span> <span>sent</span></span>
                                                         @if ($r->already_on > 0 || $skipped > 0 || $r->failed > 0)
                                                             <span class="pw-extra">
                                                                 @if ($r->already_on > 0)<span class="pw-nowrap" style="color: var(--ds-text-2)"><span translate="no">{{ $r->already_on }}</span> <span>already on</span></span>@endif
@@ -229,6 +228,7 @@
                                                             </span>
                                                         @endif
                                                     @else
+                                                        <span class="font-medium">{{ $label }}</span>
                                                         <span style="color: var(--ds-muted)">Nothing has run yet</span>
                                                     @endif
                                                 </p>

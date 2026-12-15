@@ -118,6 +118,13 @@ The release workflow copies the section of a version into its GitHub release, so
   the file on the page, checks its size before sending, shows a progress bar and shows each mistake next to its field.
   The JSON boxes are still there under "Advanced"; a plain field wins over the same JSON key. "Install history" shows
   where each install went and how many PCs succeeded or failed, with a link to the details. Turkish throughout.
+- **Cleaner pages.** The large summary box at the top of most pages is gone; the few facts only it showed moved into the
+  page (for example the certificate mode, the AI status, the warning share on Security hardening). **Policies** is one
+  searchable list with status filters and shows which groups and PCs each policy reaches; creating a policy starts from a
+  searchable preset gallery. **Power schedules** shows the energy estimate with its settings on top, four colored totals
+  (schedules, PCs, scheduled days, next action) and one table of schedules with an actions menu; the hourly "Today" strip
+  was dropped. The **Docs** page uses the full width. **Getting started** leaves the sidebar once every step is done and
+  comes back if a step breaks. Long Turkish button text wraps on phones. Enroll devices keeps its earlier layout.
 
 ### Fixed
 
