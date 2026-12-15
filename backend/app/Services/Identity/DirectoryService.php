@@ -62,7 +62,7 @@ class DirectoryService
         $ou->delete();
     }
 
-    /** Finds or creates the OU chain for a path like "/Campus/Lab 1" (used by import and sync). */
+    /** Finds or creates the OU chain for a path like "/Site/Lab 1" (used by import and sync). */
     public function ensureOuPath(string $path, string $source = 'local', ?int $actor = null): ?DirectoryOu
     {
         $parts = array_values(array_filter(array_map('trim', explode('/', $path)), fn ($p) => $p !== ''));

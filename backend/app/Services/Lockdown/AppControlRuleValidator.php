@@ -122,7 +122,7 @@ class AppControlRuleValidator
                 if (preg_match('/^[A-Za-z0-9_.\-]{1,64}$/', $name) !== 1) {
                     $errors[] = $this->error("deny_file_names.$i", 'invalid_value', 'deny_file_names entry "'.$this->clip($name).'" is not a plain file name.');
                 } elseif (in_array(strtolower($name), self::DMS_REQUIRED_TOOLS, true)) {
-                    $errors[] = $this->error("deny_file_names.$i", 'dms_required_tool', '"'.$name.'" is a tool DMS itself runs; App Control is device-wide, so it cannot be denied. Keep students away from it by not making them local administrators.');
+                    $errors[] = $this->error("deny_file_names.$i", 'dms_required_tool', '"'.$name.'" is a tool DMS itself runs; App Control is device-wide, so it cannot be denied. Keep users away from it by not making them local administrators.');
                 }
             }
         }

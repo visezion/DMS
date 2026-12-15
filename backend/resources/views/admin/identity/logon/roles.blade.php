@@ -18,7 +18,7 @@
         @include('admin.identity.logon.partials.subnav', ['title' => 'Role rules', 'description' => 'OU and security groups per role in Samba AD', 'icon' => 'users'])
 
         <x-ui.alert tone="info">
-            <p>Rules decide, from OpenLDAP data, which OU inside the managed OU and which DMS security groups a person's Samba AD account gets. Link user Group Policy to those OUs or filter it by those groups, so students, lecturers and staff get different settings on the same PC.</p>
+            <p>Rules decide, from OpenLDAP data, which OU inside the managed OU and which DMS security groups a person's Samba AD account gets. Link user Group Policy to those OUs or filter it by those groups, so participants, hosts and staff get different settings on the same PC.</p>
             <p>The account lifecycle applies the rules: run a preview there first. Rules that give administrator rights take effect after you confirm them with your password; every later edit needs a new confirmation.</p>
         </x-ui.alert>
 
@@ -139,7 +139,7 @@
                     </div>
 
                     <div class="grid gap-3 md:grid-cols-2">
-                        <x-ui.field label="Target OU inside the managed OU" help="Levels separated by /, for example Students/Year 1. DMS creates the OUs. Empty: the rule does not move anybody."><input class="ds-input" name="target_ou" maxlength="500" value="{{ old('target_ou', $form?->target_ou) }}"></x-ui.field>
+                        <x-ui.field label="Target OU inside the managed OU" help="Levels separated by /, for example Participants/Team 1. DMS creates the OUs. Empty: the rule does not move anybody."><input class="ds-input" name="target_ou" maxlength="500" value="{{ old('target_ou', $form?->target_ou) }}"></x-ui.field>
                         <x-ui.field label="DMS security groups" help="Comma-separated. Created in OU=DMS Groups. Built-in AD groups are refused."><input class="ds-input" name="ad_groups" maxlength="1000" list="role-ad-groups" value="{{ old('ad_groups', implode(', ', $form?->ad_groups ?? [])) }}"></x-ui.field>
                     </div>
                     <label class="flex items-start gap-2 text-sm"><input type="hidden" name="privileged" value="0"><input type="checkbox" name="privileged" value="1" @checked(old('privileged', $form?->privileged)) class="mt-1">

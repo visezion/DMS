@@ -59,9 +59,9 @@ class JobAdminController extends Controller
             throw ProtectionException::rule('patch_job_type_reserved', 'Update installation jobs are created from the Updates pages by a person.', 403);
         }
 
-        // Classroom jobs (profiles, screen lock) are created by the Classroom pages and the timetable, for a person.
+        // Room jobs (profiles, screen lock) are created by the Room pages and the bookings, for a person.
         if (\App\Services\Classroom\ClassroomRules::isClassroomJobType((string) $payload['job_type'])) {
-            throw ProtectionException::rule('classroom_job_type_reserved', 'Classroom jobs are created from the Classroom pages by a person.', 403);
+            throw ProtectionException::rule('classroom_job_type_reserved', 'Room jobs are created from the Room pages by a person.', 403);
         }
 
         // Network discovery and SNMP polls carry credentials and probe the network: the Network pages create them, for a person.

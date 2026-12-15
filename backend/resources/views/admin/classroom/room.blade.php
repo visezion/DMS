@@ -3,9 +3,9 @@
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-room-header>
         @if ($run)
             <p class="text-sm text-slate-700"><strong translate="no">{{ $run->title }}</strong> <span>until</span> {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}
-                @if ($run->exam_mode)<x-protection.badge tone="amber">exam mode</x-protection.badge>@endif</p>
+                @if ($run->exam_mode)<x-protection.badge tone="amber">strict mode</x-protection.badge>@endif</p>
         @else
-            <p class="text-sm text-slate-600">No class is running in this room.</p>
+            <p class="text-sm text-slate-600">No session is running in this room.</p>
         @endif
     </section>
 
@@ -26,7 +26,7 @@
                     <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="restart" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Restart the selected PCs?', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Restart all PCs of this room?', app()->getLocale())['text'] }}" data-action="restart">Restart</button>
                     <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="shutdown" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Shut down the selected PCs?', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Shut down all PCs of this room?', app()->getLocale())['text'] }}" data-action="shutdown">Shut down</button>
                     @if ($run)
-                        <button type="submit" class="pr-btn pr-btn-danger" formaction="{{ route('admin.classroom.room.end', ['roomId' => $room->id]) }}" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('End the class? Restrictions are removed, users are signed out and the PCs are reset.', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('End the class? Restrictions are removed, users are signed out and the PCs are reset.', app()->getLocale())['text'] }}" data-action="end">End class</button>
+                        <button type="submit" class="pr-btn pr-btn-danger" formaction="{{ route('admin.classroom.room.end', ['roomId' => $room->id]) }}" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('End the session? Restrictions are removed, users are signed out and the PCs are reset.', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('End the session? Restrictions are removed, users are signed out and the PCs are reset.', app()->getLocale())['text'] }}" data-action="end">End session</button>
                     @endif
                 </div>
                 {{-- With nothing ticked the buttons act on every PC of the room; that was not said anywhere (GUI test). --}}

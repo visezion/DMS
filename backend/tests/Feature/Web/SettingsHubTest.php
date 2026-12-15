@@ -80,7 +80,7 @@ class SettingsHubTest extends TestCase
 
         $this->assertStringContainsString('data-page-header', $html);
         $this->assertStringContainsString('data-settings-hub', $html);
-        foreach (['Organization and branding', 'People and access', 'Devices and agents', 'Protection and security', 'Software and updates', 'Classrooms', 'Network', 'Support', 'Automation and AI', 'Integrations and notifications', 'Backup and recovery', 'System'] as $title) {
+        foreach (['Organization and branding', 'People and access', 'Devices and agents', 'Protection and security', 'Software and updates', 'Rooms', 'Network', 'Support', 'Automation and AI', 'Integrations and notifications', 'Backup and recovery', 'System'] as $title) {
             $this->assertStringContainsString($title, $html, $title);
         }
         $links = $this->hubLinks($html);

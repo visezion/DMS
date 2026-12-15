@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Route;
 /**
  * Secondary menus (tabs under the page header) for the areas whose pages do not draw their own: Settings, Automation,
  * Devices, Software, Security, Account, Records and Platform. Modules that already render their own tab strip (Helpdesk,
- * Remote support, Network, Classrooms, Updates, Application control, Workstation Protection, Assets, Directory, Access
+ * Remote support, Network, Rooms, Updates, Application control, Workstation Protection, Assets, Directory, Access
  * control) are deliberately not listed here, so a page never shows two strips.
  *
  * The strip is drawn by <x-ui.page-header> (so it sits right under the header on every page) through <x-ui.module-menu>.

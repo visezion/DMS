@@ -251,7 +251,7 @@ return [
         'purpose' => 'Manage one group: who is in it, which policies apply to it and which software is deployed to it.',
         'actions' => [
             'Add Member picks a device from the searchable list and adds it. Remove takes a member out.',
-            'Membership: choose Dynamic and a rule (for example OU of the computer is in or below /Campus/Lab 1) so PCs join and leave by themselves and get the group policies and packages. Update members now applies the rule at once.',
+            'Membership: choose Dynamic and a rule (for example OU of the computer is in or below /Site/Lab 1) so PCs join and leave by themselves and get the group policies and packages. Update members now applies the rule at once.',
             'Assign Policy adds a policy version to the group. The option "Queue apply policy now" sends the policy to current members straight away. Remove un-assigns it.',
             'Assign Package deploys a package version to the group. Remove un-assigns it and queues an uninstall on all current group devices.',
             'The tabs under the summary switch between PCs, Software, Policies, Printing and Advanced. One section shows at a time; the address keeps the tab (for example #software) and a form you send returns to the same tab.',

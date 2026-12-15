@@ -1,4 +1,4 @@
-<x-classroom.page title="Rooms now" description="Labs and who is teaching" help="Every lab and classroom, who is teaching in it and how many PCs are online. A lecturer can open a room only while one of their own classes is running in it.">
+<x-classroom.page title="Rooms now" description="Rooms and who is hosting" help="Every room, which session is running in it and how many PCs are online. A host can open a room only while one of their own sessions is running in it.">
     @if (count($suggestions))
         <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" data-suggestions>
             <p class="font-semibold">Suggestions (nothing is done automatically)</p>
@@ -7,7 +7,7 @@
     @endif
     @if ($mine->isNotEmpty())
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-my-classes>
-            <h3 class="text-lg font-semibold text-slate-900">My classes</h3>
+            <h3 class="text-lg font-semibold text-slate-900">My sessions</h3>
             <ul class="mt-2 divide-y divide-slate-100 text-sm">
                 @foreach ($mine as $run)
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -15,7 +15,7 @@
                         @if ($run->state === 'active' && isset($roomsById[$run->room_id]))
                             <a class="pr-btn pr-btn-primary pr-btn-sm" href="{{ route('admin.classroom.room', ['roomId' => $run->room_id]) }}">Open room</a>
                         @else
-                            <span class="text-xs text-slate-500">opens when the class starts</span>
+                            <span class="text-xs text-slate-500">opens when the session starts</span>
                         @endif
                     </li>
                 @endforeach
@@ -37,7 +37,7 @@
                         <h3 class="text-base font-semibold text-slate-900" translate="no">{{ $room->name }}</h3>
                         <p class="text-xs text-slate-500">@if (collect([$room->building, $room->site])->filter()->isNotEmpty())<span translate="no">{{ collect([$room->building, $room->site])->filter()->implode(', ') }}</span>@else<span>No building set</span>@endif @if ($room->capacity)&middot; <span>{{ $room->capacity }} seats</span>@endif</p>
                     </div>
-                    <x-protection.badge :tone="$run ? 'emerald' : 'slate'">{{ $run ? ($run->exam_mode ? 'exam running' : 'class running') : 'free' }}</x-protection.badge>
+                    <x-protection.badge :tone="$run ? 'emerald' : 'slate'">{{ $run ? ($run->exam_mode ? 'strict session running' : 'session running') : 'free' }}</x-protection.badge>
                 </div>
                 <p class="mt-2 text-sm text-slate-700">{{ $onlineCount }} of {{ $links->count() }} PC(s) online</p>
                 @if ($run)
@@ -49,7 +49,7 @@
                     @if ($canOpen)
                         <a class="pr-btn pr-btn-secondary pr-btn-sm" href="{{ route('admin.classroom.room', ['roomId' => $room->id]) }}">Open room</a>
                     @else
-                        <span class="text-xs text-slate-500">Available to you while your class is running.</span>
+                        <span class="text-xs text-slate-500">Available to you while your session is running.</span>
                     @endif
                 </div>
             </article>

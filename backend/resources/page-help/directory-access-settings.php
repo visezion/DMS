@@ -42,7 +42,7 @@ return [
         ],
         'know' => [
             'The add forms and unit tools only appear if you have directory manage permission.',
-            'Units are folders for people, groups and computers, for example by campus or lab. They can be nested.',
+            'Units are folders for people, groups and computers, for example by site or lab. They can be nested.',
             'Units that come from a directory server cannot be deleted here.',
         ],
         'related' => [['Directory overview', 'admin.directory.index'], ['Groups', 'admin.directory.groups.index'], ['Import people', 'admin.directory.users.import']],
@@ -84,7 +84,7 @@ return [
             'A list of errors (first 50 shown), for example rows that could not be read.',
         ],
         'know' => [
-            'Only the "username" column is required. Use the "ou" column for a unit path such as /Campus/Lab 1; missing units are created.',
+            'Only the "username" column is required. Use the "ou" column for a unit path such as /Site/Lab 1; missing units are created.',
             'People are matched by user name. People that come from a directory server are never changed by an import.',
             'Always run Preview first. After a preview the pasted text is kept so you can import it unchanged.',
         ],

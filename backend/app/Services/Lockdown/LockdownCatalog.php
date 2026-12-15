@@ -79,7 +79,7 @@ final class LockdownCatalog
                 'category' => 'security/device_control',
                 'rule_type' => 'device_control',
                 'rule_json' => ['removable_storage' => ['removable_disks' => 'read_only', 'wpd' => 'read_only']],
-                'description' => 'Students can open files from a USB stick but cannot copy files onto it.',
+                'description' => 'Users can open files from a USB stick but cannot copy files onto it.',
                 'applies_to' => 'both',
                 'remove_mode' => 'json',
                 'remove_rules' => [['type' => 'device_control', 'config' => ['removable_storage' => ['removable_disks' => 'allow', 'wpd' => 'allow']], 'enforce' => true]],

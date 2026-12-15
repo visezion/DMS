@@ -27,7 +27,7 @@
             @endif
         </x-ui.card>
 
-        <x-ui.card title="Join a computer to the domain" icon="monitor" description="The University sign-in tile only works on computers joined to the domain. This command is built from the Samba AD settings." data-domain-join-card>
+        <x-ui.card title="Join a computer to the domain" icon="monitor" description="The Organization sign-in tile only works on computers joined to the domain. This command is built from the Samba AD settings." data-domain-join-card>
             @if ($domainJoin)
                 @include('admin.identity.logon.partials.domain-join', ['domainJoin' => $domainJoin])
             @else

@@ -48,7 +48,7 @@
         @if ($canWrite)
             <x-ui.card title="Create a Group Policy object" icon="plus" description="It starts empty and linked nowhere, so it affects no PC until you link it to an OU.">
                 <form method="POST" action="{{ route('admin.gpo.store') }}" class="flex flex-wrap items-end gap-3" data-gpo-create>@csrf
-                    <x-ui.field label="Name" for="gpo-name"><input id="gpo-name" class="ds-input" name="name" required maxlength="200" value="{{ old('name') }}" placeholder="Students - Lab lockdown"></x-ui.field>
+                    <x-ui.field label="Name" for="gpo-name"><input id="gpo-name" class="ds-input" name="name" required maxlength="200" value="{{ old('name') }}" placeholder="Users - Lab lockdown"></x-ui.field>
                     <x-ui.button type="submit" variant="primary" icon="plus">Create</x-ui.button>
                 </form>
             </x-ui.card>

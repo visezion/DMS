@@ -24,8 +24,8 @@ class ClassroomResultIngestor
             ClassroomRules::JOB_REVERT => $this->runDevice($device, $result, 'revert_state', (string) ($payload['run_id'] ?? '')),
             default => null,
         };
-        // Reports are only asked for during a class, so after the revert or unlock at the end the live state kept saying
-        // "profile active" / "locked" until the next class (lab test 2026-12-15). A successful job now updates it at once.
+        // Reports are only asked for during a session, so after the revert or unlock at the end the live state kept saying
+        // "profile active" / "locked" until the next session (lab test 2026-12-15). A successful job now updates it at once.
         $live = match ($job->job_type) {
             ClassroomRules::JOB_APPLY => ['profile_active' => true],
             ClassroomRules::JOB_REVERT => ['profile_active' => false],

@@ -5,15 +5,15 @@ use App\Http\Controllers\Web\Classroom\ClassroomController;
 use Illuminate\Support\Facades\Route;
 
 /*
- | Classroom and lab management. Required from routes/web.php (docs/strategy/CLASSROOM.md).
- | classroom.view: look at rooms, timetable, profiles and usage. classroom.teach: operate a room only while one of your own classes
- | is running in it (the controller checks the session's lecturer). classroom.manage: rooms, profiles, timetable, any room any time.
- | There is no student-facing route and no API route for the controls: only a signed-in person can lock, message, log off or end a class.
+ | Room and lab management. Required from routes/web.php (docs/strategy/CLASSROOM.md).
+ | classroom.view: look at rooms, bookings, profiles and usage. classroom.teach: operate a room only while one of your own sessions
+ | is running in it (the controller checks the session's host). classroom.manage: rooms, profiles, bookings, any room any time.
+ | There is no participant-facing route and no API route for the controls: only a signed-in person can lock, message, log off or end a session.
  */
 Route::middleware('auth')->prefix('admin/classrooms')->name('admin.classroom.')->group(function () {
     Route::get('/', [ClassroomController::class, 'index'])->name('index');
 
-    // Teacher console
+    // Host console
     Route::get('/rooms/{roomId}', [ClassroomController::class, 'room'])->name('room');
     Route::get('/rooms/{roomId}/state', [ClassroomController::class, 'roomState'])->name('room.state');
     Route::post('/rooms/{roomId}/lock', [ClassroomController::class, 'lock'])->name('room.lock');

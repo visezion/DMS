@@ -3,8 +3,8 @@
 namespace App\Services\Classroom;
 
 /**
- * Vocabulary of the classroom module and its guardrails. Classroom jobs change what a student can do on a PC, so they are created
- * only by ClassroomControl / ClassroomScheduler for a person (or the timetable that a person set up). AI may suggest, never act.
+ * Vocabulary of the room module and its guardrails. Room jobs change what a user can do on a PC, so they are created
+ * only by ClassroomControl / ClassroomScheduler for a person (or the bookings that a person set up). AI may suggest, never act.
  */
 final class ClassroomRules
 {
@@ -36,17 +36,17 @@ final class ClassroomRules
         return in_array(strtolower(trim((string) $type)), self::CHANGING_JOB_TYPES, true);
     }
 
-    /** A lock or profile is not repeated blindly by the generic retry: the class may be over by then. */
+    /** A lock or profile is not repeated blindly by the generic retry: the session may be over by then. */
     public static function disablesAutoRetry(?string $type): bool
     {
         return self::isClassroomJobType($type);
     }
 
-    /** Only a person (or the timetable they created) locks screens, logs users off, starts exam mode or ends a class. */
+    /** Only a person (or the bookings they created) locks screens, logs users off, starts strict mode or ends a session. */
     public static function assertNotAi(string $origin, string $what): void
     {
         if (! in_array($origin, [self::HUMAN, self::SYSTEM], true)) {
-            throw new ClassroomException('human_required', 'Only a person can do this ('.$what.'). AI assistants may suggest, never lock, log off or start exam mode.');
+            throw new ClassroomException('human_required', 'Only a person can do this ('.$what.'). AI assistants may suggest, never lock, log off or start strict mode.');
         }
     }
 }

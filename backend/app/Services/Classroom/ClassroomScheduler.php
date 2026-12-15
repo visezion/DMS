@@ -20,9 +20,9 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 
 /**
- * Context-aware policy: the timetable decides when a lab profile applies. Driven by `dms:classroom:tick` (every minute):
+ * Context-aware policy: the bookings decide when a room profile applies. Driven by `dms:classroom:tick` (every minute):
  * turn occurrences into runs, start due runs (apply the profile to the room's PCs), end finished runs (revert, then clean up),
- * ask PCs of running classes who is signed in, and drop old sign-in records.
+ * ask PCs of running sessions who is signed in, and drop old sign-in records.
  */
 class ClassroomScheduler
 {
@@ -53,7 +53,7 @@ class ClassroomScheduler
             foreach ($this->occurrences($session, $now->subDay(), $horizon) as $start) {
                 $end = $start->addMinutes((int) $session->duration_minutes);
                 if ($end->lessThanOrEqualTo($now)) {
-                    continue; // already over: never start a class in the past
+                    continue; // already over: never start a session in the past
                 }
                 $exists = ClassroomRun::query()->where('session_id', $session->id)->where('starts_at', $start)->exists();
                 if ($exists) {
@@ -122,10 +122,10 @@ class ClassroomScheduler
         $due = ClassroomRun::query()->where('state', 'scheduled')->where('starts_at', '<=', $now)->orderBy('starts_at')->get();
         foreach ($due as $run) {
             if ($run->ends_at->lessThanOrEqualTo($now)) {
-                $run->forceFill(['state' => 'cancelled', 'end_note' => 'missed: the class was over before it could start'])->save();
+                $run->forceFill(['state' => 'cancelled', 'end_note' => 'missed: the session was over before it could start'])->save();
                 continue;
             }
-            // One class per room at a time: a run waits for the previous one to end (and is dropped when its own time is over).
+            // One session per room at a time: a run waits for the previous one to end (and is dropped when its own time is over).
             if (ClassroomRun::query()->where('room_id', $run->room_id)->where('state', 'active')->exists()) {
                 continue;
             }
@@ -155,10 +155,10 @@ class ClassroomScheduler
                 ], null, $run->ends_at, 95);
                 $row->forceFill(['apply_state' => 'queued', 'apply_job_id' => $job->id])->save();
             } catch (\Throwable $e) {
-                // A broken profile used to stop here silently: the class showed as running, nothing reached the PCs and no error
+                // A broken profile used to stop here silently: the session showed as running, nothing reached the PCs and no error
                 // was recorded (lab test 2026-12-15). The PC now shows the failure and the other PCs of the room still get theirs.
                 report($e);
-                $row->forceFill(['apply_state' => 'failed', 'error' => mb_substr('The lab profile could not be sent: '.$e->getMessage(), 0, 250)])->save();
+                $row->forceFill(['apply_state' => 'failed', 'error' => mb_substr('The room profile could not be sent: '.$e->getMessage(), 0, 250)])->save();
             }
         }
         $this->audit->log('classroom.run.start', 'classroom_run', $run->id, null, ['room_id' => $run->room_id, 'profile_id' => $run->profile_id, 'devices' => $devices->count(), 'exam_mode' => $run->exam_mode]);
@@ -184,7 +184,7 @@ class ClassroomScheduler
     {
         $ended = 0;
         foreach (ClassroomRun::query()->where('state', 'active')->where('ends_at', '<=', $now)->get() as $run) {
-            $this->end($run, 'The class reached its end time.', null);
+            $this->end($run, 'The session reached its end time.', null);
             $ended++;
         }
 
@@ -221,9 +221,9 @@ class ClassroomScheduler
                 $this->protection->submit(new CommandSubmission(
                     ProtectionActionCatalog::POWER,
                     ['action' => $cleanup === 'restart' ? 'restart' : 'logoff', 'delay_seconds' => $cleanup === 'restart' ? (int) config('classroom.cleanup_restart_delay_seconds', 30) : 0,
-                        'message' => 'The class has ended. This computer is being reset for the next class.'],
+                        'message' => 'The session has ended. This computer is being reset for the next session.'],
                     deviceIds: $deviceIds,
-                    reason: 'Classroom: end of class '.$run->title,
+                    reason: 'Room: end of session '.$run->title,
                     origin: ClassroomRules::SYSTEM,
                     requestedBy: $userId,
                     expiresInMinutes: 30,
@@ -248,7 +248,7 @@ class ClassroomScheduler
         $this->end($run, 'Ended early.', $userId);
     }
 
-    /** Asks the PCs of running classes who is signed in, at most once per report interval and never twice at the same time. */
+    /** Asks the PCs of running sessions who is signed in, at most once per report interval and never twice at the same time. */
     public function queueReports(CarbonImmutable $now): int
     {
         $count = 0;

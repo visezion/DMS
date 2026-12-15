@@ -24,13 +24,13 @@ Bu bölümü, platformun ne yaptığının ve neden var olduğunun hızlı harit
   - Örnek: Bir personel dizüstü bilgisayarını bulun, çevrimiçi olduğunu doğrulayın ve donanım envanterini inceleyin.
 - **Gruplarla hedefleme**
   - Anlamı: Grupları ilkeler, paketler ve işler için hedefleme katmanı olarak kullanır.
-  - Örnek: Tüm derslik cihazlarını `Student Lab - Floor 2` grubuna ekleyin ve tek bir birim olarak yönetin.
+  - Örnek: Tüm oda cihazlarını `Lab - Floor 2` grubuna ekleyin ve tek bir birim olarak yönetin.
 - **Yazılım paketlerini dağıtma**
   - Anlamı: Özetler/algılama kurallarıyla paket sürümleri oluşturur ve bunları cihazlara veya gruplara dağıtır.
   - Örnek: Notepad++'ı Muhasebe grubuna dağıtın ve iş sonuçlarını izleyin.
 - **İlke kurallarını uygulama**
   - Anlamı: Temizleme mantığı olan, sürümlü ilke kuralları (kayıt defteri, güvenlik duvarı, DNS, zamanlanmış görevler vb.) atar.
-  - Örnek: Öğrenci laboratuvarlarında Denetim Masası'nı devre dışı bırakın, ardından varsayılanları geri yüklemek için ilkeyi kaldırın.
+  - Örnek: Laboratuvar PC'lerinde Denetim Masası'nı devre dışı bırakın, ardından varsayılanları geri yüklemek için ilkeyi kaldırın.
 - **İşleri ve eylemleri çalıştırma**
   - Anlamı: Kurma/kaldırma, run_command, anlık görüntüler ve yeniden başlatma gibi işleri hedeflere göre kuyruğa alır.
   - Örnek: Bağlantıyı doğrulamak için tek bir uç noktaya karşı tek bir `hostname` komutu çalıştırın.
@@ -61,10 +61,10 @@ Bu bölümü, platformun ne yaptığının ve neden var olduğunun hızlı harit
 - **İş İstasyonu Koruması (DMS Freeze)**
   - Durum: **deneysel, üretime hazır değil.** Çekirdek sürücüsü yalnızca araştırma amaçlıdır (`feature/dms-freeze-kernel-driver` dalı). Üretim adayı, Secure Boot AÇIK ve Memory Integrity ile bir laboratuvar sanal makinesinde doğrulanan DMS Native Protection'dır (`vhdx`, sertifikasız) (`freeze/docs/native-protection/PRODUCTION_READINESS_REPORT.md`); fiziksel donanım henüz denenmedi. UWF isteğe bağlıdır ve yalnızca Enterprise/Education sürümlerinde bulunur.
   - Anlamı: Windows bilgisayarlar için yeniden başlatınca geri yükleme koruması. Korunan birimler her yeniden başlatmada temel durumlarına döner. DMS, her cihazın doğruladığı durumu gösterir, dondurma, çözme ve bakım komutları gönderir ve değişikliklerin kalıcı olabileceği bakım pencerelerini zamanlar.
-  - Örnek (yalnızca motorun doğrulandığı yerlerde çalışır; bugün yalnızca laboratuvar kullanımı): `Student Lab - Floor 2` grubunu koruyun, ardından Cuma akşamı bir bakım penceresinde yeni yazılım kurun.
+  - Örnek (yalnızca motorun doğrulandığı yerlerde çalışır; bugün yalnızca laboratuvar kullanımı): `Lab - Floor 2` grubunu koruyun, ardından Cuma akşamı bir bakım penceresinde yeni yazılım kurun.
 - **Samba AD için Grup İlkesi (isteğe bağlı)**
   - Anlamı: Alanın yerel Grup İlkesini (GPO'lar, ayarlar, bağlantılar, OU'lar) DMS'den yönetir ve hangi bilgisayarların her GPO'yu uyguladığını görür. Yalnızca bir Samba AD bağlantısı etkinken gösterilir; etki alanı denetleyicisinde elle hiçbir şey kurulmaz.
-  - Örnek: "Students - restrictions" GPO'sunu "Komut istemine erişimi engelle" ayarıyla oluşturun, öğrencilerin OU'suna bağlayın ve bir bilgisayarın raporunda uygulandığını doğrulayın.
+  - Örnek: "Users - restrictions" GPO'sunu "Komut istemine erişimi engelle" ayarıyla oluşturun, kullanıcıların OU'suna bağlayın ve bir bilgisayarın raporunda uygulandığını doğrulayın.
 - **Altın imajlar (İmajlama)**
   - Durum: **geliştirildi, yalnızca pilot.** İmaj kitaplığı (sürümler, onay kuralları), WinPE önyükleme ortamları, sürücü paketleri, kayıtlı bilgisayarların panelden yeniden imajlanması (adlarını, cihaz kayıtlarını ve gruplarını korurlar ve etki alanına kendiliğinden yeniden katılırlar), bir referans bilgisayarın kitaplığa yakalanması, yeni veya bozuk bilgisayarlar için USB kitleri, zamanlanmış değişimli grup imajları, altın imajın içinde bulunabilen mühürlü bir DMS ajanı (ondan yapılan her bilgisayar, imajı hangi araç dağıtırsa dağıtsın, kendi kimliğiyle kendiliğinden kaydolur) ve bir hazırlık sayfası. Hazırlık sayfası tüm denetimlerin geçtiğini göstermedikçe (bir sanal makine ve bir fiziksel pilot bilgisayar yeniden imajlanmış, etki alanına katılmış, yakalanmış ve kitle imajlanmış olmalıdır) bunu pilot olarak değerlendirin.
   - Anlamı: Numaralı sürümlerle standart Windows imajlarını (WIM) tutar ve bunları, kendi disklerinden yeniden imajlanan, adlarını, DMS kayıtlarını ve gruplarını koruyan ve etki alanına yeniden katılan laboratuvar bilgisayarlarına dağıtır.
@@ -402,9 +402,9 @@ Yönetilen OU'daki Samba AD hesaplarını, LDAP eşitlemesinin (`LdapSyncService
 
 ### 1.16 Windows oturum açma: rol kuralları (rol başına OU ve güvenlik grupları)
 Kaynak: `backend/routes/identity-logon.php` (`admin.identity.logon.roles*`), `backend/app/Http/Controllers/Web/Identity/RoleRulesController.php`, `backend/app/Services/Identity/Roles/{RoleRuleService,RolePlacement}.php`, tablolar `identity_role_rules`, `directory_ad_groups`, `directory_ad_group_members`, sütun `directory_ad_accounts.placed_ou_dn`.
-Her kişinin Samba AD hesabını, OpenLDAP verilerinden, yönetilen OU içindeki bir OU'ya ve DMS güvenlik gruplarına yerleştirir; böylece kullanıcı GPO'ları aynı bilgisayarda rol başına (öğrenciler, öğretim görevlileri, personel) bağlanabilir.
+Her kişinin Samba AD hesabını, OpenLDAP verilerinden, yönetilen OU içindeki bir OU'ya ve DMS güvenlik gruplarına yerleştirir; böylece kullanıcı GPO'ları aynı bilgisayarda rol başına (katılımcılar, sorumlular, personel) bağlanabilir.
 - `GET /admin/identity/logon/roles` (`identity.logon.view`): öncelik sırasıyla kurallar ve durum (`active`, `needs_request`, `pending`, `rejected`, `off`), `?test=<username>` yürürlükteki kuralların o kişiye ne verdiğini gösterir, `?edit=<id>` bir kuralı forma yükler, ayrıca DMS grupları ve DMS'nin kaç üye eklediği. `POST .../roles`, `.../roles/{rule}`, `.../roles/{rule}/delete`, `.../roles/{rule}/request-approval` `identity.logon.manage` gerektirir; `POST .../roles/{rule}/decide` (`decision=approve|reject`, `reason`) `identity.roles.approve` gerektirir.
-- Bir kural: `conditions` {tümü|herhangi biri eşleşir, öznitelik/işleç/değer en fazla 20}, isteğe bağlı `exceptions` (herhangi biri eşleşirse kural atlanır), `target_ou` (`Students/Year 1` gibi göreli yol, en fazla 5 düzey, yönetilen OU içinde oluşturulur), `ad_groups` (en fazla 10 ad, `groups_ou` içinde genel güvenlik grupları olarak oluşturulur, varsayılan `OU=DMS Groups,<managed OU>`), `priority` (en düşük önce), `privileged`. Öznitelikler: `group` (eşitlenmiş dizin grubu, iç içe üyelik dahil), `username`, `department`, `title`, `location`, `employee_id`, `email`, `ou`, `attr.<name>` (LDAP kaynağının kopyaladığı ek öznitelik). İşleçler: `equals`, `not_equals`, `contains`, `starts_with`, `in` (virgüllü liste), `has` (çok değerli bir özniteliğin bir değeri).
+- Bir kural: `conditions` {tümü|herhangi biri eşleşir, öznitelik/işleç/değer en fazla 20}, isteğe bağlı `exceptions` (herhangi biri eşleşirse kural atlanır), `target_ou` (`Participants/Team 1` gibi göreli yol, en fazla 5 düzey, yönetilen OU içinde oluşturulur), `ad_groups` (en fazla 10 ad, `groups_ou` içinde genel güvenlik grupları olarak oluşturulur, varsayılan `OU=DMS Groups,<managed OU>`), `priority` (en düşük önce), `privileged`. Öznitelikler: `group` (eşitlenmiş dizin grubu, iç içe üyelik dahil), `username`, `department`, `title`, `location`, `employee_id`, `email`, `ou`, `attr.<name>` (LDAP kaynağının kopyaladığı ek öznitelik). İşleçler: `equals`, `not_equals`, `contains`, `starts_with`, `in` (virgüllü liste), `has` (çok değerli bir özniteliğin bir değeri).
 - Değerlendirme: hedef OU'su olan ilk eşleşen kural OU'ya karar verir; eşleşen tüm kuralların grupları birleştirilir.
 - Hesap yaşam döngüsü çalıştırmasıyla uygulanır (`AdAccountLifecycleService` -> `RolePlacement`), aynı önizleme/rapor/zorlama modlarıyla: etkin kişilerin etkin hesapları (karantina OU'sunda olmayan, aynı çalıştırmada yaşam döngüsü tarafından değiştirilmeyen), yönetilen OU'nun kendisinde, bir kuralın OU'sunda veya `placed_ou_dn` içinde bulunuyorlarsa taşınır (aksi halde `placed_elsewhere` olarak raporlanır); eksik gruplar oluşturulur; üyeler eklenir; DMS'nin eklediği (`directory_ad_group_members`) ancak artık hiçbir kuralın vermediği üyelikler kaldırılır. Elle eklenen üyeler asla kaldırılmaz; gruplar ve OU'lar asla silinmez. Rapor türleri `place`, `group_add`, `group_remove`, `group_create`, `placed_elsewhere`; yapılan sayaçlar `placed`, `group_added`, `group_removed`, `groups_created`. Kendi sınırı (yaşam döngüsü sınırıyla aynı sayılar) yalnızca yerleştirmeyi durdurur (`placement_aborted`); ayrılanları devre dışı bırakma sürer. Denetim: `identity.role_rule.created|updated|deleted|approval_requested|approved|rejected|approval_refused`, `identity.ad_account.placed`, `identity.ad_group.created|member_added|member_removed`.
 - Güvenlik: yerleşik AD grup adları (Domain Admins, Administrators, Account Operators, Remote Desktop Users ve `RoleRuleService::PROTECTED_GROUPS` içindeki diğerleri) reddedilir. Bir kural, öyle işaretlendiğinde, bir grup adı admin/operator/owner/root/sudo/privileg ile eşleştiğinde veya ayrıcalıklı bir kural gruplarından birini zaten kullandığında ayrıcalıklıdır (ayrıcalıklı olmayan bir kural onu yeniden kullanamaz). Ayrıcalıklı bir kural, en az bir `group` veya `username` koşuluyla (equals/in/has) "tümü" eşleşmesini kullanmalıdır ve yalnızca, tam `content_sha256` değeri için (koşullar, istisnalar, OU, gruplar, ayrıcalıklı bayrağı) onu oluşturmayan, son değiştirmeyen veya istemeyen biri tarafından onaylanmış bir `approval_requests` satırı (`request_type=identity_role_rule`) ile yürürlüktedir; böyle bir düzenleme onayı geçersiz kılar ve sonraki çalıştırma verdiği üyelikleri kaldırır. Bekleyen istekler 14 gün sonra sona erer.
@@ -458,8 +458,8 @@ Kaynak: `backend/routes/power.php` (`admin.power.*`), `docs/POWER_SCHEDULES.tr.m
 - Bir program odaları (grupları) veya bilgisayarları, hafta içi günleri, açılış saatini, kapanış saatini, saat dilimini ve tatilleri içerir. Kapanış saatinde meşgul olmayan (odasında ders, bakım penceresi, güncelleme çalışması, yasak dönem) her çevrimiçi bilgisayar normal güç komutunu alır; biri oturum açmış bilgisayar, kutunun işareti kaldırılmadıkça açık bırakılır (kaldırılırsa 0 ile 30 dakika uyarı). Açılış saatinde çevrimdışı bilgisayarlara aynı ağdaki başka bir çevrimiçi bilgisayar üzerinden Wake-on-LAN gönderilir. Her eylem bir kez ve en fazla 10 dakika gecikmeyle çalışır. Tasarruf edilen enerji (son 30 gün) bir tahmindir. Oluşturma, etkinleştirme, Kapatmayı şimdi çalıştır ve Şimdi uyandır parola ister ve denetlenir. `dms:power:tick` (her dakika) ile yürütülür.
 
 ### 1.23 Oda takvimi
-Kaynak: `backend/routes/classroom.php` (`admin.classroom.calendar*`), `docs/ROOM_CALENDAR.tr.md`. Menü: Sınıflar, Takvim.
-- `GET /admin/classrooms/calendar` (tüm odaların veya tek odanın hafta tablosu; `classroom.view`), `GET .../calendar/rooms/{roomId}.ics` (bir odanın haftasını indir; `classroom.view`), `POST .../calendar/book` (sınav veya dersi tek seferlik ders programı dersi olarak rezerve et; `classroom.manage`; aynı odadaki çakışma "Yine de rezerve et" seçilmedikçe reddedilir, bakım penceresi uyarı verir), `POST .../calendar/exam-profile` (standart sınav profilini oluştur; `classroom.manage`). Saatler kurumun saat dilimini kullanır.
+Kaynak: `backend/routes/classroom.php` (`admin.classroom.calendar*`), `docs/ROOM_CALENDAR.tr.md`. Menü: Odalar, Takvim.
+- `GET /admin/classrooms/calendar` (tüm odaların veya tek odanın hafta tablosu; `classroom.view`), `GET .../calendar/rooms/{roomId}.ics` (bir odanın haftasını indir; `classroom.view`), `POST .../calendar/book` (bir oturumu tek seferlik rezerve oturum olarak rezerve et; `classroom.manage`; aynı odadaki çakışma "Yine de rezerve et" seçilmedikçe reddedilir, bakım penceresi uyarı verir), `POST .../calendar/exam-profile` (standart sıkı mod profilini oluştur; `classroom.manage`). Saatler kurumun saat dilimini kullanır.
 
 ## 2. API İşlevleri (`/api/v1`)
 Kaynak: `backend/routes/api.php`
@@ -735,7 +735,7 @@ Asistan, düzeltme planlayıcısı ve otonom yanıt motoru tam olarak üç korum
 - Komuttaki adres sunucu sertifikasında bulunmalıdır (ajan başka her adresi reddeder). Bulunmadığında Ajan Dağıtımı ve Cihaz Kaydetme, kapsanan adreslerle birlikte kırmızı bir uyarı gösterir. Çözüm: Ayarlar > Sertifikalar ve güven, sunucu sertifikasını adresle birlikte düzenleyin, `sudo dmsctl reload-proxy` komutunu çalıştırın, ardından komutu yeniden oluşturun.
 - Örnek:
   - `LAB-PC-22` bilgisayarını ekleyin.
-  - `Cihazları kaydet` sayfasını açın, Tek Tıkla Ajan Kur'a tıklayın, betiği cihazda çalıştırın, ardından `Student Lab` grubuna ekleyin.
+  - `Cihazları kaydet` sayfasını açın, Tek Tıkla Ajan Kur'a tıklayın, betiği cihazda çalıştırın, ardından `Lab` grubuna ekleyin.
 
 ### 9.3 Cihazlar
 - Envanteri, ağ durumunu, atamaları ve tek seferlik eylemleri incelemek için `Cihazlar` ve `Cihaz Detayı` sayfalarını kullanın.
@@ -746,8 +746,8 @@ Asistan, düzeltme planlayıcısı ve otonom yanıt motoru tam olarak üç korum
 ### 9.4 Gruplar
 - Gruplar; üye cihazlar, ilke sürümleri ve paket dağıtımları için ana hedefleme katmanıdır.
 - Örnek:
-  - `Student Lab - Floor 2` grubunu oluşturun.
-  - Derslik cihazlarını ekleyin, kiosk kilitleme paketini bağlayın, ardından gerekli paketleri tüm laboratuvar için bir kez atayın.
+  - `Lab - Floor 2` grubunu oluşturun.
+  - Oda cihazlarını ekleyin, kiosk kilitleme paketini bağlayın, ardından gerekli paketleri tüm laboratuvar için bir kez atayın.
 
 ### 9.5 Paketler
 - Önce bir paket kabuğu oluşturun, ardından algılama kurallarıyla sürümler oluşturun ve bu sürümleri cihazlara veya gruplara dağıtın.
@@ -757,7 +757,7 @@ Asistan, düzeltme planlayıcısı ve otonom yanıt motoru tam olarak üç korum
 ### 9.6 İlkeler
 - İlkeler, atamayı ve temizlemeyi destekleyen sürümlü kurallardır.
 - Örnek:
-  - `Disable Control Panel` ilkesini `Student Lab` grubuna atayın.
+  - `Disable Control Panel` ilkesini `Lab` grubuna atayın.
   - İlke atamasını kaldırdığınızda temizleme, Windows varsayılan davranışını geri yükler.
 
 ### 9.7 Ağ İlkeleri
@@ -799,7 +799,7 @@ Asistan, düzeltme planlayıcısı ve otonom yanıt motoru tam olarak üç korum
 ### 9.12 İş İstasyonu Koruması
 - Laboratuvar bilgisayarlarını bilinen bir durumda tutmak için kullanın: korunan birimler her yeniden başlatmada temel durumlarına döner. Bir cihaz yalnızca motoru onayladığında Korunuyor olarak gösterilir.
 - Örnek:
-  - Motoru `Student Lab - Floor 2` grubuna dağıtın (Korunan Cihazlar, Motoru dağıt), bir `workstation_protection` ilkesi atayın ve cihazları yeniden başlatın. Korunuyor olarak göründüklerini doğrulayın.
+  - Motoru `Lab - Floor 2` grubuna dağıtın (Korunan Cihazlar, Motoru dağıt), bir `workstation_protection` ilkesi atayın ve cihazları yeniden başlatın. Korunuyor olarak göründüklerini doğrulayın.
   - Yeni yazılımı bir bakım zamanlamasıyla kurun: her cihaz çözülür, kurar ve yeniden dondurulur. Bir pencerenin dışında korunan bir cihaza gönderilen yazılım işi başarı bildirir ve değişiklik bir sonraki yeniden başlatmadan sonra kaybolur.
 
 ### 2.5 Uygulama denetimi (kilitleme) API'si ve işleri

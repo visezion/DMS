@@ -12,7 +12,7 @@
     $today = $now->format('Y-m-d');
     $fmt = fn ($d) => $d->setTimezone($tz)->format('H:i');
 @endphp
-<x-classroom.page title="Calendar" description="Every room's week at a glance" help="Every room's week at a glance. Book an exam or a class in under a minute; exam mode then starts and stops by itself at the booked times. Times are in the organization's time zone.">
+<x-classroom.page title="Calendar" description="Every room's week at a glance" help="Every room's week at a glance. Book a session in under a minute; strict mode then starts and stops by itself at the booked times. Times are in the organization's time zone.">
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-room-status>
         <h3 class="text-sm font-semibold text-slate-900">Rooms right now</h3>
         <ul class="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -21,7 +21,7 @@
                 <li class="rounded-xl border px-3 py-2 text-sm {{ $st['now'] ? ($st['now']['exam'] ? 'border-amber-300 bg-amber-50' : 'border-emerald-200 bg-emerald-50') : 'border-slate-200 bg-slate-50' }}" data-room-status-row data-room-name="{{ $room->name }}">
                     <p class="font-semibold text-slate-900" translate="no">{{ $room->name }}</p>
                     @if ($st['now'])
-                        <p class="text-slate-800"><span>Now:</span> <strong translate="no">{{ $st['now']['title'] }}</strong> <span>until</span> <span translate="no">{{ $st['now']['end']->setTimezone($tz)->format($st['now']['end']->setTimezone($tz)->format('Y-m-d') === $today ? 'H:i' : 'Y-m-d H:i') }}</span>@if ($st['now']['exam']) <x-protection.badge tone="amber">Exam</x-protection.badge>@endif</p>
+                        <p class="text-slate-800"><span>Now:</span> <strong translate="no">{{ $st['now']['title'] }}</strong> <span>until</span> <span translate="no">{{ $st['now']['end']->setTimezone($tz)->format($st['now']['end']->setTimezone($tz)->format('Y-m-d') === $today ? 'H:i' : 'Y-m-d H:i') }}</span>@if ($st['now']['exam']) <x-protection.badge tone="amber">Strict</x-protection.badge>@endif</p>
                     @elseif ($st['next'])
                         <p class="text-slate-700"><span>Free until</span> <span translate="no">{{ $st['next']['start']->setTimezone($tz)->format($st['next']['start']->setTimezone($tz)->format('Y-m-d') === $today ? 'H:i' : 'Y-m-d H:i') }}</span></p>
                     @else
@@ -68,8 +68,8 @@
         </div>
 
         <p class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600" data-legend>
-            <span class="inline-flex items-center gap-1"><span class="inline-block h-3 w-3 rounded border-l-4 border-sky-500 bg-sky-100"></span> <span>Class</span></span>
-            <span class="inline-flex items-center gap-1"><span class="inline-block h-3 w-3 rounded border-l-4 border-dashed border-amber-600 bg-amber-100"></span> <span>Exam (exam mode on)</span></span>
+            <span class="inline-flex items-center gap-1"><span class="inline-block h-3 w-3 rounded border-l-4 border-sky-500 bg-sky-100"></span> <span>Session</span></span>
+            <span class="inline-flex items-center gap-1"><span class="inline-block h-3 w-3 rounded border-l-4 border-dashed border-amber-600 bg-amber-100"></span> <span>Strict session (strict mode on)</span></span>
             <span class="inline-flex items-center gap-1"><span class="inline-block h-3 w-3 rounded ring-2 ring-emerald-500"></span> <span>Running now</span></span>
         </p>
 
@@ -108,7 +108,7 @@
                                 <p translate="no">{{ $roomsById[$seg['room_id']]->name ?? '' }}</p>
                                 <p translate="no">{{ $fmt($seg['start']) }}-{{ $fmt($seg['end']) }}</p>
                                 <p translate="no">{{ $seg['profile_name'] ?? '' }}</p>
-                                @if ($seg['exam'])<x-protection.badge tone="amber">Exam</x-protection.badge>@endif
+                                @if ($seg['exam'])<x-protection.badge tone="amber">Strict</x-protection.badge>@endif
                                 @if ($seg['running'])<x-protection.badge tone="emerald">Running now</x-protection.badge>@endif
                             </div>
                         @endforeach
@@ -130,7 +130,7 @@
                                 <strong translate="no">{{ $seg['title'] }}</strong>
                                 <span translate="no">{{ $roomsById[$seg['room_id']]->name ?? '' }}</span>
                                 @if ($seg['profile_name'])<span translate="no">{{ $seg['profile_name'] }}</span>@endif
-                                @if ($seg['exam'])<x-protection.badge tone="amber">Exam</x-protection.badge>@endif
+                                @if ($seg['exam'])<x-protection.badge tone="amber">Strict</x-protection.badge>@endif
                                 @if ($seg['running'])<x-protection.badge tone="emerald">Running now</x-protection.badge>@endif
                                 @if ($seg['continues_from_before'])<span class="text-xs text-slate-500">continued from the day before</span>@endif
                                 @if ($seg['continues_after'])<span class="text-xs text-slate-500">continues the next day</span>@endif
@@ -157,24 +157,24 @@
 
     @if ($can['manage'])
         <section id="book" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-book>
-            <h3 class="text-lg font-semibold text-slate-900">Book an exam or a class</h3>
-            <p class="text-xs text-slate-500">The booking becomes a one-time class in the timetable. At the start time its lab profile is applied to the room's PCs (exam mode included) and at the end time it is taken off again.</p>
+            <h3 class="text-lg font-semibold text-slate-900">Book a session</h3>
+            <p class="text-xs text-slate-500">The booking becomes a one-time session. At the start time its room profile is applied to the room's PCs (strict mode included) and at the end time it is taken off again.</p>
             <form method="post" action="{{ route('admin.classroom.calendar.book') }}" class="mt-3 grid gap-3 md:grid-cols-2">
                 @csrf
                 <fieldset class="md:col-span-2 flex flex-wrap gap-4 text-sm">
                     <legend class="text-xs text-slate-600">What are you booking?</legend>
-                    <label class="inline-flex items-center gap-1"><input type="radio" name="kind" value="exam" @checked($form['kind'] === 'exam')> <span>Exam</span></label>
-                    <label class="inline-flex items-center gap-1"><input type="radio" name="kind" value="class" @checked($form['kind'] === 'class')> <span>Class</span></label>
+                    <label class="inline-flex items-center gap-1"><input type="radio" name="kind" value="exam" @checked($form['kind'] === 'exam')> <span>Strict session</span></label>
+                    <label class="inline-flex items-center gap-1"><input type="radio" name="kind" value="class" @checked($form['kind'] === 'class')> <span>Session</span></label>
                 </fieldset>
                 <label class="text-xs text-slate-600">Room<select name="room_id" class="pr-field w-full" required><option value="">Choose a room</option>@foreach ($rooms as $r)<option value="{{ $r->id }}" translate="no" @selected($form['room'] === $r->id)>{{ $r->name }}</option>@endforeach</select></label>
                 <label class="text-xs text-slate-600">Date<input class="pr-field w-full" type="date" name="date" required value="{{ $form['date'] }}"></label>
                 <label class="text-xs text-slate-600">Starts<input class="pr-field w-full" type="time" name="start" required value="{{ $form['start'] }}"></label>
                 <label class="text-xs text-slate-600">Ends<input class="pr-field w-full" type="time" name="end" required value="{{ $form['end'] }}"></label>
-                <label class="text-xs text-slate-600">Lab profile
+                <label class="text-xs text-slate-600">Room profile
                     <select name="profile_id" class="pr-field w-full">
                         <option value="">None (no restrictions)</option>
                         @if ($examProfiles->isNotEmpty())
-                            <optgroup label="Exam profiles">@foreach ($examProfiles as $p)<option value="{{ $p->id }}" translate="no" @selected(old('profile_id') === $p->id || (old('profile_id') === null && $loop->first && $form['kind'] === 'exam'))>{{ $p->name }}</option>@endforeach</optgroup>
+                            <optgroup label="Strict profiles">@foreach ($examProfiles as $p)<option value="{{ $p->id }}" translate="no" @selected(old('profile_id') === $p->id || (old('profile_id') === null && $loop->first && $form['kind'] === 'exam'))>{{ $p->name }}</option>@endforeach</optgroup>
                         @endif
                         @if ($otherProfiles->isNotEmpty())
                             <optgroup label="Other profiles">@foreach ($otherProfiles as $p)<option value="{{ $p->id }}" translate="no" @selected(old('profile_id') === $p->id)>{{ $p->name }}</option>@endforeach</optgroup>
@@ -184,9 +184,9 @@
                 <label class="text-xs text-slate-600">Name (optional)<input class="pr-field w-full" name="title" maxlength="190" value="{{ old('title') }}"></label>
                 @if ($examProfiles->isEmpty())
                     <div class="md:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" data-no-exam-profile>
-                        <p>There is no exam profile yet. An exam needs a lab profile with exam mode.</p>
-                        <button class="pr-btn pr-btn-secondary pr-btn-sm mt-2" type="submit" formaction="{{ route('admin.classroom.calendar.exam-profile') }}" formnovalidate data-create-exam-profile>Create a standard exam profile</button>
-                        <p class="mt-1 text-xs">It turns on exam mode, blocks USB storage and messaging, blocks remote control and chat programs, and logs users off when the exam ends. Edit it under Lab profiles to limit websites.</p>
+                        <p>There is no profile with strict mode yet. A strict session needs a room profile with strict mode.</p>
+                        <button class="pr-btn pr-btn-secondary pr-btn-sm mt-2" type="submit" formaction="{{ route('admin.classroom.calendar.exam-profile') }}" formnovalidate data-create-exam-profile>Create a standard strict profile</button>
+                        <p class="mt-1 text-xs">It turns on strict mode, blocks USB storage and messaging, blocks remote control and chat programs, and logs users off when the session ends. Edit it under Room profiles to limit websites.</p>
                     </div>
                 @endif
                 <label class="md:col-span-2 inline-flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="force" value="1" @checked(old('force'))> <span>Book anyway, even if the room is already booked then</span></label>

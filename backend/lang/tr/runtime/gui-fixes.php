@@ -63,7 +63,7 @@ return [
     // Intelligence, classroom, assets, access, profile
     'Decision executed through the remediation pipeline.' => 'Karar, iyileştirme hattı üzerinden yürütüldü.',
     'The maximum risk score must not be lower than the minimum.' => 'En yüksek risk puanı en düşük puandan küçük olamaz.',
-    'The end date of a repeating class cannot be before its first class.' => 'Tekrarlanan bir dersin bitiş tarihi ilk dersinden önce olamaz.',
+    'The end date of a repeating session cannot be before its first session.' => 'Tekrarlanan bir oturumun bitiş tarihi ilk oturumundan önce olamaz.',
     'The warranty cannot end before the purchase date.' => 'Garanti, satın alma tarihinden önce bitemez.',
     'No asset matches this filter' => 'Bu filtreyle eşleşen varlık yok',
     'Clear the search or choose another status or kind.' => 'Aramayı temizleyin veya başka bir durum ya da tür seçin.',
