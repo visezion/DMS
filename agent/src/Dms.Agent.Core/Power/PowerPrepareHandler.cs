@@ -82,6 +82,7 @@ public sealed class PowerRuntime
             Wmi = new WindowsWmi(),
             Store = new PowerStateStore(Path.Combine(stateDirectory, "power"), runtime.HardenDirectory),
             LoadKey = keys.LoadPrivate,
+            EnsureKey = keys.EnsureKey,
             Clock = runtime.Clock,
             Log = runtime.Log,
             FreezeActive = async ct =>

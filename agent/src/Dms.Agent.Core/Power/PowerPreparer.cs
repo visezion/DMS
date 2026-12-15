@@ -125,6 +125,9 @@ public sealed class PowerPlatform
     /// <summary>This PC's private key (the one dms-backup-v1 uses); null when none exists yet.</summary>
     public required Func<ECDiffieHellman?> LoadKey { get; init; }
 
+    /// <summary>Creates this PC's key when missing and returns its public part (never rotates an existing key). Null = not offered.</summary>
+    public Func<Dms.Agent.Core.Backup.BackupKeyInfo>? EnsureKey { get; init; }
+
     public Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.UtcNow;
 
     public IProtectionLogger Log { get; init; } = NullProtectionLogger.Instance;
@@ -228,6 +231,20 @@ public sealed class PowerPreparer(PowerPlatform platform)
         }
 
         bool freeze = await SafeFreezeAsync(ct).ConfigureAwait(false);
+        Dictionary<string, object?>? deviceKey = null;
+        if (platform.EnsureKey is { } ensureKey)
+        {
+            try
+            {
+                Dms.Agent.Core.Backup.BackupKeyInfo info = ensureKey();
+                deviceKey = new Dictionary<string, object?> { ["public_key"] = info.PublicKeySpkiBase64, ["key_id"] = info.KeyId };
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                errors.Add("This PC's key could not be created or read: " + ex.GetType().Name);
+            }
+        }
+
         return new Dictionary<string, object?>
         {
             ["schema"] = Schema,
@@ -237,6 +254,7 @@ public sealed class PowerPreparer(PowerPlatform platform)
             ["fast_startup"] = fastStartup,
             ["freeze_active"] = freeze,
             ["bios"] = bios,
+            ["device_key"] = deviceKey,
             ["methods"] = new Dictionary<string, object?> { ["wol_from_off"] = WolFromOff(nicRows, fastStartup, bios) },
             ["changed"] = changed,
             ["errors"] = errors.Take(16).Select(e => Clip(e)).ToList(),

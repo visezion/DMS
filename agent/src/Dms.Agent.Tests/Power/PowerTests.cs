@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Dms.Agent.Core.Backup;
 using Dms.Agent.Core.Power;
 using Dms.Agent.Core.Protection;
 using Dms.Agent.Tests.Protection;
@@ -847,6 +848,61 @@ public sealed class PowerTests : IDisposable
         using BiosPassword opened = BiosSealedPassword.Open(wrapped, _key, DeviceId);
 
         Assert.Equal("Json-Pass-2", opened.AsString());
+    }
+
+    // ---- device key ----
+
+    private static PowerPreparer WithKeyStore(IBackupKeyStore keys, FakeNicApi nics, FakeRegistry registry, FakeVendorWmi wmi, string root) =>
+        new(new PowerPlatform { Nics = nics, Registry = registry, Wmi = wmi, Store = new PowerStateStore(Path.Combine(root, "power"), null), LoadKey = keys.LoadPrivate, EnsureKey = keys.EnsureKey });
+
+    [Theory]
+    [InlineData("check")]
+    [InlineData("apply")]
+    [InlineData("undo")]
+    public async Task DeviceKey_IsCreatedWhenMissing_InEveryMode_AndCarriesOnlyThePublicPart(string mode)
+    {
+        string dir = Path.Combine(_root, "keys-" + mode);
+        var keys = new FileBackupKeyStore(dir);
+        Assert.Null(keys.LoadPrivate());
+
+        var result = await WithKeyStore(keys, _nics, _registry, _wmi, _root).RunAsync(Req(mode), DeviceId, default);
+        JsonElement key = Json(result).GetProperty("device_key");
+
+        BackupKeyInfo info = keys.EnsureKey();
+        Assert.Equal(info.PublicKeySpkiBase64, key.GetProperty("public_key").GetString());
+        Assert.Equal(info.KeyId, key.GetProperty("key_id").GetString());
+        Assert.Equal(2, key.EnumerateObject().Count());
+        using ECDiffieHellman priv = keys.LoadPrivate()!;
+        string privateB64 = Convert.ToBase64String(priv.ExportPkcs8PrivateKey());
+        Assert.DoesNotContain(privateB64, JsonSerializer.Serialize(result));
+    }
+
+    [Fact]
+    public async Task DeviceKey_ExistingKeyIsReusedUnchanged()
+    {
+        var keys = new FileBackupKeyStore(Path.Combine(_root, "keys-existing"));
+        BackupKeyInfo before = keys.EnsureKey();
+        byte[] fileBefore = File.ReadAllBytes(Path.Combine(_root, "keys-existing", "backup-key.p8"));
+
+        var first = Json(await WithKeyStore(keys, _nics, _registry, _wmi, _root).RunAsync(Req("check"), DeviceId, default));
+        var second = Json(await WithKeyStore(keys, _nics, _registry, _wmi, _root).RunAsync(Req("apply"), DeviceId, default));
+
+        Assert.Equal(before.KeyId, first.GetProperty("device_key").GetProperty("key_id").GetString());
+        Assert.Equal(before.KeyId, second.GetProperty("device_key").GetProperty("key_id").GetString());
+        Assert.Equal(before.PublicKeySpkiBase64, second.GetProperty("device_key").GetProperty("public_key").GetString());
+        Assert.Equal(fileBefore, File.ReadAllBytes(Path.Combine(_root, "keys-existing", "backup-key.p8")));
+    }
+
+    [Fact]
+    public async Task DeviceKey_WhenTheKeyCannotBeMade_IsNullWithAnError_AndTheJobStillReports()
+    {
+        var platform = Platform();
+        var preparer = new PowerPreparer(new PowerPlatform { Nics = _nics, Registry = _registry, Wmi = _wmi, Store = platform.Store, LoadKey = platform.LoadKey, EnsureKey = () => throw new UnauthorizedAccessException("no") });
+
+        var report = Json(await preparer.RunAsync(Req("check"), DeviceId, default));
+
+        Assert.Equal(JsonValueKind.Null, report.GetProperty("device_key").ValueKind);
+        Assert.Contains(report.GetProperty("errors").EnumerateArray(), e => e.GetString()!.Contains("key could not"));
     }
 
     // ---- the job handler ----
