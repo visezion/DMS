@@ -206,6 +206,10 @@ Meaning: the device is protected in the current session, and one of the engine's
 4. Audit: Recovery Management lists who asked, why, and the last three digits of the challenge. Codes and secrets are never stored or logged.
 5. If the engine rejects a code that the server computed and the engine was reinstalled recently, the server may still hold the old key: see "Incident: the server refused a device's new recovery key". Each rejected code counts as a failed attempt (five lock code entry for 15 minutes).
 
+### Incident: a reinstalled PC never appears (401 `unknown_device`)
+
+- A PC that was enrolled with another DMS server (old `C:\ProgramData\DMS\device-id.txt` or machine variable `DMS_DEVICE_ID`) gets 401 `unknown_device`. Install the agent again with a new enrollment token: agent 1.15.2 and newer then drop the old identity and enroll. Older agents need the service stopped, `device-id.txt` removed and the machine variable `DMS_DEVICE_ID` cleared first.
+
 ### Incident: commands are not reaching devices
 - Delivery needs the device to check in (the agent polls about once a minute). An offline device receives the command when it returns, until the command expires (Protection Settings, default 60 minutes).
 - The kill switch (`jobs.kill_switch`) stops check-in from handing out commands and stops the maintenance scheduler from dispatching.

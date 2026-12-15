@@ -128,6 +128,10 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **A PC reinstalled against another DMS server never appeared.** Found on BIM-VICTOR: the agent kept the device id of an old install (in
+  `device-id.txt` and the machine variable `DMS_DEVICE_ID`), the new server answered 401 `unknown_device`, and the agent only enrolled again on
+  404. Agent 1.15.2 enrolls again on either answer, but only when a fresh enrollment token is on the PC, so a server mistake can never erase a
+  working identity; dropping an identity now also clears the machine variable. Not yet verified on a real PC.
 - **Wake-up readiness said "No wired card found" on every PC.** Found on TESTPC: agent 1.15.0 asked Windows for two adapter
   properties that only exist as PowerShell display names (MacAddress, MediaConnectionState), so listing the network cards failed
   and Check and Prepare could not see or set the card. Agent 1.15.1 reads PermanentAddress and MediaConnectState, and a property

@@ -345,6 +345,61 @@ public sealed class ApiClientHardeningTests : IDisposable
     }
 
     [Fact]
+    public async Task AnIdentityTheServerDoesNotKnow_WithAFreshEnrolmentToken_IsDropped_AndThePcEnrolsAgain()
+    {
+        // A PC reinstalled against another server keeps its old device id (file and machine variable); the server answers 401 unknown_device.
+        string stale = _deviceId;
+        string tokenFile = _folder.Combine("ProgramData", "DMS", "enrollment-token.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(tokenFile)!);
+        File.WriteAllText(tokenFile, "fresh-install-token");
+        File.WriteAllText(_folder.Combine("ProgramData", "DMS", "device-id.txt"), stale);
+        var environment = new FakeEnvironment();
+        environment.Set("DMS_DEVICE_ID", stale, EnvironmentVariableTarget.Machine);
+        string enrolledId = Guid.NewGuid().ToString();
+        _server.Custom = path =>
+        {
+            if (path.EndsWith("device/enroll", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"device_id\":\"" + enrolledId + "\"}", Encoding.UTF8, "application/json") };
+            }
+
+            bool fromStale = _server.Requests.Count(r => r.Path.EndsWith("device/enroll", StringComparison.Ordinal)) == 0;
+            return fromStale
+                ? new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("""{"message":"Device request authentication failed.","reason":"unknown_device"}""", Encoding.UTF8, "application/json") }
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"server_time":"2026-12-01T10:00:00Z","commands":[]}""", Encoding.UTF8, "application/json") };
+        };
+        ApiClient client = Client(environment: environment);
+
+        await client.CheckinAsync(CancellationToken.None);
+
+        Assert.Contains("fresh-install-token", _server.Requests.First(r => r.Path.EndsWith("device/enroll", StringComparison.Ordinal)).Body);
+        Assert.Equal(enrolledId, File.ReadAllText(_folder.Combine("ProgramData", "DMS", "device-id.txt")));
+        Assert.Equal(enrolledId, environment.Get("DMS_DEVICE_ID", EnvironmentVariableTarget.Machine));
+        Assert.False(File.Exists(tokenFile));
+    }
+
+    [Fact]
+    public async Task AnUnknownDeviceAnswer_WithoutAnEnrolmentToken_KeepsTheIdentity_AndDoesNotEnrol()
+    {
+        string idFile = _folder.Combine("ProgramData", "DMS", "device-id.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(idFile)!);
+        File.WriteAllText(idFile, _deviceId);
+        var environment = new FakeEnvironment();
+        environment.Set("DMS_DEVICE_ID", _deviceId, EnvironmentVariableTarget.Machine);
+        _server.Custom = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized)
+        {
+            Content = new StringContent("""{"message":"Device request authentication failed.","reason":"unknown_device"}""", Encoding.UTF8, "application/json"),
+        };
+        ApiClient client = Client(environment: environment);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.CheckinAsync(CancellationToken.None));
+
+        Assert.DoesNotContain(_server.Requests, r => r.Path.EndsWith("device/enroll", StringComparison.Ordinal));
+        Assert.Equal(_deviceId, File.ReadAllText(idFile));
+        Assert.Equal(_deviceId, environment.Get("DMS_DEVICE_ID", EnvironmentVariableTarget.Machine));
+    }
+
+    [Fact]
     public async Task ASealedAgent_OnTheReferencePc_SendsNothingAtAll()
     {
         Environment.SetEnvironmentVariable("DMS_DEVICE_ID", null);
