@@ -49,6 +49,36 @@
             .dv-menu__list button { display: flex; width: 100%; align-items: center; gap: .5rem; padding: .45rem .6rem; border-radius: .4rem; font-size: .875rem; color: var(--ds-text); text-align: left; }
             .dv-menu__list button:hover { background: var(--ds-hover); }
             .dv-menu__list .is-danger { color: var(--ds-danger-fg); }
+            /* Device cards. */
+            .dc-card { display: grid; gap: .75rem; align-content: start; min-width: 0; padding: 1rem; border: 1px solid var(--ds-border); border-radius: 1rem; background: var(--ds-surface); }
+            .dc-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
+            .dc-title { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+            .dc-os { width: 1rem; height: 1rem; flex: none; fill: #9f1239; }
+            .dc-dot { width: .6rem; height: .6rem; flex: none; border-radius: 999px; background: #cbd5e1; }
+            .dc-dot[data-tone="success"] { background: #16a34a; }
+            .dc-dot[data-tone="danger"] { background: #dc2626; }
+            .dc-dot[data-tone="info"] { background: #2563eb; }
+            .dc-host { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; font-weight: 700; color: var(--ds-text); }
+            .dc-host a { color: inherit; }
+            .dc-pill { flex: none; padding: .2rem .6rem; border-radius: .5rem; font-size: .75rem; font-weight: 600; background: var(--ds-surface-2); color: var(--ds-text-2); }
+            .dc-pill[data-tone="success"] { background: var(--ds-success-bg); color: var(--ds-success-fg); }
+            .dc-pill[data-tone="danger"] { background: var(--ds-danger-bg); color: var(--ds-danger-fg); }
+            .dc-pill[data-tone="info"] { background: var(--ds-accent-soft); color: var(--ds-accent-text); }
+            .dc-os-line { margin: -.4rem 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; color: var(--ds-text-2); }
+            .dc-seen { display: grid; gap: .15rem; padding: .55rem .7rem; border: 1px solid var(--ds-border); border-radius: .6rem; }
+            .dc-seen__label { font-size: .75rem; color: var(--ds-text-2); }
+            .dc-seen__value { font-size: .875rem; font-weight: 500; color: var(--ds-text); }
+            .dc-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+            .dc-btn { display: inline-flex; align-items: center; min-height: 2.1rem; padding: .35rem .75rem; border-radius: .6rem; font-size: .8rem; font-weight: 600; color: #fff; text-decoration: none; }
+            .dc-btn:hover { filter: brightness(1.12); }
+            .dc-btn:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+            .dc-btn--details { background: #1e293b; }
+            .dc-btn--reenroll { background: #b45309; }
+            .dc-btn--delete { background: #e11d48; }
+            .dc-btn--force { background: #991b1b; }
+            .dc-edit { border: 1px solid var(--ds-border); border-radius: .6rem; }
+            .dc-edit > summary { cursor: pointer; padding: .5rem .7rem; font-size: .8rem; font-weight: 500; color: var(--ds-text); }
+            .dc-edit__form { display: grid; gap: .4rem; padding: .6rem .7rem; border-top: 1px solid var(--ds-border); }
             [data-devices-cards][hidden], [data-devices-list][hidden] { display: none !important; }
             /* The list does not scroll sideways, so the actions menu is never cut off; on a phone the cards are used. */
             .dv-list { overflow: visible; }
@@ -160,51 +190,58 @@
                     $badgeTone = ['online' => 'success', 'quarantined' => 'danger', 'pending' => 'info'][$currentStatus] ?? 'neutral';
                     $badgeIcon = ['online' => 'circle-check', 'quarantined' => 'triangle-alert', 'pending' => 'clock'][$currentStatus] ?? 'circle-dashed';
                 @endphp
-                <article class="ds-card" data-device-card>
-                    <div class="ds-card__body" style="display:grid;gap:0.75rem">
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="min-w-0">
-                                <h4 class="truncate text-sm font-semibold" style="color:var(--ds-text)" translate="no"><a href="{{ route('admin.devices.show', $device->id) }}" style="color:inherit">{{ $device->hostname }}</a></h4>
-                                <p class="ds-help truncate"><span translate="no">{{ trim($device->os_name.' '.$device->os_version) }}</span></p>
-                            </div>
-                            <x-ui.badge :tone="$badgeTone" :icon="$badgeIcon" :label="\App\Support\Admin\JobTypeLabel::statusLabel($currentStatus)" />
+                <article class="dc-card" data-device-card>
+                    <div class="dc-head">
+                        <div class="dc-title">
+                            @if(stripos((string) $device->os_name, 'windows') !== false)
+                                <svg class="dc-os" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6.5" height="6.5" rx="0.6"/><rect x="8.5" y="1" width="6.5" height="6.5" rx="0.6"/><rect x="1" y="8.5" width="6.5" height="6.5" rx="0.6"/><rect x="8.5" y="8.5" width="6.5" height="6.5" rx="0.6"/></svg>
+                            @else
+                                <x-icon name="monitor" :size="16" />
+                            @endif
+                            <span class="dc-dot" data-tone="{{ $badgeTone }}" aria-hidden="true"></span>
+                            <h4 class="dc-host" translate="no"><a href="{{ route('admin.devices.show', $device->id) }}">{{ $device->hostname }}</a></h4>
                         </div>
-
-                        <p class="ds-help"><span>Last Check-in</span>: <strong style="color:var(--ds-text)">{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</strong></p>
-
-                        <div class="flex flex-wrap gap-1.5">
-                            <x-ui.button variant="primary" size="sm" icon="arrow-right" :href="route('admin.devices.show', $device->id)">Details</x-ui.button>
-                            <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Existing identity will be revoked.');">
-                                @csrf
-                                <x-ui.button type="submit" variant="secondary" size="sm" icon="refresh-cw">Re-enroll</x-ui.button>
-                            </form>
-                            <form method="POST" action="{{ route('admin.devices.delete', $device->id) }}" class="device-delete-form" data-delete-mode="delete" onsubmit="return handleDeviceDeleteSubmit(event);">
-                                @csrf
-                                @method('DELETE')
-                                <input type="hidden" name="admin_password" value="">
-                                <x-ui.button type="submit" variant="danger" size="sm" icon="trash-2">Delete</x-ui.button>
-                            </form>
-                            <form method="POST" action="{{ route('admin.devices.force-delete', $device->id) }}" class="device-delete-form" data-delete-mode="force" onsubmit="return handleDeviceDeleteSubmit(event);">
-                                @csrf
-                                <input type="hidden" name="admin_password" value="">
-                                <x-ui.button type="submit" variant="danger" size="sm" icon="shield-alert">Force Delete</x-ui.button>
-                            </form>
-                        </div>
-
-                        <details class="rounded-md border" style="border-color:var(--ds-border)">
-                            <summary class="cursor-pointer px-2 py-1.5 text-xs font-medium" style="color:var(--ds-text-2)">Quick Edit</summary>
-                            <form method="POST" action="{{ route('admin.devices.update', $device->id) }}" class="grid gap-1.5 border-t px-2 py-2" style="border-color:var(--ds-border)">
-                                @csrf
-                                @method('PATCH')
-                                <select name="status" class="ds-select w-full">
-                                    @foreach(['pending','online','offline','quarantined'] as $status)
-                                        <option value="{{ $status }}" @selected($device->status === $status)>{{ \App\Support\Admin\JobTypeLabel::statusLabel($status) }}</option>
-                                    @endforeach
-                                </select>
-                                <x-ui.button type="submit" variant="secondary" size="sm" icon="save">Save</x-ui.button>
-                            </form>
-                        </details>
+                        <span class="dc-pill" data-tone="{{ $badgeTone }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($currentStatus) }}</span>
                     </div>
+                    <p class="dc-os-line" translate="no" title="{{ trim($device->os_name.' '.$device->os_version) }}">{{ trim($device->os_name.' '.$device->os_version) }}</p>
+
+                    <div class="dc-seen">
+                        <span class="dc-seen__label">Last Check-in</span>
+                        <span class="dc-seen__value">{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span>
+                    </div>
+
+                    <div class="dc-actions">
+                        <a class="dc-btn dc-btn--details" href="{{ route('admin.devices.show', $device->id) }}">Details</a>
+                        <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Existing identity will be revoked.');">
+                            @csrf
+                            <button type="submit" class="dc-btn dc-btn--reenroll">Re-enroll</button>
+                        </form>
+                        <form method="POST" action="{{ route('admin.devices.delete', $device->id) }}" class="device-delete-form" data-delete-mode="delete" onsubmit="return handleDeviceDeleteSubmit(event);">
+                            @csrf
+                            @method('DELETE')
+                            <input type="hidden" name="admin_password" value="">
+                            <button type="submit" class="dc-btn dc-btn--delete">Delete</button>
+                        </form>
+                        <form method="POST" action="{{ route('admin.devices.force-delete', $device->id) }}" class="device-delete-form" data-delete-mode="force" onsubmit="return handleDeviceDeleteSubmit(event);">
+                            @csrf
+                            <input type="hidden" name="admin_password" value="">
+                            <button type="submit" class="dc-btn dc-btn--force">Force Delete</button>
+                        </form>
+                    </div>
+
+                    <details class="dc-edit">
+                        <summary>Quick Edit</summary>
+                        <form method="POST" action="{{ route('admin.devices.update', $device->id) }}" class="dc-edit__form">
+                            @csrf
+                            @method('PATCH')
+                            <select name="status" class="ds-select w-full" aria-label="Status">
+                                @foreach(['pending','online','offline','quarantined'] as $status)
+                                    <option value="{{ $status }}" @selected($device->status === $status)>{{ \App\Support\Admin\JobTypeLabel::statusLabel($status) }}</option>
+                                @endforeach
+                            </select>
+                            <x-ui.button type="submit" variant="secondary" size="sm" icon="save">Save</x-ui.button>
+                        </form>
+                    </details>
                 </article>
             @empty
                 @if(($searchQuery ?? '') !== '' || ($statusFilter ?? '') !== '')
