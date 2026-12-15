@@ -6,9 +6,9 @@
 
 DMS manages Windows PCs from one web dashboard that you host yourself: inventory, software and patches, policies, reboot-to-restore
 protection, application control, Windows sign-in with the accounts you already have, Group Policy, imaging, remote support,
-classrooms, network, assets and helpdesk, automation and backups.
+rooms, network, assets and helpdesk, automation and backups.
 
-It is built for schools, universities, businesses and public organisations that want to run their own IT management **without paying
+It is built for companies, public offices, libraries, training centers, labs, organizations and other organisations that want to run their own IT management **without paying
 anyone**:
 
 - no licences, subscriptions or per-device fees;
@@ -28,7 +28,7 @@ anyone**:
 - [Install in about 15 minutes](#install-in-about-15-minutes)
 - [What DMS does](#what-dms-does)
 - [Works with what you already have](#works-with-what-you-already-have)
-- [A typical school or university setup](#a-typical-school-or-university-setup)
+- [A typical organisation setup](#a-typical-organisation-setup)
 - [Security](#security)
 - [Versions, upgrades and deploying from GitHub](#versions-upgrades-and-deploying-from-github)
 - [Project status](#project-status)
@@ -158,7 +158,7 @@ The full step-by-step guide covers a test server first, then the live server, ba
 | **Imaging** | A library of Windows images. Re-image enrolled PCs from the dashboard, capture a reference PC, driver packs, USB kits for new or broken PCs |
 | **Identity and access** | Directory of people, groups, OUs and computers. Single sign-on to the console (OpenID Connect), passkeys and security keys, MFA. Local admin password rotation with sealed escrow, temporary admin rights with approval |
 | **Remote support** | Remote desktop, terminal and files through MeshCentral, Apache Guacamole or your own RustDesk server. Consent prompts on the user's screen, single-use links, full audit |
-| **Classrooms and labs** | Rooms and timetables. Lab profiles applied and removed per class: website and app lists, USB, exam mode. Teacher console: lock with a message, sign out, restart, end the class |
+| **Rooms** | Rooms and bookings. Room profiles applied and removed per session: website and app lists, USB, strict mode. Host console: lock with a message, sign out, restart, end the session |
 | **Network** | Agent-based discovery, SNMP polling with switch ports, IP address management, unknown devices, Wake-on-LAN across subnets |
 | **Assets and helpdesk** | Asset register fed by inventory, lifecycle and licence compliance. Tickets with SLAs, knowledge base, change approvals, self-service requests |
 | **Automation** | Workflows with schedules, events, conditions, approvals and limits. Optional local AI that only proposes: a person always approves |
@@ -185,7 +185,7 @@ bundles them: you keep running and upgrading each service yourself.
 
 #### OpenLDAP + Samba AD: sign in to Windows with the accounts you already have
 
-Many schools and universities keep their accounts in OpenLDAP, but Windows needs a domain. DMS connects the two, so **nobody has to
+Many organisations keep their accounts in OpenLDAP, but Windows needs a domain. DMS connects the two, so **nobody has to
 change their password and you do not migrate accounts**:
 
 1. A person types their OpenLDAP user name and password on a domain-joined PC.
@@ -194,7 +194,7 @@ change their password and you do not migrate accounts**:
 
 On top of that:
 
-- **Role rules:** students, lecturers and staff land in their own OU and security groups, decided from OpenLDAP attributes or groups. Link a different user GPO to each role on the same PC.
+- **Role rules:** participants, hosts and staff land in their own OU and security groups, decided from OpenLDAP attributes or groups. Link a different user GPO to each role on the same PC.
 - **Account lifecycle:** when a person is locked, expires or is deleted in OpenLDAP, DMS disables their Samba AD account and moves it to a quarantine OU. It can also sign them out of PCs. Unlocking reverses everything. It runs in report-only mode until you switch it on, with limits on how many accounts one run may change.
 - **Group Policy from the dashboard:** create and edit GPOs, link them to OUs, filter by security group or WMI, import ADMX templates, and see which GPOs reach each PC. Nothing is set up by hand on the domain controller: "Set up automatically" creates DMS's own accounts with only the rights they need.
 - **Policies per OU or person:** a DMS policy can target every PC in an OU, or follow a person to every PC they sign in to.
@@ -239,7 +239,7 @@ All of this was run against a real Samba AD domain controller, an OpenLDAP serve
 
 ---
 
-## A typical school or university setup
+## A typical organisation setup
 
 ```text
    People (existing OpenLDAP accounts, no password change)
@@ -263,8 +263,8 @@ All of this was run against a real Samba AD domain controller, an OpenLDAP serve
 2. Add OpenLDAP as a directory source (read-only bind account).
 3. Add the Samba AD connection and run **Group Policy → Domain connection → Set up automatically** with the domain Administrator login.
 4. Turn on Windows sign-in and install the sign-in package on the lab PCs together with the agent.
-5. Add role rules (for example students → `Students` OU), keep the account lifecycle in report mode for a week, then enforce it.
-6. Protect lab PCs with DMS Freeze, add classroom timetables, and use patch runs in maintenance windows.
+5. Add role rules (for example participants → `Participants` OU), keep the account lifecycle in report mode for a week, then enforce it.
+6. Protect lab PCs with DMS Freeze, add room bookings, and use patch runs in maintenance windows.
 
 ---
 
@@ -311,7 +311,7 @@ against real servers and PCs in a lab (Samba AD 4.19, OpenLDAP, Windows 11 virtu
 | Application control | yes | audit mode on Windows 11 Pro |
 | Load (server) | yes | about 40 requests/s with no errors on a desktop with PostgreSQL; the Linux server is to be measured |
 | Ubuntu installer, backup, restore, upgrade | yes | not yet on a real Ubuntu server: try a test server first |
-| Patch runs, imaging, remote support, classroom, network, helpdesk | yes | not yet |
+| Patch runs, imaging, remote support, rooms, network, helpdesk | yes | not yet |
 | Offline sign-in grace, several domain controllers | yes | not yet |
 
 Plan to 1.0.0: a pilot in one lab room (5–10 PCs, 1–2 weeks), the Ubuntu installer on a real server, DMS Freeze and re-imaging on
@@ -324,7 +324,7 @@ physical PCs, and a load test on the Linux server.
 - **Endpoints are Windows only** (10/11). Linux and macOS agents are not planned for 1.0.
 - **Windows domain sign-in needs Samba AD** (or Active Directory). OpenLDAP on its own cannot sign people in to Windows; DMS uses it as the password source.
 - **BitLocker** cannot be combined with DMS Native Protection on the same volume (a Microsoft limitation). Use the re-image provider for BitLocker PCs.
-- **Local administrators** can bypass most controls on their own PC. DMS detects, repairs and alerts. Keep students and staff out of the Administrators group and use temporary admin rights.
+- **Local administrators** can bypass most controls on their own PC. DMS detects, repairs and alerts. Keep users and staff out of the Administrators group and use temporary admin rights.
 - **No purchased code-signing certificate:** SmartScreen trusts the agent only on PCs where the DMS root certificate is installed. The Windows files are not code-signed yet.
 - **Browsers** warn on PCs that do not have the DMS root certificate installed. With a public DNS name you can use a public certificate instead (the wizard's public/ACME mode, for example with Caddy and Let's Encrypt: [`deploy/docker/Caddyfile.example`](deploy/docker/Caddyfile.example)).
 
@@ -342,7 +342,7 @@ php artisan key:generate
 php artisan migrate
 php artisan dms:setup           # creates the first administrator (there is no default password)
 php artisan serve               # http://127.0.0.1:8000/admin/login
-php artisan schedule:work       # maintenance windows, timetables, health checks, backups
+php artisan schedule:work       # maintenance windows, bookings, health checks, backups
 ```
 
 Agent, engine and gateway (.NET SDK as pinned in `agent/global.json`):
@@ -370,7 +370,7 @@ dotnet test gateway/Dms.Gateway.sln
 | Folder | Contents |
 |---|---|
 | [`backend/`](backend/) | Dashboard, REST and device API, all modules, about 2,000 tests |
-| [`agent/`](agent/) | Windows agent, updater, classroom helper, GUI installer, tests |
+| [`agent/`](agent/) | Windows agent, updater, room helper, GUI installer, tests |
 | [`freeze/`](freeze/) | DMS Freeze protection engine, console, docs |
 | [`identity/`](identity/) | Windows sign-in: credential provider, logon service, authentication service, package |
 | [`gateway/`](gateway/) | Branch relay |
@@ -402,7 +402,7 @@ Contributions follow the same path: a pull request to `main` with green checks. 
 | Integrations framework | [`INTEGRATIONS_FRAMEWORK.md`](docs/strategy/INTEGRATIONS_FRAMEWORK.md) |
 | Setup wizard, certificates, `dmsctl` | [`SETUP_AND_PKI.md`](docs/strategy/SETUP_AND_PKI.md) |
 | Backup and disaster recovery | [`BACKUP_AND_DR.md`](docs/strategy/BACKUP_AND_DR.md) |
-| Application control, patching, remote support, classroom, network | [`APP_CONTROL_LOCKDOWN.md`](docs/strategy/APP_CONTROL_LOCKDOWN.md), [`PATCH_MANAGEMENT.md`](docs/strategy/PATCH_MANAGEMENT.md), [`REMOTE_SUPPORT.md`](docs/strategy/REMOTE_SUPPORT.md), [`CLASSROOM.md`](docs/strategy/CLASSROOM.md), [`NETWORK.md`](docs/strategy/NETWORK.md) |
+| Application control, patching, remote support, rooms, network | [`APP_CONTROL_LOCKDOWN.md`](docs/strategy/APP_CONTROL_LOCKDOWN.md), [`PATCH_MANAGEMENT.md`](docs/strategy/PATCH_MANAGEMENT.md), [`REMOTE_SUPPORT.md`](docs/strategy/REMOTE_SUPPORT.md), [`CLASSROOM.md`](docs/strategy/CLASSROOM.md), [`NETWORK.md`](docs/strategy/NETWORK.md) |
 | DMS Freeze | [`freeze/docs/`](freeze/docs/), especially [`native-protection/`](freeze/docs/native-protection/) |
 | Architecture and strategy | [`docs/architecture/architecture.md`](docs/architecture/architecture.md), [`DMS_STRATEGIC_ASSESSMENT.md`](docs/strategy/DMS_STRATEGIC_ASSESSMENT.md) |
 

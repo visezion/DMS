@@ -21,7 +21,7 @@ return [
 
     // Protection: maintenance, blackout periods.
     'What a blackout does' => 'Yasak dönem ne işe yarar',
-    'No maintenance may start or run inside a blackout (for example exam weeks). The check happens when a window opens and again when the command is dispatched, so a blackout added in between still blocks the run. Times below are in' => 'Yasak dönem içinde hiçbir bakım başlayamaz veya çalışamaz (örneğin sınav haftaları). Denetim, bir pencere açıldığında ve komut gönderilirken yeniden yapılır; bu yüzden aradan sonra eklenen bir yasak dönem de çalıştırmayı engeller. Aşağıdaki saatler',
+    'No maintenance may start or run inside a blackout (for example busy periods). The check happens when a window opens and again when the command is dispatched, so a blackout added in between still blocks the run. Times below are in' => 'Yasak dönem içinde hiçbir bakım başlayamaz veya çalışamaz (örneğin yoğun dönemler). Denetim, bir pencere açıldığında ve komut gönderilirken yeniden yapılır; bu yüzden aradan sonra eklenen bir yasak dönem de çalıştırmayı engeller. Aşağıdaki saatler',
     'unless you choose another zone.' => 'saat dilimindedir (başka bir saat dilimi seçmediyseniz).',
     'Active now' => 'Şu an etkin',
     'Not active now' => 'Şu an etkin değil',

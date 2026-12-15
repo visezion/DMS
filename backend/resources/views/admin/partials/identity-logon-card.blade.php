@@ -24,7 +24,7 @@
         @endif
         @if ($logonJoin)
             <div class="mt-3" data-logon-device-join>
-                <p class="text-sm"><x-ui.badge tone="warning" label="Not joined to the domain" /> University sign-in needs this computer in the domain first.</p>
+                <p class="text-sm"><x-ui.badge tone="warning" label="Not joined to the domain" /> Organization sign-in needs this computer in the domain first.</p>
                 <div class="mt-2">@include('admin.identity.logon.partials.domain-join', ['domainJoin' => $logonJoin, 'joinId' => 'domain-join-'.$device->id])</div>
             </div>
         @endif

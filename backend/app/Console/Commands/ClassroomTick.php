@@ -5,11 +5,11 @@ namespace App\Console\Commands;
 use App\Services\Classroom\ClassroomScheduler;
 use Illuminate\Console\Command;
 
-/** One step of classroom management: timetable to runs, start and end classes (lab profiles), ask running classes who is signed in. Scheduled every minute. */
+/** One step of room management: bookings to runs, start and end sessions (room profiles), ask running sessions who is signed in. Scheduled every minute. */
 class ClassroomTick extends Command
 {
     protected $signature = 'dms:classroom:tick';
-    protected $description = 'Start and end scheduled classes, apply and revert lab profiles';
+    protected $description = 'Start and end scheduled sessions, apply and revert room profiles';
 
     public function handle(ClassroomScheduler $scheduler): int
     {

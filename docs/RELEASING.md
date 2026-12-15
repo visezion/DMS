@@ -128,7 +128,7 @@ with a person approving each deployment.
 5. From now on every stable release is offered for deployment right after it is published. To install a release by hand:
    Actions > Deploy > Run workflow > tag `vX.Y.Z`.
 
-The server must be reachable over SSH from GitHub's runners. If it is only reachable inside the campus network, run a
+The server must be reachable over SSH from GitHub's runners. If it is only reachable inside the site network, run a
 [self-hosted runner](https://docs.github.com/actions/hosting-your-own-runners) inside it (free) and change `runs-on` of the
 deploy job, or keep upgrading by hand with `sudo dmsctl upgrade`.
 

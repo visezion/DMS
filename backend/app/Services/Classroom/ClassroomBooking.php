@@ -15,14 +15,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Books a room for one class or exam: a `once` timetable session, so ClassroomScheduler turns it into a run that applies the
- * lab profile (exam mode included) at the start and reverts it at the end. Refuses double bookings unless told to book anyway.
+ * Books a room for one session or strict session: a `once` booked session, so ClassroomScheduler turns it into a run that applies the
+ * room profile (strict mode included) at the start and reverts it at the end. Refuses double bookings unless told to book anyway.
  */
 class ClassroomBooking
 {
     public const KINDS = ['exam', 'class'];
 
-    /** Program names an exam profile blocks by default: remote control tools and chat apps. Validated like any typed list. */
+    /** Program names a strict profile blocks by default: remote control tools and chat apps. Validated like any typed list. */
     public const EXAM_BLOCKED_APPS = ['AnyDesk', 'TeamViewer', 'Discord', 'WhatsApp', 'Telegram', 'Skype'];
 
     public function __construct(private readonly ClassroomCalendar $calendar, private readonly ClassroomScheduler $scheduler, private readonly AuditLogger $audit) {}
@@ -67,15 +67,15 @@ class ClassroomBooking
 
         $profile = ($data['profile_id'] ?? null) ? ClassroomProfile::query()->find($data['profile_id']) : null;
         if (($data['profile_id'] ?? null) && $profile === null) {
-            throw new ClassroomException('profile_missing', 'That lab profile does not exist.');
+            throw new ClassroomException('profile_missing', 'That room profile does not exist.');
         }
         if ($kind === 'exam' && ! ($profile?->exam_mode)) {
-            throw new ClassroomException('exam_needs_exam_profile', 'An exam needs a lab profile with exam mode. Pick one, or create the standard exam profile.');
+            throw new ClassroomException('exam_needs_exam_profile', 'A strict session needs a room profile with strict mode. Pick one, or create the standard strict profile.');
         }
 
         $title = trim((string) ($data['title'] ?? ''));
         if ($title === '') {
-            $title = $kind === 'exam' ? 'Exam' : 'Class';
+            $title = $kind === 'exam' ? 'Strict session' : 'Session';
         }
         // The clash check and the booking happen together under a lock on the room row, so two people booking at once cannot both win.
         [$session, $forced] = DB::transaction(function () use ($room, $start, $end, $minutes, $title, $profile, $data, $userId): array {
@@ -103,7 +103,7 @@ class ClassroomBooking
         return ['session' => $session, 'forced_over' => $forced, 'warnings' => $this->maintenanceWarnings($room, $start, $end)];
     }
 
-    /** Names the class a booking overlaps, in the organization time zone. */
+    /** Names the session a booking overlaps, in the organization time zone. */
     public function describe(array $item): string
     {
         $tz = $this->calendar->timezone();
@@ -153,19 +153,19 @@ class ClassroomBooking
     }
 
     /**
-     * The standard exam profile: exam mode, USB storage blocked, messaging blocked, remote-control and chat programs blocked,
-     * a clean log off when it ends. Websites are left open because only the school knows its exam site (edit the profile to
-     * limit them). Reuses the profile named "Standard exam" when it exists.
+     * The standard strict profile: strict mode, USB storage blocked, messaging blocked, remote-control and chat programs blocked,
+     * a clean log off when it ends. Websites are left open because only your organization knows which sites are needed (edit the profile to
+     * limit them). Reuses the profile named "Standard strict mode" (or the older "Standard exam") when it exists.
      */
     public function createStandardExamProfile(?int $userId): ClassroomProfile
     {
-        $existing = ClassroomProfile::query()->where('name', 'Standard exam')->first();
+        $existing = ClassroomProfile::query()->whereIn('name', ['Standard strict mode', 'Standard exam'])->orderByDesc('name')->first();
         if ($existing !== null) {
             return $existing;
         }
         $profile = ClassroomProfile::query()->create([
-            'id' => (string) Str::orderedUuid(), 'name' => 'Standard exam',
-            'description' => 'Created from the room calendar: exam mode, USB storage and messaging blocked, remote control and chat programs blocked. Edit it to limit websites to your exam site.',
+            'id' => (string) Str::orderedUuid(), 'name' => 'Standard strict mode',
+            'description' => 'Created from the room calendar: strict mode, USB storage and messaging blocked, remote control and chat programs blocked. Edit it to limit websites to the sites you need.',
             'app_mode' => 'block', 'blocked_apps' => ClassroomValidation::processes(implode("\n", self::EXAM_BLOCKED_APPS)),
             'web_mode' => 'off', 'web_domains' => [], 'usb_block' => true, 'exam_mode' => true, 'block_messaging' => true,
             'end_cleanup' => 'logoff', 'enforce_interval_seconds' => 5,

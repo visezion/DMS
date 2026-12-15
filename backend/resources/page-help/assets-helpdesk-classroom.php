@@ -422,50 +422,50 @@ return [
     ],
 
     'admin.classroom.index' => [
-        'purpose' => 'Shows every lab and classroom, who is teaching in it and how many PCs are online.',
+        'purpose' => 'Shows every room, which session is running in it and how many PCs are online.',
         'actions' => [
-            'Open room: opens the live room console. A lecturer can open a room only while one of their own classes is running in it.',
-            'My classes: your own classes. Open room is active only while the class is running.',
-            'The tabs open Timetable, Rooms and PCs, Lab profiles and Usage (these need the View classrooms or Manage classrooms permission).',
+            'Open room: opens the live room console. A host can open a room only while one of their own sessions is running in it.',
+            'My sessions: your own sessions. Open room is active only while the session is running.',
+            'The tabs open Bookings, Rooms and PCs, Room profiles and Usage (these need the View rooms or Manage rooms permission).',
         ],
         'sees' => [
-            'One card per room with building, site and seats.',
-            'Badge: green "class running" or "exam running", gray "free".',
-            'PCs online out of PCs in the room, the running class with its end time, or the next class.',
+            'One card per room with building, site and seats. A session is anything you run in a room: a training, meeting, workshop, class or exam.',
+            'Badge: green "session running" or "strict session running", gray "free".',
+            'PCs online out of PCs in the room, the running session with its end time, or the next session.',
             'Suggestions (amber box, if any): hints only. Nothing is done automatically.',
         ],
         'know' => [
-            'Permissions: View classrooms to look, Teach in a classroom to operate a room during your own class, Manage classrooms for everything.',
-            'There is no student page. Only a signed-in person can lock, message, sign out or end a class.',
+            'Permissions: View rooms to look, Host sessions in a room to operate a room during your own session, Manage rooms for everything.',
+            'There is no participant page. Only a signed-in person can lock, message, sign out or end a session.',
         ],
-        'related' => [['Timetable', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Lab profiles', 'admin.classroom.profiles'], ['Usage', 'admin.classroom.usage']],
+        'related' => [['Bookings', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Room profiles', 'admin.classroom.profiles'], ['Usage', 'admin.classroom.usage']],
     ],
 
     'admin.classroom.room' => [
-        'purpose' => 'Live view of one room with controls for the PCs in it during a class.',
+        'purpose' => 'Live view of one room with controls for the PCs in it during a session.',
         'actions' => [
             'Tick the PCs to act on. If none is ticked, the action applies to all PCs in the room.',
             'Lock screens, Unlock and Send message (type the text in the Message box).',
             'Sign users out and Restart or Shut down the selected PCs. Each asks you to confirm.',
-            'End class (only while a class is running): removes restrictions, signs users out and resets the PCs, after confirmation.',
+            'End session (only while a session is running): removes restrictions, signs users out and resets the PCs, after confirmation.',
         ],
         'sees' => [
-            'Header: the running class with its end time and an amber "exam mode" badge, or "No class is running".',
-            'One card per PC: seat and host name, green online or red offline, who is signed in, Screen locked or Screen open, and the lab profile.',
+            'Header: the running session with its end time and an amber "strict mode" badge, or "No session is running".',
+            'One card per PC: seat and host name, green online or red offline, who is signed in, Screen locked or Screen open, and the room profile.',
             'The cards refresh by themselves every 10 seconds while the page is visible.',
         ],
         'know' => [
-            'Users without control rights see "You can look at this room but not control it". Lecturers can control only while their own class runs; the Manage classrooms permission can control any room at any time.',
+            'Users without control rights see "You can look at this room but not control it". Hosts can control only while their own session runs; the Manage rooms permission can control any room at any time.',
             'Signing out loses unsaved work, so use it with care.',
             'This console never shows screen content.',
         ],
-        'related' => [['Rooms now', 'admin.classroom.index'], ['Lab profiles', 'admin.classroom.profiles'], ['Timetable', 'admin.classroom.timetable']],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Room profiles', 'admin.classroom.profiles'], ['Bookings', 'admin.classroom.timetable']],
     ],
 
     'admin.classroom.rooms' => [
         'purpose' => 'Define rooms and which PCs belong to each one.',
         'actions' => [
-            'Edit a room (Manage classrooms permission): name, building, site, seats, notes, and Save room.',
+            'Edit a room (Manage rooms permission): name, building, site, seats, notes, and Save room.',
             'Add all PCs of a device group: fills the room from an existing group, for example the Protection group of that lab.',
             'Tick individual PCs and give each an optional seat label.',
             'Delete this room, and Add a room at the bottom.',
@@ -473,58 +473,58 @@ return [
         'sees' => [
             'One section per room with a badge showing how many PCs it has.',
             'PCs already in another room appear grayed out and cannot be ticked.',
-            'Without the Manage classrooms permission you only see the PC count and the building and site.',
+            'Without the Manage rooms permission you only see the PC count and the building and site.',
         ],
         'know' => [
             'A PC belongs to one room only.',
-            'Changing rooms needs the Manage classrooms permission. Viewing needs the View classrooms or Manage classrooms permission.',
+            'Changing rooms needs the Manage rooms permission. Viewing needs the View rooms or Manage rooms permission.',
         ],
-        'related' => [['Rooms now', 'admin.classroom.index'], ['Timetable', 'admin.classroom.timetable'], ['Lab profiles', 'admin.classroom.profiles']],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Bookings', 'admin.classroom.timetable'], ['Room profiles', 'admin.classroom.profiles']],
     ],
 
     'admin.classroom.profiles' => [
-        'purpose' => 'Define lab profiles: the limits applied to a room\'s PCs when a class starts and taken off when it ends.',
+        'purpose' => 'Define room profiles: the limits applied to a room\'s PCs when a session starts and taken off when it ends.',
         'actions' => [
-            'Edit a profile (Manage classrooms permission): name, description, website limit, program limit, end-of-class action, check interval and options. Save profile stores it.',
+            'Edit a profile (Manage rooms permission): name, description, website limit, program limit, end-of-session action, check interval and options. Save profile stores it.',
             'Websites: no limits, block the listed sites, or only the listed sites open. Enter one site per line.',
             'Programs: no limits, close the listed programs, or close visible programs that are not listed. Enter file names, one per line.',
-            'When the class ends: sign users out, restart, or do nothing. Options: block USB storage, close messaging apps, exam mode.',
-            'Delete this profile, and Add a lab profile at the bottom.',
+            'When the session ends: sign users out, restart, or do nothing. Options: block USB storage, close messaging apps, strict mode.',
+            'Delete this profile, and Add a room profile at the bottom.',
         ],
         'sees' => [
-            'Badges per profile: exam mode, web mode, program mode, USB blocked.',
+            'Badges per profile: strict mode, web mode, program mode, USB blocked.',
             'An amber note listing what these controls can and cannot do.',
         ],
         'know' => [
             'Website lists use browser policy for Microsoft Edge and Google Chrome only, plus a hosts-file block. Other browsers, sites reached by IP address and other DNS-over-HTTPS programs are not covered.',
-            'Program lists close programs every few seconds. They are a deterrent, not a security boundary. A local administrator can bypass them, so students should use standard accounts. Use Application control (Lockdown) for real blocking.',
-            'Exam mode blocks USB storage, closes messaging apps, and turns off browser developer tools, private browsing, printing and clipboard history. Add a website allow list for the exam site.',
+            'Program lists close programs every few seconds. They are a deterrent, not a security boundary. A local administrator can bypass them, so users should use standard accounts. Use Application control (Lockdown) for real blocking.',
+            'Strict mode (for example for exams, assessments or certification tests) blocks USB storage, closes messaging apps, and turns off browser developer tools, private browsing, printing and clipboard history. Add a website allow list for the sites people need.',
         ],
-        'related' => [['Timetable', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Rooms now', 'admin.classroom.index']],
+        'related' => [['Bookings', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Rooms now', 'admin.classroom.index']],
     ],
 
     'admin.classroom.timetable' => [
-        'purpose' => 'Schedule classes by room and time. A class applies its lab profile when it starts and removes it when it ends.',
+        'purpose' => 'Schedule sessions by room and time. A session applies its room profile when it starts and removes it when it ends.',
         'actions' => [
-            'Add a class (Manage classrooms permission): title, course code, room, lab profile, lecturer, student group, start time, length (5 to 720 minutes) and repeat (once, every day, every week, with an end date).',
-            'Cancel this one (or End now for a running class) on a single occurrence under Coming up.',
-            'Cancel series on a scheduled class removes the whole series.',
+            'Add a session (Manage rooms permission): title, session code, room, room profile, host, participant group, start time, length (5 to 720 minutes) and repeat (once, every day, every week, with an end date).',
+            'Cancel this one (or End now for a running session) on a single occurrence under Coming up.',
+            'Cancel series on a scheduled session removes the whole series.',
         ],
         'sees' => [
-            'Coming up: each occurrence with room, time and a state badge (green when active) and an amber "exam" badge for exam profiles.',
-            'Scheduled classes: the series with course code, room, first start, length and repeat rule.',
-            'Times are shown in the organization time zone (Settings, Organization). When none is set, your browser\'s time zone is used for the times you type and the times shown, and the zone is named on the page. Classes are stored in UTC.',
+            'Coming up: each occurrence with room, time and a state badge (green when active) and an amber "strict" badge for strict profiles.',
+            'Scheduled sessions: the series with session code, room, first start, length and repeat rule.',
+            'Times are shown in the organization time zone (Settings, Organization). When none is set, your browser\'s time zone is used for the times you type and the times shown, and the zone is named on the page. Sessions are stored in UTC.',
         ],
         'know' => [
-            'The lecturer is a directory person who must be linked to a console account to teach from the room console.',
-            'Choosing "None" for the lab profile means no restrictions are applied during that class.',
-            'Adding, canceling and ending classes needs the Manage classrooms permission. Viewing needs the View classrooms permission.',
+            'The host is a directory person who must be linked to a console account to host from the room console.',
+            'Choosing "None" for the room profile means no restrictions are applied during that session.',
+            'Adding, canceling and ending sessions needs the Manage rooms permission. Viewing needs the View rooms permission.',
         ],
-        'related' => [['Rooms now', 'admin.classroom.index'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Lab profiles', 'admin.classroom.profiles'], ['Usage', 'admin.classroom.usage']],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Room profiles', 'admin.classroom.profiles'], ['Usage', 'admin.classroom.usage']],
     ],
 
     'admin.classroom.usage' => [
-        'purpose' => 'Shows how busy each room was, based on the sign-ins that PCs reported while classes were running.',
+        'purpose' => 'Shows how busy each room was, based on the sign-ins that PCs reported while sessions were running.',
         'actions' => [
             'Days: choose 7, 14, 30 or 90 days. The page reloads when you change it.',
             'There are no other controls. The page only reads data.',
@@ -532,13 +532,13 @@ return [
         'sees' => [
             'Table by room: number of PCs, sign-ins and, for each hour from 6 to 22, how many PCs were in use.',
             'Cell colors: gray zero, blue some use, green when 70 percent or more of the PCs were in use.',
-            'Recent classes: date, title, room, and how many users on how many PCs.',
+            'Recent sessions: date, title, room, and how many users on how many PCs.',
         ],
         'know' => [
             'Sign-in records name users and are deleted after the retention period shown in the page description.',
-            'Figures only reflect what PCs reported during classes, not all use of a room.',
-            'Needs the View classrooms or Manage classrooms permission.',
+            'Figures only reflect what PCs reported during sessions, not all use of a room.',
+            'Needs the View rooms or Manage rooms permission.',
         ],
-        'related' => [['Rooms now', 'admin.classroom.index'], ['Timetable', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms']],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Bookings', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms']],
     ],
 ];

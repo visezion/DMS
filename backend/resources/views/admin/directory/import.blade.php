@@ -4,7 +4,7 @@
 
     <form method="POST" action="{{ route('admin.directory.users.import.run') }}" enctype="multipart/form-data" class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 grid gap-3">
         @csrf
-        <p class="text-sm">The first row must name the columns. Only <strong>username</strong> is required. Known columns: <code>{{ implode(', ', $columns) }}</code>. Use "ou" for a unit path such as <code>/Campus/Lab 1</code> (created when missing).</p>
+        <p class="text-sm">The first row must name the columns. Only <strong>username</strong> is required. Known columns: <code>{{ implode(', ', $columns) }}</code>. Use "ou" for a unit path such as <code>/Site/Lab 1</code> (created when missing).</p>
         <div><label class="text-xs uppercase text-slate-500" for="file">CSV file (up to 2 MB, 5000 people)</label><input id="file" type="file" name="file" accept=".csv,text/csv" class="{{ $inputClass }}"></div>
         <div><label class="text-xs uppercase text-slate-500" for="csv">...or paste the contents</label><textarea id="csv" name="csv" rows="6" class="{{ $inputClass }} font-mono">{{ old('csv', $csv ?? '') }}</textarea></div>
         <div class="flex gap-2">

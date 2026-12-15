@@ -24,13 +24,13 @@ Use this section as a quick map of what the platform does and why it exists.
   - Example: Find a staff laptop, confirm it is online, and review hardware inventory.
 - **Target with groups**
   - Meaning: Use groups as the targeting layer for policies, packages, and jobs.
-  - Example: Add all classroom devices to `Student Lab - Floor 2` and manage them as one unit.
+  - Example: Add all room devices to `Lab - Floor 2` and manage them as one unit.
 - **Deploy software packages**
   - Meaning: Create package versions with hashes/detection rules and deploy them to devices or groups.
   - Example: Deploy Notepad++ to the Accounting group and monitor job results.
 - **Apply policy rules**
   - Meaning: Assign versioned policy rules (registry, firewall, DNS, scheduled tasks, etc.) with cleanup logic.
-  - Example: Disable Control Panel for student labs, then remove it to restore defaults.
+  - Example: Disable Control Panel for lab PCs, then remove it to restore defaults.
 - **Run jobs and actions**
   - Meaning: Queue jobs such as install/uninstall, run_command, snapshots, and reboot across targets.
   - Example: Run a single `hostname` command against one endpoint to validate connectivity.
@@ -61,10 +61,10 @@ Use this section as a quick map of what the platform does and why it exists.
 - **Workstation Protection (DMS Freeze)**
   - Status: **experimental, not production-ready.** The kernel driver is research only (branch `feature/dms-freeze-kernel-driver`). The production candidate is DMS Native Protection (`vhdx`, certificate-free), verified in a lab VM with Secure Boot ON and Memory Integrity (`freeze/docs/native-protection/PRODUCTION_READINESS_REPORT.md`); physical hardware is not yet tested. UWF is optional and only on Enterprise/Education.
   - Meaning: Reboot-to-restore protection for Windows PCs. Protected volumes return to their baseline at every restart. DMS shows the state each device confirmed, sends freeze, thaw and maintenance commands, and schedules the maintenance windows in which changes may last.
-  - Example (works only where the engine is validated; lab use only today): Protect `Student Lab - Floor 2`, then install new software in a Friday-evening maintenance window.
+  - Example (works only where the engine is validated; lab use only today): Protect `Lab - Floor 2`, then install new software in a Friday-evening maintenance window.
 - **Group Policy for Samba AD (optional)**
   - Meaning: Manage the domain's native Group Policy (GPOs, settings, links, OUs) from DMS and see which PCs applied each GPO. Shown only while a Samba AD connection is enabled; nothing is set up on the domain controller by hand.
-  - Example: Create "Students - restrictions" with "Prevent access to the command prompt", link it to the students' OU and confirm on a PC's report that it applied.
+  - Example: Create "Users - restrictions" with "Prevent access to the command prompt", link it to the users' OU and confirm on a PC's report that it applied.
 - **Golden images (Imaging)**
   - Status: **built, pilot only.** The image library (versions, approval rules), WinPE boot environments, driver packs, re-imaging enrolled PCs from the dashboard (they keep their name, device record and groups and rejoin the domain by themselves), capturing a reference PC into the library, USB kits for new or broken PCs, group images with scheduled replacement, a sealed DMS agent that can live inside a golden image (each PC made from it enrols on its own, with its own identity, whatever tool deploys it), and a readiness page. Until the readiness page shows every check passed (a virtual machine and a physical pilot PC re-imaged, rejoined, captured and kit-imaged), treat it as a pilot.
   - Meaning: Keep standard Windows images (WIM) with numbered versions and deploy them to lab PCs, which re-image themselves from their own disk, keep their name, DMS record and groups, and rejoin the domain.
@@ -402,9 +402,9 @@ Keeps the Samba AD accounts of the managed OU in line with the people the LDAP s
 
 ### 1.16 Windows sign-in: role rules (OU and security groups per role)
 Source: `backend/routes/identity-logon.php` (`admin.identity.logon.roles*`), `backend/app/Http/Controllers/Web/Identity/RoleRulesController.php`, `backend/app/Services/Identity/Roles/{RoleRuleService,RolePlacement}.php`, tables `identity_role_rules`, `directory_ad_groups`, `directory_ad_group_members`, column `directory_ad_accounts.placed_ou_dn`.
-Puts each person's Samba AD account in an OU inside the managed OU and in DMS security groups, from OpenLDAP data, so user GPOs can be linked per role (students, lecturers, staff) on the same PC.
+Puts each person's Samba AD account in an OU inside the managed OU and in DMS security groups, from OpenLDAP data, so user GPOs can be linked per role (participants, hosts, staff) on the same PC.
 - `GET /admin/identity/logon/roles` (`identity.logon.view`): rules in priority order with status (`active`, `needs_request`, `pending`, `rejected`, `off`), `?test=<username>` shows what the rules in effect give that person, `?edit=<id>` loads a rule into the form, plus the DMS groups and how many members DMS added. `POST .../roles`, `.../roles/{rule}`, `.../roles/{rule}/delete`, `.../roles/{rule}/request-approval` need `identity.logon.manage`; `POST .../roles/{rule}/decide` (`decision=approve|reject`, `reason`) needs `identity.roles.approve`.
-- A rule: `conditions` {match all|any, up to 20 of attribute/op/value}, optional `exceptions` (any match skips the rule), `target_ou` (relative path such as `Students/Year 1`, at most 5 levels, created inside the managed OU), `ad_groups` (up to 10 names, created as global security groups in `groups_ou`, default `OU=DMS Groups,<managed OU>`), `priority` (lowest first), `privileged`. Attributes: `group` (synced directory group, nested membership included), `username`, `department`, `title`, `location`, `employee_id`, `email`, `ou`, `attr.<name>` (extra attribute copied by the LDAP source). Ops: `equals`, `not_equals`, `contains`, `starts_with`, `in` (comma list), `has` (one value of a multi-valued attribute).
+- A rule: `conditions` {match all|any, up to 20 of attribute/op/value}, optional `exceptions` (any match skips the rule), `target_ou` (relative path such as `Participants/Team 1`, at most 5 levels, created inside the managed OU), `ad_groups` (up to 10 names, created as global security groups in `groups_ou`, default `OU=DMS Groups,<managed OU>`), `priority` (lowest first), `privileged`. Attributes: `group` (synced directory group, nested membership included), `username`, `department`, `title`, `location`, `employee_id`, `email`, `ou`, `attr.<name>` (extra attribute copied by the LDAP source). Ops: `equals`, `not_equals`, `contains`, `starts_with`, `in` (comma list), `has` (one value of a multi-valued attribute).
 - Evaluation: the first matching rule with a target OU decides the OU; the groups of all matching rules are combined.
 - Applied by the account lifecycle run (`AdAccountLifecycleService` -> `RolePlacement`), same preview/report/enforce modes: enabled accounts of active people (not in the quarantine OU, not changed by the lifecycle in the same run) are moved when they sit in the managed OU itself, in a rule's OU, or in `placed_ou_dn` (else reported as `placed_elsewhere`); missing groups are created; members are added; memberships DMS added (`directory_ad_group_members`) that no rule gives any more are removed. Members added by hand are never removed; groups and OUs are never deleted. Report kinds `place`, `group_add`, `group_remove`, `group_create`, `placed_elsewhere`; done counters `placed`, `group_added`, `group_removed`, `groups_created`. Its own limit (same numbers as the lifecycle limit) stops only the placement (`placement_aborted`); disabling leavers continues. Audit: `identity.role_rule.created|updated|deleted|approval_requested|approved|rejected|approval_refused`, `identity.ad_account.placed`, `identity.ad_group.created|member_added|member_removed`.
 - Safety: built-in AD group names (Domain Admins, Administrators, Account Operators, Remote Desktop Users and the rest of `RoleRuleService::PROTECTED_GROUPS`) are refused. A rule is privileged when marked so, when a group name matches admin/operator/owner/root/sudo/privileg, or when a privileged rule already uses one of its groups (a non-privileged rule may not reuse it). A privileged rule must use match "all" with at least one `group` or `username` condition (equals/in/has), and is in effect only with an `approval_requests` row (`request_type=identity_role_rule`) approved for its exact `content_sha256` (conditions, exceptions, OU, groups, privileged flag) by someone who did not create, last change or request it; any such edit invalidates the approval and the next run removes the memberships it gave. Pending requests expire after 14 days.
@@ -458,8 +458,8 @@ Source: `backend/routes/power.php` (`admin.power.*`), `docs/POWER_SCHEDULES.md`.
 - A schedule has rooms (groups) or PCs, weekdays, wake time, shutdown time, time zone and holidays. At shutdown time every online PC that is not busy (class in its room, maintenance window, update run, blackout) gets the normal power command; a PC with someone signed in is left on unless the box is unticked (then 0 to 30 warning minutes). At wake time offline PCs get Wake-on-LAN through another online PC on the same network. Each action runs once, at most 10 minutes late. Energy saved (last 30 days) is an estimate. Creating, enabling, Run shutdown now and Wake now ask for the password and are audited. Driven by `dms:power:tick` (every minute).
 
 ### 1.23 Room calendar
-Source: `backend/routes/classroom.php` (`admin.classroom.calendar*`), `docs/ROOM_CALENDAR.md`. Menu: Classrooms, Calendar.
-- `GET /admin/classrooms/calendar` (week grid of every room or one room; `classroom.view`), `GET .../calendar/rooms/{roomId}.ics` (download one room's week; `classroom.view`), `POST .../calendar/book` (book an exam or class as a one-time timetable class; `classroom.manage`; an overlap in the same room is refused unless "Book anyway", a maintenance window gives a warning), `POST .../calendar/exam-profile` (create the standard exam profile; `classroom.manage`). Times use the organization time zone.
+Source: `backend/routes/classroom.php` (`admin.classroom.calendar*`), `docs/ROOM_CALENDAR.md`. Menu: Rooms, Calendar.
+- `GET /admin/classrooms/calendar` (week grid of every room or one room; `classroom.view`), `GET .../calendar/rooms/{roomId}.ics` (download one room's week; `classroom.view`), `POST .../calendar/book` (book a session as a one-time booked session; `classroom.manage`; an overlap in the same room is refused unless "Book anyway", a maintenance window gives a warning), `POST .../calendar/exam-profile` (create the standard strict profile; `classroom.manage`). Times use the organization time zone.
 
 ## 2. API Functions (`/api/v1`)
 Source: `backend/routes/api.php`
@@ -735,7 +735,7 @@ The assistant, the remediation planner and the autonomous response engine can pr
 - The address in the command must be in the server certificate (the agent refuses any other). When it is not, Agent Delivery and Enroll Devices show a red warning with the covered addresses. Fix: Settings > Certificates and trust, issue the server certificate with the address, run `sudo dmsctl reload-proxy`, then generate the command again.
 - Example:
   - Onboard `LAB-PC-22`.
-  - Open `Enroll Devices`, click One-Click Install Agent, run the script on the device, then add it to `Student Lab`.
+  - Open `Enroll Devices`, click One-Click Install Agent, run the script on the device, then add it to `Lab`.
 
 ### 9.3 Devices
 - Use `Devices` and `Device Detail` to inspect inventory, network state, assignments, and one-off actions.
@@ -746,8 +746,8 @@ The assistant, the remediation planner and the autonomous response engine can pr
 ### 9.4 Groups
 - Groups are the main targeting layer for member devices, policy versions, and package deployments.
 - Example:
-  - Create `Student Lab - Floor 2`.
-  - Add classroom devices, attach the kiosk lockdown bundle, then assign the required packages once for the whole lab.
+  - Create `Lab - Floor 2`.
+  - Add room devices, attach the kiosk lockdown bundle, then assign the required packages once for the whole lab.
 
 ### 9.5 Packages
 - Create a package shell first, then create versions with detection rules and deploy those versions to devices or groups.
@@ -757,7 +757,7 @@ The assistant, the remediation planner and the autonomous response engine can pr
 ### 9.6 Policies
 - Policies are versioned rules that support assignment and cleanup.
 - Example:
-  - Assign `Disable Control Panel` to `Student Lab`.
+  - Assign `Disable Control Panel` to `Lab`.
   - When you remove the policy assignment, cleanup restores the Windows default behavior.
 
 ### 9.7 Network Policies
@@ -799,7 +799,7 @@ The assistant, the remediation planner and the autonomous response engine can pr
 ### 9.12 Workstation Protection
 - Use it to keep lab PCs in a known state: protected volumes return to their baseline at every restart. A device is shown as Protected only when its engine confirmed it.
 - Example:
-  - Deploy the engine to `Student Lab - Floor 2` (Protected Devices, Deploy engine), assign a `workstation_protection` policy, and restart the devices. Confirm they show Protected.
+  - Deploy the engine to `Lab - Floor 2` (Protected Devices, Deploy engine), assign a `workstation_protection` policy, and restart the devices. Confirm they show Protected.
   - Install new software through a maintenance schedule: each device thaws, installs and is frozen again. A software job pushed to a protected device outside a window reports success and the change is gone after the next restart.
 
 ### 2.5 Application control (lockdown) API and jobs

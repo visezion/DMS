@@ -12,15 +12,15 @@ use Illuminate\Support\Collection;
 
 /**
  * The room calendar: sessions (once / daily / weekly) expanded into the occurrences of a week, laid out for the week grid,
- * the "Now / Free until" status per room and the iCalendar export. Reads only: the timetable machinery (ClassroomScheduler)
- * stays the single place that decides when a class starts and ends. Weeks run Monday to Sunday in the organization time zone.
+ * the "Now / Free until" status per room and the iCalendar export. Reads only: the bookings machinery (ClassroomScheduler)
+ * stays the single place that decides when a session starts and ends. Weeks run Monday to Sunday in the organization time zone.
  *
- * An occurrence is an array: session_id, room_id, title, course_code, profile_id, profile_name, exam (bool), start and end
+ * An occurrence is an array: session_id, room_id, title, course_code, profile_id, profile_name, strict session (bool), start and end
  * (UTC CarbonImmutable), running (bool), run_id (?string).
  */
 class ClassroomCalendar
 {
-    /** Default visible hours of the grid; the grid grows when a class starts earlier or ends later. */
+    /** Default visible hours of the grid; the grid grows when a session starts earlier or ends later. */
     public const DEFAULT_FIRST_HOUR = 8;
 
     public const DEFAULT_LAST_HOUR = 20;
@@ -49,7 +49,7 @@ class ClassroomCalendar
     }
 
     /**
-     * Occurrences that overlap [$from, $to), oldest first. Occurrences of one class that were cancelled or missed are left out.
+     * Occurrences that overlap [$from, $to), oldest first. Occurrences of one session that were cancelled or missed are left out.
      *
      * @param  ?string  $roomId  limit to one room (null: every room)
      * @return list<array<string,mixed>>
@@ -94,8 +94,8 @@ class ClassroomCalendar
     }
 
     /**
-     * The week as seven days. Each day holds segments (an occurrence clipped to that day, so a class that runs past midnight
-     * shows on both days) with their minute positions and lane (side by side when classes overlap), plus the grid hours.
+     * The week as seven days. Each day holds segments (an occurrence clipped to that day, so a session that runs past midnight
+     * shows on both days) with their minute positions and lane (side by side when sessions overlap), plus the grid hours.
      *
      * @param  list<array<string,mixed>>  $items
      * @return array{days:list<array<string,mixed>>,first_hour:int,last_hour:int}
@@ -180,7 +180,7 @@ class ClassroomCalendar
     }
 
     /**
-     * What each room does right now: the running class (or none) and when the room is free until / busy again.
+     * What each room does right now: the running session (or none) and when the room is free until / busy again.
      *
      * @param  Collection<int,ClassroomRoom>  $rooms
      * @return array<string,array{now:?array<string,mixed>,next:?array<string,mixed>}>
@@ -201,7 +201,7 @@ class ClassroomCalendar
                     $next = $i;
                 }
             }
-            // Back-to-back classes: the room is busy until the chain ends.
+            // Back-to-back sessions: the room is busy until the chain ends.
             if ($current !== null) {
                 foreach ($mine as $i) {
                     if ($i['start']->lessThanOrEqualTo($current['end']) && $i['end']->greaterThan($current['end'])) {
@@ -223,7 +223,7 @@ class ClassroomCalendar
     }
 
     /**
-     * Other classes of the room that overlap [$start, $end). Cancelled occurrences do not count.
+     * Other sessions of the room that overlap [$start, $end). Cancelled occurrences do not count.
      *
      * @return list<array<string,mixed>>
      */
@@ -238,7 +238,7 @@ class ClassroomCalendar
     // ---- iCalendar -------------------------------------------------------------------------------------------------
 
     /**
-     * An iCalendar (RFC 5545) file with the classes of the week. Times are UTC; lines end in CRLF and are folded at 75 octets.
+     * An iCalendar (RFC 5545) file with the sessions of the week. Times are UTC; lines end in CRLF and are folded at 75 octets.
      *
      * @param  list<array<string,mixed>>  $items
      * @param  Collection<string,ClassroomRoom>  $roomsById
@@ -251,16 +251,16 @@ class ClassroomCalendar
         foreach ($items as $i) {
             $room = $roomsById[$i['room_id']] ?? null;
             $description = array_filter([
-                $i['course_code'] ? 'Course: '.$i['course_code'] : null,
-                $i['profile_name'] ? 'Lab profile: '.$i['profile_name'] : null,
-                $i['exam'] ? 'Exam mode' : null,
+                $i['course_code'] ? 'Code: '.$i['course_code'] : null,
+                $i['profile_name'] ? 'Room profile: '.$i['profile_name'] : null,
+                $i['exam'] ? 'Strict mode' : null,
             ]);
             $lines[] = 'BEGIN:VEVENT';
             $lines[] = 'UID:'.$i['session_id'].'-'.$i['start']->format('Ymd\THis\Z').'@'.$host;
             $lines[] = 'DTSTAMP:'.$stamp->format('Ymd\THis\Z');
             $lines[] = 'DTSTART:'.$i['start']->utc()->format('Ymd\THis\Z');
             $lines[] = 'DTEND:'.$i['end']->utc()->format('Ymd\THis\Z');
-            $lines[] = 'SUMMARY:'.self::escape(($i['exam'] ? 'EXAM: ' : '').$i['title']);
+            $lines[] = 'SUMMARY:'.self::escape(($i['exam'] ? 'STRICT: ' : '').$i['title']);
             if ($room !== null) {
                 $lines[] = 'LOCATION:'.self::escape($room->name);
             }
@@ -268,7 +268,7 @@ class ClassroomCalendar
                 $lines[] = 'DESCRIPTION:'.self::escape(implode("\n", $description));
             }
             if ($i['exam']) {
-                $lines[] = 'CATEGORIES:EXAM';
+                $lines[] = 'CATEGORIES:STRICT';
             }
             $lines[] = 'END:VEVENT';
         }

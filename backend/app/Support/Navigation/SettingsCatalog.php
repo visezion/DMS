@@ -79,12 +79,12 @@ final class SettingsCatalog
                 ],
             ],
             [
-                'key' => 'classrooms', 'title' => 'Classrooms', 'icon' => 'graduation-cap',
-                'description' => 'Rooms, profiles and the timetable.',
+                'key' => 'classrooms', 'title' => 'Rooms', 'icon' => 'graduation-cap',
+                'description' => 'Rooms, profiles and the bookings.',
                 'entries' => [
                     self::e('Rooms', 'Rooms, their computers and layout.', 'admin.classroom.rooms', 'layout-grid', ['perm' => [['classroom.view', 'classroom.manage']]]),
-                    self::e('Classroom profiles', 'What a lesson locks, allows and opens.', 'admin.classroom.profiles', 'sliders-horizontal', ['perm' => [['classroom.view', 'classroom.manage']], 'keywords' => 'lesson profile exam']),
-                    self::e('Timetable', 'Scheduled lessons per room.', 'admin.classroom.timetable', 'calendar-clock', ['perm' => [['classroom.view', 'classroom.manage']], 'keywords' => 'schedule lesson']),
+                    self::e('Room profiles', 'What a session locks, allows and opens.', 'admin.classroom.profiles', 'sliders-horizontal', ['perm' => [['classroom.view', 'classroom.manage']], 'keywords' => 'session profile strict']),
+                    self::e('Bookings', 'Scheduled sessions per room.', 'admin.classroom.timetable', 'calendar-clock', ['perm' => [['classroom.view', 'classroom.manage']], 'keywords' => 'schedule session']),
                 ],
             ],
             [

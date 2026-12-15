@@ -9,7 +9,7 @@ use App\Models\Classroom\ClassroomRun;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
-/** Lab usage: occupancy per room and hour, and who signed in per class. Built only from the agents' sign-in reports. */
+/** Lab usage: occupancy per room and hour, and who signed in per session. Built only from the agents' sign-in reports. */
 class ClassroomReports
 {
     /**
@@ -52,7 +52,7 @@ class ClassroomReports
         return ClassroomRun::query()->whereIn('state', ['active', 'ended'])->orderByDesc('starts_at')->limit($limit)->get();
     }
 
-    /** @return array<string,array{pcs:int,students:int}> run id => counts */
+    /** @return array<string,array{pcs:int,users:int}> run id => counts */
     public function runSummary(Collection $runs): array
     {
         $rows = ClassroomAttendance::query()->whereIn('run_id', $runs->pluck('id'))->get()->groupBy('run_id');

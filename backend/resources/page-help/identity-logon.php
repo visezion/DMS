@@ -63,7 +63,7 @@ return [
         'know' => [
             'Every change is recorded in the audit log, without any secret.',
             'Deny is the default: when the service is down the tile says it is unavailable. Offline grace lets only people DMS verified on that computer within the chosen hours sign in; Native is legacy and insecure.',
-            'Local accounts (.\name) always sign in through Windows. Cached domain logons of the standard Windows tile are separate: hide that tile with University sign-in only and lower the Group Policy CachedLogonsCount if needed.',
+            'Local accounts (.\name) always sign in through Windows. Cached domain logons of the standard Windows tile are separate: hide that tile with Organization sign-in only and lower the Group Policy CachedLogonsCount if needed.',
             'Send the settings to the computers again (Configure) after changing this.',
             'The Samba AD connection holds the managed unit (OU), the domain controller to write to and the marker attribute.',
         ],
@@ -94,7 +94,7 @@ return [
     ],
 
     'admin.identity.logon.roles' => [
-        'purpose' => 'Decides from OpenLDAP data which OU inside the managed OU and which DMS security groups each person\'s Samba AD account gets, so user Group Policy can differ for students, lecturers and staff on the same PC.',
+        'purpose' => 'Decides from OpenLDAP data which OU inside the managed OU and which DMS security groups each person\'s Samba AD account gets, so user Group Policy can differ for participants, hosts and staff on the same PC.',
         'actions' => [
             'Add a rule: conditions on directory attributes, the user name or membership of a synced directory group, optional exceptions, a target OU and groups.',
             'Test a person to see what the rules in effect give them.',

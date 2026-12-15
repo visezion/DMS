@@ -162,7 +162,7 @@ class ClassroomTest extends TestCase
         $this->assertCount(2, $rows);
         foreach ($rows as $row) {
             $this->assertSame('failed', $row->apply_state);
-            $this->assertStringStartsWith('The lab profile could not be sent', (string) $row->error);
+            $this->assertStringStartsWith('The room profile could not be sent', (string) $row->error);
         }
     }
 
@@ -363,7 +363,7 @@ class ClassroomTest extends TestCase
         $this->assertDatabaseHas('classroom_device_state', ['device_id' => $devices[0]->id, 'locked' => true]);
         $ingestor->ingestJobResult($devices[0], $job(ClassroomRules::JOB_REVERT, ['run_id' => $run->id]), ['error_code' => 'x', 'error' => 'could not']);
         $this->assertDatabaseHas('classroom_device_state', ['device_id' => $devices[0]->id, 'profile_active' => true]); // a failed revert changes nothing
-        $ingestor->ingestJobResult($devices[0], $job(ClassroomRules::JOB_REVERT, ['run_id' => $run->id]), ['message' => 'The lab profile was taken off.']);
+        $ingestor->ingestJobResult($devices[0], $job(ClassroomRules::JOB_REVERT, ['run_id' => $run->id]), ['message' => 'The room profile was taken off.']);
         $ingestor->ingestJobResult($devices[0], $job(ClassroomRules::JOB_UNLOCK), ['message' => 'The lock was removed.']);
         $this->assertDatabaseHas('classroom_device_state', ['device_id' => $devices[0]->id, 'profile_active' => false, 'locked' => false]);
         $this->assertSame('reverted', $row->fresh()->revert_state);

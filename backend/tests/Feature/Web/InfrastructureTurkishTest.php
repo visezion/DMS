@@ -39,7 +39,7 @@ class InfrastructureTurkishTest extends TestCase
         foreach (app(UiTextLocalizer::class)->untranslated($html, 'tr', self::DATA_WORDS) as $phrase) {
             // Generated tokens, file names and the raw folder error carried over in the session are data, not UI text.
             // Page headings built from admin data (a room name, an asset tag and name) sit in shared layout components.
-            if (preg_match('/^(Lab 1|AST-\d+ - (Projector A|Old PC))( - (Classrooms|Assets) · DMS)?$/u', $phrase)) {
+            if (preg_match('/^(Lab 1|AST-\d+ - (Projector A|Old PC))( - (Rooms|Assets) · DMS)?$/u', $phrase)) {
                 continue;
             }
             if (preg_match('/^(dmsr_\S+|\S+\.dmsb|Folder \'.*)$/', $phrase)) {
@@ -152,8 +152,8 @@ class InfrastructureTurkishTest extends TestCase
         // ---- messages flashed by the actions (fixed text, numbers filled in) ----
         $flashes = [
             'Screen lock sent to 2 PC(s).', 'Unlock sent to 2 PC(s).', 'Message sent to 2 PC(s).', 'Sign-out sent to 2 PC(s).', 'Restart sent to 2 PC(s).', 'Shutdown sent to 2 PC(s).',
-            'The class was ended. Profiles are being taken off and the PCs are being reset.', 'Room saved.', 'Room deleted.', 'Lab profile saved.', 'Lab profile deleted.', 'Class added to the timetable.',
-            'The class series was canceled.', 'That class was canceled.', 'There are no PCs in this room to act on.',
+            'The session was ended. Profiles are being taken off and the PCs are being reset.', 'Room saved.', 'Room deleted.', 'Room profile saved.', 'Room profile deleted.', 'Session added to the bookings.',
+            'The session series was canceled.', 'That session was canceled.', 'There are no PCs in this room to act on.',
             'Subnet 198.51.100.0/24 added.', 'Use the form 192.168.10.0/24.', 'Saved.', 'Switch added. Use "Poll now" to read it.', 'Switch removed.', 'Rule removed.', 'Rule saved.',
             'Asset added: AST-00009', 'Saved. 3 field(s) changed and recorded in the history.', 'Nothing changed.', 'Recorded in the history.', 'The asset is now retired.', 'The asset is now disposed.',
             'Import done: 1 created, 1 updated.', 'License added.', 'License saved.', 'License removed.', 'Planning thresholds saved.',

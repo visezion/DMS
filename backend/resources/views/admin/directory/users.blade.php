@@ -62,7 +62,7 @@
 
             <div class="rounded-2xl bg-white border border-slate-200 p-4">
                 <h3 class="font-semibold mb-2">Units</h3>
-                <p class="text-xs text-slate-600 mb-3">Units are folders for people, groups and computers, for example by campus or lab. They can be nested.</p>
+                <p class="text-xs text-slate-600 mb-3">Units are folders for people, groups and computers, for example by site or lab. They can be nested.</p>
                 <ul class="text-sm mb-3">
                     @forelse($ous as $ou)
                         <li class="flex items-center justify-between border-b border-slate-100 py-1">

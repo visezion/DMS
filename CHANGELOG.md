@@ -92,6 +92,9 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Changed
 
+- The dashboard and docs now read as general-purpose for any organization, not only schools. Classrooms are Rooms,
+  classes are sessions, lecturers are hosts, students are users or participants, the timetable is bookings and exam
+  mode is strict mode. Routes, permissions, tables and agent fields are unchanged.
 - All English text in the dashboard uses American spelling (organization, license, color, behavior, enrollment,
   canceled). A test keeps the British forms from coming back. Stored values and names are unchanged.
 - The agent build form now requires agent version 1.14.0 or newer.

@@ -2,7 +2,7 @@
 
 [Türkçe](SOFTWARE_USAGE.tr.md)
 
-Universities pay for programs such as SPSS, MATLAB, ArcGIS or Adobe by the seat. **Software usage** (menu: Software and updates) shows which of them are used, on how many PCs and for how long, so you can cut licenses you do not need. Nothing is uninstalled by DMS: it only shows you the numbers.
+Organizations pay for programs such as SPSS, MATLAB, ArcGIS or Adobe by the seat. **Software usage** (menu: Software and updates) shows which of them are used, on how many PCs and for how long, so you can cut licenses you do not need. Nothing is uninstalled by DMS: it only shows you the numbers.
 
 ## What is collected
 

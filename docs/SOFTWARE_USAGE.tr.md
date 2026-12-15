@@ -2,7 +2,7 @@
 
 [English](SOFTWARE_USAGE.md)
 
-Üniversiteler SPSS, MATLAB, ArcGIS veya Adobe gibi programlar için lisans başına ödeme yapar. **Yazılım kullanımı** (menü: Yazılım ve güncellemeler) bunlardan hangilerinin kaç PC'de ve ne kadar süreyle kullanıldığını gösterir; böylece ihtiyacınız olmayan lisansları azaltabilirsiniz. DMS hiçbir şeyi kaldırmaz: yalnızca sayıları gösterir.
+Kurumlar SPSS, MATLAB, ArcGIS veya Adobe gibi programlar için lisans başına ödeme yapar. **Yazılım kullanımı** (menü: Yazılım ve güncellemeler) bunlardan hangilerinin kaç PC'de ve ne kadar süreyle kullanıldığını gösterir; böylece ihtiyacınız olmayan lisansları azaltabilirsiniz. DMS hiçbir şeyi kaldırmaz: yalnızca sayıları gösterir.
 
 ## Neler toplanır
 

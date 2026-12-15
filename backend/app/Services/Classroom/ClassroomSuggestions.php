@@ -8,8 +8,8 @@ use App\Models\Classroom\ClassroomRun;
 use App\Models\Device;
 
 /**
- * Read-only hints for the console ("2 PCs in Lab 3 are offline and class starts in 20 minutes"). A suggestion has no action behind it:
- * nothing here, and no AI path, can lock a screen, log a user off or turn exam mode on (see ClassroomRules and ProtectionJobGuard).
+ * Read-only hints for the console ("2 PCs in Lab 3 are offline and session starts in 20 minutes"). A suggestion has no action behind it:
+ * nothing here, and no AI path, can lock a screen, log a user off or turn strict mode on (see ClassroomRules and ProtectionJobGuard).
  */
 class ClassroomSuggestions
 {
@@ -30,7 +30,7 @@ class ClassroomSuggestions
                 $out[] = $offline.' of '.$ids->count().' PC(s) in '.$room->name.' are offline and "'.$run->title.'" starts at '.$run->starts_at->setTimezone((string) config('app.timezone', 'UTC'))->format('H:i').'. Check power and network, or wake them.';
             }
             if ($run->exam_mode && $ids->isEmpty()) {
-                $out[] = '"'.$run->title.'" is an exam but '.$room->name.' has no PCs, so exam mode will apply to nothing.';
+                $out[] = '"'.$run->title.'" is a strict session but '.$room->name.' has no PCs, so strict mode will apply to nothing.';
             }
         }
 

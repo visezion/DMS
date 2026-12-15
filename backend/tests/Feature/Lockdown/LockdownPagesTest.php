@@ -62,7 +62,7 @@ class LockdownPagesTest extends TestCase
         $this->assertMatchesRegularExpression('/12 \/ 72 hours/', $html);
         $this->assertStringContainsString('1 of 2 PCs ready', $html);
         $this->assertStringContainsString(LockdownText::UNSIGNED_NOTE, $html);
-        $this->assertStringContainsString('Students should not be local administrators', $html);
+        $this->assertStringContainsString('Users should not be local administrators', $html);
         $this->assertStringContainsString('data-lockdown-devices', $html);
         // Phone width and dark theme: the shared protection shell, wrapped tables and no fixed-width page.
         $this->assertStringContainsString('protection-shell', $html);

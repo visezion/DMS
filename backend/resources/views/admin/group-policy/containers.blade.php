@@ -288,7 +288,7 @@
                     </x-ui.card>
 
                     {{-- OUs inside --}}
-                    <x-ui.card title="OUs inside" icon="folder" :description="$isRoot ? 'The top-level OUs of the domain, for example one per faculty, lab or department.' : 'OUs inside get this OU\'s GPOs too, unless they block inheritance.'">
+                    <x-ui.card title="OUs inside" icon="folder" :description="$isRoot ? 'The top-level OUs of the domain, for example one per site, lab or department.' : 'OUs inside get this OU\'s GPOs too, unless they block inheritance.'">
                         @if ($kids === [])
                             <p class="text-sm text-slate-500">No OUs inside.</p>
                         @else
@@ -315,7 +315,7 @@
                                     </x-ui.field>
                                     <p class="ds-help">They are created inside the OU open on the right. OUs that already exist are kept. A copied list works too: bullets and "(OU)" are ignored.</p>
                                     <div class="flex flex-wrap gap-2">
-                                        <button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-ou-example>Use the university example</button>
+                                        <button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-ou-example>Use the organization example</button>
                                         <x-ui.button type="submit" size="sm" variant="primary" icon="folder-plus">Create these OUs</x-ui.button>
                                     </div>
                                 </form>
@@ -331,18 +331,17 @@
         <x-ui.alert tone="info">A PC applies the GPOs linked to the domain, then to each OU above it, then to its own OU; the last one wins. Within one container, link order 1 wins. "Blocks inheritance" stops GPOs from above, except enforced links.</x-ui.alert>
     </div>
 
-    <script type="text/plain" id="ou-example">Computer Laboratories
-    Engineering Lab
-    Computer Science Lab
-    Architecture Lab
+    <script type="text/plain" id="ou-example">Computer Rooms
+    Training Room
+    Open Lab
     General Lab
 Staff
-    Academic Staff
-    Administrative Staff
-Students
-    Undergraduate
-    Postgraduate
-Computer Center
+    Management
+    Administration
+Users
+    Team A
+    Team B
+IT Department
     Network Team
     Technical Support</script>
     @include('admin.group-policy.partials.organisation-script')

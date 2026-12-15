@@ -8,8 +8,8 @@ namespace App\Services\Lockdown;
 final class LockdownText
 {
     public const UNSIGNED_NOTE = 'Unsigned policies: a local administrator can remove them; DMS detects this and re-applies the policy.';
-    public const ADMIN_NOTE = 'Students should not be local administrators. Application control stops standard users and malware without administrator rights; it does not stop an administrator.';
-    public const TOOLS_NOTE = 'DMS itself needs PowerShell, cmd, reg and similar tools, so they cannot be blocked. Standard-user accounts keep students away from them.';
+    public const ADMIN_NOTE = 'Users should not be local administrators. Application control stops standard users and malware without administrator rights; it does not stop an administrator.';
+    public const TOOLS_NOTE = 'DMS itself needs PowerShell, cmd, reg and similar tools, so they cannot be blocked. Standard-user accounts keep users away from them.';
 
     public const MODE_LABELS = ['none' => 'Not set up', 'audit' => 'Learning (audit)', 'enforce' => 'Enforcing'];
     public const MODE_TONES = ['none' => 'slate', 'audit' => 'sky', 'enforce' => 'emerald'];

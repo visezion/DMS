@@ -20,7 +20,7 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="apps-to-approve" data-apps-section>
         <h3 class="text-lg font-semibold text-slate-900">Apps to approve</h3>
-        <p class="mt-1 text-sm text-slate-600">Programs the PCs would have blocked, most PCs first. Allow the ones your classes need; the rest stay blocked once you enforce.</p>
+        <p class="mt-1 text-sm text-slate-600">Programs the PCs would have blocked, most PCs first. Allow the ones your users need; the rest stay blocked once you enforce.</p>
         @if (count($apps) === 0)
             <x-protection.empty class="mt-4" title="Nothing to approve right now">When a PC in audit starts a program that is not part of Windows, not signed by Microsoft and not yet allowed, it shows up here.</x-protection.empty>
         @else

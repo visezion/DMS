@@ -28,7 +28,7 @@
                 'example_title' => 'Example: onboard a new lab PC',
                 'example_steps' => [
                     'Open Enroll Devices, click One-Click Install Agent, and run the script on LAB-PC-22 as Administrator.',
-                    'Confirm the device appears in Devices, then add it to the Student Lab group so it inherits the correct restrictions and packages.',
+                    'Confirm the device appears in Devices, then add it to the Lab group so it inherits the correct restrictions and packages.',
                 ],
             ],
             [
@@ -56,9 +56,9 @@
                     'The kiosk lockdown bundle composes multiple existing policies into one controlled rollout for labs or kiosks.',
                     'A dynamic group follows a rule instead: every PC whose computer account is in an OU (from the directory sync), or whose host name or operating system matches. New PCs of the OU join and get the group policies and packages by themselves; PCs that move away leave and their policies are removed.',
                 ],
-                'example_title' => 'Example: build a student lab group',
+                'example_title' => 'Example: build a lab group',
                 'example_steps' => [
-                    'Create a group named Student Lab - Floor 2, then search and add the classroom devices as members.',
+                    'Create a group named Lab - Floor 2, then search and add the room devices as members.',
                     'Apply the kiosk lockdown bundle and add required packages so every current and future member receives the same baseline.',
                 ],
             ],
@@ -91,9 +91,9 @@
                     'An approval is bound to the exact version content (any edit cancels it), expires if the version is not sent within the configured days (default 7), records a reason, and is refused for the author or last editor. Privileged versions have a device limit unless the wide scope is confirmed, and the same permission can cancel every queued job of a version in an emergency.',
                     'Passwords and tokens in command text are masked on pages, in the audit log and in job results; the device still receives the real command.',
                 ],
-                'example_title' => 'Example: restrict a student lab safely',
+                'example_title' => 'Example: restrict a lab safely',
                 'example_steps' => [
-                    'Assign Disable Control Panel and Student Lab - Local Admin Restriction to the Student Lab group.',
+                    'Assign Disable Control Panel and Lab - Local Admin Restriction to the Lab group.',
                     'If the group no longer needs those controls, remove the assignments and the cleanup logic restores the Control Panel default and previous local admin state.',
                 ],
             ],
@@ -205,7 +205,7 @@
             [
                 'title' => 'Target with Groups',
                 'meaning' => 'Use groups as the targeting layer for policies, packages, and jobs.',
-                'example' => 'Add classroom devices to Student Lab - Floor 2 and manage them as one unit.',
+                'example' => 'Add room devices to Lab - Floor 2 and manage them as one unit.',
             ],
             [
                 'title' => 'Deploy Software Packages',
@@ -215,7 +215,7 @@
             [
                 'title' => 'Apply Policy Rules',
                 'meaning' => 'Assign versioned policy rules (registry, firewall, DNS, scheduled tasks, etc.) with cleanup logic.',
-                'example' => 'Disable Control Panel for student labs, then remove it to restore defaults.',
+                'example' => 'Disable Control Panel for lab PCs, then remove it to restore defaults.',
             ],
             [
                 'title' => 'Run Jobs and Actions',
@@ -302,7 +302,7 @@
             ['title' => 'Policies', 'path' => '/admin/protection/policies', 'permission' => 'protection.view; pushing and validating need protection.manage', 'meaning' => 'Lists the policies whose versions carry a workstation_protection rule. Create, version and assign them on the existing Policies pages; push a version straight to devices from here, or check a configuration without saving it.'],
             ['title' => 'Volume Management', 'path' => '/admin/protection/volumes', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Restore-on-restart per volume as last reported (now and at the next restart), with free space and overlay state. Turn it on or off for selected devices and adjust the overlay. New policies offer only DMS Native Protection (experimental) and Microsoft UWF; this page still shows and manages volumes set up earlier with Auto or the native kernel driver. That driver takes secondary volumes and, when the device reports the system_volume capability, C:, with a RAM or disk overlay; the review step counts the targeted devices without that capability or not ready.'],
             ['title' => 'Persistent Storage', 'path' => '/admin/protection/persistent-storage', 'permission' => 'protection.view; requests need protection.manage', 'meaning' => 'Persistent spaces devices report (label, drive letter, host volume, size, status). The native driver supports them (up to 8 per volume, 64 MiB to 1 TiB) but creating or deleting one needs the host volume thawed; UWF refuses non-empty lists.'],
-            ['title' => 'Maintenance Schedules', 'path' => '/admin/protection/schedules', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Recurring maintenance windows (once, daily, weekly, monthly in a time zone), their run history, blackout periods such as exam weeks, and maintenance started by hand. A refused schedule or blackout form shows each problem under its field. A schedule can be deleted from its list row and from its own page.'],
+            ['title' => 'Maintenance Schedules', 'path' => '/admin/protection/schedules', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Recurring maintenance windows (once, daily, weekly, monthly in a time zone), their run history, blackout periods such as busy periods, and maintenance started by hand. A refused schedule or blackout form shows each problem under its field. A schedule can be deleted from its list row and from its own page.'],
             ['title' => 'Protection Events', 'path' => '/admin/protection/events', 'permission' => 'protection.view', 'meaning' => 'Events from device engines and from the server (status changes, restarts needed, overlay warnings), with filters and a daily trend.'],
             ['title' => 'Recovery Management', 'path' => '/admin/protection/recovery', 'permission' => 'protection.view for coverage and approvals; codes, their audit and engine uninstall need protection.recovery', 'meaning' => 'Recovery code responses for people standing at a locked device (shown once), the inbox of requests waiting for one admin\'s password (for example from the automated assistant), and the audit of issued codes.'],
             ['title' => 'Engine & Driver Releases', 'path' => '/admin/protection/releases', 'permission' => 'protection.view; registering, activating, retiring, deleting and deploying need protection.releases', 'meaning' => 'Engine packages devices install from. A package can bundle the test-signed native kernel driver (driver/driver.json): its version, protocol and signing are shown per release, marked lab only.'],
@@ -356,8 +356,8 @@
                 ['guide-policies', 'Policies'],
                 ['guide-patching', 'Patching'],
                 ['guide-remote', 'Remote support'],
-                ['guide-classroom', 'Classrooms'],
-                ['guide-room-calendar', 'Room calendar and exam booking'],
+                ['guide-classroom', 'Rooms'],
+                ['guide-room-calendar', 'Room calendar and session booking'],
                 ['guide-power-schedules', 'Power schedules'],
                 ['guide-assets-helpdesk', 'Assets and helpdesk'],
                 ['guide-software-usage', 'Software usage'],
@@ -644,7 +644,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
 
                 <h3 id="first-policy">4. Make your first policy</h3>
                 <ol class="dk-steps">
-                    <li>Open <strong>Groups</strong>, create a group (for example "Student Lab - Floor 2") and add the enrolled PCs.</li>
+                    <li>Open <strong>Groups</strong>, create a group (for example "Lab - Floor 2") and add the enrolled PCs.</li>
                     <li>Open <strong>Policies</strong> or the <strong>Catalog</strong> and pick a ready-made rule, for example "Disable Control Panel".</li>
                     <li>Assign the policy version to the group.</li>
                     <li>Open <strong>Jobs</strong> to confirm it ran on each PC. Remove the assignment later and cleanup logic restores the previous setting where supported.</li>
@@ -689,7 +689,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
             <section id="workstation-protection" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Guide</p>
                 <h2>Protection (DMS Freeze)</h2>
-                <p class="dk-lead">Workstation Protection (DMS Freeze) is reboot-to-restore protection for lab and school PCs: protected volumes return to their baseline at every restart. This module shows the state devices report, sends commands to them and schedules the maintenance windows in which changes may last. Pages live under <span class="dk-path">/admin/protection/*</span>.</p>
+                <p class="dk-lead">Workstation Protection (DMS Freeze) is reboot-to-restore protection for lab and office PCs: protected volumes return to their baseline at every restart. This module shows the state devices report, sends commands to them and schedules the maintenance windows in which changes may last. Pages live under <span class="dk-path">/admin/protection/*</span>.</p>
 
                 <h3>Choose a protection provider</h3>
                 <p>When you create or edit a protection policy, you can choose only these two providers.</p>
@@ -749,8 +749,8 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
 
                 <h3>Example: update software on a protected lab</h3>
                 <ol class="dk-steps">
-                    <li>Add the package version on Software Packages, then create a schedule on Maintenance Schedules (target: the lab group, task: install that version, a window outside lesson time).</li>
-                    <li>Optionally add a blackout period for exam weeks. At the window each device thaws, installs, and is frozen again; the engine re-freezes it at the deadline even if this server is unreachable.</li>
+                    <li>Add the package version on Software Packages, then create a schedule on Maintenance Schedules (target: the lab group, task: install that version, a window outside session hours).</li>
+                    <li>Optionally add a blackout period for busy periods. At the window each device thaws, installs, and is frozen again; the engine re-freezes it at the deadline even if this server is unreachable.</li>
                     <li>Follow the run on the schedule's history, and on Protection Events. A device that was offline simply starts when it checks in inside the window.</li>
                 </ol>
             </section>
@@ -760,7 +760,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                 <h2>Windows sign-in and domain join</h2>
                 <p class="dk-lead">Let people sign in to Windows PCs with their directory account (OpenLDAP behind Samba AD). Open <strong>Windows sign-in</strong> in the Directory area to manage the service.</p>
                 <ul class="dk-list">
-                    <li>The <strong>University sign-in tile</strong> (package 0.2.2) appears only on domain-joined PCs. Installing it on a PC that is not joined is refused.</li>
+                    <li>The <strong>Organization sign-in tile</strong> (package 0.2.2) appears only on domain-joined PCs. Installing it on a PC that is not joined is refused.</li>
                     <li>Local accounts still work. On the sign-in screen choose <strong>Other user</strong> and type <code>.\name</code>.</li>
                 </ul>
                 <h3>Join a computer to the domain</h3>
@@ -778,7 +778,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li><strong>Offline grace</strong>: a person who DMS verified successfully on <em>this</em> PC within the last N hours (1 to 720, default 24) can still sign in. The PC keeps only a keyed hash of the user name and a time, protected by Windows, readable by the system only, never a password or password hash. Anyone else is denied.</li>
                     <li><strong>Native</strong> (legacy, insecure): Windows signs people in without any OpenLDAP check, using the older password in the domain or cached credentials. Choosing it needs an explicit confirmation. A person who was disabled or whose password was changed can still get in.</li>
                     <li>Local accounts (<code>.\name</code> or <code>COMPUTERNAME\name</code>, for example the DMS-managed administrator) always sign in through Windows itself, in every mode, so emergency access is never locked out.</li>
-                    <li>Windows can still accept <strong>cached domain logons</strong> through its own sign-in option. Deny only governs the DMS tile; turn on <strong>University sign-in only</strong> to hide the other options, and lower the Group Policy <em>Interactive logon: Number of previous logons to cache</em> (CachedLogonsCount, 0 disables cached logons) if cached logons must stop too.</li>
+                    <li>Windows can still accept <strong>cached domain logons</strong> through its own sign-in option. Deny only governs the DMS tile; turn on <strong>Organization sign-in only</strong> to hide the other options, and lower the Group Policy <em>Interactive logon: Number of previous logons to cache</em> (CachedLogonsCount, 0 disables cached logons) if cached logons must stop too.</li>
                     <li>Older sign-in software that does not know these modes stays strict: it receives Deny instead of Offline grace, and an unknown value always means Deny.</li>
                 </ul>
                 <h3 id="signin-multi-dc">Several domain controllers and new accounts</h3>
@@ -808,9 +808,9 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                 </ul>
 
                 <h3 id="identity-role-rules">Different settings per role: role rules</h3>
-                <p>To give students, lecturers and staff different user settings on the same PC, put their Samba AD accounts in different OUs or groups and target Group Policy at those. Open <strong>Windows sign-in</strong>, <strong>Role rules</strong>.</p>
+                <p>To give participants, hosts and staff different user settings on the same PC, put their Samba AD accounts in different OUs or groups and target Group Policy at those. Open <strong>Windows sign-in</strong>, <strong>Role rules</strong>.</p>
                 <ol class="dk-steps">
-                    <li>Add a rule, for example <em translate="no">Students</em>: when <code>attr.eduPersonAffiliation</code> has the value <code>student</code>, target OU <code>Students</code>, group <code>DMS Students</code>. Conditions can also use a synced directory group (<code>group</code>, nested membership counts) or the user name. Exceptions skip the rule for some people.</li>
+                    <li>Add a rule, for example <em translate="no">Participants</em>: when <code>attr.eduPersonAffiliation</code> has the value <code>student</code>, target OU <code>Participants</code>, group <code>DMS Participants</code>. Conditions can also use a synced directory group (<code>group</code>, nested membership counts) or the user name. Exceptions skip the rule for some people.</li>
                     <li>Use <strong>Test a person</strong> to check what one person gets.</li>
                     <li>On <strong>Account lifecycle</strong>, press <strong>Preview now</strong>: the report lists every move and group change. With "Make the changes" on, the next run creates the OUs inside the managed OU and the groups in <code>OU=DMS Groups</code>, moves the accounts and fills the groups.</li>
                     <li>In <strong>Group Policy</strong>, link user GPOs to the role OUs, or filter them by the DMS groups.</li>
@@ -875,18 +875,18 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li><strong>Header:</strong> where the OU sits, its counts, and Rename, Move (with everything inside it), Block inheritance, Refresh Group Policy and Collect reports on its PCs, and Delete (only an empty OU).</li>
                     <li><strong>PCs in this OU:</strong> each PC with whether DMS manages it and if it is online, and a Move to list. <strong>Add PCs to this OU</strong> lists the computers elsewhere in the domain: tick them (up to 25) and add them in one go. A PC appears once it has joined the domain. <strong>Computers in no OU</strong> (under the tree) are the ones that only get the domain's GPOs.</li>
                     <li><strong>Group Policy:</strong> <em>Linked here</em> lists the OU's own links with order, Enforce, Turn off and Unlink. Link an existing GPO, or type a name and press <strong>Create and link</strong> to make a new GPO for the OU and open it to add settings. <em>That apply to PCs here</em> lists every GPO a PC in the OU gets, in precedence order (1 wins), and where each one comes from.</li>
-                    <li><strong>OUs inside:</strong> create one OU, or press <strong>Create several OUs at once</strong> and write one name per line, indenting an OU to put it inside the one above. OUs that already exist are kept; <strong>Use the university example</strong> fills in a ready structure to adjust.</li>
+                    <li><strong>OUs inside:</strong> create one OU, or press <strong>Create several OUs at once</strong> and write one name per line, indenting an OU to put it inside the one above. OUs that already exist are kept; <strong>Use the organization example</strong> fills in a ready structure to adjust.</li>
                 </ul>
-                <p>Example structure for a university:</p>
-                <div class="dk-code"><pre><code>Computer Laboratories
-    Engineering Lab
-    Computer Science Lab
+                <p>Example structure for an organization:</p>
+                <div class="dk-code"><pre><code>Computer Rooms
+    Training Room
+    Open Lab
 Staff
-    Academic Staff
-    Administrative Staff
-Students
-    Undergraduate
-    Postgraduate</code></pre><button type="button" data-docs-copy>Copy</button></div>
+    Management
+    Administration
+Users
+    Team A
+    Team B</code></pre><button type="button" data-docs-copy>Copy</button></div>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Safe by design</strong>The Domain Controllers OU and the OUs DMS uses are never renamed, moved or deleted, domain controllers are never moved, and links on the whole domain or the Domain Controllers OU ask for confirmation. Every change is in History.</div></x-ui.alert>
 
                 <h3 id="gpo-permissions">Permissions</h3>
@@ -895,12 +895,12 @@ Students
                     <li><code>gpo.manage</code>: every change, the domain connection and PC refresh or report.</li>
                 </ul>
 
-                <h3 id="gpo-example">Example: block the command prompt for students</h3>
+                <h3 id="gpo-example">Example: block the command prompt for users</h3>
                 <ol class="dk-steps">
-                    <li>Create the GPO "Students - restrictions".</li>
+                    <li>Create the GPO "Users - restrictions".</li>
                     <li>On its Settings tab add <strong>Prevent access to the command prompt</strong> (a user setting) and press Save settings.</li>
-                    <li>On <strong>Organization</strong> open the students' OU and link it under <strong>Link a GPO here</strong> (or make the GPO right there with <strong>Create and link</strong>).</li>
-                    <li>On the student PC's Device Detail press <strong>Refresh Group Policy now</strong>, then check the report: the GPO is listed as applied. A student who signs in can no longer open cmd.</li>
+                    <li>On <strong>Organization</strong> open the users' OU and link it under <strong>Link a GPO here</strong> (or make the GPO right there with <strong>Create and link</strong>).</li>
+                    <li>On the PC's Device Detail press <strong>Refresh Group Policy now</strong>, then check the report: the GPO is listed as applied. A user who signs in can no longer open cmd.</li>
                 </ol>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">DMS policies and GPOs</strong>If a DMS policy and a GPO set the same registry value they overwrite each other. Both pages show a conflict warning, with how many PCs get both (a conflict on PCs the GPO does not reach is shown but not counted); keep each setting in one place. The policy page also warns when another DMS policy sets the same value differently. On a frozen PC a refresh lasts only until the next restart unless it runs in a maintenance window.</div></x-ui.alert>
             </section>
@@ -1089,25 +1089,25 @@ Students
 
             <section id="guide-classroom" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Guide</p>
-                <h2>Classrooms</h2>
-                <p class="dk-lead">Rooms, a timetable, lab profiles, exam mode and a teacher console that works on a tablet.</p>
+                <h2>Rooms</h2>
+                <p class="dk-lead">Rooms, bookings, room profiles, strict mode and a host console that works on a tablet.</p>
                 <ul class="dk-list">
-                    <li>A room holds PCs (fill it from a device group). A class links a room, a lecturer and a student group to a lab profile.</li>
-                    <li>A profile can allow or deny websites, close programs, block USB and turn on exam mode. It applies when the class starts and comes off when it ends. The PC also removes it by itself if the server cannot be reached.</li>
-                    <li>The teacher console shows who is signed in and lets the lecturer lock screens, send a message, sign users out, restart, shut down or end the class, but only while their own class is running.</li>
+                    <li>A room holds PCs (fill it from a device group). A session is anything you run in a room: a training, meeting, workshop, class or exam. A session links a room, a host and a participant group to a room profile.</li>
+                    <li>A profile can allow or deny websites, close programs, block USB and turn on strict mode (for example for exams, assessments or certification tests). It applies when the session starts and comes off when it ends. The PC also removes it by itself if the server cannot be reached.</li>
+                    <li>The host console shows who is signed in and lets the host lock screens, send a message, sign users out, restart, shut down or end the session, but only while their own session is running.</li>
                 </ul>
-                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Honest limits</strong>Website limits cover Edge and Chrome (plus a hosts-file block). Program limits are a deterrent. A local administrator can bypass all of it, so students must use standard accounts. The lock screen needs the Dms.Agent.SessionHelper program next to the agent. There are no screen thumbnails or keystroke capture.</div></x-ui.alert>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Honest limits</strong>Website limits cover Edge and Chrome (plus a hosts-file block). Program limits are a deterrent. A local administrator can bypass all of it, so users must use standard accounts. The lock screen needs the Dms.Agent.SessionHelper program next to the agent. There are no screen thumbnails or keystroke capture.</div></x-ui.alert>
             </section>
 
             <section id="guide-room-calendar" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Guide</p>
-                <h2>Room calendar and exam booking</h2>
-                <p class="dk-lead">See every class of a week in one grid and book an exam in a few clicks. Open <strong>Classrooms, Calendar</strong>.</p>
+                <h2>Room calendar and session booking</h2>
+                <p class="dk-lead">See every session of a week in one grid and book a session in a few clicks. Open <strong>Rooms, Calendar</strong>.</p>
                 <ul class="dk-list">
-                    <li>The grid shows Monday to Sunday for every room or for one room. Repeating classes are shown on each day. Exam classes have an amber dashed block and an Exam badge. The class that is running now is highlighted, and the strip on top says when the room is next free.</li>
-                    <li><strong>Book an exam or a class:</strong> click an empty hour, then choose the room, the date, the start and end time and a lab profile (exam profiles are listed first). The booking is a one-time class, so exam mode starts and stops by itself.</li>
-                    <li>A booking that overlaps another class in the same room is refused and the message names the clash. Use <strong>Book anyway</strong> only when you mean it. A booking inside a maintenance window gets a warning.</li>
-                    <li>No exam profile yet? Click <strong>Create a standard exam profile</strong>. It turns on exam mode, blocks USB and messaging, blocks remote control and chat programs, and signs people out at the end. Websites stay open.</li>
+                    <li>The grid shows Monday to Sunday for every room or for one room. Repeating sessions are shown on each day. Strict-mode sessions have an amber dashed block and a Strict badge. The session that is running now is highlighted, and the strip on top says when the room is next free.</li>
+                    <li><strong>Book a session:</strong> click an empty hour, then choose the room, the date, the start and end time and a room profile (strict profiles are listed first). The booking is a one-time session, so strict mode starts and stops by itself.</li>
+                    <li>A booking that overlaps another session in the same room is refused and the message names the clash. Use <strong>Book anyway</strong> only when you mean it. A booking inside a maintenance window gets a warning.</li>
+                    <li>No strict profile yet? Click <strong>Create a standard strict profile</strong>. It turns on strict mode, blocks USB and messaging, blocks remote control and chat programs, and signs people out at the end. Websites stay open.</li>
                     <li>Download one room's week as an .ics file for your own calendar. Times use the time zone of your organization.</li>
                 </ul>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Who can do what</strong><span>Anyone with <code translate="no">classroom.view</code> can look and download. Booking needs <code translate="no">classroom.manage</code>.</span></div></x-ui.alert>
@@ -1119,7 +1119,7 @@ Students
                 <p class="dk-lead">Turn lab PCs off at night and on in the morning, and see roughly how much energy that saves. Open <strong>Devices, Power schedules</strong>.</p>
                 <ol class="dk-steps">
                     <li>Create a schedule: pick rooms (groups) or single PCs, the weekdays, a wake time, a shutdown time, the time zone and any holidays.</li>
-                    <li>At the shutdown time each online PC that is not busy gets the normal shutdown command. A PC is busy when a class is running in its room, in a maintenance window, during an update run or in a blackout period.</li>
+                    <li>At the shutdown time each online PC that is not busy gets the normal shutdown command. A PC is busy when a session is running in its room, in a maintenance window, during an update run or in a blackout period.</li>
                     <li>At the wake time, offline PCs get a Wake-on-LAN signal sent through another online PC on the same network. If there is no such PC, the page says so plainly.</li>
                 </ol>
                 <ul class="dk-list">
@@ -1168,7 +1168,7 @@ Students
                     <li>Review the programs that would have been blocked and click <strong>Allow this app</strong> (by fingerprint or whole folder).</li>
                     <li>When the "Ready to enforce" list shows the PCs, click <strong>Enforce</strong> and confirm with your own password; it runs at once. The server refuses to enforce unless every PC audited long enough and DMS itself would not be blocked.</li>
                 </ol>
-                <p>"Revert to audit" is one click with no approval. USB presets: Block USB storage and Read-only USB storage. AI and automation cannot enforce, approve or remove rules. Students should not be local administrators.</p>
+                <p>"Revert to audit" is one click with no approval. USB presets: Block USB storage and Read-only USB storage. AI and automation cannot enforce, approve or remove rules. Users should not be local administrators.</p>
             </section>
 
             <section id="guide-integrations" class="dk-section" data-docs-section>

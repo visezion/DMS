@@ -14,7 +14,7 @@ use Throwable;
 
 /**
  * Email through any SMTP relay the administrator names. The transport is built per instance, so it does not depend on
- * the application's own MAIL_* settings. Free: works with a campus relay, Postfix, or any provider's SMTP endpoint.
+ * the application's own MAIL_* settings. Free: works with a site relay, Postfix, or any provider's SMTP endpoint.
  */
 final class SmtpConnector implements Connector, Notifier
 {

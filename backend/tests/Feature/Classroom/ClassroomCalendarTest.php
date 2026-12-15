@@ -277,7 +277,7 @@ class ClassroomCalendarTest extends TestCase
         $room = $this->room();
         $s = app(ClassroomBooking::class)->book(['room_id' => $room->id, 'date' => '2026-12-08', 'start' => '09:00', 'end' => '10:00', 'kind' => 'class'], null)['session'];
         $this->assertSame('2026-12-08 06:00', $s->first_starts_at->utc()->format('Y-m-d H:i'));
-        $this->assertSame('Class', $s->title);
+        $this->assertSame('Session', $s->title);
     }
 
     public function test_booking_refuses_clashes_unless_book_anyway_and_names_the_other_class(): void
@@ -374,9 +374,9 @@ class ClassroomCalendarTest extends TestCase
         $this->assertStringContainsString("\r\nDTEND:20261208T103000Z\r\n", $ics);
         $this->assertStringContainsString("\r\nDTSTAMP:20261207T050000Z\r\n", $ics);
         $unfolded = str_replace("\r\n ", '', $ics);
-        $this->assertStringContainsString('SUMMARY:EXAM: Final\\; Part 1\\, \\\\ratio\\nsecond line', $unfolded);
+        $this->assertStringContainsString('SUMMARY:STRICT: Final\\; Part 1\\, \\\\ratio\\nsecond line', $unfolded);
         $this->assertStringContainsString('LOCATION:Lab\\; "A"\\, wing', $unfolded);
-        $this->assertStringContainsString('CATEGORIES:EXAM', $unfolded);
+        $this->assertStringContainsString('CATEGORIES:STRICT', $unfolded);
         foreach (explode("\r\n", rtrim($ics, "\r\n")) as $line) {
             $this->assertLessThanOrEqual(75, strlen($line), 'lines are folded at 75 octets');
         }
@@ -487,7 +487,7 @@ class ClassroomCalendarTest extends TestCase
         $this->actingAs($this->makeUser(['classroom.manage']));
         $payload = ['room_id' => $room->id, 'date' => '2026-12-08', 'start' => '09:00', 'end' => '11:00', 'kind' => 'exam', 'profile_id' => $exam->id, 'title' => 'Physics final'];
 
-        $this->post('/admin/classrooms/calendar/book', $payload)->assertRedirect(route('admin.classroom.calendar', ['week' => '2026-12-08', 'room' => $room->id]))->assertSessionHas('status', 'The exam is booked.');
+        $this->post('/admin/classrooms/calendar/book', $payload)->assertRedirect(route('admin.classroom.calendar', ['week' => '2026-12-08', 'room' => $room->id]))->assertSessionHas('status', 'The strict session is booked.');
         $this->assertSame(1, ClassroomSession::query()->where('title', 'Physics final')->count());
         $this->assertSame(1, ClassroomRun::query()->where('exam_mode', true)->count());
         $this->assertSame(1, AuditLog::query()->where('action', 'classroom.session.create')->count());
@@ -502,7 +502,7 @@ class ClassroomCalendarTest extends TestCase
         $this->assertStringContainsString('value="10:00"', $page, 'the form keeps what was typed');
 
         // Book anyway.
-        $this->post('/admin/classrooms/calendar/book', ['start' => '10:00', 'end' => '12:00', 'force' => '1'] + $payload)->assertSessionHas('status', 'The exam is booked. It overlaps another booking in this room.');
+        $this->post('/admin/classrooms/calendar/book', ['start' => '10:00', 'end' => '12:00', 'force' => '1'] + $payload)->assertSessionHas('status', 'The strict session is booked. It overlaps another booking in this room.');
         $this->assertSame(2, ClassroomSession::query()->count());
     }
 
@@ -532,7 +532,7 @@ class ClassroomCalendarTest extends TestCase
         $this->assertSame(1, ClassroomProfile::query()->count());
         $after = $this->get('/admin/classrooms/calendar')->assertOk()->getContent();
         $this->assertStringNotContainsString('data-create-exam-profile', $after);
-        $this->assertStringContainsString('<optgroup label="Exam profiles">', $after);
+        $this->assertStringContainsString('<optgroup label="Strict profiles">', $after);
     }
 
     public function test_the_calendar_and_the_form_are_fully_turkish(): void
@@ -567,7 +567,7 @@ class ClassroomCalendarTest extends TestCase
         }
         $tr = $localizer->translateHtml($pages['week'], 'tr');
         $this->assertStringContainsString('Pazartesi', $tr);
-        $this->assertStringContainsString('Sınav', $tr);
+        $this->assertStringContainsString('Sıkı', $tr);
         $this->assertStringContainsString('Şu an', $tr);
     }
 

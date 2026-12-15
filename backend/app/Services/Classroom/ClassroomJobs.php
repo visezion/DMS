@@ -8,7 +8,7 @@ use App\Models\JobRun;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 
-/** Creates the device jobs of the classroom module (delivered and signed by the normal check-in path). */
+/** Creates the device jobs of the room module (delivered and signed by the normal check-in path). */
 class ClassroomJobs
 {
     /** @param array<string,mixed> $payload */

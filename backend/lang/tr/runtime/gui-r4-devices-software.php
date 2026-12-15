@@ -80,7 +80,7 @@ return [
     'Remove command' => 'Kaldırma komutu',
     'Apply command (example: reg add HKLM\\...)' => 'Uygulama komutu (örnek: reg add HKLM\\...)',
     'Remove command (example: reg delete HKLM\\... /v NoDrives /f)' => 'Kaldırma komutu (örnek: reg delete HKLM\\... /v NoDrives /f)',
-    'A dynamic group needs at least one condition, for example OU of the computer is in or below /Campus/Lab 1.' => 'Dinamik bir grubun en az bir koşulu olmalıdır; örneğin bilgisayarın OU\'su /Campus/Lab 1 içinde veya altında.',
+    'A dynamic group needs at least one condition, for example OU of the computer is in or below /Site/Lab 1.' => 'Dinamik bir grubun en az bir koşulu olmalıdır; örneğin bilgisayarın OU’su /Site/Lab 1 içinde veya altında.',
 
     // Package detection types as words.
     'MSI product code' => 'MSI ürün kodu',

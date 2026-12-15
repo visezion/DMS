@@ -15,7 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-/** The room calendar: a week of every room (or one room), quick booking of exams and classes, and the iCalendar download. */
+/** The room calendar: a week of every room (or one room), quick booking of sessions, and the iCalendar download. */
 class ClassroomCalendarController extends Controller
 {
     public function __construct(private readonly ClassroomCalendar $calendar, private readonly ClassroomBooking $booking) {}
@@ -110,19 +110,19 @@ class ClassroomCalendarController extends Controller
 
         $over = $result['forced_over'] !== [];
         $status = $data['kind'] === 'exam'
-            ? ($over ? 'The exam is booked. It overlaps another booking in this room.' : 'The exam is booked.')
-            : ($over ? 'The class is booked. It overlaps another booking in this room.' : 'The class is booked.');
+            ? ($over ? 'The strict session is booked. It overlaps another booking in this room.' : 'The strict session is booked.')
+            : ($over ? 'The session is booked. It overlaps another booking in this room.' : 'The session is booked.');
 
         return $redirect->with('status', $status);
     }
 
-    /** One click: the standard exam profile (exam mode, USB and messaging blocked). */
+    /** One click: the standard strict profile (strict mode, USB and messaging blocked). */
     public function createExamProfile(Request $request): RedirectResponse
     {
         $user = $this->manager($request);
         $this->booking->createStandardExamProfile($user->id);
 
-        return back()->withInput($request->only(['room_id', 'date', 'start', 'end', 'title']))->with('status', 'The standard exam profile is ready. Edit it under Lab profiles to limit websites.');
+        return back()->withInput($request->only(['room_id', 'date', 'start', 'end', 'title']))->with('status', 'The standard strict profile is ready. Edit it under Room profiles to limit websites.');
     }
 
     public function ics(Request $request, string $roomId): Response
