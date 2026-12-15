@@ -32,8 +32,18 @@ class GroupController extends Controller
 {
     public function groups(): View
     {
-        $groups = DeviceGroup::query()->latest('updated_at')->paginate(20);
+        // Search, filter and sort happen in the browser, so one page holds plenty of groups.
+        $groups = DeviceGroup::query()->latest('updated_at')->paginate(100);
         $groupIds = $groups->getCollection()->pluck('id');
+
+        // Totals over every group of this organization, not only this page.
+        $allIds = DeviceGroup::query()->pluck('id');
+        $totals = [
+            'members' => (int) \DB::table('device_group_memberships')->whereIn('device_group_id', $allIds)->distinct()->count('device_id'),
+            'policies' => (int) \DB::table('policy_assignments')->where('target_type', 'group')->whereIn('target_id', $allIds)->count(),
+            'packages' => (int) DmsJob::query()->where('target_type', 'group')->whereIn('target_id', $allIds)
+                ->whereIn('job_type', ['install_package', 'install_msi', 'install_exe', 'install_custom', 'install_archive'])->count(),
+        ];
 
         $memberCounts = \DB::table('device_group_memberships')
             ->selectRaw('device_group_id, count(*) as total')
@@ -59,6 +69,7 @@ class GroupController extends Controller
             'memberCounts' => $memberCounts,
             'policyCounts' => $policyCounts,
             'packageCounts' => $packageCounts,
+            'totals' => $totals,
         ]);
     }
 
