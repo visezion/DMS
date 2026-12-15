@@ -137,7 +137,8 @@ The release workflow copies the section of a version into its GitHub release, so
   only reads Defender's history and never changes Defender. When Windows App Control refuses to start the agent (the CIU laptop's
   case: An Application Control policy has blocked this file), it names the blocking policy from the Code Integrity log and the Smart App
   Control state, and says what to do for an old DMS lockdown, Smart App Control or an organization policy; it changes no policy itself.
-  The output of the service install is now kept in the log too. Not yet verified on the CIU laptop.
+  The output of the service install is now kept in the log too. Verified on the CIU laptop: it named Smart App Control (policy
+  VerifiedAndReputableDesktop, state On) as the blocker. The agent itself is not yet installed there.
 - **A PC reinstalled against another DMS server never appeared.** Found on BIM-VICTOR: the agent kept the device id of an old install (in
   `device-id.txt` and the machine variable `DMS_DEVICE_ID`), the new server answered 401 `unknown_device`, and the agent only enrolled again on
   404. Agent 1.15.2 enrolls again on either answer, but only when a fresh enrollment token is on the PC, so a server mistake can never erase a
