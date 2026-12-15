@@ -10,42 +10,46 @@
 @endphp
 <x-patch.page :title="$run->name" description="Live progress per PC" help="Live progress per PC. This page refreshes itself while the run is open.">
     @if ($open)<meta http-equiv="refresh" content="30">@endif
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-run-summary>
+    @php
+        $statusTone = ['amber' => 'warning', 'sky' => 'info', 'rose' => 'danger', 'emerald' => 'success', 'slate' => 'neutral'][$tone[$run->status] ?? 'slate'];
+        $stateBadge = ['emerald' => 'success', 'rose' => 'danger', 'slate' => 'neutral', 'amber' => 'warning', 'sky' => 'info'];
+        $heroTone = ['warning' => 'warning', 'info' => 'accent', 'danger' => 'danger', 'success' => 'success', 'neutral' => 'neutral'][$statusTone];
+    @endphp
+    <x-ui.hero :tone="$heroTone" data-run-summary>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-sm text-slate-600">Window {{ $run->window_start?->format('Y-m-d H:i') }} to {{ $run->window_end?->format($run->window_end?->isSameDay($run->window_start) ? 'H:i' : 'Y-m-d H:i') }}. @if ($ring) Ring {{ $ring->name }}. @endif
                 If a PC fails the check: {{ $run->on_failure === 'refreeze_anyway' ? 'freeze it anyway and alert' : 'keep it unfrozen and alert' }}.</p>
-            <x-protection.badge :tone="$tone[$run->status] ?? 'slate'" data-run-status>{{ str_replace('_', ' ', $run->status) }}</x-protection.badge>
+            <x-ui.badge :tone="$statusTone" data-run-status>{{ str_replace('_', ' ', $run->status) }}</x-ui.badge>
         </div>
         @if ($run->status === 'awaiting_approval')
-            <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This run thaws and restarts protected PCs. Confirm with your password to approve it.</p>
+            <x-ui.alert tone="warning" class="mt-3">This run thaws and restarts protected PCs. Confirm with your password to approve it.</x-ui.alert>
             @if ($can['approve'])
                 <div class="mt-3 flex flex-wrap items-end gap-2">
-                    <form method="post" action="{{ route('admin.patch.runs.approve', ['runId' => $run->id]) }}" class="flex flex-wrap items-end gap-2">@csrf<x-ui.confirm-password /><button class="pr-btn pr-btn-primary pr-btn-sm" type="submit" data-approve-run>Approve this run</button></form>
-                    <form method="post" action="{{ route('admin.patch.runs.reject', ['runId' => $run->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Reject</button></form>
+                    <form method="post" action="{{ route('admin.patch.runs.approve', ['runId' => $run->id]) }}" class="flex flex-wrap items-end gap-2">@csrf<x-ui.confirm-password /><x-ui.button variant="primary" size="sm" icon="check" type="submit" data-approve-run>Approve this run</x-ui.button></form>
+                    <form method="post" action="{{ route('admin.patch.runs.reject', ['runId' => $run->id]) }}">@csrf<x-ui.button size="sm" icon="x" type="submit">Reject</x-ui.button></form>
                 </div>
             @endif
         @endif
         @if ($can['run'] && in_array($run->status, ['awaiting_approval', 'scheduled', 'running'], true))
-            <form method="post" action="{{ route('admin.patch.runs.cancel', ['runId' => $run->id]) }}" class="mt-3" onsubmit="return confirm('Cancel this run? PCs that already started are taken to a safe end first.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Cancel the run</button></form>
+            <form method="post" action="{{ route('admin.patch.runs.cancel', ['runId' => $run->id]) }}" class="mt-3" onsubmit="return confirm('Cancel this run? PCs that already started are taken to a safe end first.');">@csrf<x-ui.button variant="danger" size="sm" icon="ban" type="submit">Cancel the run</x-ui.button></form>
         @endif
-    </section>
+    </x-ui.hero>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-run-devices>
-        <h3 class="text-lg font-semibold text-slate-900">PCs</h3>
-        <ul class="mt-3 space-y-3">
+    <x-ui.card title="PCs" icon="monitor" data-run-devices>
+        <ul class="space-y-3">
             @foreach ($devices as $rd)
                 <li class="rounded-xl border border-slate-200 p-3" data-run-device data-state="{{ $rd->state }}">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <a class="font-medium text-slate-900 underline" translate="no" href="{{ route('admin.patch.devices.show', ['deviceId' => $rd->device_id]) }}">{{ $hostnames[$rd->device_id] ?? $rd->device_id }}</a>
                         <span class="flex flex-wrap gap-1">
-                            @if ($rd->protected)<x-protection.badge tone="sky">Protected PC</x-protection.badge>@endif
-                            <x-protection.badge :tone="$stateTone[$rd->state] ?? 'sky'">{{ $stateText[$rd->state] ?? $rd->state }}</x-protection.badge>
+                            @if ($rd->protected)<x-ui.badge tone="info" icon="lock">Protected PC</x-ui.badge>@endif
+                            <x-ui.badge :tone="$stateBadge[$stateTone[$rd->state] ?? 'sky']">{{ $stateText[$rd->state] ?? $rd->state }}</x-ui.badge>
                         </span>
                     </div>
                     @if ($rd->error)<p class="mt-1 text-sm font-medium text-rose-800" data-device-error>{{ $rd->error }}</p>@endif
                     <p class="mt-1 text-xs text-slate-500">Installed {{ count($rd->installed ?? []) }}, failed {{ count($rd->failed ?? []) }}, restarts {{ $rd->reboot_cycles }}.</p>
                     <details class="mt-1 text-xs text-slate-600"><summary class="cursor-pointer">Timeline</summary>
-                        <ol class="mt-1 list-decimal space-y-0.5 pl-5">@foreach ($rd->timeline ?? [] as $t)<li>{{ \Illuminate\Support\Carbon::parse($t['at'])->format('H:i:s') }} {{ $t['text'] }}</li>@endforeach</ol>
+                        <ol class="ds-timeline mt-2">@foreach ($rd->timeline ?? [] as $t)<x-ui.timeline-item><span translate="no">{{ \Illuminate\Support\Carbon::parse($t['at'])->format('H:i:s') }}</span> {{ $t['text'] }}</x-ui.timeline-item>@endforeach</ol>
                     </details>
                     @if ($rd->state === 'attention' && $can['run'])
                         <div class="mt-2 flex flex-wrap gap-2" data-attention-actions>
@@ -64,5 +68,5 @@
                 </li>
             @endforeach
         </ul>
-    </section>
+    </x-ui.card>
 </x-patch.page>

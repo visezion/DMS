@@ -45,5 +45,5 @@
         </div>
         <label class="mt-2 block text-xs text-slate-600">Waiting days (0 to 60)<input class="pr-field w-24" type="number" name="auto_soak_days" value="{{ $val('auto_soak_days', $rule['soak_days'] ?? 0) }}" min="0" max="60"></label>
     </fieldset>
-    <div class="md:col-span-2"><button type="submit" class="pr-btn pr-btn-primary pr-btn-sm">{{ $ring ? 'Save ring' : 'Add ring' }}</button></div>
+    <div class="md:col-span-2"><x-ui.button variant="primary" size="sm" :icon="$ring ? 'check' : 'plus'" type="submit">{{ $ring ? 'Save ring' : 'Add ring' }}</x-ui.button></div>
 </form>

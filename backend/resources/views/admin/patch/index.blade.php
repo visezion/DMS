@@ -1,8 +1,26 @@
 @php
     $sev = $overview['missing_by_severity'];
+    $badgeTone = ['amber' => 'warning', 'sky' => 'info', 'rose' => 'danger', 'emerald' => 'success', 'slate' => 'neutral'];
     $stateTone = ['awaiting_approval' => 'amber', 'scheduled' => 'sky', 'running' => 'sky', 'needs_attention' => 'rose'];
+    $missingAny = $sev['critical'] + $sev['important'] + $sev['moderate'] + $sev['low'] + $sev['unrated'];
+    if ($overview['devices_scanned'] === 0) {
+        [$heroTone, $heroIcon, $heroTitle, $heroText] = ['neutral', 'refresh-cw', 'No scan results yet', 'PCs report their updates after each scan. Scans run about once a day.'];
+    } elseif ($sev['critical'] > 0) {
+        [$heroTone, $heroIcon, $heroTitle, $heroText] = ['danger', 'shield-alert', 'Critical updates are missing', 'Approve them and schedule a patch run.'];
+    } elseif ($missingAny > 0 || $overview['pending_approval'] > 0) {
+        [$heroTone, $heroIcon, $heroTitle, $heroText] = ['warning', 'triangle-alert', 'Some updates need your attention', 'Review what is missing and what waits for a decision.'];
+    } else {
+        [$heroTone, $heroIcon, $heroTitle, $heroText] = ['success', 'shield-check', 'Every scanned PC is up to date', 'Nothing is missing right now.'];
+    }
 @endphp
 <x-patch.page title="Updates" description="Windows updates across PCs" help="See which PCs are missing Windows updates, decide what is approved, and patch protected PCs safely: thaw, install, check, freeze again.">
+    <x-ui.hero :tone="$heroTone" :icon="$heroIcon" :title="$heroTitle" :text="$heroText" data-patch-hero>
+        <div class="flex flex-wrap gap-2">
+            <x-ui.button variant="primary" size="sm" icon="list-checks" :href="route('admin.patch.updates')">Review updates</x-ui.button>
+            <x-ui.button size="sm" icon="calendar-clock" :href="route('admin.patch.runs')">Patch runs</x-ui.button>
+        </div>
+    </x-ui.hero>
+
     <section aria-label="Counts">
         <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <x-protection.metric label="Missing critical" :value="number_format($sev['critical'])" :hint="$overview['devices_missing_critical'].' PC(s) affected'" :tone="$sev['critical'] > 0 ? 'rose' : 'emerald'" data-count="critical" />
@@ -19,43 +37,39 @@
     </section>
 
     @if (count($suggestions) > 0)
-        <section class="rounded-2xl border border-sky-200 bg-sky-50 p-5 text-sky-950" data-suggestions>
-            <h3 class="text-lg font-semibold">Worth a look</h3>
-            <p class="mt-1 text-sm">Suggestions only. Nothing is approved or run until a person does it.</p>
-            <ul class="mt-3 list-disc space-y-1 pl-5 text-sm">@foreach ($suggestions as $s)<li>{{ $s['text'] }}</li>@endforeach</ul>
-        </section>
+        <x-ui.card title="Worth a look" description="Suggestions only. Nothing is approved or run until a person does it." icon="sparkles" data-suggestions>
+            <ul class="list-disc space-y-1 pl-5 text-sm">@foreach ($suggestions as $s)<li>{{ $s['text'] }}</li>@endforeach</ul>
+        </x-ui.card>
     @endif
 
     @if (count($activeRuns) > 0)
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-active-runs>
-            <h3 class="text-lg font-semibold text-slate-900">Patch runs in progress</h3>
-            <ul class="mt-3 divide-y divide-slate-100">
+        <x-ui.card title="Patch runs in progress" icon="play" data-active-runs>
+            <ul class="divide-y divide-slate-100">
                 @foreach ($activeRuns as $run)
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2">
                         <a class="font-medium text-slate-900 underline" translate="no" href="{{ route('admin.patch.runs.show', ['runId' => $run->id]) }}">{{ $run->name }}</a>
-                        <x-protection.badge :tone="$stateTone[$run->status] ?? 'slate'">{{ str_replace('_', ' ', $run->status) }}</x-protection.badge>
+                        <x-ui.badge :tone="$badgeTone[$stateTone[$run->status] ?? 'slate']">{{ str_replace('_', ' ', $run->status) }}</x-ui.badge>
                     </li>
                 @endforeach
             </ul>
-        </section>
+        </x-ui.card>
     @endif
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-missing-critical>
-        <h3 class="text-lg font-semibold text-slate-900">PCs missing critical updates</h3>
+    <x-ui.card title="PCs missing critical updates" icon="shield-alert" data-missing-critical>
         @if (count($critical) === 0)
-            <x-protection.empty class="mt-4" title="No scanned PC is missing a critical update">PCs report their updates after each scan. Scans run about once a day.</x-protection.empty>
+            <x-ui.empty icon="shield-check" title="No scanned PC is missing a critical update" text="PCs report their updates after each scan. Scans run about once a day." data-empty-state />
         @else
-            <ul class="mt-3 divide-y divide-slate-100">
+            <ul class="divide-y divide-slate-100">
                 @foreach ($critical as $row)
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2">
                         <a class="font-medium text-slate-900 underline" translate="no" href="{{ route('admin.patch.devices.show', ['deviceId' => $row['device_id']]) }}">{{ $row['hostname'] }}</a>
                         <span class="flex flex-wrap gap-1">
-                            <x-protection.badge tone="rose">{{ $row['missing_critical'] }} critical</x-protection.badge>
-                            @if ($row['frozen_session'])<x-protection.badge tone="sky">Protected: patched in a window</x-protection.badge>@endif
+                            <x-ui.badge tone="danger">{{ $row['missing_critical'] }} critical</x-ui.badge>
+                            @if ($row['frozen_session'])<x-ui.badge tone="info" icon="lock">Protected: patched in a window</x-ui.badge>@endif
                         </span>
                     </li>
                 @endforeach
             </ul>
         @endif
-    </section>
+    </x-ui.card>
 </x-patch.page>

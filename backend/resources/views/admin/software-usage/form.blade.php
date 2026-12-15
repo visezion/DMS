@@ -3,7 +3,7 @@
     $exeText = old('match_exe', implode(', ', (array) $program->match_exe));
 @endphp
 <x-software-usage.page :title="$isNew ? 'Add a licensed program' : 'Edit a licensed program'" description="How it is recognized and how many seats" :showPeriod="false">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <x-ui.card title="Program" icon="package">
         <form method="post" action="{{ $isNew ? route('admin.software-usage.store') : route('admin.software-usage.update', ['programId' => $program->id]) }}" class="space-y-4" data-program-form>@csrf
             <label class="block text-sm font-medium">Name
                 <input name="name" value="{{ old('name', $program->name) }}" maxlength="120" required class="mt-1 block w-full max-w-md rounded border-slate-300 text-sm">
@@ -38,14 +38,12 @@
                 <x-ui.button :href="$isNew ? route('admin.software-usage.index') : route('admin.software-usage.show', ['programId' => $program->id])">Cancel</x-ui.button>
             </div>
         </form>
-    </section>
+    </x-ui.card>
     @unless ($isNew)
-        <section class="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">Delete this licensed program</h3>
-            <p class="mt-1 text-sm text-slate-600">Only the entry is removed. The recorded usage stays and the program still shows on the All programs tab.</p>
-            <form method="post" action="{{ route('admin.software-usage.delete', ['programId' => $program->id]) }}" class="mt-3" onsubmit="return confirm('{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Delete this licensed program?', app()->getLocale())['text'] }}');">@csrf
-                <x-ui.button variant="danger" size="sm" type="submit">Delete</x-ui.button>
+        <x-ui.card title="Delete this licensed program" description="Only the entry is removed. The recorded usage stays and the program still shows on the All programs tab." icon="trash-2" class="border-rose-300">
+            <form method="post" action="{{ route('admin.software-usage.delete', ['programId' => $program->id]) }}"onsubmit="return confirm('{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Delete this licensed program?', app()->getLocale())['text'] }}');">@csrf
+                <x-ui.button variant="danger" size="sm" icon="trash-2" type="submit">Delete</x-ui.button>
             </form>
-        </section>
+        </x-ui.card>
     @endunless
 </x-software-usage.page>

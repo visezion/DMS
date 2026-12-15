@@ -1,13 +1,13 @@
-@php $sevTone = ['critical' => 'rose', 'important' => 'amber', 'moderate' => 'sky', 'low' => 'slate']; @endphp
+@php $sevTone = ['critical' => 'danger', 'important' => 'warning', 'moderate' => 'info', 'low' => 'neutral']; @endphp
 <x-patch.page title="Updates" description="Approve missing updates" help="The updates PCs are missing. Approve what should be installed. Declined updates are never installed.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <x-ui.card title="Updates" icon="list-checks">
         <nav class="flex flex-wrap gap-2 text-sm" aria-label="Filter">
             @foreach (['pending' => 'Waiting for a decision', 'approved' => 'Approved', 'declined' => 'Declined', 'all' => 'All'] as $key => $label)
                 <a href="{{ route('admin.patch.updates', ['filter' => $key]) }}" class="pr-tab {{ $filter === $key ? 'is-active' : '' }}"><span>{{ $label }}</span></a>
             @endforeach
         </nav>
         @if ($updates->isEmpty())
-            <x-protection.empty class="mt-4" title="No updates in this list">Updates appear after the first PC scan.</x-protection.empty>
+            <x-ui.empty class="mt-4" icon="list-checks" title="No updates in this list" text="Updates appear after the first PC scan." data-empty-state />
         @else
             <ul class="mt-4 space-y-3">
                 @foreach ($updates as $u)
@@ -18,9 +18,9 @@
                                 <p class="text-xs text-slate-500">{{ $u->kb ?? 'No KB number' }} &middot; {{ str_replace('_', ' ', $u->classification) }} &middot; {{ number_format($u->size_bytes / 1048576, 0) }} MB &middot; @if ($u->release_date) released {{ $u->release_date->format('Y-m-d') }} @else release date unknown @endif &middot; restart: {{ str_replace('_', ' ', $u->reboot_behavior ?? 'unknown') }}</p>
                             </div>
                             <div class="flex flex-wrap gap-1">
-                                @if ($u->severity)<x-protection.badge :tone="$sevTone[$u->severity] ?? 'slate'">{{ $u->severity }}</x-protection.badge>@endif
-                                <x-protection.badge tone="sky">missing on {{ $missing[$u->id] ?? 0 }} PC(s)</x-protection.badge>
-                                <x-protection.badge :tone="$u->status === 'approved' ? 'emerald' : ($u->status === 'declined' ? 'rose' : 'amber')" data-status>{{ $u->status === 'pending' ? 'waiting for a decision' : $u->status }}</x-protection.badge>
+                                @if ($u->severity)<x-ui.badge :tone="$sevTone[$u->severity] ?? 'neutral'">{{ $u->severity }}</x-ui.badge>@endif
+                                <x-ui.badge tone="info" icon="monitor">missing on {{ $missing[$u->id] ?? 0 }} PC(s)</x-ui.badge>
+                                <x-ui.badge :tone="$u->status === 'approved' ? 'success' : ($u->status === 'declined' ? 'danger' : 'warning')" data-status>{{ $u->status === 'pending' ? 'waiting for a decision' : $u->status }}</x-ui.badge>
                             </div>
                         </div>
                         @if (isset($ringApprovals[$u->id]))
@@ -32,13 +32,13 @@
                                 <label class="text-xs text-slate-600">For
                                     <select name="ring_id" class="pr-field"><option value="">Every ring</option>@foreach ($rings as $ring)<option value="{{ $ring->id }}">{{ $ring->name }}</option>@endforeach</select>
                                 </label>
-                                <button type="submit" name="decision" value="approved" class="pr-btn pr-btn-primary pr-btn-sm" data-approve>Approve</button>
-                                <button type="submit" name="decision" value="declined" class="pr-btn pr-btn-secondary pr-btn-sm" data-decline>Decline</button>
+                                <x-ui.button variant="primary" size="sm" icon="check" type="submit" name="decision" value="approved" data-approve>Approve</x-ui.button>
+                                <x-ui.button size="sm" icon="ban" type="submit" name="decision" value="declined" data-decline>Decline</x-ui.button>
                             </form>
                         @endif
                     </li>
                 @endforeach
             </ul>
         @endif
-    </section>
+    </x-ui.card>
 </x-patch.page>
