@@ -54,7 +54,7 @@ final class PowerScheduleService
                 $v->errors()->add('skip_if_signed_in', 'Tick the box that confirms people signed in will be signed out.');
             }
             if (empty($input['group_ids']) && empty($input['device_ids'])) {
-                $v->errors()->add('group_ids', 'Choose at least one room (group) or PC.');
+                $v->errors()->add('group_ids', 'Choose at least one group or PC.');
             }
         });
         $data = $v->validate();
@@ -62,7 +62,7 @@ final class PowerScheduleService
         $groupIds = DeviceGroup::query()->whereIn('id', (array) ($data['group_ids'] ?? []))->pluck('id')->map(fn ($i) => (string) $i)->all();
         $deviceIds = Device::query()->whereIn('id', (array) ($data['device_ids'] ?? []))->pluck('id')->map(fn ($i) => (string) $i)->all();
         if ($groupIds === [] && $deviceIds === []) {
-            throw ValidationException::withMessages(['group_ids' => 'Choose at least one room (group) or PC.']);
+            throw ValidationException::withMessages(['group_ids' => 'Choose at least one group or PC.']);
         }
 
         $days = array_values(array_unique(array_map('intval', $data['days'])));

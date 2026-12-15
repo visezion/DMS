@@ -22,7 +22,7 @@ return [
 
     // Page help
     'Wake PCs before people start work and shut them down when the day is over, on the weekdays you choose, and see what it saved.' => 'Seçtiğiniz hafta günlerinde PC’leri insanlar işe başlamadan önce uyandırın, gün bittiğinde kapatın ve ne kadar tasarruf ettiğini görün.',
-    'Click New power schedule and choose a room (group) or single PCs, the weekdays, a wake time and a shutdown time.' => 'Yeni güç zamanlaması\'na tıklayın ve bir oda (grup) veya tek tek PC\'leri, hafta günlerini, bir uyandırma saatini ve bir kapatma saatini seçin.',
+    'Click New power schedule and choose a group or single PCs, the weekdays, a wake time and a shutdown time.' => 'Yeni güç zamanlaması\'na tıklayın ve bir grup veya tek tek PC\'leri, hafta günlerini, bir uyandırma saatini ve bir kapatma saatini seçin.',
     'Open a schedule to see what it did on each PC, to turn it on or off, or to test it.' => 'Her PC\'de ne yaptığını görmek, açıp kapatmak veya denemek için bir zamanlamayı açın.',
     'Set the watts per PC, the price per kWh and a currency label to make the energy estimate match your lab.' => 'Enerji tahminini laboratuvarınıza uydurmak için PC başına watt, kWh fiyatı ve bir para birimi etiketi girin.',
     'Per schedule: the PCs it covers, the days, the times, the next action and the result of the last wake and shutdown.' => 'Zamanlama başına: kapsadığı PC\'ler, günler, saatler, sonraki işlem ve son uyandırma ile kapatmanın sonucu.',
@@ -34,7 +34,7 @@ return [
     'A PC in two schedules is acted on by each schedule at its own time.' => 'İki zamanlamadaki PC\'ye her zamanlama kendi saatinde işlem yapar.',
     'Power schedules replace the blunt Recurring power schedule policy preset, which shuts PCs down at a fixed time even when someone is working.' => 'Güç zamanlamaları, biri çalışırken bile PC\'leri sabit bir saatte kapatan kaba "Yinelenen güç zamanlaması" ilke ön ayarının yerini alır.',
     'Make a power schedule: which PCs, which weekdays, when to wake them and when to shut them down.' => 'Bir güç zamanlaması oluşturun: hangi PC\'ler, hangi hafta günleri, ne zaman uyandırılacak ve ne zaman kapatılacak.',
-    'Choose rooms (groups) and, if needed, single PCs. Use the Weekdays or Every day buttons for the days.' => 'Odaları (grupları) ve gerekirse tek tek PC\'leri seçin. Günler için Hafta içi veya Her gün düğmelerini kullanın.',
+    'Choose groups and, if needed, single PCs. Use the Weekdays or Every day buttons for the days.' => 'Grupları ve gerekirse tek tek PC\'leri seçin. Günler için Hafta içi veya Her gün düğmelerini kullanın.',
     'Set the wake time and the shutdown time. Leave one empty to skip that action.' => 'Uyandırma ve kapatma saatini girin. O işlemi atlamak için birini boş bırakın.',
     'Add holidays, one date per line, when nothing should happen.' => 'Hiçbir şeyin yapılmaması gereken tatil günlerini, her satıra bir tarih, ekleyin.',
     'Confirm with your password and click Save.' => 'Parolanızla onaylayın ve Kaydet\'e tıklayın.',
@@ -56,7 +56,7 @@ return [
     'Done for a wake-up means the wake signal was sent. DMS cannot see the PC start until it checks in.' => 'Uyandırmada tamam, uyandırma sinyalinin gönderildiği anlamına gelir. DMS, PC kendini bildirene kadar PC\'nin açıldığını göremez.',
     'A PC that cannot be woken because no other PC is on its network is reported with that reason.' => 'Ağında başka PC olmadığı için uyandırılamayan PC bu nedenle bildirilir.',
     'The warning is shown on the PC for the minutes you set; the sign-in check is made when the PC receives the command.' => 'Uyarı, belirlediğiniz dakika boyunca PC\'de gösterilir; oturum denetimi PC komutu aldığında yapılır.',
-    'Choose rooms or PCs, the weekdays and the times' => 'Odaları veya PC\'leri, hafta günlerini ve saatleri seçin',
+    'Choose groups or PCs, the weekdays and the times' => 'Grupları veya PC\'leri, hafta günlerini ve saatleri seçin',
     'All power schedules' => 'Tüm güç zamanlamaları',
 
     // Energy
@@ -73,7 +73,7 @@ return [
     // List
     'A power schedule wakes its PCs before the first class and shuts them down after the last one, on the weekdays you choose. A PC that someone is signed in on is never shut down unless you chose otherwise. Power schedules are the better replacement for the blunt Recurring power schedule policy preset, which shuts PCs down at a fixed time even when someone is working.' => 'Bir güç zamanlaması, seçtiğiniz hafta günlerinde PC\'leri ilk dersten önce uyandırır ve son dersten sonra kapatır. Siz aksini seçmedikçe, birinin oturum açtığı PC asla kapatılmaz. Güç zamanlamaları, biri çalışırken bile PC\'leri sabit bir saatte kapatan kaba "Yinelenen güç zamanlaması" ilke ön ayarının daha iyi bir yerine geçer.',
     'No power schedules yet.' => 'Henüz güç zamanlaması yok.',
-    'Pick a room (group), the weekdays, a wake time and a shutdown time. Nothing happens until you save it with your password.' => 'Bir oda (grup), hafta günleri, bir uyandırma saati ve bir kapatma saati seçin. Parolanızla kaydedene kadar hiçbir şey olmaz.',
+    'Pick a group, the weekdays, a wake time and a shutdown time. Nothing happens until you save it with your password.' => 'Bir grup, hafta günleri, bir uyandırma saati ve bir kapatma saati seçin. Parolanızla kaydedene kadar hiçbir şey olmaz.',
     'Days' => 'Gün',
     'Wake' => 'Uyandır',
     'Shut down' => 'Kapat',
@@ -90,7 +90,6 @@ return [
     'Each schedule acts at its own time. A PC in two schedules is woken and shut down by both, so check that the times do not fight each other.' => 'Her zamanlama kendi saatinde işlem yapar. İki zamanlamadaki bir PC her ikisi tarafından da uyandırılır ve kapatılır; bu yüzden saatlerin birbiriyle çakışmadığını kontrol edin.',
 
     // Form
-    'Rooms (groups)' => 'Odalar (gruplar)',
     'Hold Ctrl (or Cmd) to choose several. Every PC in a chosen group is included once, even if it is also picked below.' => 'Birden fazla seçmek için Ctrl (veya Cmd) tuşuna basılı tutun. Seçilen gruptaki her PC, aşağıda ayrıca seçilmiş olsa bile bir kez dahil edilir.',
     'Single PCs (optional)' => 'Tek tek PC\'ler (isteğe bağlı)',
     'Weekdays' => 'Hafta içi',
@@ -105,7 +104,7 @@ return [
     'One date per line, written year-month-day, for example 2027-01-01.' => 'Her satıra bir tarih, yıl-ay-gün biçiminde, örneğin 2027-01-01.',
     'Turn this power schedule on' => 'Bu güç zamanlamasını aç',
     'This can shut PCs down. Confirm with your password to save.' => 'Bu, PC\'leri kapatabilir. Kaydetmek için parolanızla onaylayın.',
-    'Lab # weekdays' => 'Lab # hafta içi',
+    'Office weekdays' => 'Ofis, hafta içi',
 
     // Detail page
     'PCs covered' => 'Kapsanan PC\'ler',
@@ -121,7 +120,7 @@ return [
     'Some PCs of this schedule are also in other power schedules. Each schedule acts at its own time.' => 'Bu zamanlamadaki bazı PC\'ler başka güç zamanlamalarında da var. Her zamanlama kendi saatinde işlem yapar.',
     'shared PCs' => 'ortak PC',
     'Test it now' => 'Şimdi deneyin',
-    'Run one action on this schedule\'s PCs right away, with the same safeguards: PCs with someone signed in (when that box is ticked), a running room session, a maintenance window or an update run are left alone. Both buttons need your password.' => 'Bu zamanlamanın PC\'lerinde bir işlemi hemen, aynı güvencelerle çalıştırın: biri oturum açmış PC\'ler (o kutu işaretliyse), bir ders, bir bakım penceresi veya bir güncelleme çalıştırması olan PC\'lere dokunulmaz. Her iki düğme de parolanızı ister.',
+    'Run one action on this schedule\'s PCs right away, with the same safeguards: PCs with someone signed in (when that box is ticked), a running room session, a maintenance window or an update run are left alone. Both buttons need your password.' => 'Bu zamanlamanın PC\'lerinde bir işlemi hemen, aynı güvencelerle çalıştırın: biri oturum açmış PC\'ler (o kutu işaretliyse), süren bir oda oturumu, bir bakım penceresi veya bir güncelleme çalıştırması olan PC\'lere dokunulmaz. Her iki düğme de parolanızı ister.',
     'Run shutdown now' => 'Kapatmayı şimdi çalıştır',
     'Wake now' => 'Şimdi uyandır',
     'Delete this power schedule and its history?' => 'Bu güç zamanlaması ve geçmişi silinsin mi?',
@@ -170,5 +169,5 @@ return [
     'Energy settings saved.' => 'Enerji ayarları kaydedildi.',
     'Set a wake time, a shutdown time or both.' => 'Bir uyandırma saati, bir kapatma saati veya ikisini birden girin.',
     'Tick the box that confirms people signed in will be signed out.' => 'Oturum açmış kişilerin oturumunun kapatılacağını onaylayan kutuyu işaretleyin.',
-    'Choose at least one room (group) or PC.' => 'En az bir oda (grup) veya PC seçin.',
+    'Choose at least one group or PC.' => 'En az bir grup veya PC seçin.',
 ];

@@ -108,12 +108,12 @@
             </div>
         </section>
 
-        {{-- Which PCs: rooms (groups) and single PCs as chips. --}}
+        {{-- Which PCs: groups and single PCs as chips. --}}
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-power-covers>
             <h3 class="flex items-center gap-2 font-semibold text-slate-900"><x-icon name="layers" :size="18" /><span>What this schedule covers</span></h3>
             <div class="mt-3 grid gap-4 md:grid-cols-2">
                 <div>
-                    <p class="text-xs font-medium text-slate-500">Rooms (groups)</p>
+                    <p class="text-xs font-medium text-slate-500">Groups</p>
                     <div class="mt-1.5 flex flex-wrap gap-1.5">
                         @forelse ($groupNames as $gid => $gname)
                             <a class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm text-sky-800 hover:bg-sky-100 dark:border-sky-400/30 dark:bg-sky-500/10 dark:text-sky-200" href="{{ route('admin.groups.show', ['groupId' => $gid]) }}"><x-icon name="users" :size="14" /><span translate="no">{{ $gname }}</span></a>
@@ -155,7 +155,7 @@
                     <ul class="mt-3 space-y-2 text-sm">
                         @foreach ($relayRows as $row)
                             <li class="rounded-xl border p-3 {{ $row['relay'] === null ? 'border-rose-200 bg-rose-50 dark:border-rose-400/30 dark:bg-rose-500/10' : 'border-slate-200 bg-slate-50' }}" data-relay-row="{{ $row['segment'] }}">
-                                <p class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5 font-medium text-slate-800"><x-icon name="network" :size="14" /><span translate="no">{{ $row['segment'] }}</span></span><span class="text-xs text-slate-500"><span translate="no">{{ $row['pcs'] }}</span> <span>PCs</span></span></p>
+                                <p class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5 font-medium text-slate-800"><x-icon name="network" :size="14" /><span translate="no">{{ $row['segment'] }}</span></span><span class="text-xs text-slate-500"><span translate="no">{{ $row['pcs'] }}</span> <span>{{ (int) $row['pcs'] === 1 ? 'PC' : 'PCs' }}</span></span></p>
                                 @if ($row['relay'] === null)
                                     <p class="mt-1 font-medium text-rose-700 dark:text-rose-300">No relay: wake-up will fail for these PCs.</p>
                                 @else

@@ -11,7 +11,7 @@ açma, silme, şimdi çalıştırma).
 | Alan | Anlamı |
 |---|---|
 | Ad | Serbest metin, kuruluşta benzersiz. |
-| Odalar (gruplar) ve tek tek PC'ler | Kapsadığı PC'ler. İki seçili grupta olan veya hem grupta hem tek başına seçilen PC bir kez sayılır. |
+| Gruplar ve tek tek PC'ler | Kapsadığı PC'ler. İki seçili grupta olan veya hem grupta hem tek başına seçilen PC bir kez sayılır. |
 | Hafta günleri | ISO hafta günleri, Pazartesi-Pazar. **Hafta içi** ve **Her gün** düğmeleri olağan kümeleri işaretler. |
 | Uyandırma saati | PC'leri uyandırmak için yerel saat (SS:DD). İsteğe bağlı. |
 | Kapatma saati | Kapatmak için yerel saat (SS:DD). İsteğe bağlı. İkisinden en az biri zorunludur. |

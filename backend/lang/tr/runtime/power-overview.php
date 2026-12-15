@@ -35,7 +35,7 @@ return [
     'Turn off or delete' => 'Kapat veya sil',
     'A turned-off schedule keeps its settings and history but does nothing. Deleting removes the schedule and its history.' => 'Kapatılmış bir zamanlama ayarlarını ve geçmişini korur ama hiçbir şey yapmaz. Silmek, zamanlamayı ve geçmişini kaldırır.',
     'Choose the PCs' => 'PC’leri seçin',
-    'A room (group) or single PCs.' => 'Bir oda (grup) veya tek tek PC’ler.',
+    'A group or single PCs.' => 'Bir grup veya tek tek PC’ler.',
     'Set the times' => 'Saatleri ayarlayın',
     'Weekdays, a wake-up and a shutdown.' => 'Günler, bir uyanma ve bir kapatma saati.',
     'Save with your password' => 'Parolanızla kaydedin',

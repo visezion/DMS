@@ -5,7 +5,7 @@ return [
     'admin.power.index' => [
         'purpose' => 'Wake PCs before people start work and shut them down when the day is over, on the weekdays you choose, and see what it saved.',
         'actions' => [
-            'Click New power schedule and choose a room (group) or single PCs, the weekdays, a wake time and a shutdown time.',
+            'Click New power schedule and choose a group or single PCs, the weekdays, a wake time and a shutdown time.',
             'Open a schedule to see what it did on each PC, to turn it on or off, or to test it.',
             'Set the watts per PC, the price per kWh and a currency label to make the energy estimate match your lab.',
             'Save the BIOS administrator password, only if the BIOS of your Dell, HP or Lenovo PCs has one.',
@@ -28,7 +28,7 @@ return [
     'admin.power.create' => [
         'purpose' => 'Make a power schedule: which PCs, which weekdays, when to wake them and when to shut them down.',
         'actions' => [
-            'Choose rooms (groups) and, if needed, single PCs. Use the Weekdays or Every day buttons for the days.',
+            'Choose groups and, if needed, single PCs. Use the Weekdays or Every day buttons for the days.',
             'Set the wake time and the shutdown time. Leave one empty to skip that action.',
             'Add holidays, one date per line, when nothing should happen.',
             'Confirm with your password and click Save.',

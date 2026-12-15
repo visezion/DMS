@@ -15,7 +15,7 @@
         $input = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30';
     @endphp
     <div class="space-y-5" data-power-form>
-        <x-ui.page-header :title="$schedule->exists ? 'Edit power schedule' : 'New power schedule'" description="Choose rooms or PCs, the weekdays and the times" icon="power">
+        <x-ui.page-header :title="$schedule->exists ? 'Edit power schedule' : 'New power schedule'" description="Choose groups or PCs, the weekdays and the times" icon="power">
             <x-ui.button :href="route('admin.power.index')">All power schedules</x-ui.button>
         </x-ui.page-header>
 
@@ -26,13 +26,13 @@
                     {{ $step(1) }}
                     <div class="flex-1">
                         <h3 class="font-semibold text-slate-900">Name</h3>
-                        <input type="text" name="name" required maxlength="120" value="{{ old('name', $schedule->name) }}" class="mt-2 w-full max-w-md {{ $input }}" placeholder="Lab 1 weekdays" data-placeholder>
+                        <input type="text" name="name" required maxlength="120" value="{{ old('name', $schedule->name) }}" class="mt-2 w-full max-w-md {{ $input }}" placeholder="Office weekdays" data-placeholder>
                         <x-ui.field-error name="name" />
                     </div>
                 </div>
             </section>
 
-            {{-- 2. Which PCs: tick rooms (groups) and single PCs from searchable lists. --}}
+            {{-- 2. Which PCs: tick groups and single PCs from searchable lists. --}}
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div class="flex items-start gap-3">
                     {{ $step(2) }}
@@ -40,7 +40,7 @@
                         <h3 class="font-semibold text-slate-900">Which PCs</h3>
                         <p class="mt-0.5 text-sm text-slate-600">Every PC in a chosen group is included once, even if it is also picked as a single PC.</p>
                         <div class="mt-3 grid gap-4 lg:grid-cols-2">
-                            @foreach ([['group_ids[]', 'Rooms (groups)', $groups, 'name', $pickedGroups, 'data-power-groups', 'users'], ['device_ids[]', 'Single PCs (optional)', $devices, 'hostname', $pickedDevices, 'data-power-devices', 'monitor']] as [$field, $label, $items, $attr, $picked, $hook, $icon])
+                            @foreach ([['group_ids[]', 'Groups', $groups, 'name', $pickedGroups, 'data-power-groups', 'users'], ['device_ids[]', 'Single PCs (optional)', $devices, 'hostname', $pickedDevices, 'data-power-devices', 'monitor']] as [$field, $label, $items, $attr, $picked, $hook, $icon])
                                 <fieldset class="rounded-xl border border-slate-200" {{ $hook }} data-pick-list>
                                     <legend class="sr-only">{{ $label }}</legend>
                                     <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">

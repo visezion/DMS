@@ -11,7 +11,7 @@ turn on, delete, run now).
 | Field | Meaning |
 |---|---|
 | Name | Free text, unique in the organization. |
-| Rooms (groups) and single PCs | The PCs it covers. A PC that is in two chosen groups, or in a group and picked on its own, counts once. |
+| Groups and single PCs | The PCs it covers. A PC that is in two chosen groups, or in a group and picked on its own, counts once. |
 | Weekdays | ISO weekdays Monday to Sunday. The buttons **Weekdays** and **Every day** tick the usual sets. |
 | Wake time | Local time (HH:MM) to wake the PCs. Optional. |
 | Shutdown time | Local time (HH:MM) to shut them down. Optional. At least one of the two is required. |

@@ -30,10 +30,10 @@
                         <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"><x-icon name="moon" :size="28" /></span>
                     </div>
                     <p class="mt-4 text-lg font-semibold text-slate-900">No power schedules yet.</p>
-                    <p class="mt-1 text-sm text-slate-600">Pick a room (group), the weekdays, a wake time and a shutdown time. Nothing happens until you save it with your password.</p>
+                    <p class="mt-1 text-sm text-slate-600">Pick a group, the weekdays, a wake time and a shutdown time. Nothing happens until you save it with your password.</p>
                 </div>
                 <ol class="mx-auto mt-6 grid max-w-3xl gap-3 sm:grid-cols-3">
-                    @foreach ([['monitor', 'Choose the PCs', 'A room (group) or single PCs.'], ['clock', 'Set the times', 'Weekdays, a wake-up and a shutdown.'], ['shield-check', 'Save with your password', 'PCs with someone signed in are skipped.']] as $i => [$icon, $title, $text])
+                    @foreach ([['monitor', 'Choose the PCs', 'A group or single PCs.'], ['clock', 'Set the times', 'Weekdays, a wake-up and a shutdown.'], ['shield-check', 'Save with your password', 'PCs with someone signed in are skipped.']] as $i => [$icon, $title, $text])
                         <li class="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left">
                             <p class="flex items-center gap-2 text-sm font-semibold text-slate-900"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-sky-600 text-xs text-white" translate="no">{{ $i + 1 }}</span><x-icon :name="$icon" :size="16" /> <span>{{ $title }}</span></p>
                             <p class="mt-1 text-xs text-slate-600">{{ $text }}</p>
@@ -148,7 +148,7 @@
                                 <div class="flex items-start justify-between gap-3">
                                     <div class="min-w-0">
                                         <a class="block truncate text-base font-semibold text-slate-900 hover:underline" href="{{ route('admin.power.show', ['scheduleId' => $s->id]) }}" translate="no">{{ $s->name }}</a>
-                                        <p class="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500"><x-icon name="monitor" :size="14" /><span translate="no">{{ $reach[$s->id] ?? 0 }}</span> <span>PCs</span>@if ($z !== $displayZone)<span>&middot;</span><span translate="no">{{ $z }}</span>@endif</p>
+                                        <p class="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500"><x-icon name="monitor" :size="14" /><span translate="no">{{ $reach[$s->id] ?? 0 }}</span> <span>{{ (int) ($reach[$s->id] ?? 0) === 1 ? 'PC' : 'PCs' }}</span>@if ($z !== $displayZone)<span>&middot;</span><span translate="no">{{ $z }}</span>@endif</p>
                                     </div>
                                     <x-ui.badge :tone="$s->enabled ? 'success' : 'neutral'" :label="$s->enabled ? 'Turned on' : 'Turned off'" />
                                 </div>
