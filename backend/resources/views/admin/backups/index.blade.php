@@ -2,6 +2,11 @@
     @php
         $fmtBytes = function ($b) { if ($b === null) { return '-'; } $u = ['B', 'KB', 'MB', 'GB', 'TB']; $i = 0; $b = (float) $b; while ($b >= 1024 && $i < 4) { $b /= 1024; $i++; } return round($b, $i ? 1 : 0).' '.$u[$i]; };
         $can = (object) $can;
+        $hasKey = $cfg['recipient'] !== '';
+        $failed = $last && ($last->verify_status === 'failed' || $last->drill_status === 'failed');
+        $heroTone = ! $hasKey ? 'warning' : ($failed ? 'danger' : (! $last || $stale ? 'warning' : 'success'));
+        $heroIcon = ['success' => 'shield-check', 'warning' => 'triangle-alert', 'danger' => 'shield-alert'][$heroTone];
+        $heroTitle = ! $hasKey ? 'Backups are not set up yet' : ($failed ? 'The last backup check failed' : (! $last ? 'No backup has run yet' : ($stale ? 'The last backup is out of date' : 'Backups are working')));
     @endphp
     <div class="space-y-5" data-backups-page>
         <x-ui.page-header title="Backups and recovery" description="Encrypted server backups" help="Encrypted backups of this DMS server (database, keys, certificate authority, settings), checked automatically and tested with restore drills. Restoring the live server is done on the host with dmsctl, never from this page." icon="hard-drive">
@@ -18,14 +23,32 @@
         @if ($stale)<x-ui.alert tone="warning"><span data-backup-stale>Backups are enabled but the last successful one is older than {{ config('backup.stale_after_hours') }} hours (or there is none).</span></x-ui.alert>@endif
         @if ($cfg['recipient'] === '')<x-ui.alert tone="warning">No backup passphrase is set yet. Backups are never written unencrypted, so set a passphrase below first.</x-ui.alert>@endif
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <x-ui.stat label="Last successful backup" :value="$last?->finished_at?->diffForHumans() ?? 'never'" :hint="$last?->file_name" :tone="$stale ? 'warning' : null" />
-            <x-ui.stat label="Size" :value="$fmtBytes($last?->size_bytes)" />
-            <x-ui.stat label="Last verification" :value="$last?->verify_status === 'ok' ? 'OK ('.$last->verify_level.')' : ($last?->verify_status === 'failed' ? 'FAILED' : 'not yet')" :tone="$last?->verify_status === 'failed' ? 'danger' : null" />
-            <x-ui.stat label="Last restore drill" :value="$last?->drill_status === 'ok' ? 'passed' : ($last?->drill_status === 'failed' ? 'FAILED' : 'not yet')" :hint="$last?->drill_at?->diffForHumans()" :tone="$last?->drill_status === 'failed' ? 'danger' : null" />
-        </div>
+        <x-ui.hero :tone="$heroTone" :icon="$heroIcon" eyebrow="Server backup status" :title="$heroTitle" data-backup-hero="{{ $heroTone }}">
+            <div class="flex flex-wrap gap-2">
+                <span class="ds-chip" data-tone="{{ $hasKey ? 'success' : 'warning' }}"><x-icon name="key-round" :size="14" /><span>Encryption key</span>: <span>{{ $hasKey ? 'Set' : 'Not set' }}</span></span>
+                <span class="ds-chip" data-tone="{{ $cfg['enabled'] ? 'success' : 'warning' }}"><x-icon name="clock" :size="14" /><span>Scheduled backups</span>: <span>{{ $cfg['enabled'] ? 'On' : 'Off' }}</span></span>
+                <span class="ds-chip" data-tone="{{ count((array) $cfg['destinations']) > 0 ? 'success' : 'info' }}"><x-icon name="upload" :size="14" /><span>Copies off this server</span>: <span translate="no">{{ count((array) $cfg['destinations']) }}</span></span>
+            </div>
+        </x-ui.hero>
 
-        <x-ui.card title="Backups" description="Newest first. Verify checks the checksum and file structure without any key. Paste your secret key or passphrase (used once, never stored) to also decrypt and re-hash every file, or to run a restore drill.">
+        <section class="ds-stats">
+            <x-ui.stat label="Last successful backup" icon="hard-drive" :value="$last?->finished_at?->diffForHumans() ?? 'never'" :hint="$last?->file_name" :tone="$stale ? 'warning' : ($last ? 'success' : null)" />
+            <x-ui.stat label="Size" icon="database" :value="$fmtBytes($last?->size_bytes)" />
+            <x-ui.stat label="Last verification" icon="shield-check" :value="$last?->verify_status === 'ok' ? 'OK ('.$last->verify_level.')' : ($last?->verify_status === 'failed' ? 'FAILED' : 'not yet')" :tone="$last?->verify_status === 'failed' ? 'danger' : ($last?->verify_status === 'ok' ? 'success' : null)" />
+            <x-ui.stat label="Last restore drill" icon="rotate-ccw" :value="$last?->drill_status === 'ok' ? 'passed' : ($last?->drill_status === 'failed' ? 'FAILED' : 'not yet')" :hint="$last?->drill_at?->diffForHumans()" :tone="$last?->drill_status === 'failed' ? 'danger' : ($last?->drill_status === 'ok' ? 'success' : null)" />
+        </section>
+
+        @if ($can->manage && (! $hasKey || ! $cfg['enabled']))
+            <x-ui.card title="Set up backups" icon="list-checks" description="Three short steps. Each one is on this page, below the backup list." data-backup-steps>
+                <ol class="ds-steps">
+                    <x-ui.step :number="1" :state="$hasKey ? 'done' : 'current'" title="Set an encryption key"><p class="text-sm text-slate-600">Backups are never written unencrypted. Use the Encryption key card.</p></x-ui.step>
+                    <x-ui.step :number="2" :state="$cfg['enabled'] ? 'done' : ($hasKey ? 'current' : 'todo')" title="Turn on scheduled backups"><p class="text-sm text-slate-600">Pick how often and how long to keep them in the Schedule card.</p></x-ui.step>
+                    <x-ui.step :number="3" :state="count((array) $cfg['destinations']) > 0 ? 'done' : 'todo'" title="Copy backups off this server"><p class="text-sm text-slate-600">Optional but wise: a folder, share, SFTP or S3-compatible target.</p></x-ui.step>
+                </ol>
+            </x-ui.card>
+        @endif
+
+        <x-ui.card title="Backups" icon="history" description="Newest first. Verify checks the checksum and file structure without any key. Paste your secret key or passphrase (used once, never stored) to also decrypt and re-hash every file, or to run a restore drill.">
             <div class="ds-table-wrap">
                 <table class="ds-table" data-backup-table>
                     <thead><tr><th>When</th><th>Result</th><th>File</th><th>Verify</th><th>Restore drill</th><th>Copies</th><th></th></tr></thead>
@@ -66,7 +89,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7">No backups yet.</td></tr>
+                        <tr><td colspan="7"><x-ui.empty icon="hard-drive" title="No backups yet." text="Set an encryption key, then back up now or turn on the schedule." /></td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -75,7 +98,7 @@
 
         @if ($can->manage)
         <div class="grid gap-5 lg:grid-cols-2">
-            <x-ui.card title="Encryption key" description="Backups are encrypted to a PUBLIC key. DMS never stores anything that can open them: keep the secret key or passphrase off this server (password manager and a printed copy).">
+            <x-ui.card title="Encryption key" icon="key-round" description="Backups are encrypted to a PUBLIC key. DMS never stores anything that can open them: keep the secret key or passphrase off this server (password manager and a printed copy).">
                 <p class="text-sm mb-2" data-backup-key>Current key id: <strong>{{ $keyId !== '' ? $keyId : 'none' }}</strong>@if ($cfg['recipient'] !== '') ({{ str_starts_with($cfg['recipient'], 'age1') ? 'age' : 'built-in' }})@endif</p>
                 <form method="post" action="{{ route('admin.backups.key') }}" class="space-y-3">@csrf
                     <x-ui.field label="Passphrase (at least 12 characters)" help="Only a public key derived from it is kept; the passphrase is forgotten immediately. Needed again to read or restore a backup.">
@@ -85,11 +108,11 @@
                     <x-ui.field label="or paste a recipient" help="dmsr1:... from 'php artisan dms:backup keygen' (the secret stays with you){{ $ageAvailable ? ', or an age1... public key (age is installed here)' : '' }}.">
                         <input class="ds-input" name="recipient" maxlength="300" placeholder="dmsr1:...">
                     </x-ui.field>
-                    <x-ui.button variant="primary" type="submit">Set key</x-ui.button>
+                    <x-ui.button variant="primary" type="submit" icon="key-round">Set key</x-ui.button>
                 </form>
             </x-ui.card>
 
-            <x-ui.card title="Schedule, retention and destinations">
+            <x-ui.card title="Schedule, retention and destinations" icon="calendar-clock">
                 <form method="post" action="{{ route('admin.backups.settings') }}" class="space-y-3">@csrf
                     <label class="flex gap-2 items-center"><input type="checkbox" name="enabled" value="1" @checked($cfg['enabled'])> Run scheduled backups</label>
                     <div class="grid grid-cols-3 gap-2">
@@ -112,13 +135,13 @@
                             <p class="text-sm">None configured. Add a "Backups: ..." connector (folder or share, SFTP, S3-compatible) under <a href="{{ route('admin.integrations.index') }}">Integrations</a>. Without one, backups stay on this server: copy them off by hand.</p>
                         @endforelse
                     </fieldset>
-                    <x-ui.button variant="primary" type="submit">Save</x-ui.button>
+                    <x-ui.button variant="primary" type="submit" icon="save">Save</x-ui.button>
                 </form>
             </x-ui.card>
         </div>
         @endif
 
-        <x-ui.card title="How to restore" description="Restoring is a host operation by design: nothing in the web console can overwrite the live server.">
+        <x-ui.card title="How to restore" icon="rotate-ccw" description="Restoring is a host operation by design: nothing in the web console can overwrite the live server.">
             <ol class="list-decimal pl-5 space-y-1 text-sm">
                 <li>Get the archive (<code>dms-backup-*.dmsb</code>) from this server, your off-server copy, or the Download button in the table above, and keep your secret key or passphrase ready.</li>
                 <li>On the DMS host: <code>dmsctl restore FILE --verify</code> decrypts and checks it without changing anything.</li>

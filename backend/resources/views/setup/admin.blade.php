@@ -1,6 +1,6 @@
 @extends('setup.layout')
 @section('content')
-    <h2>2. First administrator</h2>
+    <h2><span class="ico"><x-icon name="user-cog" :size="18" /></span>2. First administrator</h2>
     @if ($recoveryCodes)
         <p class="note"><strong>MFA is on.</strong> Save these recovery codes now. Each works once if you lose your phone. They are not shown again.</p>
         <p class="mono">@foreach ($recoveryCodes as $code){{ $code }}<br>@endforeach</p>

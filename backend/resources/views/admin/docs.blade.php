@@ -401,7 +401,17 @@
         .dk-nav a[aria-current="true"] { color: var(--ds-accent-text); border-left-color: var(--ds-accent-text); background: var(--ds-accent-soft); font-weight: 600; }
         .dk-nav a[hidden], .dk-nav .dk-nav-group[hidden] { display: none; }
         .dk-content { min-width: 0; max-width: 60rem; color: var(--ds-text); font-size: .95rem; line-height: 1.65; }
-        .dk-section { scroll-margin-top: 5rem; padding-bottom: 2rem; margin-bottom: 2rem; border-bottom: 1px solid var(--ds-border); min-width: 0; }
+        .dk-section { scroll-margin-top: 5rem; padding: 1.5rem 1.5rem 1.75rem; margin-bottom: 1.25rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-xl); background: var(--ds-surface); box-shadow: var(--ds-shadow); min-width: 0; }
+        @media (max-width: 640px) { .dk-section { padding: 1rem 1rem 1.25rem; } }
+        .dk-section > .dk-eyebrow { display: inline-flex; padding: .1rem .55rem; border-radius: 999px; background: var(--ds-accent-soft); color: var(--ds-accent-text); }
+        .dk-section .dk-tile, .dk-section .dk-steps > li, .dk-section details.dk-details { background: var(--ds-bg); }
+        .dk-start { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); margin-top: .9rem; }
+        @media (min-width: 640px) { .dk-start { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (min-width: 1100px) { .dk-start { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        .dk-content a.dk-start-card { display: flex; align-items: flex-start; gap: .6rem; padding: .75rem .85rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-surface); color: var(--ds-text); text-decoration: none; font-size: .88rem; font-weight: 600; }
+        .dk-content a.dk-start-card:hover { border-color: var(--ds-accent); box-shadow: var(--ds-shadow-hover); }
+        .dk-content a.dk-start-card > .ds-icon { flex: none; box-sizing: content-box; padding: .3rem; border-radius: .5rem; background: var(--ds-accent-soft); color: var(--ds-accent-text); }
+        .dk-nav-group > .ds-icon { vertical-align: -2px; margin-right: .3rem; }
         .dk-section[hidden] { display: none; }
         .dk-section h2 { font-size: 1.45rem; font-weight: 700; line-height: 1.25; margin: 0 0 .5rem; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
         .dk-section h3 { font-size: 1.05rem; font-weight: 650; margin: 1.5rem 0 .5rem; scroll-margin-top: 5rem; display: flex; align-items: center; gap: .4rem; }
@@ -465,7 +475,7 @@
                     <p class="dk-muted" data-docs-count aria-live="polite"></p>
                     <p hidden><span data-docs-word-one>section matches</span> <span data-docs-word-many>sections match</span></p>
                     @foreach ($toc as $group => $items)
-                        <p class="dk-nav-group" data-docs-group="{{ $group }}">{{ $group }}</p>
+                        <p class="dk-nav-group" data-docs-group="{{ $group }}"><x-icon :name="['Getting started' => 'rocket', 'Guides' => 'book-open', 'Reference' => 'library', 'Changelog' => 'history'][$group] ?? 'book-open'" :size="14" />{{ $group }}</p>
                         @foreach ($items as $item)
                             <a href="#{{ $item[0] }}" data-docs-link="{{ $item[0] }}">{{ $item[1] }}</a>
                         @endforeach
@@ -475,6 +485,15 @@
         </nav>
 
         <div class="dk-content" data-docs-content>
+            <x-ui.hero tone="accent" icon="book-open" eyebrow="Documentation" title="Operator handbook" class="mb-4" data-docs-start>
+                <p class="text-sm text-slate-600">Find a topic with the search box, or jump straight to one of these.</p>
+                <div class="dk-start">
+                    @foreach ([['quick-start', 'rocket', 'Install, prepare, enroll, first policy'], ['guide-devices', 'laptop', 'Devices and the agent'], ['guide-policies', 'shield-check', 'Policies'], ['troubleshooting', 'life-buoy', 'Troubleshooting']] as [$startId, $startIcon, $startTitle])
+                        <a class="dk-start-card" href="#{{ $startId }}"><x-icon :name="$startIcon" :size="16" /><span>{{ $startTitle }}</span></a>
+                    @endforeach
+                </div>
+            </x-ui.hero>
+
             <x-ui.alert tone="info" class="mb-4">
                 <strong>Operator handbook.</strong> New here? Start with <a href="#quick-start">Install, prepare, enroll, first policy</a>. Use the search box to find a topic. The <a href="#ui-updates">UI update log</a> is at the end of the page.
             </x-ui.alert>

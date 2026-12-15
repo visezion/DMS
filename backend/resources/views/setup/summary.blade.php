@@ -1,7 +1,7 @@
 @extends('setup.layout')
 @section('content')
-    <h2>5. Review and finish</h2>
-    <p>Organization: <strong>{{ $summary['organization'] }}</strong> ({{ $summary['timezone'] }})<br>
+    <h2><span class="ico"><x-icon name="circle-check" :size="18" /></span>5. Review and finish</h2>
+    <p style="border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--soft)">Organization: <strong>{{ $summary['organization'] }}</strong> ({{ $summary['timezone'] }})<br>
         Administrator: <strong>{{ $summary['admin'] }}</strong> (MFA enabled)<br>
         Server address(es): <span class="mono">{{ implode(', ', $summary['urls']) }}</span><br>
         Certificates: <strong>{{ match ($summary['pki_mode']) { 'internal' => 'internal CA', 'imported' => 'imported CA', 'acme' => 'public/ACME (managed by your proxy)', default => '-' } }}</strong></p>

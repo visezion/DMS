@@ -1,6 +1,6 @@
 @extends('setup.layout')
 @section('content')
-    <h2>4. Certificates (encryption)</h2>
+    <h2><span class="ico"><x-icon name="file-badge" :size="18" /></span>4. Certificates (encryption)</h2>
     <p>Connections stay encrypted whatever you choose. The question is who vouches for the server certificate. Nothing is bought or sent to a third party.</p>
     <form method="POST" action="{{ route('setup.pki.save') }}">
         @csrf
