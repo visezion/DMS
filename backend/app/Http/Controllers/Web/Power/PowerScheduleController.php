@@ -10,6 +10,7 @@ use App\Models\Power\PowerScheduleRun;
 use App\Models\Power\PowerScheduleTarget;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Power\PowerDayPlan;
 use App\Services\Power\PowerEnergyEstimator;
 use App\Services\Power\PowerScheduleRunner;
 use App\Services\Power\PowerScheduleService;
@@ -43,10 +44,24 @@ class PowerScheduleController extends Controller
         $targets = PowerScheduleTarget::query()->get()->groupBy('schedule_id');
         $reach = [];
         $next = [];
+        $plans = [];
+        $covered = [];
+        $soonest = null;
         $now = CarbonImmutable::now();
+        $displayZone = (string) config('app.timezone', 'UTC');
         foreach ($schedules as $s) {
-            $reach[$s->id] = count($this->targets->deviceIds($s));
+            $ids = $this->targets->deviceIds($s);
+            $reach[$s->id] = count($ids);
             $next[$s->id] = $s->enabled ? $this->nextAction($s, $now) : null;
+            $plans[$s->id] = PowerDayPlan::forDay($s, $now, $displayZone);
+            if ($s->enabled) {
+                foreach ($ids as $id) {
+                    $covered[$id] = true;
+                }
+                if ($next[$s->id] !== null && ($soonest === null || $next[$s->id]['at']->lt($soonest['at']))) {
+                    $soonest = $next[$s->id] + ['schedule' => $s];
+                }
+            }
         }
         $lastRuns = [];
         foreach (PowerScheduleRun::query()->orderByDesc('scheduled_for')->limit(400)->get() as $r) {
@@ -57,6 +72,7 @@ class PowerScheduleController extends Controller
 
         return view('admin.power.index', [
             'schedules' => $schedules, 'targets' => $targets, 'reach' => $reach, 'next' => $next, 'lastRuns' => $lastRuns,
+            'plans' => $plans, 'covered' => count($covered), 'soonest' => $soonest, 'now' => $now, 'displayZone' => $displayZone,
             'overlaps' => $overlaps, 'overlapNames' => $names, 'energy' => app(PowerEnergyEstimator::class)->lastDays(30),
             'settings' => ['watts' => app(PowerSettings::class)->wattsPerPc(), 'price' => app(PowerSettings::class)->pricePerKwh(), 'currency' => app(PowerSettings::class)->currency()],
             'can' => $this->can($request),

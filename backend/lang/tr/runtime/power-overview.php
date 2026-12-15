@@ -1,0 +1,31 @@
+<?php
+
+// Power schedules overview page: the day timeline, the summary tiles and the schedule cards.
+return [
+    'Today' => 'Bugün',
+    'PCs on' => 'PC’ler açık',
+    'PCs off' => 'PC’ler kapalı',
+    'Wake-up' => 'Uyanma',
+    'No action today' => 'Bugün işlem yok',
+    'Schedules turned on' => 'Açık zamanlamalar',
+    'In schedules that are turned on.' => 'Açık zamanlamalarda.',
+    'Time left:' => 'Kalan süre:',
+    'h' => 'sa',
+    'min' => 'dk',
+    'Nothing planned in the next two weeks.' => 'Önümüzdeki iki hafta içinde planlanmış bir işlem yok.',
+    'Energy saved, last 30 days' => 'Tasarruf edilen enerji, son 30 gün',
+    'An estimate. See below.' => 'Bir tahmindir. Aşağıya bakın.',
+    'Days of the week' => 'Haftanın günleri',
+    'A PC with someone signed in is never shut down.' => 'Oturum açmış biri olan bir PC asla kapatılmaz.',
+    'Shuts down even when someone is signed in.' => 'Oturum açmış biri olsa bile kapatır.',
+    'Warning time:' => 'Uyarı süresi:',
+    'Last wake-up' => 'Son uyanma',
+    'Last shutdown' => 'Son kapatma',
+    'Change the estimate' => 'Tahmini değiştirin',
+    'Choose the PCs' => 'PC’leri seçin',
+    'A room (group) or single PCs.' => 'Bir oda (grup) veya tek tek PC’ler.',
+    'Set the times' => 'Saatleri ayarlayın',
+    'Weekdays, a wake-up and a shutdown.' => 'Günler, bir uyanma ve bir kapatma saati.',
+    'Save with your password' => 'Parolanızla kaydedin',
+    'PCs with someone signed in are skipped.' => 'Oturum açmış biri olan PC’ler atlanır.',
+];
