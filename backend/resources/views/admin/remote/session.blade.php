@@ -8,6 +8,7 @@
 <x-remote.page title="Remote session" description="Recorded in the audit log" help="Every step of this session is recorded in the audit log. Open the audit log to review it.">
     <x-ui.hero :tone="$heroTone" icon="monitor-up" :title="$device?->hostname ?? 'Removed computer'" :dataTitle="(bool) $device" data-remote-session>
         <div class="flex flex-wrap items-center gap-2" data-state="{{ $session->status }}">
+            @if ($device)<span class="ds-chip font-semibold" translate="no">{{ $device->hostname }}</span>@else<span class="ds-chip">Removed computer</span>@endif
             <x-ui.badge :tone="$tone[$session->status] ?? 'neutral'" :label="$label[$session->status] ?? $session->status" />
             <span class="text-sm text-slate-600" translate="no">{{ ucfirst($session->provider) }}, {{ $session->method }}</span>
         </div>

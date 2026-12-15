@@ -434,15 +434,9 @@
     .ds-hero[data-tone="neutral"]::before { background: var(--ds-border-strong); }
     .ds-hero__grid { display: grid; gap: 1.25rem; grid-template-columns: 1fr; align-items: center; }
     @media (min-width: 1024px) { .ds-hero__grid.has-aside { grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr); } }
-    .ds-hero__head { display: flex; align-items: flex-start; gap: 0.875rem; min-width: 0; }
-    .ds-hero__icon { display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; flex-shrink: 0; border-radius: 1rem; background: var(--ds-accent-soft); color: var(--ds-accent-text); }
-    .ds-hero[data-tone="success"] .ds-hero__icon { background: var(--ds-success-bg); color: var(--ds-success-fg); }
-    .ds-hero[data-tone="warning"] .ds-hero__icon { background: var(--ds-warning-bg); color: var(--ds-warning-fg); }
-    .ds-hero[data-tone="danger"] .ds-hero__icon { background: var(--ds-danger-bg); color: var(--ds-danger-fg); }
     .ds-hero__eyebrow { margin: 0; font-size: 0.75rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ds-muted); }
     .ds-hero__title { margin: 0.125rem 0 0; font-size: 1.25rem; line-height: 1.3; font-weight: 700; color: var(--ds-text); overflow-wrap: anywhere; }
     .ds-hero__text { margin: 0.375rem 0 0; font-size: 0.9375rem; color: var(--ds-text-2); max-width: 48rem; }
-    .ds-hero__body { margin-top: 1rem; }
 
     /* Progress: a bar, or a ring with the number in the middle. */
     .ds-progress { height: 0.625rem; border-radius: 999px; background: var(--ds-neutral-bg); overflow: hidden; }

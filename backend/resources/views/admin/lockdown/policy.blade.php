@@ -11,6 +11,7 @@
             <x-lockdown.mode-badge :mode="$mode" data-policy-mode="{{ $mode }}" />
             <span class="text-sm" style="color: var(--ds-text-2)">Revision {{ $revision }}, audit of {{ $required_hours }} hours required, {{ count((array) ($config['allow_hashes'] ?? [])) }} apps and {{ count((array) ($config['allow_paths'] ?? [])) }} folders allowed.</span>
         </div>
+        <p class="mt-2 text-sm" style="color: var(--ds-text-2)">{{ LockdownText::MODE_HINTS[$mode] }}.</p>
         @if ($can['killswitch'] && $mode === 'enforce')
             <form method="post" action="{{ route('admin.lockdown.policies.back-to-audit', ['policyId' => $policy->id]) }}" class="mt-3 flex flex-wrap items-center gap-2">@csrf
                 <input type="hidden" name="reason" value="Back to audit from the policy page">

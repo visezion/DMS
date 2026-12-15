@@ -7,8 +7,10 @@ as icon + words, never color only. No emoji. No external services: system font s
 How a page is built (reference pages: Getting started, Power schedules):
 
 1. Page header (one h1, a short line, the "?" help).
-2. A summary at the top when the page has a state or key numbers: `<x-ui.hero>` (tone strip, icon, title, the main action, an
-   optional aside with a progress ring or key facts), or a row of `<x-ui.stat>` tiles. Lists of records start with stat tiles
+2. A summary at the top when the page has key numbers or progress: `<x-ui.hero>` (tone strip, the body with progress, chips and
+   the main action, an optional aside with a progress ring or key facts), or a row of `<x-ui.stat>` tiles. The hero has no
+   heading block (icon, title, text): that repeated the page header and the stat tiles, so the title only names the section
+   for screen readers, and a hero with no body renders nothing. Lists of records start with stat tiles
    or go straight to the table; they do not need a hero.
 3. Content in cards with icon titles; long forms as numbered steps (`<ol class="ds-steps">` with `<x-ui.step>`); important
    either/or choices as `<x-ui.choice>` cards; histories as `<ol class="ds-timeline">` with `<x-ui.timeline-item>`.
@@ -119,7 +121,7 @@ notice in `THIRD-PARTY-NOTICES.md`. Unknown names fall back to `circle-dashed`.
 | `<x-ui.alert tone>` | notices |
 | `<x-ui.field label for help error>` with `.ds-input` | form fields |
 | `.ds-table-wrap > table.ds-table`, `.ds-list`, `.ds-grid-2` | tables and lists |
-| `<x-ui.hero tone icon eyebrow title text dataTitle>` + `<x-slot:aside>` | page summary: state, key numbers, main action (tone: accent, success, warning, danger, neutral) |
+| `<x-ui.hero tone title>` + `<x-slot:aside>` | page summary: key numbers, progress, main action (tone: accent, success, warning, danger, neutral); no visible heading, title is the screen-reader name |
 | `<x-ui.progress value max label tone>` / `<x-ui.progress ring sub size>` | progress bar or ring with the percentage |
 | `<ol class="ds-steps">` + `<x-ui.step number state title icon>` | numbered path or long form (state: done, current, todo, skipped) |
 | `<x-ui.choice type name value checked title text icon>` | a radio or checkbox drawn as a large card |

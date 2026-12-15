@@ -7,6 +7,7 @@
     <div class="space-y-6">
         <x-ui.hero :tone="$stateTone" icon="user" :title="$person->username" dataTitle>
             <div class="flex flex-wrap items-center gap-2">
+                <span class="ds-chip font-semibold" translate="no">{{ $person->username }}</span>
                 <x-ui.badge :tone="$stateTone" :label="ucfirst($person->state)" />
                 <span class="ds-chip">{{ $readOnly ? $sourceLabel : 'DMS' }}</span>
                 @if($person->email)<span class="ds-chip" translate="no">{{ $person->email }}</span>@endif
