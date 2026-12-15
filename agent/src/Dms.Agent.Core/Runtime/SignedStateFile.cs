@@ -132,12 +132,7 @@ public static class SignedStateFile
 
     public static string? ResolveEnrolledDeviceId()
     {
-        string? fromEnvironment = Environment.GetEnvironmentVariable("DMS_DEVICE_ID");
-        if (Guid.TryParse(fromEnvironment, out Guid envId) && envId != Guid.Empty)
-        {
-            return envId.ToString();
-        }
-
+        // Same order as the API client: the device-id file first, the variable (fixed at service start) only as a fallback.
         try
         {
             string path = AgentBootstrapConfiguration.Load().DeviceIdPath;
@@ -148,7 +143,13 @@ public static class SignedStateFile
         }
         catch
         {
-            // Unresolvable device id means every manifest is refused (fail closed).
+            // Fall back to the variable; with neither, every manifest is refused (fail closed).
+        }
+
+        string? fromEnvironment = Environment.GetEnvironmentVariable("DMS_DEVICE_ID");
+        if (Guid.TryParse(fromEnvironment, out Guid envId) && envId != Guid.Empty)
+        {
+            return envId.ToString();
         }
 
         return null;

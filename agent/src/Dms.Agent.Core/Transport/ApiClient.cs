@@ -655,12 +655,8 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
 
     private string ResolveDeviceId()
     {
-        string? envDeviceId = Environment.GetEnvironmentVariable("DMS_DEVICE_ID");
-        if (IsValidNonEmptyGuid(envDeviceId))
-        {
-            return envDeviceId!;
-        }
-
+        // The file is the identity; the variable is only a fallback. A Windows service keeps the environment it got at boot, so after an
+        // identity change the variable can still name the old device until the next restart of Windows.
         if (File.Exists(_deviceIdPath))
         {
             string fileId = File.ReadAllText(_deviceIdPath).Trim();
@@ -668,6 +664,12 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             {
                 return fileId;
             }
+        }
+
+        string? envDeviceId = Environment.GetEnvironmentVariable("DMS_DEVICE_ID");
+        if (IsValidNonEmptyGuid(envDeviceId))
+        {
+            return envDeviceId!;
         }
 
         return EmptyDeviceId;

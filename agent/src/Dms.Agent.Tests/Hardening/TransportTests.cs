@@ -379,6 +379,23 @@ public sealed class ApiClientHardeningTests : IDisposable
     }
 
     [Fact]
+    public async Task TheDeviceIdFile_WinsOverAStaleVariable_ThatTheServiceGotAtBoot()
+    {
+        // After an identity change the service process can still carry the old DMS_DEVICE_ID until Windows restarts.
+        string current = Guid.NewGuid().ToString();
+        string idFile = _folder.Combine("ProgramData", "DMS", "device-id.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(idFile)!);
+        File.WriteAllText(idFile, current);
+        ApiClient client = Client();
+
+        await client.CheckinAsync(CancellationToken.None);
+
+        string checkin = _server.Requests.First(r => r.Path.EndsWith("device/checkin", StringComparison.Ordinal)).Body;
+        Assert.Contains(current, checkin);
+        Assert.DoesNotContain(_deviceId, checkin);
+    }
+
+    [Fact]
     public async Task AnUnknownDeviceAnswer_WithoutAnEnrolmentToken_KeepsTheIdentity_AndDoesNotEnrol()
     {
         string idFile = _folder.Combine("ProgramData", "DMS", "device-id.txt");
