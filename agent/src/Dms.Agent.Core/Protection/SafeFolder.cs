@@ -27,7 +27,9 @@ internal static partial class SafeFolder
         {
             if (IsLink(current) && allowedLink?.Invoke(current) != true)
             {
-                throw new IOException($"'{current.FullName}' is a link: the agent does not keep security-relevant files behind a link.");
+                // When the policy is TrustedStateLink, say which of its conditions failed, so that a refusal on a real PC explains itself.
+                string why = allowedLink?.Target is TrustedStateLink policy && policy.Refusal(current) is { } reason ? $" ({reason})" : string.Empty;
+                throw new IOException($"'{current.FullName}' is a link: the agent does not keep security-relevant files behind a link{why}.");
             }
         }
 

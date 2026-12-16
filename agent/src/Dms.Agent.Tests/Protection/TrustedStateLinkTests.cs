@@ -92,7 +92,8 @@ public sealed class TrustedStateLinkTests : IDisposable
         TrustedStateLink policy = Policy(reportAbsent ? null : [Path.Combine(_root, "somewhere", "else")]);
 
         var store = new MaintenanceStateStore(Path.Combine(StateDirectory, "maintenance"), null, policy.Allows);
-        Assert.Throws<IOException>(() => store.Save(NewState()));
+        IOException refused = Assert.Throws<IOException>(() => store.Save(NewState()));
+        Assert.Contains("durable_paths_current", refused.Message); // the job result says which condition failed
         var journal = new ProtectionCommandJournal(Path.Combine(StateDirectory, "commands"), null, null, policy.Allows);
         Assert.Throws<IOException>(() => journal.Begin("power_action", "c1"));
 
@@ -111,7 +112,8 @@ public sealed class TrustedStateLinkTests : IDisposable
 
         var store = new MaintenanceStateStore(Path.Combine(StateDirectory, "maintenance"), null, policy.Allows);
 
-        Assert.Throws<IOException>(() => store.Save(NewState()));
+        IOException refused = Assert.Throws<IOException>(() => store.Save(NewState()));
+        Assert.Contains(onLink ? "the link itself can be changed" : "target", refused.Message);
         Assert.Empty(FilesUnder(PersistTarget));
     }
 
@@ -159,6 +161,8 @@ public sealed class TrustedStateLinkTests : IDisposable
     [InlineData(@"\\?\C:\persist\agent\state", true)]
     [InlineData(@"\\?\Volume{1b2c3d4e-0000-4000-8000-0123456789ab}\DMSNative\persist\agent\state", true)]
     [InlineData(@"\??\Volume{1b2c3d4e-0000-4000-8000-0123456789ab}\DMSNative\persist\agent\state", true)]
+    [InlineData(@"Volume{1b2c3d4e-0000-4000-8000-0123456789ab}\DMSNative\persist\agent\state", true)]
+    [InlineData(@"Volume{not-a-guid}\x", false)]
     [InlineData(@"\\server\share\agent\state", false)]
     [InlineData(@"\\?\UNC\server\share\agent\state", false)]
     [InlineData(@"\??\UNC\server\share\agent\state", false)]
@@ -173,6 +177,31 @@ public sealed class TrustedStateLinkTests : IDisposable
     {
         Assert.Equal(local, TrustedStateLink.TryLocalTarget(target, out _, out _));
     }
+
+    [Fact]
+    public void AJunctionToAVolumeGuidPath_AsTheVhdxProviderMakesIt_IsReadAsThatLocalFolder()
+    {
+        // The vhdx provider runs mklink /J <state> \\?\Volume{guid}\DMSNative\persist\agent\state; DirectoryInfo.LinkTarget then returns
+        // "Volume{guid}\..." without any prefix (found on TESTPC, where the link was refused because of it).
+        Directory.CreateDirectory(PersistTarget);
+        string root = Path.GetPathRoot(Path.GetFullPath(PersistTarget))!;
+        var volume = new global::System.Text.StringBuilder(64);
+        Assert.True(GetVolumeNameForVolumeMountPoint(root, volume, volume.Capacity), "the test drive has no volume GUID path");
+        string volumeTarget = volume.ToString() + PersistTarget[root.Length..];
+        MakeEngineLink(StateDirectory, volumeTarget);
+
+        string? raw = new DirectoryInfo(StateDirectory).LinkTarget;
+        Assert.NotNull(raw);
+        Assert.True(TrustedStateLink.TryLocalTarget(raw!, out string path, out string? driveRoot), $"'{raw}' was not read as a local target");
+        Assert.Null(driveRoot);
+        Assert.StartsWith(@"\\?\Volume{", path, StringComparison.OrdinalIgnoreCase);
+        Assert.True(Directory.Exists(path));
+        Assert.True(Policy([StateDirectory]).Allows(new DirectoryInfo(StateDirectory)));
+    }
+
+    [global::System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = global::System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true, EntryPoint = "GetVolumeNameForVolumeMountPointW")]
+    [return: System.Runtime.InteropServices.MarshalAs(global::System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool GetVolumeNameForVolumeMountPoint(string mountPoint, global::System.Text.StringBuilder volumeName, int length);
 
     [Fact]
     public void ALinkToANetworkOrRemovableDrive_IsRefused()

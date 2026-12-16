@@ -83,17 +83,31 @@ public sealed partial class TrustedStateLink
     }
 
     /// <summary>True when this link (found on the path of a security-relevant folder) may stay. Never throws.</summary>
-    public bool Allows(DirectoryInfo link)
+    public bool Allows(DirectoryInfo link) => Refusal(link) is null;
+
+    /// <summary>
+    /// Why this link may not stay, in plain words for the job result (no secrets: paths and the failed condition only); <c>null</c> when it may.
+    /// Never throws.
+    /// </summary>
+    public string? Refusal(DirectoryInfo link)
     {
         try
         {
-            return Normalize(link.FullName).Equals(_stateDirectory, StringComparison.OrdinalIgnoreCase)
-                && ReportedDurable()
-                && ResolvesToTrustedLocalFolder(link);
+            if (!Normalize(link.FullName).Equals(_stateDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                return "only the agent state folder itself may be a link";
+            }
+
+            if (!ReportedDurable())
+            {
+                return "the protection engine does not report this folder as kept across restarts (durable_paths_current)";
+            }
+
+            return TrustedLocalFolderRefusal(link);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or Win32Exception)
         {
-            return false; // anything that stops the check from being made is a refusal
+            return $"the link could not be checked ({ex.GetType().Name})"; // anything that stops the check from being made is a refusal
         }
     }
 
@@ -108,31 +122,37 @@ public sealed partial class TrustedStateLink
         });
     }
 
-    private bool ResolvesToTrustedLocalFolder(DirectoryInfo link)
+    private string? TrustedLocalFolderRefusal(DirectoryInfo link)
     {
         if (!SafeFolder.IsLink(link) || link.LinkTarget is not { Length: > 0 } rawTarget)
         {
-            return false;
+            return "the link's target could not be read";
         }
 
         if (!TryLocalTarget(rawTarget, out string target, out string? driveRoot))
         {
-            return false;
+            return $"the link points to '{rawTarget}', which is not a folder on a local disk";
         }
 
         if (driveRoot is not null && !_system.IsFixedDrive(driveRoot))
         {
-            return false;
+            return $"the link points to drive {driveRoot}, which is not a fixed disk";
         }
 
         var targetInfo = new DirectoryInfo(target);
         if (!targetInfo.Exists || SafeFolder.IsLink(targetInfo))
         {
-            return false; // a target that is missing or is itself a link is not what the engine made
+            return $"the link's target '{target}' is missing or is itself a link"; // not what the engine made
         }
 
-        return IsAdminOnly(_system.ReadAcl(link.FullName, openLinkItself: true), LinkForbidden)
-            && IsAdminOnly(_system.ReadAcl(target, openLinkItself: false), TargetForbidden);
+        if (!IsAdminOnly(_system.ReadAcl(link.FullName, openLinkItself: true), LinkForbidden))
+        {
+            return "the link itself can be changed by someone other than SYSTEM or Administrators";
+        }
+
+        return IsAdminOnly(_system.ReadAcl(target, openLinkItself: false), TargetForbidden)
+            ? null
+            : $"the link's target '{target}' can be changed by someone other than SYSTEM or Administrators";
     }
 
     /// <summary>
@@ -148,6 +168,13 @@ public sealed partial class TrustedStateLink
         if (text.StartsWith(@"\??\", StringComparison.Ordinal))
         {
             text = @"\\?\" + text[4..];
+        }
+        else if (text.StartsWith("Volume{", StringComparison.OrdinalIgnoreCase))
+        {
+            // DirectoryInfo.LinkTarget returns a junction's substitute name with its \??\ prefix cut off, so the junction the vhdx provider
+            // makes (mklink /J to \\?\Volume{guid}\...) reads back as Volume{guid}\... (found on TESTPC). A junction target is always an absolute
+            // NT path, so this bare form can only be that volume GUID path.
+            text = @"\\?\" + text;
         }
 
         if (VolumeGuidPath().IsMatch(text))
