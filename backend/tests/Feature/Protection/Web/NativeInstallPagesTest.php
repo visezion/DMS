@@ -329,7 +329,7 @@ class NativeInstallPagesTest extends TestCase
         $device = $this->protectedPc();
         $token = $this->token($this->start('native_boot_once', [$device->id]));
 
-        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('data-restart-timing', false)->assertSee('The PC is not protected while it runs the recovery system.');
+        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('data-restart-timing', false)->assertSee('The PC is not protected while it runs the recovery system, and DMS cannot reach it there')->assertSee('Someone has to restart the PC locally');
         $this->confirm($token, ['restart_when' => 'none'])->assertSessionHasNoErrors();
 
         $job = DmsJob::query()->where('job_type', 'protection_native_boot_once')->firstOrFail();
