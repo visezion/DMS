@@ -307,6 +307,7 @@ final class ProtectionFormat
             'download_failed' => 'The device could not download the file.',
             'install_failed' => 'The installation failed on the device.',
             'internal_error' => 'The engine reported an unexpected failure.',
+            'recovery_key_withheld' => 'Not a failure: the agent kept the recovery key on the PC because the DMS address is not https, so offline recovery codes cannot be made for this PC yet. Move DMS to https; the agent sends the key at the next report.',
             'layout_moved' => 'The pass-through layout of a volume no longer matches the disk (the volume was defragmented, resized or moved while the driver was not watching). The driver protects nothing on it until the layout is rebuilt in a thawed session.',
             'state_space_unavailable' => 'The state space (a small virtual disk holding the engine and agent state on a frozen system volume) did not attach. State writes fail closed; restart the PC thawed and check the engine log.',
             'host_volume_low_space' => 'The disk that holds the protected Windows image is running low on free space. Restarting no longer has room to start from a clean copy, so protection can stop working. Free space on C: (move or delete user data that is not in a persistent folder) or enlarge the disk.',

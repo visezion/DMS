@@ -209,6 +209,8 @@
                     </div>
                     <form method="POST" action="{{ route('admin.policies.create') }}" class="create-policy-form grid gap-3 lg:grid-cols-12">
                         @csrf
+                        {{-- The chosen preset: the new policy opens with its rule filled in. --}}
+                        <input type="hidden" name="preset" id="policy-preset" value="{{ old('preset') }}" data-policy-preset>
                         <div class="ds-field lg:col-span-4">
                             <label class="ds-label" for="policy-name">Policy Name</label>
                             <input id="policy-name" name="name" value="{{ old('name') }}" placeholder="Block USB Storage" required class="ds-input {{ $errors->has('name') ? 'border-red-500 is-invalid' : '' }} create-policy-name"/>@error('name')<p class="ds-error" role="alert">{{ $message }}</p>@enderror
@@ -276,6 +278,8 @@
                 if (nameInput) { nameInput.value = ''; nameInput.focus(); }
                 if (slugInput) { slugInput.value = ''; delete slugInput.dataset.touched; }
                 if (categoryInput) categoryInput.value = '';
+                const presetInput = document.getElementById('policy-preset');
+                if (presetInput) presetInput.value = '';
             });
 
             document.querySelectorAll('.quick-catalog-btn').forEach(function (btn) {
@@ -284,6 +288,8 @@
                     try { item = JSON.parse(btn.dataset.catalog || '{}'); } catch (e) { item = null; }
                     if (!item) return;
                     pick(btn);
+                    const presetInput = document.getElementById('policy-preset');
+                    if (presetInput) presetInput.value = item.key || '';
                     if (nameInput) nameInput.value = item.name || '';
                     if (slugInput) slugInput.value = item.slug || '';
                     if (categoryInput) {

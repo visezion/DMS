@@ -272,6 +272,28 @@ class ProtectionIngestionTest extends TestCase
         $this->assertTrue($state->has_critical_error);
     }
 
+    public function test_the_withheld_recovery_key_warning_of_older_agents_gets_its_own_code_and_is_not_an_engine_failure(): void
+    {
+        $device = $this->makeDevice();
+        $withheld = 'The recovery key was withheld because the DMS server address is not https. Use https, or set DMS_ALLOW_INSECURE_RECOVERY_KEY=true on the agent to send it anyway.';
+
+        $this->postCheckin($device, $this->protectionReport([
+            'errors' => [
+                ['code' => 'internal_error', 'message' => $withheld, 'severity' => 'warning'],
+                ['code' => 'internal_error', 'message' => 'something else broke', 'severity' => 'warning'],
+            ],
+        ]))->assertOk();
+
+        $state = $this->stateOf($device->id);
+        $this->assertSame('recovery_key_withheld', $state->errors[0]['code']);
+        $this->assertSame($withheld, $state->errors[0]['message']);
+        $this->assertSame('internal_error', $state->errors[1]['code']);
+        $this->assertFalse($state->has_critical_error);
+        $this->assertSame('protected', $state->display_status);
+        $this->assertContains('recovery_key_withheld', \App\Services\Protection\ProtectionStatus::REPORT_ONLY_ERROR_CODES);
+        $this->assertStringStartsWith('Not a failure', (string) \App\Support\Protection\ProtectionFormat::errorHint('recovery_key_withheld'));
+    }
+
     public function test_agent_probe_report_without_engine_is_stored_and_marked_capable_when_a_provider_is_available(): void
     {
         $device = $this->makeDevice();

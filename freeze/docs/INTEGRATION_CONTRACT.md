@@ -400,7 +400,7 @@ session writes to the overlay is discarded at the next restart.
 `verification_failed`, `timeout`, `unauthorized`, `recovery_code_invalid`, `recovery_locked_out`,
 `artifact_hash_mismatch`, `download_failed`, `install_failed`, `internal_error`.
 
-Report-only error codes (in `errors[]`, never returned by an operation): `state_not_durable` (§3, amended C-2/C-5) and *(amended, native provider)* `driver_filter_without_driver` (critical: a volume device lists the DMS Freeze filter while its driver is not installed; the engine removes its own entry and records `driver_filter_removed`).
+Report-only error codes (in `errors[]`, never returned by an operation): `state_not_durable` (§3, amended C-2/C-5) and *(amended, native provider)* `driver_filter_without_driver` (critical: a volume device lists the DMS Freeze filter while its driver is not installed; the engine removes its own entry and records `driver_filter_removed`). *(amended, agent 1.15.5)* `recovery_key_withheld` (warning, added by the agent, not the engine: the report's `recovery_key` was removed because the DMS address is not https and `DMS_ALLOW_INSECURE_RECOVERY_KEY` is not set; older agents sent this warning as `internal_error` with the same message, and the server reads it as `recovery_key_withheld`).
 
 *Amended at integration:*
 - `E_WRONG_DEVICE` is an agent job-pipeline code, not an engine code. A validly signed command addressed to

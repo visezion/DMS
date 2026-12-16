@@ -168,6 +168,23 @@ The release workflow copies the section of a version into its GitHub release, so
   so changes from that session survived one more restart. The engine now detects it (it counts the starts in that disk's own System event
   log, and remembers which disk each session used), reports `boot.child_reused` and raises a `frozen_child_reused` warning; the dashboard shows
   "Last restart did not reset this PC" until a clean restart.
+- **The reused-disk check stayed unknown on a real PC.** Found on TESTPC after a refreeze: `boot.child_reused` was missing from the report.
+  The event-log read ran before the rotation with a 20 second limit inside a 20 second budget, so a slow read on a just-started disk was
+  dropped as "unknown". The engine now reads the log after the rotation (45 second limit, tried again at the next upkeeps), and counting
+  starts one minute before the disk was prepared, so a disk started a few seconds after it was prepared is counted correctly. Every frozen
+  engine start logs one `Session stamp:` line with the disk, its preparation time, the start count (or why it could not be read, with the
+  `wevtutil` exit code and the start of its error), the boot id and the result. Engine 0.7.4-preview.
+- **About 25 `state_commit_failed` warnings after every start of a protected PC.** The engine tried to commit its state files on the VHDX
+  provider, whose state folders are links into the host volume and already kept. It no longer commits those; if files really cannot be
+  committed, one warning per pass names them all.
+- **"The engine reported an unexpected failure" on every protected PC of an http server.** Found on TESTPC: the agent's own warning that it
+  kept the recovery key on the PC (the DMS address is not https) was sent as `internal_error`, so the PC page explained it as an engine
+  failure. Agent 1.15.5 sends it as `recovery_key_withheld`, and the server reads the warning of older agents the same way; the PC page now
+  says it is not a failure and what to do (move DMS to https).
+- **A policy made from a preset had no rule.** Found while testing on TESTPC: the preset gallery on Policies filled in only the name, the
+  slug and the category, so "Disable Control Panel" was created with no version and did nothing until the same preset was picked again on
+  the policy page. Creating from a preset now opens the new policy with the preset's rule filled in, ready to choose where it goes and
+  publish. Start blank still returns to the list.
 - **A failed agent install said "completed" and closed its window.** Found on the CIU laptop: the agent was downloaded four times but never
   enrolled, and nothing showed why. The install script now checks that the agent files are still there after unpacking (an antivirus can
   remove them), treats a failed service install as a failure, keeps the window open with the reason, and writes a log of every run to
@@ -235,6 +252,13 @@ The release workflow copies the section of a version into its GitHub release, so
   verified against the server's certificate. Paper tray listed the trays read from the real Xerox printer. All 56 sidebar
   pages opened without an error in English and Turkish.
 - 3014 automated backend tests and 1688 agent tests pass.
+- On TESTPC (Windows 11 Pro 26100, protected with DMS Native Protection): the 0.7.3 start fix works (the service starts at once, is ready in
+  about 11 seconds and its pipe answers in about 21 seconds). Thaw, the engine 0.7.3 install while thawed, the agent 1.15.4 update and the
+  refreeze into a fresh disk all worked; the PC then read Protected with the next disk ready. Diagnose this PC passed. In the frozen session
+  a winget install (Everything), a registry policy (Disable Control Panel, compliant), the wake-up readiness check and Sync printers worked;
+  removing the policy's assignment removed the registry value. **Freeze works on hardware:** after a Restart from the protection page the PC
+  started from the other clean disk (child B, next disk ready, `child_reused` false) and the program installed in the frozen session was gone
+  from its software list, while the 25 programs installed before the freeze were still there.
 
 ### Not tested yet
 
@@ -244,10 +268,9 @@ The release workflow copies the section of a version into its GitHub release, so
 - Restoring a backup onto a different server.
 - From 0.13.0: the default printer for a standard user, printer settings after a restart, removing every profile, and a
   live PaperCut server.
-- DMS Native Protection on real PCs: a Windows 11 Pro PC was converted (about 90 minutes) and started protected. The engine start fix, the
-  agent's wait for the engine, the restart of a stopped engine and the reused-disk detection are tested only with automated tests. Freeze
-  (a change is gone after a restart), maintenance and refreeze, recovery boot, uninstall, Install from image, and Windows Education or Home
-  are not tested on hardware yet.
+- DMS Native Protection on real PCs: the restart of a stopped engine by the agent and the reused-disk detection (engine 0.7.4) are tested
+  only with automated tests. Maintenance with tasks, recovery boot, uninstall, Install from image, and Windows Education or Home are not
+  tested on hardware yet.
 
 ## [0.13.0] - 2026-12-14
 

@@ -2636,6 +2636,19 @@ C:\ProgramData\DMS\Uwf</textarea>
                     catalogSelect.addEventListener('change', updateCatalogHint);
                     updateCatalogHint();
                 }
+                // Opened right after "create from a preset" (?preset=key): pick that preset in the first version form and fill its rule in.
+                const presetKey = new URLSearchParams(window.location.search).get('preset');
+                if (presetKey && catalogSelect && applyCatalogButton && !form.dataset.presetApplied && document.querySelector('.policy-rule-form') === form) {
+                    const match = Array.from(catalogSelect.options).find(function (option) {
+                        try { return JSON.parse(option.value || '{}').key === presetKey; } catch (e) { return false; }
+                    });
+                    if (match) {
+                        catalogSelect.value = match.value;
+                        form.dataset.presetApplied = '1';
+                        applyCatalog();
+                        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                }
 
                 const syncModes = function () {
                     const isCustom = !!customToggle.checked;

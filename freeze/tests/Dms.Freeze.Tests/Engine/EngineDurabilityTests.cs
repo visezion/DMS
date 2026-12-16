@@ -355,6 +355,41 @@ public class EngineDurabilityTests
     }
 
     [Fact]
+    public async Task Files_the_provider_keeps_durable_without_a_commit_are_never_committed()
+    {
+        using TestEngineHost host = await NonDurableHostAsync();
+        host.Uwf.PersistsEngineData = _ => true; // the vhdx provider: the state directories are junctions into the host volume
+
+        await host.SetModeAsync(RequestedMode.Thawed);
+
+        Assert.DoesNotContain(host.Uwf.Calls, c => c.StartsWith("commit_file", StringComparison.Ordinal));
+        Assert.False(host.HasEvent("state_commit_failed"));
+    }
+
+    [Fact]
+    public async Task Only_the_paths_the_provider_does_not_keep_durable_are_committed()
+    {
+        using TestEngineHost host = await NonDurableHostAsync();
+        host.Uwf.PersistsEngineData = path => path.Contains("state.", StringComparison.OrdinalIgnoreCase);
+
+        await host.SetModeAsync(RequestedMode.Thawed);
+
+        Assert.DoesNotContain(host.Uwf.Calls, c => c.StartsWith("commit_file", StringComparison.Ordinal) && c.Contains("state."));
+    }
+
+    [Fact]
+    public async Task Failing_commits_of_several_files_make_one_warning_not_one_per_file()
+    {
+        using TestEngineHost host = await NonDurableHostAsync();
+        host.Uwf.Intercept = call => call == "commit_file" ? ProviderOpResult.Fail(ErrorCodes.ProviderUnavailable, "committing a file out of a differencing child is not supported") : null;
+
+        await host.SetModeAsync(RequestedMode.Thawed);
+        await host.SetModeAsync(RequestedMode.Frozen);
+
+        Assert.Equal(1, host.CountEvents("state_commit_failed"));
+    }
+
+    [Fact]
     public async Task A_failed_password_attempt_is_committed_while_not_durable_so_the_lockout_cannot_be_rebooted_away()
     {
         using TestEngineHost host = await NonDurableHostAsync();

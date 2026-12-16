@@ -452,7 +452,7 @@ return [
         'purpose' => 'Create policies and manage the ones you have made. A policy holds versions of rules that devices apply and can remove again.',
         'actions' => [
             'Your policies comes first. Search it, or use the All, Active, Draft and Disabled buttons to narrow the list.',
-            'New policy jumps to Create Policy. Pick a preset card (filter them by area or search them) or Start blank; the card fills in the name, slug and category.',
+            'New policy jumps to Create Policy. Pick a preset card (filter them by area or search them) or Start blank; the card fills in the name, slug and category, and Create opens the new policy with the preset\'s rule already filled in, ready to choose where it goes and publish.',
             'Create Policy needs a name, slug and category. Use Create to save it.',
             'Open shows the policy page where you edit it and publish versions.',
             'The bin button deletes a policy after confirmation.',

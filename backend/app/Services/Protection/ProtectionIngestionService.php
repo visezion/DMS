@@ -156,6 +156,10 @@ class ProtectionIngestionService
             }
         }
 
+        if (isset($columns['errors']) && is_array($columns['errors'])) {
+            $columns['errors'] = self::legacyErrorCodes($columns['errors']);
+        }
+
         // The boot object belongs to the vhdx provider only: a report from another active provider that omits it clears the stored one.
         if (! array_key_exists('boot', $fields) && array_key_exists('active_provider', $fields) && $fields['active_provider'] !== \App\Support\Protection\ProtectionProviders::VHDX) {
             $columns['boot'] = null;
@@ -228,6 +232,25 @@ class ProtectionIngestionService
         }
 
         return false;
+    }
+
+    /**
+     * Agents before 1.15.5 sent the "recovery key withheld" warning as internal_error, which the dashboard explained as an engine failure.
+     * It is the agent's own safety choice (the DMS address is not https), so it is stored under its own code.
+     *
+     * @param  array<int|string,mixed>  $errors
+     * @return array<int|string,mixed>
+     */
+    public static function legacyErrorCodes(array $errors): array
+    {
+        foreach ($errors as $i => $error) {
+            if (is_array($error) && ($error['code'] ?? null) === 'internal_error'
+                && is_string($error['message'] ?? null) && str_starts_with($error['message'], 'The recovery key was withheld because')) {
+                $errors[$i]['code'] = 'recovery_key_withheld';
+            }
+        }
+
+        return $errors;
     }
 
     private function hasCriticalError(mixed $errors): bool

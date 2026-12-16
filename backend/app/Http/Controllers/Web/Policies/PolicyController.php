@@ -183,7 +183,10 @@ class PolicyController extends Controller
             'slug' => ['required', 'string', 'max:255', new \App\Rules\FreeSlug(Policy::class)],
             'category' => ['required', 'string', 'max:100'],
             'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'preset' => ['nullable', 'string', 'max:100', 'regex:/^[a-z0-9_\-]+$/'],
         ]);
+        $preset = $data['preset'] ?? null;
+        unset($data['preset']);
         $data['priority'] = (int) ($data['priority'] ?? 50);
 
         $policy = Policy::query()->create([
@@ -192,6 +195,12 @@ class PolicyController extends Controller
         ]);
 
         $auditLogger->log('policy.create.web', 'policy', $policy->id, null, $policy->toArray(), $request->user()?->id);
+
+        // Made from a preset: open the policy with the preset's rule filled in, ready to publish (it used to come back with no rule at all).
+        if ($preset !== null && $preset !== '') {
+            return redirect()->to(route('admin.policies.show', $policy->id).'?preset='.urlencode($preset).'#publish-version')
+                ->with('status', 'Policy created. The rule of the preset is filled in below: choose where it goes, then publish the version.');
+        }
 
         return back()->with('status', 'Policy created.');
     }

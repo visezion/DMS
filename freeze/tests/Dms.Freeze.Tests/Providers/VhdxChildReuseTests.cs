@@ -224,17 +224,19 @@ public class VhdxChildBootLogTests
         public int? Fixed { get; set; }
         public List<DateTimeOffset> Asked { get; } = [];
 
-        public Task<int?> CountOsStartsAsync(DateTimeOffset after, int maxEvents, TimeSpan timeout, CancellationToken cancellationToken)
+        public Task<BootEventCount> CountOsStartsAsync(DateTimeOffset after, int maxEvents, TimeSpan timeout, CancellationToken cancellationToken)
         {
             Asked.Add(after);
             if (Fail)
             {
-                return Task.FromResult<int?>(null);
+                return Task.FromResult(new BootEventCount(null, "wevtutil exit code 1: scripted"));
             }
 
-            return Task.FromResult<int?>(Fixed ?? Math.Min(maxEvents, Events.Count(e => e > after)));
+            return Task.FromResult(new BootEventCount(Fixed ?? Math.Min(maxEvents, Events.Count(e => e > after))));
         }
     }
+
+    internal static List<string>? AttachLog;
 
     private static async Task BootWithEngineAsync(VhdxRig rig)
     {
@@ -242,6 +244,11 @@ public class VhdxChildBootLogTests
         rig.World.Boot();
         rig.Info.NewBoot();
         rig.NewService();
+        if (AttachLog is { } sink)
+        {
+            rig.Provider.Manager.Log = sink.Add;
+        }
+
         await rig.Provider.OnEngineStartAsync(CancellationToken.None);
     }
 
@@ -307,7 +314,86 @@ public class VhdxChildBootLogTests
         await BootWithEngineAsync(rig);
 
         Assert.False((await rig.ReadAsync()).Boot!.ChildReused);
-        Assert.Equal(prepared + TimeSpan.FromSeconds(30), log.Asked[0]); // counting starts a little after the preparation time (clock skew)
+        Assert.Equal(prepared - TimeSpan.FromSeconds(60), log.Asked[0]); // counting starts a minute BEFORE the preparation time
+    }
+
+    [Fact]
+    public async Task A_first_boot_a_few_seconds_after_the_preparation_counts_as_one_and_is_fresh()
+    {
+        var log = new FakeBootLog();
+        var rig = new VhdxRig { BootEventLog = log };
+        DateTimeOffset prepared = rig.Clock.UtcNow;
+        log.Events.Add(prepared - TimeSpan.FromMinutes(20)); // the parent's own boot
+        log.Events.Add(prepared + TimeSpan.FromSeconds(5)); // the engine prepared the child and asked for the restart seconds later
+
+        await BootWithEngineAsync(rig);
+
+        Assert.False((await rig.ReadAsync()).Boot!.ChildReused);
+    }
+
+    [Fact]
+    public async Task A_second_boot_of_a_child_prepared_seconds_before_its_first_boot_is_reused()
+    {
+        var log = new FakeBootLog();
+        var rig = new VhdxRig { BootEventLog = log };
+        DateTimeOffset prepared = rig.Clock.UtcNow;
+        log.Events.Add(prepared + TimeSpan.FromSeconds(5));
+        log.Events.Add(prepared + TimeSpan.FromMinutes(30));
+
+        await BootWithEngineAsync(rig);
+
+        Assert.True((await rig.ReadAsync()).Boot!.ChildReused);
+    }
+
+    [Fact]
+    public async Task A_baseline_event_older_than_a_minute_before_the_preparation_is_ignored()
+    {
+        var log = new FakeBootLog();
+        var rig = new VhdxRig { BootEventLog = log };
+        DateTimeOffset prepared = rig.Clock.UtcNow;
+        log.Events.Add(prepared - TimeSpan.FromSeconds(61));
+        log.Events.Add(prepared - TimeSpan.FromHours(3));
+        log.Events.Add(prepared + TimeSpan.FromSeconds(10));
+
+        await BootWithEngineAsync(rig);
+
+        Assert.False((await rig.ReadAsync()).Boot!.ChildReused);
+    }
+
+    [Fact]
+    public async Task Every_frozen_start_writes_one_stamp_line_with_the_reason_when_the_log_is_unreadable()
+    {
+        var log = new FakeBootLog { Fail = true };
+        var rig = new VhdxRig { BootEventLog = log };
+        var lines = new List<string>();
+        VhdxChildBootLogTests.AttachLog = lines;
+        rig.Registry.SetValue(@"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters", "BootId", 7, RegistryValueType.DWord);
+
+        await BootWithEngineAsync(rig);
+        VhdxChildBootLogTests.AttachLog = null;
+
+        string line = Assert.Single(lines, l => l.StartsWith("Session stamp:", StringComparison.Ordinal));
+        Assert.Contains("child a", line, StringComparison.Ordinal);
+        Assert.Contains("prepared at ", line, StringComparison.Ordinal);
+        Assert.Contains("unreadable: wevtutil exit code 1: scripted", line, StringComparison.Ordinal);
+        Assert.Contains("boot id 7", line, StringComparison.Ordinal);
+        Assert.Contains("stamp match no -> reused=unknown", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unreadable_log_is_tried_again_at_the_upkeep_and_then_decides()
+    {
+        var log = new FakeBootLog { Fail = true };
+        var rig = new VhdxRig { BootEventLog = log };
+        await BootWithEngineAsync(rig);
+        Assert.Null((await rig.ReadAsync()).Boot!.ChildReused);
+
+        log.Fail = false;
+        log.Fixed = 1;
+        rig.Clock.Advance(TimeSpan.FromMinutes(10));
+        await rig.Provider.MaintainAsync(CancellationToken.None);
+
+        Assert.False((await rig.ReadAsync()).Boot!.ChildReused);
     }
 
     [Fact]
@@ -323,6 +409,39 @@ public class VhdxChildBootLogTests
         await BootWithEngineAsync(rig);
 
         Assert.True((await rig.ReadAsync()).Boot!.ChildReused);
+    }
+
+    private sealed class ScriptedRunner : IProcessRunner
+    {
+        public ProcessResult Result { get; set; } = ProcessResult.Ok();
+
+        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken) => Task.FromResult(Result);
+    }
+
+    [Theory]
+    [InlineData(1, "access denied", false, null, "wevtutil exit code 1: access denied")]
+    [InlineData(-1, "", true, null, "did not finish within 45 seconds")]
+    [InlineData(0, "", false, "no such file", "could not be started: no such file")]
+    public async Task A_failing_wevtutil_says_why_and_never_counts(int exit, string stderr, bool timedOut, string? startError, string expected)
+    {
+        var runner = new ScriptedRunner { Result = new ProcessResult(exit, string.Empty, stderr, timedOut, startError) };
+        var reader = new WindowsBootEventLog(runner, new FakePlatform());
+
+        BootEventCount result = await reader.CountOsStartsAsync(DateTimeOffset.UtcNow, 50, TimeSpan.FromSeconds(45), CancellationToken.None);
+
+        Assert.Null(result.Count);
+        Assert.Contains(expected, result.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_long_stderr_is_cut_to_two_hundred_characters()
+    {
+        var runner = new ScriptedRunner { Result = new ProcessResult(5, string.Empty, new string('x', 500)) };
+        var reader = new WindowsBootEventLog(runner, new FakePlatform());
+
+        BootEventCount result = await reader.CountOsStartsAsync(DateTimeOffset.UtcNow, 50, TimeSpan.FromSeconds(45), CancellationToken.None);
+
+        Assert.Equal("wevtutil exit code 5: " + new string('x', 200), result.Problem);
     }
 
     [Fact]

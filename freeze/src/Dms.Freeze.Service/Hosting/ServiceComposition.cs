@@ -191,7 +191,7 @@ internal static class ServiceComposition
         var restartExecutor = new ShutdownRestartExecutor(runner, platform);
         // The vhdx provider (explicit only, never in auto). A test data root gets the inert stub: no PowerShell, bcdedit or VirtDisk work.
         IProtectionProvider vhdx = string.Equals(layout.Root, Path.Combine(platform.ProgramDataDirectory, "DMS", "Freeze"), StringComparison.OrdinalIgnoreCase)
-            ? VhdxProtectionProvider.CreateDefault(runner, registry, platform, systemInfo, restartExecutor, layout.Root)
+            ? VhdxProtectionProvider.CreateDefault(runner, registry, platform, systemInfo, restartExecutor, layout.Root, log: message => log.CreateLogger("Vhdx").LogInformation("{Message}", message))
             : new StubProtectionProvider(ProviderCatalog.Vhdx);
         // The recovery provider (re-image from a customer-built WinPE, experimental, never in auto). Same rule: a test data root gets the inert stub.
         IProtectionProvider recovery = string.Equals(layout.Root, Path.Combine(platform.ProgramDataDirectory, "DMS", "Freeze"), StringComparison.OrdinalIgnoreCase)
