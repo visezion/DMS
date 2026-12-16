@@ -188,7 +188,7 @@ class DiagnosticsPagesTest extends TestCase
         $admin = $this->makeSuperAdmin();
         $this->actingAs($admin);
         // No run yet: no quiet line and no warning; the System health panel says plainly that no check has run.
-        $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('data-health-line', false)->assertDontSee('The last health check')->assertSee('No health check has run yet');
+        $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('data-health-line', false)->assertDontSee('The last health check')->assertSee('No check yet');
 
         $results = [['key' => 'database', 'label' => 'x', 'status' => 'pass', 'detail' => 'ok', 'value' => null, 'scope' => 'server']];
         $run = HealthCheckRun::query()->create(['trigger' => 'daily', 'status' => 'passed', 'started_at' => now()->subHour(), 'finished_at' => now()->subHour(), 'results' => $results]);

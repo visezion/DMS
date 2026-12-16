@@ -65,6 +65,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->whereUuid('deviceId'
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 
     Route::get('/', [DashboardController::class, 'dashboard'])->name('dashboard');
+    Route::get('/overview/export', [DashboardController::class, 'exportReport'])->name('dashboard.export');
 
     Route::get('/devices', [DeviceController::class, 'devices'])->middleware('permission:devices.read')->name('devices');
     Route::get('/assets', [AssetInventoryController::class, 'assetsOverview'])->middleware('permission:devices.read')->name('assets');

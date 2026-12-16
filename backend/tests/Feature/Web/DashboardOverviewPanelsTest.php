@@ -44,7 +44,7 @@ class DashboardOverviewPanelsTest extends TestCase
             ->assertSee('No devices yet')
             ->assertSee('Nothing needs attention')
             ->assertSee('No power schedules yet')
-            ->assertSee('No health check has run yet')
+            ->assertSee('No check yet')
             ->assertSee('No job runs yet')
             ->assertDontSee('data-os-card', false)
             ->assertDontSee('data-health-legend', false);
@@ -68,7 +68,7 @@ class DashboardOverviewPanelsTest extends TestCase
         $this->assertStringContainsString(route('admin.devices', ['status' => 'pending']), html_entity_decode($html));
         $this->assertStringContainsString(route('admin.jobs', ['status' => 'failed']), html_entity_decode($html));
         // 2 of 4 devices are online: 50.0%.
-        $this->assertStringContainsString('50.0% of devices', $html);
+        $this->assertStringContainsString('50.0% of 4 devices', $html);
         // The 3 new devices of the last 30 days (the fourth is 90 days old): a plain count, no invented trend.
         $this->assertStringContainsString('+3 in the last 30 days', $html);
         $this->assertStringContainsString('data-needs-attention', $html);
@@ -179,13 +179,51 @@ class DashboardOverviewPanelsTest extends TestCase
         $this->assertSame(9, $rows[0]['count']);
         $this->assertSame('power.schedule.create', $rows[1]['action']);
         $this->assertSame(1, $rows[1]['count']);
-        $this->get('/admin')->assertOk()->assertSee('Account lifecycle run')->assertSee('9 times in a row');
+        $this->get('/admin')->assertOk()->assertSee('Account lifecycle run')->assertSee('×9');
 
         $health = app(OverviewPanels::class)->systemHealth(['at' => now(), 'results' => [
             ['label' => 'A', 'status' => 'pass'], ['label' => 'B', 'status' => 'skip'], ['label' => 'C', 'status' => 'warn'],
             ['label' => 'D', 'status' => 'fail'], ['label' => 'E', 'status' => 'pass'],
         ]], $user);
         $this->assertSame(['D', 'C', 'A', 'E', 'B'], array_column($health['rows'], 'label'));
+    }
+
+    public function test_the_attention_strip_names_each_problem_and_the_report_exports_the_same_numbers(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->device('pc-on', 'Windows 11');
+        $this->device('pc-off', 'Windows 11', 'online', now()->subHour());
+        $job = DmsJob::query()->create(['job_type' => 'install_package', 'status' => 'failed', 'priority' => 100, 'payload' => ['winget_id' => 'Vendor.App'], 'target_type' => 'device', 'target_id' => (string) Str::uuid()]);
+        JobRun::query()->create(['job_id' => $job->id, 'device_id' => Device::query()->first()->id, 'status' => 'failed']);
+
+        $html = $this->get('/admin')->assertOk()->getContent();
+        $this->assertStringContainsString('data-attention-strip', $html);
+        $this->assertStringContainsString('1 offline device(s)', $html);
+        $this->assertStringContainsString('1 failed job run(s)', $html);
+        $this->assertStringContainsString('data-security-gauge', $html);
+        $this->assertStringContainsString(route('admin.dashboard.export'), $html);
+
+        $response = $this->get(route('admin.dashboard.export'))->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('attachment; filename=dms-overview-', (string) $response->headers->get('Content-Disposition'));
+        $csv = $response->streamedContent();
+        $this->assertStringContainsString("Section,Item,Value", $csv);
+        $this->assertStringContainsString('Devices,"Managed devices",2', $csv);
+        $this->assertStringContainsString('Devices,Offline,1', $csv);
+        $this->assertStringContainsString('Jobs,"Failed job runs, last 7 days",1', $csv);
+        // Only counts and fixed labels: no host names typed by people.
+        $this->assertStringNotContainsString('pc-on', $csv);
+    }
+
+    public function test_nothing_to_do_gives_a_quiet_green_strip_and_guests_cannot_export(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->get('/admin')->assertOk()->assertSee('Nothing needs attention right now.');
+        $this->device('pc-on', 'Windows 11');
+        $this->get('/admin')->assertOk()->assertSee('All devices online and compliant');
+
+        auth()->logout();
+        $this->get(route('admin.dashboard.export'))->assertRedirect();
     }
 
     public function test_panels_are_hidden_from_people_without_the_permission(): void

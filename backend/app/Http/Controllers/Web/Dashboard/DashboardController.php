@@ -18,10 +18,59 @@ use App\Services\Health\HealthCheckRunner;
 use Illuminate\Http\Request;
 use App\Support\Admin\ReadsControlPlaneSettings;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DashboardController extends Controller
 {
     use ReadsControlPlaneSettings;
+
+    /**
+     * The Overview as a CSV file (Export report): the same live numbers the page shows, computed by the same code, one row per figure.
+     * Only counts and fixed labels are written, never names typed by people, so the file has nothing to leak or to inject.
+     */
+    public function exportReport(Request $request): StreamedResponse
+    {
+        $data = $this->dashboard($request)->getData();
+        $m = $data['metrics'];
+        $dh = $data['deviceHealth'];
+        $rows = [
+            ['Overview report', 'Created', now()->toIso8601String()],
+            ['Devices', 'Managed devices', $m['devices_total']],
+            ['Devices', 'Online now', $m['devices_online']],
+            ['Devices', 'Offline', $m['devices_offline']],
+            ['Devices', 'Waiting to enroll', $m['devices_pending']],
+            ['Devices', 'Quarantined', $m['devices_quarantined']],
+            ['Devices', 'New in the last '.$data['growth']['days'].' days', $data['growth']['new']],
+            ['Fleet health', 'Online and compliant', $dh['online_compliant']],
+            ['Fleet health', 'Online and non-compliant', $dh['online_noncompliant']],
+            ['Jobs', 'Active jobs', $m['jobs_active']],
+            ['Jobs', 'Running job runs', $m['jobs_running']],
+            ['Jobs', 'Failed job runs, last 7 days', $m['jobs_failed_7d']],
+            ['Policy compliance', 'Compliant results', $m['compliance_compliant']],
+            ['Policy compliance', 'All results', $m['compliance_total']],
+            ['Policy compliance', 'Rate (%)', $m['compliance_rate'] ?? ''],
+            ['Security', 'Security score (%)', $data['securityScore']],
+            ['Security', 'Replay attempts rejected', $m['replay_rejects']],
+            ['Security', 'Audit events recorded', $m['audit_events']],
+        ];
+        foreach ($data['charts']['job_trend'] as $day) {
+            $rows[] = ['Job runs by day', (string) $day['label'].' succeeded', (int) $day['success']];
+            $rows[] = ['Job runs by day', (string) $day['label'].' failed', (int) $day['failed']];
+        }
+        foreach ((array) ($data['systemHealth']['rows'] ?? []) as $check) {
+            $rows[] = ['System health', (string) $check['label'], (string) $check['status']];
+        }
+
+        return response()->streamDownload(function () use ($rows): void {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Section', 'Item', 'Value']);
+            foreach ($rows as $row) {
+                // A cell that starts with = + - @ would run as a formula in a spreadsheet: prefix it so it stays text.
+                fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+@-]/', $v) === 1 ? "'".$v : $v, $row));
+            }
+            fclose($out);
+        }, 'dms-overview-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
 
     public function dashboard(Request $request): View
     {
