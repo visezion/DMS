@@ -268,7 +268,8 @@ class PolicyController extends Controller
         $policy->delete();
         $auditLogger->log('policy.delete.web', 'policy', $policy->id, $before, null, $request->user()?->id);
 
-        return back()->with('status', 'Policy deleted.');
+        // Never "back": deleting from the policy's own page went back to that page, which no longer exists (404).
+        return redirect()->route('admin.policies')->with('status', 'Policy deleted.');
     }
 
     public function createPolicyVersion(Request $request, string $policyId, AuditLogger $auditLogger): RedirectResponse

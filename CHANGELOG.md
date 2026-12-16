@@ -185,6 +185,8 @@ The release workflow copies the section of a version into its GitHub release, so
   slug and the category, so "Disable Control Panel" was created with no version and did nothing until the same preset was picked again on
   the policy page. Creating from a preset now opens the new policy with the preset's rule filled in, ready to choose where it goes and
   publish. Start blank still returns to the list.
+- **Deleting a policy from its own page showed "404 Not Found".** The policy was deleted, but the page went back to the deleted policy. It now
+  returns to Policies with "Policy deleted." Found while testing on the test server.
 - **A failed agent install said "completed" and closed its window.** Found on the CIU laptop: the agent was downloaded four times but never
   enrolled, and nothing showed why. The install script now checks that the agent files are still there after unpacking (an antivirus can
   remove them), treats a failed service install as a failure, keeps the window open with the reason, and writes a log of every run to

@@ -49,4 +49,14 @@ class PolicyPresetCreateTest extends TestCase
         ])->assertRedirect(route('admin.policies'))->assertSessionHasErrors('preset');
         $this->assertSame(0, Policy::query()->where('slug', 'x-policy')->count());
     }
+
+    public function test_deleting_a_policy_from_its_own_page_returns_to_the_list(): void
+    {
+        $admin = $this->makeSuperAdmin();
+        $this->actingAs($admin)->from(route('admin.policies'))->post(route('admin.policies.create'), ['name' => 'Gone', 'slug' => 'gone-policy', 'category' => 'security']);
+        $policy = Policy::query()->where('slug', 'gone-policy')->firstOrFail();
+        $this->actingAs($admin)->from(route('admin.policies.show', $policy->id))->delete(route('admin.policies.delete', $policy->id))
+            ->assertRedirect(route('admin.policies'))->assertSessionHas('status', 'Policy deleted.');
+        $this->assertNull(Policy::query()->find($policy->id));
+    }
 }
