@@ -13,17 +13,25 @@ internal static partial class SafeFolder
     /// Creates <paramref name="directory"/> when it is missing and refuses it when it, or one of the <paramref name="levels"/> folders up the path
     /// (the folder itself counts as the first), is a link. An <see cref="IOException"/> says why.
     /// </summary>
-    public static void EnsureNoLinks(string directory, int levels)
+    public static void EnsureNoLinks(string directory, int levels) => EnsureNoLinks(directory, levels, allowedLink: null);
+
+    /// <summary>
+    /// Same, except that a link for which <paramref name="allowedLink"/> answers <c>true</c> is let through. Only the callers that keep their
+    /// folder below the agent state directory pass one (<see cref="TrustedStateLink.Allows"/>): the protection engine itself makes that
+    /// directory a junction on a protected PC, and nothing else may be a link. <c>null</c> = no link is accepted.
+    /// </summary>
+    public static void EnsureNoLinks(string directory, int levels, Func<DirectoryInfo, bool>? allowedLink)
     {
-        Directory.CreateDirectory(directory);
         DirectoryInfo? current = new(directory);
         for (int i = 0; i < levels && current is not null; i++, current = current.Parent)
         {
-            if (IsLink(current))
+            if (IsLink(current) && allowedLink?.Invoke(current) != true)
             {
                 throw new IOException($"'{current.FullName}' is a link: the agent does not keep security-relevant files behind a link.");
             }
         }
+
+        Directory.CreateDirectory(directory); // only after the path is known to be free of links, so that nothing is created behind a planted one
     }
 
     /// <summary>True for a junction, a symbolic link or any other reparse point.</summary>

@@ -59,14 +59,17 @@ public sealed class ProtectionCommandJournal
     private readonly string _directory;
     private readonly Func<DateTimeOffset> _clock;
     private readonly Action<string>? _hardenDirectory;
+    private readonly Func<DirectoryInfo, bool>? _allowedLink;
     private readonly object _gate = new();
     private bool _hardened;
 
-    public ProtectionCommandJournal(string directory, Func<DateTimeOffset>? clock = null, Action<string>? hardenDirectory = null)
+    /// <param name="allowedLink">Accepts the agent state directory when the protection engine made it a junction (<see cref="TrustedStateLink.Allows"/>); <c>null</c> = no link at all.</param>
+    public ProtectionCommandJournal(string directory, Func<DateTimeOffset>? clock = null, Action<string>? hardenDirectory = null, Func<DirectoryInfo, bool>? allowedLink = null)
     {
         _directory = directory;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         _hardenDirectory = hardenDirectory;
+        _allowedLink = allowedLink;
     }
 
     public string FilePath => Path.Combine(_directory, "journal.json");
@@ -277,7 +280,7 @@ public sealed class ProtectionCommandJournal
 
     private void Save(List<JournalEntry> entries)
     {
-        SafeFolder.EnsureNoLinks(_directory, levels: 4); // ...\DMS\Agent\state\commands: none of the four may be a link
+        SafeFolder.EnsureNoLinks(_directory, levels: 4, _allowedLink); // ...\DMS\Agent\state\commands: none of the four may be a link, except state when the engine made it one
         if (!_hardened)
         {
             try

@@ -190,6 +190,13 @@ The release workflow copies the section of a version into its GitHub release, so
   reported as failed (sent again on its own, it worked). Agent 1.15.7 does not start the other jobs of that check-in once an update is
   staged: they stay waiting and are delivered again to the new agent. A job that the agent's own stop cuts off is reported as interrupted
   with a plain message, or sent again automatically when it never started.
+- **Maintenance still failed on DMS Native Protection with "'C:\ProgramData\DMS\Agent\state' is a link".** Found on TESTPC: the engine
+  makes the agent state folder a junction into the host volume so that it survives the frozen restarts, and the agent refused to keep its
+  maintenance state behind it. Agent 1.15.7 accepts that one link only when the engine reports the folder as kept across restarts, the link
+  points to a local fixed disk, and only administrators can change the link and its target. Any other link on the path is still refused.
+- **Protection commands could run twice on DMS Native Protection.** Found on TESTPC: for the same reason the agent could not write its
+  command journal, so a repeated restart, notification, Wake-on-LAN or engine install command was not recognized as a repeat. Agent 1.15.7
+  writes the journal there again.
 - **Maintenance could never start on a PC protected by DMS Native Protection (or the DMS driver provider).** Found on TESTPC: the agent
   refused with "the agent state directory is not excluded from the write filter", a check that only fits Windows UWF. These providers keep
   the agent and engine state through links into the host volume instead, so engine 0.7.5-preview reports those folders

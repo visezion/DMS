@@ -155,7 +155,7 @@ public sealed class JobProcessor
 
         _maintenance = new MaintenanceOrchestrator(
             _runtime,
-            new MaintenanceStateStore(_runtime.Paths.MaintenanceStateDirectory, _runtime.HardenDirectory),
+            new MaintenanceStateStore(_runtime.Paths.MaintenanceStateDirectory, _runtime.HardenDirectory, _runtime.StateLink.Allows),
             new MaintenanceTaskExecutor(this),
             new MaintenanceResultSink(this),
             VerifyPersistedCommandAsync,

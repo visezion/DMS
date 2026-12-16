@@ -79,11 +79,22 @@ public sealed class ProtectionRuntime
     }
 
     private ProtectionCommandJournal? _journal;
+    private TrustedStateLink? _stateLink;
+
+    /// <summary>
+    /// Decides whether the agent state directory may be a junction (the vhdx and native providers make it one so that it survives the frozen
+    /// restarts): only when the latest protection report lists it as durable and the junction and its target are admin-only local folders.
+    /// </summary>
+    public TrustedStateLink StateLink
+    {
+        get => _stateLink ??= new TrustedStateLink(Paths.AgentStateDirectory, () => Reports.DurablePathsCurrent);
+        init => _stateLink = value;
+    }
 
     /// <summary>The durable <c>command_id</c> journal of the agent-side protection jobs (idempotency across restarts, contract section 4).</summary>
     public ProtectionCommandJournal Journal
     {
-        get => _journal ??= new ProtectionCommandJournal(Path.Combine(Paths.AgentStateDirectory, "commands"), Clock, HardenDirectory);
+        get => _journal ??= new ProtectionCommandJournal(Path.Combine(Paths.AgentStateDirectory, "commands"), Clock, HardenDirectory, StateLink.Allows);
         init => _journal = value;
     }
 

@@ -55,6 +55,7 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
     private ProtectionReport? _probeCache;
     private DateTimeOffset _probeCachedAt;
     private ProtectionSnapshot? _snapshot;
+    private IReadOnlyList<string>? _durablePaths;
     private DateTimeOffset? _probeFailedAt;
     private static readonly TimeSpan ProbeFailureBackoff = TimeSpan.FromMinutes(1);
 
@@ -436,11 +437,27 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
         }
     }
 
+    /// <summary>
+    /// The engine's <c>exclusions.durable_paths_current</c> from the latest report that was collected; <c>null</c> when the latest report was
+    /// the agent's own probe, came from an engine that does not report it, or there is none yet (unknown is never treated as durable).
+    /// </summary>
+    public IReadOnlyList<string>? DurablePathsCurrent
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _durablePaths;
+            }
+        }
+    }
+
     private void Remember(ProtectionReport report)
     {
         DateTimeOffset now = _options.Clock();
         lock (_gate)
         {
+            _durablePaths = report.Source == ReportSource.AgentProbe ? null : report.Exclusions?.DurablePathsCurrent?.ToArray();
             _snapshot = ProtectionSnapshot.From(report, now);
             if (report.Source == ReportSource.AgentProbe)
             {
