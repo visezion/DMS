@@ -295,6 +295,12 @@ The release workflow copies the section of a version into its GitHub release, so
   Engine 0.7.4 and agent 1.15.5 were then put on the same PC through thaw, engine install, agent update and refreeze: the engine logged
   its `Session stamp:` line (one start since preparation, not reused), the frozen session logged no `state_commit_failed` (one is still
   logged in the short transition session of a refreeze), and the PC page shows the withheld recovery key as "Not a failure".
+- **Maintenance works on hardware** (TESTPC, engine 0.7.5, agent 1.15.9): a maintenance window with one task (install Everything) restarted
+  into the thawed session, installed the program (installer hash verified), returned the PC to frozen and verified protection again, in
+  about 10 minutes. Everything was still installed after the first frozen start (child A) and after one more restart (child B, not reused).
+  Agents 1.15.7 and 1.15.8 were refused on the way (see Fixed); each refusal now names its reason. The engine's restart loop guard (at most
+  4 automatic restarts an hour) held back a thaw restart after many test restarts, and the protection page's Restart action restarted the
+  PC anyway. An agent update pushed while the PC was frozen applied, then was gone after the next restart, as a frozen session should be.
 
 ### Not tested yet
 
@@ -305,8 +311,8 @@ The release workflow copies the section of a version into its GitHub release, so
 - From 0.13.0: the default printer for a standard user, printer settings after a restart, removing every profile, and a
   live PaperCut server.
 - DMS Native Protection on real PCs: the restart of a stopped engine by the agent and the reused-disk detection (engine 0.7.4) are tested
-  only with automated tests. Maintenance with tasks, recovery boot, uninstall, Install from image, and Windows Education or Home are not
-  tested on hardware yet.
+  only with automated tests. Recovery boot, uninstall, Install from image, and Windows Education or Home are not tested on hardware yet.
+  The locked state junction was tested on TESTPC only; the native (driver) provider’s junction is tested only with automated tests.
 
 ## [0.13.0] - 2026-12-14
 
