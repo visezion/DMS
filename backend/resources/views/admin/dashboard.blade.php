@@ -306,6 +306,7 @@
         .ov-att__text { min-width: 0; flex: 1 1 auto; }
         .ov-att__title { margin: 0; font-size: .875rem; font-weight: 650; color: var(--ds-text); }
         .ov-att__desc { margin: .1rem 0 0; font-size: .8125rem; color: var(--ds-text-2); }
+        .ov-health-ok { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .85rem 1.25rem; font-size: .8125rem; font-weight: 600; color: var(--ds-success-fg); }
         .ov-more > summary { cursor: pointer; padding: .6rem 1.25rem; font-size: .8125rem; font-weight: 600; color: var(--ds-accent-text); border-top: 1px solid var(--ds-border); }
 
         /* Quick actions */
@@ -656,19 +657,38 @@
                             <x-ui.button variant="primary" :href="route('admin.health-check')">Run health check</x-ui.button>
                         </x-ui.empty>
                     @else
-                        <ul class="ds-list" data-system-list>
-                            @foreach ($systemHealth['rows'] as $row)
-                                @php [$hTone, $hIcon, $hWord] = match ($row['status']) { 'pass' => ['success', 'circle-check', 'Healthy'], 'warn' => ['warning', 'triangle-alert', 'Check'], 'fail' => ['danger', 'circle-x', 'Failed'], default => ['neutral', 'circle-dashed', 'Skipped'] }; @endphp
-                                <li>
-                                    <span class="ov-ico" data-tone="{{ $hTone }}"><x-icon :name="$hIcon" :size="16" /></span>
-                                    <div class="ov-row-main">
-                                        <p class="ov-row-title">{{ $row['label'] }}</p>
-                                        @if ($row['status'] !== 'pass' && ! empty($row['detail']))<p class="ov-row-meta">{{ $row['detail'] }}</p>@endif
-                                    </div>
-                                    <x-ui.badge :tone="$hTone" :icon="$hIcon" :label="$hWord" />
-                                </li>
-                            @endforeach
-                        </ul>
+                        @php
+                            // Problems stay in view; healthy and skipped checks fold away so the card stays short.
+                            $healthProblems = array_values(array_filter($systemHealth['rows'], fn ($r) => in_array($r['status'], ['fail', 'warn'], true)));
+                            $healthRest = array_values(array_filter($systemHealth['rows'], fn ($r) => ! in_array($r['status'], ['fail', 'warn'], true)));
+                        @endphp
+                        @if ($healthProblems === [])
+                            <p class="ov-health-ok" data-system-ok><x-icon name="circle-check" :size="16" /> <span>No problem found in the last check.</span></p>
+                        @endif
+                        @foreach ([$healthProblems, $healthRest] as $part => $rows)
+                            @if ($rows !== [])
+                                @if ($part === 1)
+                                    <details class="ov-more" data-system-more>
+                                        <summary>Show {{ count($rows) }} more</summary>
+                                @endif
+                                <ul class="ds-list" @if ($part === 0) data-system-list @endif>
+                                    @foreach ($rows as $row)
+                                        @php [$hTone, $hIcon, $hWord] = match ($row['status']) { 'pass' => ['success', 'circle-check', 'Healthy'], 'warn' => ['warning', 'triangle-alert', 'Check'], 'fail' => ['danger', 'circle-x', 'Failed'], default => ['neutral', 'circle-dashed', 'Skipped'] }; @endphp
+                                        <li>
+                                            <span class="ov-ico" data-tone="{{ $hTone }}"><x-icon :name="$hIcon" :size="16" /></span>
+                                            <div class="ov-row-main">
+                                                <p class="ov-row-title">{{ $row['label'] }}</p>
+                                                @if ($row['status'] !== 'pass' && ! empty($row['detail']))<p class="ov-row-meta">{{ $row['detail'] }}</p>@endif
+                                            </div>
+                                            <x-ui.badge :tone="$hTone" :icon="$hIcon" :label="$hWord" />
+                                        </li>
+                                    @endforeach
+                                </ul>
+                                @if ($part === 1)
+                                    </details>
+                                @endif
+                            @endif
+                        @endforeach
                         <div class="ov-foot"><a class="ov-more-link" href="{{ route('admin.health-check') }}">@if ($systemHealth['at'])<span>Last checked</span> <span translate="no">{{ $systemHealth['at']->diffForHumans() }}</span>@else<span>Open health check</span>@endif <x-icon name="arrow-right" :size="14" /></a></div>
                     @endif
                 </x-ui.card>

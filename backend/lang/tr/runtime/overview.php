@@ -194,6 +194,7 @@ return [
     'Power schedule turned on' => 'Güç zamanlaması açıldı',
     'Power schedule turned off' => 'Güç zamanlaması kapatıldı',
     // The overview laid out like the design (header actions, attention strip, tiles, tables)
+    'No problem found in the last check.' => 'Son denetimde sorun bulunmadı.',
     'Export report' => 'Raporu dışa aktar',
     '# item(s) need attention' => '# öğe dikkat gerektiriyor',
     'Kill switch on' => 'Acil durdurma anahtarı açık',

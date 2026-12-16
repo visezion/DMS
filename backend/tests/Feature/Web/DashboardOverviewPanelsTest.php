@@ -186,6 +186,22 @@ class DashboardOverviewPanelsTest extends TestCase
             ['label' => 'D', 'status' => 'fail'], ['label' => 'E', 'status' => 'pass'],
         ]], $user);
         $this->assertSame(['D', 'C', 'A', 'E', 'B'], array_column($health['rows'], 'label'));
+
+        // On the page the problems stay in view and the healthy and skipped checks fold under "Show N more".
+        $result = fn (string $label, string $status) => ['key' => strtolower($label), 'label' => $label, 'status' => $status, 'detail' => 'detail of '.$label, 'value' => null, 'scope' => 'server'];
+        \App\Models\Health\HealthCheckRun::query()->create(['trigger' => 'manual', 'status' => 'failed', 'started_at' => now(), 'finished_at' => now(), 'results' => [
+            $result('Disk check', 'warn'), $result('Database check', 'pass'), $result('Queue check', 'pass'), $result('PC check', 'skip'), $result('Backup check', 'fail'),
+        ]]);
+        $html = $this->get('/admin')->assertOk()->getContent();
+        $card = substr($html, (int) strpos($html, 'data-system-card'));
+        $folded = strpos($card, 'data-system-more');
+        $this->assertNotFalse($folded);
+        $this->assertStringContainsString('Show 3 more', $card);
+        $this->assertLessThan($folded, strpos($card, 'Backup check'));
+        $this->assertLessThan($folded, strpos($card, 'Disk check'));
+        $this->assertGreaterThan($folded, strpos($card, 'Database check'));
+        $this->assertGreaterThan($folded, strpos($card, 'PC check'));
+        $this->assertStringNotContainsString('data-system-ok', $card);
     }
 
     public function test_the_attention_strip_names_each_problem_and_the_report_exports_the_same_numbers(): void
