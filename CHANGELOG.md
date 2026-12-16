@@ -200,7 +200,9 @@ The release workflow copies the section of a version into its GitHub release, so
 - **Recovery boot (once) did not say that the way back needs someone at the PC.** Found on TESTPC: the original Windows (recovery
   system) has the DMS agent and engine services disabled on purpose, so DMS cannot reach the PC there and cannot send the restart that
   returns it to the protected disk. The review page and the runbook now say so: someone has to restart the PC locally (at the PC or
-  through Remote Desktop). The Docs page, page help and runbook also list freeze and maintenance as tested on hardware.
+  through Remote Desktop). A PC that goes silent within 30 minutes after a recovery boot now reads "Offline: probably running the recovery
+  system" on its protection page, with that advice, instead of "Switch the PC on". The Docs page, page help and runbook also list freeze and
+  maintenance as tested on hardware.
 - **Security: standard users could re-aim the agent state junction on DMS Native Protection.** Found on TESTPC: the junction the engine
   makes inherits the C:\ProgramData rule that lets Users write data and attributes to a folder, which is what Windows checks to re-aim or
   remove a junction. Agent 1.15.9 locks the junction’s own permissions to SYSTEM and Administrators (Users keep read access) before it

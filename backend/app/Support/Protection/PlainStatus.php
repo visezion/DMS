@@ -12,6 +12,11 @@ use App\Services\Protection\ProtectionStatus;
  */
 final class PlainStatus
 {
+    /** Offline shortly after a successful Recovery boot (once): the original Windows does not run the DMS agent (ProtectionDeviceQuery::detail). */
+    public const RECOVERY_BOOT_HEADLINE = 'Offline: probably running the recovery system';
+
+    public const RECOVERY_BOOT_NEXT_STEP = 'A recovery boot (once) was sent to this PC shortly before it went silent. The original Windows does not run the DMS agent, so DMS cannot reach it there: restart the PC locally (at the PC or through Remote Desktop) to return to the protected disk.';
+
     public const GROUP_PROTECTED = 'protected';
     public const GROUP_MAINTENANCE = 'maintenance';
     public const GROUP_ATTENTION = 'attention';

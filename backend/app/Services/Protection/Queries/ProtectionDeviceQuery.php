@@ -136,6 +136,34 @@ class ProtectionDeviceQuery
     }
 
     /**
+     * When the PC went silent within 30 minutes after a successful "Recovery boot (once)", the time that command finished (ISO 8601):
+     * the PC is then most likely running the original Windows, where the DMS agent and engine services are disabled on purpose, so DMS
+     * cannot reach it and cannot send the restart back. Null otherwise.
+     */
+    private function recoveryBootBeforeSilence(Device $device): ?string
+    {
+        if ($device->last_seen_at === null) {
+            return null;
+        }
+        $finished = ProtectionCommand::query()
+            ->where('device_id', $device->id)
+            ->where('action', \App\Services\Protection\ProtectionActionCatalog::NATIVE_BOOT_ONCE)
+            ->where('status', ProtectionCommand::STATUS_SUCCEEDED)
+            ->whereNotNull('finished_at')
+            ->orderByDesc('finished_at')
+            ->value('finished_at');
+        if ($finished === null) {
+            return null;
+        }
+        $finishedAt = \Illuminate\Support\Carbon::parse($finished);
+        $lastSeen = \Illuminate\Support\Carbon::parse($device->last_seen_at);
+
+        return $lastSeen->greaterThanOrEqualTo($finishedAt->copy()->subMinute()) && $lastSeen->lessThanOrEqualTo($finishedAt->copy()->addMinutes(30))
+            ? $finishedAt->toIso8601String()
+            : null;
+    }
+
+    /**
      * Complete detail of one device: identity, state, groups, recent events, commands and maintenance.
      *
      * @return array<string,mixed>|null
@@ -197,6 +225,7 @@ class ProtectionDeviceQuery
 
         return [
             'device' => ProtectionPresenter::deviceIdentity($device) + ['online' => ! $offline],
+            'recovery_boot_at' => $offline ? $this->recoveryBootBeforeSilence($device) : null,
             'protection' => ProtectionPresenter::state($state, $effective),
             'groups' => $groups,
             'events' => $events,

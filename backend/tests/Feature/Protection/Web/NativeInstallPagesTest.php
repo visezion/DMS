@@ -337,6 +337,34 @@ class NativeInstallPagesTest extends TestCase
         $this->assertSame(['target' => 'service-os', 'command_id' => $command->id], $job->payload);
     }
 
+    public function test_a_pc_that_went_silent_right_after_a_recovery_boot_is_shown_as_probably_in_the_recovery_system(): void
+    {
+        $device = $this->protectedPc();
+        $finished = now()->subMinutes(90);
+        $command = ProtectionCommand::query()->create([
+            'device_id' => $device->id, 'action' => 'native_boot_once', 'job_type' => 'protection_native_boot_once',
+            'status' => ProtectionCommand::STATUS_SUCCEEDED, 'finished_at' => $finished, 'origin' => 'human',
+        ]);
+
+        // Silent since two minutes after the command (longer ago than the offline limit): the original Windows does not run the agent.
+        $device->forceFill(['last_seen_at' => $finished->copy()->addMinutes(2)])->save();
+        $this->get(route('admin.protection.devices.show', $device->id))->assertOk()
+            ->assertSee('data-recovery-boot-silent', false)
+            ->assertSee('Offline: probably running the recovery system')
+            ->assertSee('restart the PC locally (at the PC or through Remote Desktop)');
+
+        // It checked in long after the recovery boot and then went offline for another reason: the ordinary offline advice.
+        $device->forceFill(['last_seen_at' => $finished->copy()->addMinutes(35)])->save();
+        $this->get(route('admin.protection.devices.show', $device->id))->assertOk()
+            ->assertDontSee('data-recovery-boot-silent', false)
+            ->assertSee('Switch the PC on and connect it to the network');
+
+        // Online again: no recovery hint at all.
+        $device->forceFill(['last_seen_at' => now()])->save();
+        $this->get(route('admin.protection.devices.show', $device->id))->assertOk()->assertDontSee('data-recovery-boot-silent', false);
+        $this->assertNotNull($command->id);
+    }
+
     public function test_a_pending_install_is_approved_with_the_requesters_own_password(): void
     {
         $device = $this->pc();

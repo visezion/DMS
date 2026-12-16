@@ -56,8 +56,13 @@
             <div class="min-w-0">
                 <p class="flex flex-wrap items-center gap-2"><x-protection.status :status="$status" />
                     <span class="text-xs text-slate-500"><span>{{ $device['online'] ? 'online' : 'offline' }}</span> · last seen <span>{{ ProtectionFormat::ago($device['last_seen_at']) ?? 'never' }}</span></span></p>
-                <h3 class="mt-2 text-xl font-semibold text-slate-900" data-status-headline>{{ PlainStatus::headline($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</h3>
-                <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::nextStep($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</p>
+                @if ($status === 'offline' && ! empty($detail['recovery_boot_at']))
+                    <h3 class="mt-2 text-xl font-semibold text-slate-900" data-status-headline data-recovery-boot-silent>{{ PlainStatus::RECOVERY_BOOT_HEADLINE }}</h3>
+                    <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::RECOVERY_BOOT_NEXT_STEP }}</p>
+                @else
+                    <h3 class="mt-2 text-xl font-semibold text-slate-900" data-status-headline>{{ PlainStatus::headline($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</h3>
+                    <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::nextStep($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</p>
+                @endif
                 @if ($status === 'offline' && $reported)
                     <p class="mt-1 text-xs text-slate-500">The last report from this PC said: <span>{{ ProtectionFormat::statusLabel($p['last_reported_display_status'] ?? null) }}</span>. That is not confirmed now.</p>
                 @endif
