@@ -69,9 +69,12 @@ public sealed class VhdxRig
     private VhdxStateLinks Links() => new(Dirs, @"C:\ProgramData\DMS\Freeze", @"C:\ProgramData\DMS\Agent\state");
 
     /// <summary>A service start: new objects over the same machine.</summary>
+    /// <summary>The running child's System event log (the boot counter); <c>null</c> = not wired.</summary>
+    public IBootEventLog? BootEventLog { get; set; }
+
     public void NewService()
     {
-        var manager = new VhdxSessionManager(BcdOverride ?? World.CrashingBcd, DiskOverride ?? World, World, Info, Registry, Platform, Clock, Links(), Options, Security);
+        var manager = new VhdxSessionManager(BcdOverride ?? World.CrashingBcd, DiskOverride ?? World, World, Info, Registry, Platform, Clock, Links(), Options, Security, BootEventLog);
         Provider = new VhdxProtectionProvider(manager, Platform, Info, Restart);
     }
 
@@ -92,6 +95,7 @@ public sealed class VhdxRig
         {
             Mode = Frozen,
             Phase = VhdxPhase.Idle,
+            ChildAPreparedAt = Clock.UtcNow,
             CurrentVersion = 1,
             FrozenChild = "a",
             EntryFrozen = frozen,

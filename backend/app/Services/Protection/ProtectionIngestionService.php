@@ -119,12 +119,19 @@ class ProtectionIngestionService
         $restartRequired = (bool) $state->restart_required;
         $state->has_critical_error = $this->hasCriticalError($state->errors);
         $state->protection_capable = $this->isCapable($state, $effective);
+        $bootFacts = is_array($state->boot) ? $state->boot : null;
+        $state->engine_problem_since = \App\Support\Protection\NativeEngineHealth::problemSince(
+            $state->engine_installed, $state->engine_reachable, $state->active_provider, $bootFacts, $state->engine_problem_since, now()
+        );
         $state->display_status = ProtectionStatus::deriveDisplayStatus(
             offline: false,
             everReported: true,
             effectiveState: $effective,
             restartRequired: $restartRequired,
             hasCriticalError: (bool) $state->has_critical_error,
+            engineUnhealthy: \App\Support\Protection\NativeEngineHealth::unhealthy(
+                $state->engine_installed, $state->engine_reachable, $state->active_provider, $bootFacts, $state->engine_problem_since
+            ),
         );
         $state->reported_at = ProtectionTime::now();
         $state->last_report_channel = $channel;

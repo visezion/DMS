@@ -7,6 +7,8 @@
     $p = $detail['protection'];
     $reported = (bool) ($p['reported'] ?? false);
     $status = $p['display_status'];
+    $nativeReady = $reported && $status === 'unsupported' && PlainStatus::nativeReady($p['engine']['installed'] ?? null, $p['providers'] ?? [], $p['active_provider'] ?? null, $p['boot'] ?? null);
+    $engineHealth = $reported && $status !== 'offline' ? ($p['engine_health'] ?? null) : null;
     $yesNo = fn ($value) => $value === null ? ProtectionFormat::EMPTY : ($value ? 'Yes' : 'No');
     $onOff = fn ($value) => $value === null ? 'Unknown' : ($value ? 'On' : 'Off');
     $permissionFlags = [
@@ -17,7 +19,9 @@
     $why = match ($status) {
         'offline' => 'The device has not checked in within the offline threshold, so the server makes no claim about its protection. The values below are what its last report said.',
         'unknown' => $reported ? 'The engine report does not allow a conclusion about the current session.' : 'No protection report has ever been received from this device. Install the engine, or wait for the agent to report.',
-        'unsupported' => 'No provider can protect this device (for example an edition the Windows Unified Write Filter does not support, and no native driver that can load there).',
+        'unsupported' => $nativeReady
+            ? 'Windows Unified Write Filter is not available on this edition, but the engine on this PC can install DMS Native Protection (experimental). It is not installed yet, so the PC is not protected.'
+            : 'No provider can protect this device (for example an edition the Windows Unified Write Filter does not support, and no native driver that can load there).',
         'error' => 'The engine or provider reported a failure, or a critical error. See the errors below.',
         'maintenance' => 'A maintenance session is running and the engine confirms the current session is thawed.',
         'pending_restart' => 'The current session differs from what is configured for the next one. A restart is needed to apply the change.',
@@ -52,8 +56,8 @@
             <div class="min-w-0">
                 <p class="flex flex-wrap items-center gap-2"><x-protection.status :status="$status" />
                     <span class="text-xs text-slate-500"><span>{{ $device['online'] ? 'online' : 'offline' }}</span> · last seen <span>{{ ProtectionFormat::ago($device['last_seen_at']) ?? 'never' }}</span></span></p>
-                <h3 class="mt-2 text-xl font-semibold text-slate-900" data-status-headline>{{ PlainStatus::headline($status, $p['requested_mode'] ?? null) }}</h3>
-                <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::nextStep($status, $p['requested_mode'] ?? null) }}</p>
+                <h3 class="mt-2 text-xl font-semibold text-slate-900" data-status-headline>{{ PlainStatus::headline($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</h3>
+                <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::nextStep($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</p>
                 @if ($status === 'offline' && $reported)
                     <p class="mt-1 text-xs text-slate-500">The last report from this PC said: <span>{{ ProtectionFormat::statusLabel($p['last_reported_display_status'] ?? null) }}</span>. That is not confirmed now.</p>
                 @endif
@@ -84,6 +88,22 @@
                 @if ($status !== 'offline' && (! empty($p['restart_required']) || $reportWaiting !== null) && ! empty($ops))
                     @include('admin.protection.partials.quick-action', ['op' => 'restart', 'label' => 'Restart now (override)', 'deviceId' => $device['id'], 'class' => 'pr-btn pr-btn-secondary mt-2', 'force' => true])
                 @endif
+            </div>
+        @endif
+
+        @if ($engineHealth)
+            <div class="mt-3 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900" data-engine-health="{{ $engineHealth['code'] }}" role="alert">
+                <p class="font-semibold">{{ $engineHealth['message'] }}</p>
+                <p class="mt-0.5">{{ $engineHealth['fix'] }}</p>
+                @if ($engineHealth['code'] !== 'child_reused')
+                <p class="mt-1 text-xs text-rose-800">The PC may still say Protected for the current session. That only means the session is clean now; without the engine the clean disk for the next restart is not prepared.</p>
+                @endif
+            </div>
+        @endif
+        @if (! empty($p['engine_service_start']) && $status !== 'offline')
+            <div class="mt-3 rounded-lg border p-3 text-sm {{ $p['engine_service_start']['started'] ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-rose-300 bg-rose-50 text-rose-900' }}" data-engine-service-start="{{ $p['engine_service_start']['started'] ? 'started' : 'failed' }}" role="status">
+                <p class="font-semibold">{{ $p['engine_service_start']['message'] }}</p>
+                @if ($p['engine_service_start']['detail'])<p class="mt-0.5 text-xs" translate="no">{{ $p['engine_service_start']['detail'] }}</p>@endif
             </div>
         @endif
 

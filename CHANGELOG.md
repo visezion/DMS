@@ -110,6 +110,26 @@ The release workflow copies the section of a version into its GitHub release, so
   address of the one that is up with a real IPv4 address. Before, it showed the first two addresses of any adapter, often the 169.254 or
   fe80 address of an unplugged one.
 - **Windows logo on the device page.** The overview at the top of a device page shows the Windows logo on its left, as the device cards do.
+- **DMS Native Protection (experimental) is clearer to install and to watch.** A Windows Pro or Education PC that has the protection engine
+  but not Windows UWF now reads **Ready for DMS Native Protection** (check it, then install) instead of "This PC cannot be protected yet"; it
+  still counts under Needs attention because it is not protected. While an install runs, the PC page shows the percent, the phase in plain
+  words, when the PC last reported and how long the install has been running, with a note after 15 minutes without a report. The install
+  card states the disk rule (about 1.7 times the space Windows uses now) and warns when the adapter that carries the DMS traffic looks like a
+  VPN, because such a PC stays offline in DMS after each protected restart until someone signs in.
+- **A protected PC whose engine is not working is no longer shown as plainly Protected.** It shows as Error with a red warning, and counts
+  under Needs attention, when the protection engine has not been running for 10 minutes, when the clean disk for the next restart has not been
+  ready for 10 minutes (both are normal for a moment after every restart), or when the last restart did not reset the PC (it started in a disk
+  an earlier session had used). The PC page also says when the agent restarted a stopped
+  engine, or could not.
+- **The agent restarts a stopped protection engine.** When the DMS Freeze service is installed with an automatic start but has been stopped
+  for 90 seconds, the agent starts it (at most once every 10 minutes and 3 times per agent run) and reports the outcome. It never stops or
+  reconfigures the engine, and it waits while DMS itself installs, upgrades or removes the engine. Agent 1.15.4, engine 0.7.3-preview.
+- **Native Protection pre-check.** The convert time estimate is calibrated to a measured run (1.6 minutes per GB used plus 10, about 90
+  minutes for 50 GB). The space rule no longer counts the page, hibernation and swap files, which are not captured. Windows Home is a
+  warning ("not verified on Home yet") instead of a blocker, because Microsoft's native-boot documentation excludes no edition. ARM64 is
+  documented as not supported.
+- **Re-enroll says what it does.** The confirmation now says plainly that DMS stops managing the PC and that the agent install command must
+  be run again on it, as administrator, before it reappears.
 - The dashboard and docs now read as general-purpose for any organization, not only schools. Classrooms are Rooms,
   classes are sessions, lecturers are hosts, students are users or participants, the timetable is bookings and exam
   mode is strict mode. Routes, permissions, tables and agent fields are unchanged.
@@ -134,6 +154,15 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **The protection engine could stay stopped for a whole session after a restart.** Found on a real Windows 11 Pro PC after it was powered
+  off by hand: the DMS Freeze service did its slow start-up work (attaching its state, switching its state junctions) before it connected to
+  the Windows service manager, timed out (events 7009 and 7000) and stayed stopped, so the clean disk for the next restart was never
+  prepared. The service now reports started at once and does that work afterwards. The agent waits (at most 2 minutes) for the engine's
+  ready signal before it opens its own state files, and reports `engine_not_ready_at_agent_start` if the engine never became ready.
+- **A restart after a missed session did not reset the PC.** When the engine missed a session, the next restart started the same disk again,
+  so changes from that session survived one more restart. The engine now detects it (it counts the starts in that disk's own System event
+  log, and remembers which disk each session used), reports `boot.child_reused` and raises a `frozen_child_reused` warning; the dashboard shows
+  "Last restart did not reset this PC" until a clean restart.
 - **A failed agent install said "completed" and closed its window.** Found on the CIU laptop: the agent was downloaded four times but never
   enrolled, and nothing showed why. The install script now checks that the agent files are still there after unpacking (an antivirus can
   remove them), treats a failed service install as a failure, keeps the window open with the reason, and writes a log of every run to
@@ -210,6 +239,10 @@ The release workflow copies the section of a version into its GitHub release, so
 - Restoring a backup onto a different server.
 - From 0.13.0: the default printer for a standard user, printer settings after a restart, removing every profile, and a
   live PaperCut server.
+- DMS Native Protection on real PCs: a Windows 11 Pro PC was converted (about 90 minutes) and started protected. The engine start fix, the
+  agent's wait for the engine, the restart of a stopped engine and the reused-disk detection are tested only with automated tests. Freeze
+  (a change is gone after a restart), maintenance and refreeze, recovery boot, uninstall, Install from image, and Windows Education or Home
+  are not tested on hardware yet.
 
 ## [0.13.0] - 2026-12-14
 

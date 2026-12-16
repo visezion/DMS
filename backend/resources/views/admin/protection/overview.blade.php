@@ -101,7 +101,10 @@
                         <li class="flex flex-wrap items-center justify-between gap-3 py-3" data-attention-row="{{ $row['device_id'] }}">
                             <div class="min-w-0">
                                 <a href="{{ route('admin.protection.devices.show', ['deviceId' => $row['device_id']]) }}" class="font-semibold text-slate-900 hover:underline">{{ $row['hostname'] }}</a>
-                                <p class="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-slate-600"><x-protection.status :status="$rowStatus" /> <span>{{ PlainStatus::headline($rowStatus) }}</span></p>
+                                <p class="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-slate-600"><x-protection.status :status="$rowStatus" /> <span>{{ PlainStatus::headline($rowStatus, null, ! empty($row['native_ready']), $row['engine_health']['code'] ?? null) }}</span></p>
+                                @if (! empty($row['engine_health']) && $rowStatus === 'error')
+                                    <p class="mt-1 text-xs font-medium text-rose-800" data-attention-engine="{{ $row['engine_health']['code'] }}">{{ $row['engine_health']['message'] }} {{ $row['engine_health']['fix'] }}</p>
+                                @endif
                                 @if (isset($waiting[$row['device_id']]))
                                     <p class="mt-1 text-xs text-amber-800" data-attention-waiting="{{ $waiting[$row['device_id']]['reason'] }}"><x-protection.badge tone="amber">{{ $waiting[$row['device_id']]['title'] }}</x-protection.badge> {{ $waiting[$row['device_id']]['text'] }}</p>
                                 @endif

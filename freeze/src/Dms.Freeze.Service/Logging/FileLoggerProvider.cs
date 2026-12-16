@@ -19,7 +19,12 @@ internal sealed class FileLoggerProvider : ILoggerProvider
     private readonly object _gate = new();
     private readonly Queue<string> _tail = new();
     private readonly int _tailCapacity;
+    private readonly List<(DateTimeOffset At, string Line)> _held = [];
+    private bool _fileOpen;
     private DateOnly _lastPurge;
+
+    /// <summary>The most lines kept in memory while the log file is not open yet.</summary>
+    private const int HeldCapacity = 2000;
 
     public FileLoggerProvider(
         string directory,
@@ -27,8 +32,10 @@ internal sealed class FileLoggerProvider : ILoggerProvider
         IClock? clock = null,
         long maxFileBytes = 10L * 1024 * 1024,
         int retentionDays = 14,
-        int tailCapacity = 500)
+        int tailCapacity = 500,
+        bool deferFileWrites = false)
     {
+        _fileOpen = !deferFileWrites;
         _directory = directory;
         _minimumLevel = minimumLevel;
         _clock = clock ?? SystemClock.Instance;
@@ -38,6 +45,29 @@ internal sealed class FileLoggerProvider : ILoggerProvider
     }
 
     public long MaxFileBytes { get; }
+
+    /// <summary>
+    /// With <c>deferFileWrites</c> the provider keeps lines in memory (and in the tail) and touches no file or directory until this is called.
+    /// The engine opens the file only after it attached the state space, because a log directory created earlier would be in the way of the junction.
+    /// </summary>
+    public void OpenFile()
+    {
+        lock (_gate)
+        {
+            if (_fileOpen)
+            {
+                return;
+            }
+
+            _fileOpen = true;
+            foreach ((DateTimeOffset at, string heldLine) in _held)
+            {
+                AppendToFile(at, heldLine);
+            }
+
+            _held.Clear();
+        }
+    }
 
     public int RetentionDays { get; }
 
@@ -69,17 +99,32 @@ internal sealed class FileLoggerProvider : ILoggerProvider
                 _tail.Dequeue();
             }
 
-            try
+            if (!_fileOpen)
             {
-                Directory.CreateDirectory(_directory);
-                string path = CurrentFile(now);
-                File.AppendAllText(path, line + Environment.NewLine, new UTF8Encoding(false));
-                PurgeOldFiles(now);
+                if (_held.Count < HeldCapacity)
+                {
+                    _held.Add((now, line));
+                }
+
+                return;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Intentionally ignored; the tail still has the line.
-            }
+
+            AppendToFile(now, line);
+        }
+    }
+
+    private void AppendToFile(DateTimeOffset now, string line)
+    {
+        try
+        {
+            Directory.CreateDirectory(_directory);
+            string path = CurrentFile(now);
+            File.AppendAllText(path, line + Environment.NewLine, new UTF8Encoding(false));
+            PurgeOldFiles(now);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Intentionally ignored; the tail still has the line.
         }
     }
 

@@ -58,6 +58,7 @@ public sealed class VhdxSessionManager
     private readonly VhdxStateLinks? _stateLinks;
     private readonly VhdxOptions _options;
     private readonly IHostSecurity? _hostSecurity;
+    private readonly IBootEventLog? _bootEventLog;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private DirectoryAclState? _aclState;
     private DateTimeOffset? _aclAt;
@@ -70,8 +71,9 @@ public sealed class VhdxSessionManager
 
     public VhdxSessionManager(
         IBootConfigurationStore bcd, IDifferencingDiskService disks, IVhdxHost host, ISystemInfo systemInfo, IRegistryAccess registry,
-        IPlatform platform, IClock clock, VhdxStateLinks? stateLinks, VhdxOptions options, IHostSecurity? hostSecurity = null)
+        IPlatform platform, IClock clock, VhdxStateLinks? stateLinks, VhdxOptions options, IHostSecurity? hostSecurity = null, IBootEventLog? bootEventLog = null)
     {
+        _bootEventLog = bootEventLog;
         _hostSecurity = hostSecurity;
         _bcd = bcd;
         _disks = disks;
@@ -347,8 +349,11 @@ public sealed class VhdxSessionManager
                     if (control.Phase == VhdxPhase.ThawPending)
                     {
                         control.Phase = VhdxPhase.Thawed;
-                        Save(store, control);
                     }
+
+                    control.SessionChild = null; // not a frozen session: the next frozen child is new
+                    control.SessionChildReused = null;
+                    Save(store, control);
 
                     break;
                 case VhdxSlot.Transition when control.Phase == VhdxPhase.RefreezePending:
@@ -412,7 +417,123 @@ public sealed class VhdxSessionManager
             }
         }
 
+        await StampSessionAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
         await RotateAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
+    }
+
+    private const double SameBootToleranceSeconds = 60;
+    private const string BootIdKey = @"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters";
+
+    /// <summary>
+    /// The per-boot counter Windows keeps in the SYSTEM hive of the running Windows (here the child's own hive, so it follows the child: it is one higher at every boot
+    /// of the same child). <c>null</c> when it cannot be read. Unlike the boot time (the wall clock minus the tick count) it does not move when the clock is corrected.
+    /// </summary>
+    private int? ReadBootId()
+    {
+        try
+        {
+            return _registry.GetValue(BootIdKey, "BootId") switch
+            {
+                int i when i > 0 => i,
+                long l when l is > 0 and <= int.MaxValue => (int)l,
+                _ => null,
+            };
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Same boot: equal boot counters when both are known, otherwise the boot times within a minute.</summary>
+    private static bool SameBootSession(int? recordedId, string? recordedTime, int? currentId, DateTimeOffset currentTime) =>
+        recordedId is { } a && currentId is { } b ? a == b : SameBoot(recordedTime, currentTime);
+    private const int MaxBootEventsCounted = 50;
+    private static readonly TimeSpan BootEventQueryTimeout = TimeSpan.FromSeconds(20);
+
+    /// <summary>The preparation time of a child is later than any event copied from the baseline; this much after it, to survive a small clock correction, is where counting starts.</summary>
+    private static readonly TimeSpan BootEventClockSkew = TimeSpan.FromSeconds(30);
+
+    private static DateTimeOffset? PreparedAt(VhdxControl control, string child) => child == "a" ? control.ChildAPreparedAt : control.ChildBPreparedAt;
+
+    private static void MarkPrepared(VhdxControl control, char child, DateTimeOffset at)
+    {
+        if (child == 'a')
+        {
+            control.ChildAPreparedAt = at;
+        }
+        else
+        {
+            control.ChildBPreparedAt = at;
+        }
+    }
+
+    private void MarkPrepared(VhdxControl control, char child) => MarkPrepared(control, child, _clock.UtcNow);
+
+    /// <summary>How many times the running child has been started (events 12 in its own System log after it was created), or <c>null</c> when that is unknown.</summary>
+    private async Task<int?> CountOsStartsOfRunningChildAsync(VhdxControl control, string running, CancellationToken cancellationToken)
+    {
+        if (_bootEventLog is null || PreparedAt(control, running) is not { } prepared)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            budget.CancelAfter(BootEventQueryTimeout);
+            return await _bootEventLog.CountOsStartsAsync(prepared + BootEventClockSkew, MaxBootEventsCounted, BootEventQueryTimeout, budget.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    private static bool SameBoot(string? recorded, DateTimeOffset current) =>
+        recorded is not null && DateTimeOffset.TryParse(recorded, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out DateTimeOffset at)
+        && Math.Abs((at - current).TotalSeconds) < SameBootToleranceSeconds;
+
+    /// <summary>
+    /// First thing of an engine start in a frozen session: remember which child this boot runs from. If the previous stamp is of ANOTHER boot but the SAME child and
+    /// baseline version, the earlier session never produced a fresh next child (its rotation failed or did not run to the end), so this session started in a child that
+    /// may still hold that session's changes: it is recorded, reported (<c>boot.child_reused</c>) and raised as an event. A stamp from the same boot (the engine restarted
+    /// inside the session) changes nothing. An engine that did not run at all in a session cannot be seen this way (the next engine start looks like a normal start).
+    /// </summary>
+    private async Task StampSessionAsync(VhdxObservation obs, VhdxControl control, VhdxControlStore store, CancellationToken cancellationToken)
+    {
+        string running = obs.Slot == VhdxSlot.ChildA ? "a" : "b";
+        DateTimeOffset bootTime = _systemInfo.GetBootInfo().BootTime;
+        int? bootId = ReadBootId();
+        if (control.SessionChild == running && control.SessionVersion == control.CurrentVersion && SameBootSession(control.SessionBootId, control.SessionBoot, bootId, bootTime))
+        {
+            return; // the engine restarted inside this boot
+        }
+
+        bool reusedByStamp = control.SessionChild == running && control.SessionVersion == control.CurrentVersion;
+        int? osStarts = await CountOsStartsOfRunningChildAsync(control, running, cancellationToken).ConfigureAwait(false);
+        bool reusedByLog = osStarts is >= 2;
+        bool reused = reusedByStamp || reusedByLog;
+
+        // The event log can only say "reused"; "not reused" needs a log that was read (a first boot) or the stamp. Unreadable and no stamp finding: unknown.
+        // A control from before the preparation times were recorded has no event-log finding: that is "unknown", not "fresh".
+        bool? known = reused ? true : (_bootEventLog is null || osStarts is not null ? false : null);
+        control.SessionChild = running;
+        control.SessionVersion = control.CurrentVersion;
+        control.SessionBoot = bootTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        control.SessionBootId = bootId;
+        control.SessionChildReused = known;
+        Save(store, control);
+        if (reused)
+        {
+            Guard.Raise("frozen_child_reused", EventSeverity.Warning, new Dictionary<string, object?>
+            {
+                ["child"] = $"child-{running}.vhdx",
+                ["signal"] = reusedByLog && reusedByStamp ? "event_log_and_stamp" : reusedByLog ? "event_log" : "stamp",
+                ["os_starts_since_prepared"] = osStarts,
+                ["message"] = "this frozen session runs from a child that an earlier session already used: its fresh next child was not prepared, so that session's changes may still be present",
+            });
+        }
     }
 
     /// <summary>
@@ -447,6 +568,7 @@ public sealed class VhdxSessionManager
             return;
         }
 
+        MarkPrepared(control, other);
         control.FrozenChild = other.ToString();
         control.LastRotationAt = _clock.UtcNow;
         control.LastRotationMs = clock.ElapsedMilliseconds;
@@ -890,6 +1012,7 @@ public sealed class VhdxSessionManager
             return;
         }
 
+        MarkPrepared(control, 'a');
         control.FrozenChild = "a";
         control.Mode = "frozen";
         control.Phase = VhdxPhase.Idle;
@@ -1037,6 +1160,7 @@ public sealed class VhdxSessionManager
                     return ProviderOpResult.Fail(ErrorCodes.InternalError, "The frozen child could not be created: " + created, steps);
                 }
 
+                MarkPrepared(control, 'a');
                 control.FrozenChild = "a";
             }
 
@@ -1095,6 +1219,7 @@ public sealed class VhdxSessionManager
             }
 
             control.CurrentVersion = version;
+            MarkPrepared(control, other);
             control.FrozenChild = other.ToString();
             VhdxControlStore store = StoreFor(obs.Paths);
             if (Save(store, control) is { } error)
@@ -1738,7 +1863,11 @@ public sealed class VhdxSessionManager
             string recordPath = Path.Combine(obs.Paths.PersistDirectory, SystemDriveGateRecord.FileName);
             DateTimeOffset bootTime = _systemInfo.GetBootInfo().BootTime;
             SystemDriveGateRecord record = ReadGateRecord(recordPath);
-            if (record.Boot is { } last && DateTimeOffset.TryParse(last, out DateTimeOffset lastBoot) && Math.Abs((lastBoot - bootTime).TotalSeconds) < 60)
+            int? bootId = ReadBootId();
+            bool sameBoot = record.BootId is { } recordedId && bootId is { } currentId
+                ? recordedId == currentId
+                : record.Boot is { } last && DateTimeOffset.TryParse(last, out DateTimeOffset lastBoot) && Math.Abs((lastBoot - bootTime).TotalSeconds) < 60;
+            if (sameBoot)
             {
                 return null; // already handled in this boot (the engine restarted inside it)
             }
@@ -1782,6 +1911,7 @@ public sealed class VhdxSessionManager
             }
 
             record.Boot = bootTime.ToString("O");
+            record.BootId = bootId;
             record.Attempts++;
             record.LastAt = _clock.UtcNow;
             record.Outcome = reason is null ? "not_requested: " + skipped : "requested";
@@ -2211,6 +2341,7 @@ public sealed class VhdxSessionManager
             NextBoot = findings.NextBoot,
             NextChildReady = findings.NextChildReady,
             Phase = control?.Phase,
+            ChildReused = control is { SessionChildReused: { } reused } && SameBootSession(control.SessionBootId, control.SessionBoot, ReadBootId(), _systemInfo.GetBootInfo().BootTime) && obs.Slot is VhdxSlot.ChildA or VhdxSlot.ChildB ? reused : null,
             HostFreeMb = freeMb,
             ChildUsedMb = childUsedMb,
             CreateMethod = createMethod,

@@ -59,31 +59,13 @@ internal static class ServiceComposition
         // The real thing restricts the data directory to SYSTEM and Administrators. A test directory must stay usable by the test user.
         IFileSecurity security = dataRoot is null ? new WindowsFileSecurity() : new NullFileSecurity();
 
-        // FIRST THING, before the log directory or any state is touched: attach the state space (PHASE6_DESIGN.md section 5). On a natively
-        // protected system volume the engine's and the agent's state directories are junctions into it; without it they lead nowhere.
-        // The agent service depends on this service (DependOnService), so it starts only after this returns and the engine is running.
-        NativeProtectionProvider native = CreateNativeProvider(platform, layout, security, productionRoot: dataRoot is null);
-        StateSpaceInfo stateSpace = BootstrapStateSpace(native);
-
-        // The vhdx provider's state junctions (engine and agent state on the host volume) are switched here, before anything opens a file, and only in
-        // a session whose writes persist (thawed or the baseline). Never throws; the provider reports what is not durable.
-        if (dataRoot is null)
-        {
-            BootstrapVhdxStateLinks(platform, layout);
-        }
-
-        // The log directory is one of the engine's protected directories; creating the layout first gives it the right ACL.
-        try
-        {
-            layout.EnsureCreated(security);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // The engine reports this again, with detail, when it initialises.
-            Trace.TraceError("DMS Freeze: the data directory could not be prepared: " + ex.Message);
-        }
-
-        var fileLog = new FileLoggerProvider(layout.LogsDirectory);
+        // The slow start-up work (state space, vhdx state junctions, data directories) is NOT done here: this runs while the host is built, before
+        // the process connects to the service control manager. It runs as the first step of the EngineWorker (see EngineBootstrap), and the log file
+        // stays closed (lines are held in memory) until it has finished.
+        // The service manager reports RUNNING before that work is done, so DependOnService no longer orders the agent after it: the agent waits for the
+        // ready signal (Global\DmsFreezeReady, set by EngineBootstrap) or the pipe before it opens files under its own state directory.
+        var fileLog = new FileLoggerProvider(layout.LogsDirectory, deferFileWrites: true);
+        var bootstrap = new EngineBootstrap(platform, layout, security, productionRoot: dataRoot is null, fileLog, readySignal: dataRoot is null ? () => EngineReadySignal.Create() : null);
         logging.ClearProviders();
         logging.SetMinimumLevel(LogLevel.Information);
         logging.AddProvider(fileLog);
@@ -102,7 +84,12 @@ internal static class ServiceComposition
         services.AddSingleton<IPlatform>(platform);
         services.AddSingleton(layout);
         services.AddSingleton<ServiceTimings>();
-        services.AddSingleton(sp => CreateEngine(platform, layout, fileLog, security, native, stateSpace));
+        services.AddSingleton(bootstrap);
+        services.AddSingleton(sp =>
+        {
+            BootstrapResult boot = bootstrap.Get();
+            return CreateEngine(platform, layout, fileLog, security, boot.Native, boot.StateSpace);
+        });
         services.AddSingleton(sp =>
         {
             ILogger requestLogger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Requests");
@@ -123,6 +110,9 @@ internal static class ServiceComposition
             SystemClock.Instance,
             sp.GetRequiredService<ServiceTimings>(),
             sp.GetRequiredService<ILoggerFactory>().CreateLogger("Jobs")));
+        services.AddSingleton<IEngineLifecycle>(sp => new EngineLifecycle(bootstrap, () => sp.GetRequiredService<FreezeEngine>()));
+        services.AddSingleton<IPipeHost>(sp => new LazyPipeHost(() => sp.GetRequiredService<PipeServer>()));
+        services.AddSingleton<IJobRunner>(sp => new LazyJobRunner(() => sp.GetRequiredService<ServiceLoops>()));
         services.AddHostedService<EngineWorker>();
     }
 

@@ -145,11 +145,42 @@ final class PlainStatus
         return $requestedMode === 'frozen' && in_array($status, ['pending_restart', 'maintenance', 'unprotected'], true);
     }
 
+    /**
+     * An "unsupported" PC that is not really a dead end: the engine is installed and DMS Native Protection (`vhdx`) is implemented
+     * by it, but not installed on this PC yet. It stays in the "Needs attention" group (it is not protected and someone has to act),
+     * only its wording changes: it is waiting to be set up, not unable to be protected.
+     *
+     * @param  array<int,mixed>|null  $providers  the stored `providers` list
+     * @param  array<string,mixed>|null  $boot  the stored boot object (a layout already present means nothing is left to install)
+     */
+    public static function nativeReady(?bool $engineInstalled, ?array $providers, ?string $activeProvider, ?array $boot): bool
+    {
+        if ($engineInstalled !== true || $activeProvider === ProtectionProviders::VHDX || $boot !== null) {
+            return false;
+        }
+        foreach ((array) $providers as $provider) {
+            if (is_array($provider) && ($provider['id'] ?? null) === ProtectionProviders::VHDX) {
+                return ($provider['details']['implemented'] ?? null) === true;
+            }
+        }
+
+        return false;
+    }
+
     /** One plain sentence: what is this PC's state, in words a lab assistant uses. */
-    public static function headline(?string $status, ?string $requestedMode = null): string
+    public static function headline(?string $status, ?string $requestedMode = null, bool $nativeReady = false, ?string $engineProblem = null): string
     {
         if (self::refreezePending($status, $requestedMode)) {
             return 'Refreeze pending: applies at the next restart';
+        }
+        if ($status === 'unsupported' && $nativeReady) {
+            return 'Ready for DMS Native Protection';
+        }
+        if ($status === 'error' && $engineProblem === 'child_reused') {
+            return 'Needs attention: the last restart did not reset this PC';
+        }
+        if ($status === 'error' && $engineProblem !== null) {
+            return 'Needs attention: the protection engine is not running';
         }
 
         return match ($status) {
@@ -165,10 +196,19 @@ final class PlainStatus
     }
 
     /** What to do next, in plain words. */
-    public static function nextStep(?string $status, ?string $requestedMode = null): string
+    public static function nextStep(?string $status, ?string $requestedMode = null, bool $nativeReady = false, ?string $engineProblem = null): string
     {
         if (self::refreezePending($status, $requestedMode)) {
             return 'The PC has been asked to freeze, but it has not restarted yet, so it is NOT protected now and keeps every change. Restart it to finish the refreeze.';
+        }
+        if ($status === 'unsupported' && $nativeReady) {
+            return 'Check this PC, then install DMS Native Protection (experimental). Windows Unified Write Filter is not available on this edition, so DMS Native Protection is the way to protect it.';
+        }
+        if ($status === 'error' && $engineProblem === 'child_reused') {
+            return NativeEngineHealth::REUSED_FIX;
+        }
+        if ($status === 'error' && $engineProblem !== null) {
+            return NativeEngineHealth::FIX;
         }
 
         return match ($status) {

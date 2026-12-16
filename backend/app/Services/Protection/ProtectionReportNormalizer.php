@@ -625,6 +625,12 @@ class ProtectionReportNormalizer
             'integrity' => null,
         ];
 
+        // Additive field of newer engines: true when a frozen session started in a child that an earlier session already used. Absent when unknown.
+        $reused = $this->bool($boot['child_reused'] ?? null);
+        if ($reused !== null) {
+            $out['child_reused'] = $reused;
+        }
+
         if ($this->isObject($boot['baseline'] ?? null)) {
             $b = $boot['baseline'];
             $out['baseline'] = [

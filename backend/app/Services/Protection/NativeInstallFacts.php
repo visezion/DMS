@@ -27,6 +27,9 @@ final class NativeInstallFacts
 
     public const PROGRESS_EVENT = 'native_install_progress';
 
+    /** No progress event for this long while the install runs: the PC may be stuck, off, or the install may be waiting on something. */
+    public const PROGRESS_STALE_MINUTES = 15;
+
     public const CHECK_STATUSES = ['pass', 'warn', 'fail'];
 
     private const MAX_CHECKS = 40;
@@ -212,6 +215,8 @@ final class NativeInstallFacts
         return [
             'layout_present' => $layout,
             'engine_installed' => $state?->engine_installed,
+            // The adapter that carries the DMS traffic when it looks like a VPN: the PC stays offline after each protected restart until the VPN connects.
+            'vpn' => $layout ? null : \App\Support\Protection\VpnAdapterDetector::detect(is_array($device->tags) ? $device->tags : null),
             'preflight' => $preflight,
             'install' => $install === null ? null : self::installView($install, $device->id),
             'uninstall' => ($c = self::latest($device->id, ProtectionActionCatalog::NATIVE_UNINSTALL)) ? self::commandView($c) : null,
@@ -253,6 +258,13 @@ final class NativeInstallFacts
         };
         $succeeded = $command->status === ProtectionCommand::STATUS_SUCCEEDED;
 
+        // How long the PC has been at it, and whether it went quiet. Only while the install is really running on the PC.
+        $now = ProtectionTime::now();
+        $startedAt = $command->acked_at ?? $command->dispatched_at ?? $command->created_at;
+        $running = $state === 'running';
+        $lastSign = ProtectionTime::parse($progress['updated_at'] ?? null) ?? $startedAt;
+        $silentMinutes = $running && $lastSign !== null ? max(0, intdiv($now->getTimestamp() - $lastSign->getTimestamp(), 60)) : null;
+
         return self::commandView($command) + [
             'state' => $state,
             'mode' => $command->params['mode'] ?? null,
@@ -261,8 +273,25 @@ final class NativeInstallFacts
             'percent' => $succeeded ? 100 : ($progress['percent'] ?? null),
             'progress_message' => $progress['message'] ?? null,
             'progress_at' => $progress['updated_at'] ?? null,
+            'started_at' => $running && $startedAt !== null ? ProtectionTime::iso($startedAt) : null,
+            'running_for' => $running && $startedAt !== null ? self::duration($now->getTimestamp() - $startedAt->getTimestamp()) : null,
+            'silent_minutes' => $silentMinutes,
+            'progress_stale' => $silentMinutes !== null && $silentMinutes > self::PROGRESS_STALE_MINUTES,
             'restart_scheduled' => $native['restart_scheduled'] ?? null,
         ];
+    }
+
+    /** "1 h 30 min", "12 min", "2 h", "less than a minute": for how long the install has been running. */
+    public static function duration(int $seconds): string
+    {
+        $minutes = intdiv(max(0, $seconds), 60);
+        if ($minutes < 1) {
+            return 'less than a minute';
+        }
+        $hours = intdiv($minutes, 60);
+        $rest = $minutes % 60;
+
+        return trim(($hours > 0 ? $hours.' h ' : '').($rest > 0 ? $rest.' min' : ''));
     }
 
     /**

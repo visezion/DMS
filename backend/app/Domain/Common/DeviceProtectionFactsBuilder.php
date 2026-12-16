@@ -67,6 +67,7 @@ class DeviceProtectionFactsBuilder
                 $effective,
                 (bool) $state->restart_required,
                 (bool) $state->has_critical_error,
+                \App\Support\Protection\NativeEngineHealth::unhealthy($state->engine_installed, $state->engine_reachable, $state->active_provider, is_array($state->boot) ? $state->boot : null, $state->engine_problem_since),
             ),
             'last_reported_display_status' => (string) $state->display_status,
             'effective_state' => $effective,

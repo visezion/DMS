@@ -109,6 +109,7 @@ final class ProtectionStatus
      *
      * @param  bool  $offline  device last seen longer ago than protection.offline_after_minutes
      * @param  bool  $everReported  a protection report has been received at least once
+     * @param  bool  $engineUnhealthy  NativeEngineHealth found a problem; it only turns `protected` into `error`
      */
     public static function deriveDisplayStatus(
         bool $offline,
@@ -116,6 +117,7 @@ final class ProtectionStatus
         ?string $effectiveState,
         bool $restartRequired,
         bool $hasCriticalError,
+        bool $engineUnhealthy = false,
     ): string {
         if ($offline) {
             return 'offline';
@@ -142,7 +144,8 @@ final class ProtectionStatus
         }
 
         if ($effectiveState === 'protected') {
-            return 'protected';
+            // A protected session whose engine is not running (DMS Native Protection) is not plainly healthy: the next restart may not start clean.
+            return $engineUnhealthy ? 'error' : 'protected';
         }
 
         if ($effectiveState === 'unprotected') {

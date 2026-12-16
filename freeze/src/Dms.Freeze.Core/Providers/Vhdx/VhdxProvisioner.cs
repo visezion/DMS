@@ -610,6 +610,7 @@ public sealed class VhdxProvisioner
                 Phase = VhdxPhase.Idle,
                 CurrentVersion = 1,
                 FrozenChild = "a",
+                ChildAPreparedAt = _clock.UtcNow,
                 KeepVersions = Math.Clamp(request.KeepVersions, 1, 5),
                 EntryFrozen = record.EntryFrozen,
                 EntryThaw = record.EntryThaw,

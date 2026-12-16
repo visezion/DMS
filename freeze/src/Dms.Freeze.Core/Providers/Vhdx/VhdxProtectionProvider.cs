@@ -47,7 +47,7 @@ public sealed class VhdxProtectionProvider : IProtectionProvider, IProviderEvent
         var bcd = new BcdEditBootConfigurationStore(runner, platform);
         var disks = new FallbackDifferencingDiskService(new Native.WindowsVirtualDiskService(runner, platform), new DiskpartDifferencingDiskService(runner, platform));
         var links = new VhdxStateLinks(new Native.WindowsStateDirectoryOps(runner, platform), engineRoot, Path.Combine(platform.ProgramDataDirectory, "DMS", "Agent", "state"));
-        var manager = new VhdxSessionManager(bcd, disks, host, systemInfo, registry, platform, SystemClock.Instance, links, options ?? new VhdxOptions(), new WindowsHostSecurity(runner, platform));
+        var manager = new VhdxSessionManager(bcd, disks, host, systemInfo, registry, platform, SystemClock.Instance, links, options ?? new VhdxOptions(), new WindowsHostSecurity(runner, platform), new WindowsBootEventLog(runner, platform));
         return new VhdxProtectionProvider(manager, platform, systemInfo, restart, disks);
     }
 

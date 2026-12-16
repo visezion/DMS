@@ -21,6 +21,12 @@ public sealed class BootReport
 
     [JsonPropertyName("next_child_ready")] public bool? NextChildReady { get; set; }
 
+    /// <summary>
+    /// Additive. <c>true</c> when this frozen session runs from a child that an earlier session had already used: that session's rotation (the fresh next child) did not
+    /// happen, so its changes may still be present. <c>false</c> = fresh child; absent = not known (the engine has not started in this boot, or not a frozen session).
+    /// </summary>
+    [JsonPropertyName("child_reused")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? ChildReused { get; set; }
+
     /// <summary><c>idle</c>, <c>thaw_pending</c>, <c>thawed</c> or <c>refreeze_pending</c>.</summary>
     [JsonPropertyName("phase")] public string? Phase { get; set; }
 

@@ -296,7 +296,7 @@ provider ids in a report are stored as received (bounded, redacted) and shown by
 
 `boot` (top-level object, `null` or absent for other providers; a report from another active provider that omits it clears the stored one; stored in the
 nullable JSON column `device_protection_states.boot`, migration `2026_11_30_120000`): `provider`, `booted_from` (`child_a|child_b|base|other|unknown`),
-`session` (`frozen|thawed|unknown`), `next_boot` (`child_a|child_b|base|unknown`), `next_child_ready` (bool), `baseline {version, created_at, size_mb, identifier}`,
+`session` (`frozen|thawed|unknown`), `next_boot` (`child_a|child_b|base|unknown`), `next_child_ready` (bool), `child_reused` (additive bool: true when this frozen session started in a child an earlier session had already used, so that session's changes may still be present; absent when unknown; set by two signals: the engine's own session stamp, and the number of `Microsoft-Windows-Kernel-General` event 12 records in the running child's System log after the child was created: 2 or more means it was booted before, even in a session where the engine did not run), `baseline {version, created_at, size_mb, identifier}`,
 `baselines[]` (max 16, `{version, created_at, size_mb, current}`), `host_free_mb`, `child_used_mb` (numbers >= 0), `boot_entries {frozen, baseline, default
 (frozen|baseline|other), consistent}`, `rotation {last_at, duration_ms, error}`, `integrity {baseline_unchanged_since_freeze, boot_configuration_expected}`.
 Unknown enum values degrade to `unknown`/`null`, wrong types to `null`, unknown keys are dropped. `providers[vhdx].details` is typed: `display_name`,

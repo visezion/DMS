@@ -283,6 +283,8 @@ final class ProtectionFormat
         return [
             'restart_pending' => 'The PC must restart to finish a protection change. Restart it when nobody is working on it.',
             'engine_unavailable' => 'The engine service did not answer on the device.',
+            'engine_service_start' => 'The agent found the protection engine service stopped and tried to start it. The message says whether that worked.',
+            'engine_not_ready_at_agent_start' => 'At start-up the agent waited for the protection engine, but it did not report ready within 2 minutes. The agent went on without it.',
             'unsupported_api_version' => 'The engine speaks a different API version than the agent.',
             'provider_unavailable' => 'No usable protection provider, or the provider does not support what was asked (for example persistent spaces, or commit/servicing with the native driver).',
             'edition_unsupported' => 'This Windows edition cannot be protected by the available provider.',

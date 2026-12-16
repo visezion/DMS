@@ -99,6 +99,8 @@ public sealed class ProtectionRuntime
         var client = new FreezeEngineClient(new FreezeClientOptions { ConnectTimeout = TimeSpan.FromSeconds(2) });
         var collector = new ProtectionReportCollector(client, ProtectionProbe.CreateDefault());
         var reports = new ProtectionReportService(client, new FreezeProtectionReportSource(collector), log);
+        reports.EngineStarter = new EngineServiceStarter(
+            new WindowsEngineServiceControl(), log, securityEvent: (kind, detail) => Dms.Agent.Core.Security.AgentSecurityContext.Current.Events.Record(kind, detail));
 
         return new ProtectionRuntime
         {

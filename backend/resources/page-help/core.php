@@ -64,7 +64,7 @@ return [
             'Search filters by hostname, mesh ID, OS or device ID. Clear removes the filter.',
             'Cards and List (the two buttons next to Search) show the devices as cards or as a compact list with Details and a menu for Re-enroll, Delete and Force Delete. The choice is kept in this browser.',
             'Details opens the full device page.',
-            'Re-enroll asks for confirmation, then revokes the device identity so it must enroll again.',
+            'Re-enroll asks for confirmation, then revokes the device identity. The PC stops being managed and does not come back until you run the agent install command on it again, as administrator.',
             'Quick Edit lets you change the device status and Save it.',
             'Delete queues an agent uninstall first, then removes the record after the uninstall succeeds. It asks for your admin password.',
             'Force Delete removes the device and its server-side records immediately, without waiting for the uninstall. It asks for your admin password.',
@@ -78,7 +78,7 @@ return [
         'know' => [
             'Delete and Force Delete are protected actions: the admin password is required.',
             'Prefer Delete. Force Delete leaves the agent installed on the PC if it was not removed first.',
-            'Re-enroll revokes the existing identity. The device is not managed again until it enrolls.',
+            'Re-enroll revokes the existing identity. The device is not managed again until the agent install command has been run on the PC again, as administrator.',
             'Which buttons you see depends on your permissions.',
         ],
         'related' => [
@@ -636,7 +636,7 @@ return [
         ],
         'know' => [
             'The page is read only.',
-            'DMS Native Protection is experimental: it has been tried on one lab VM and one physical PC so far. Treat first deployments as pilots.',
+            'DMS Native Protection is experimental: it has been tried on one lab VM and, on one physical Windows 11 Pro PC, only the convert install (it started protected). Freeze, maintenance, recovery boot, uninstall and Install from image on hardware are not tested yet. Treat first deployments as pilots.',
             'Start with Getting started at the top of this page: install the server, enroll a PC, first policy.',
         ],
         'related' => [

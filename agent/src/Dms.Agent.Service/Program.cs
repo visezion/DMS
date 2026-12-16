@@ -55,7 +55,9 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddSingleton<StartupRestoreApplier>();
 builder.Services.AddSingleton<AgentTamperProtection>();
 builder.Services.AddSingleton<BehaviorTelemetryCollector>();
-builder.Services.AddHostedService<Worker>();
+// The worker (and, through it, every service that touches the agent's state directory) is built only after the DMS Freeze engine is ready; see GatedWorker.
+builder.Services.AddSingleton<Worker>();
+builder.Services.AddHostedService<GatedWorker>();
 
 IHost host = builder.Build();
 host.Run();

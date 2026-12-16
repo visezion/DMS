@@ -53,6 +53,15 @@ public sealed class NativePreflight
         return text.Length == 2 && char.IsLetter(text[0]) && text[1] == ':' ? text.ToUpperInvariant() : null;
     }
 
+    /// <summary>Convert duration per GB of used space. Calibrated on a measured run (TESTPC, 2026-12: about 50 GB used took about 90 minutes: snapshot 20, capture 34, apply 33, the rest about 3).</summary>
+    public const double MinutesPerGb = 1.6;
+
+    /// <summary>The fixed part of a convert (snapshot, VHDX creation, boot entries, verification), in minutes.</summary>
+    public const int MinutesFixed = 10;
+
+    /// <summary>The image path's duration. UNMEASURED: nobody has timed an image install on hardware yet; keep it until someone does.</summary>
+    public const int ImageMinutes = 15;
+
     /// <summary>The space an image-path baseline needs for a dynamic disk: the applied Windows (about 15 GB) plus room to grow.</summary>
     public const long ImageDynamicNeedMb = 25 * 1024;
 
@@ -80,7 +89,7 @@ public sealed class NativePreflight
             VhdxMb = vhdxMb,
             Fixed = fixedVhdx,
             RequiredFreeMb = need + _options.CriticalFreeMb + pageFileMb,
-            Minutes = image ? 15 : Math.Max(10, (int)Math.Ceiling(usedMb / 1024.0 * 0.8) + 8),
+            Minutes = image ? ImageMinutes : Math.Max(MinutesFixed, (int)Math.Ceiling(usedMb / 1024.0 * MinutesPerGb) + MinutesFixed),
         };
     }
 
@@ -164,7 +173,12 @@ public sealed class NativePreflight
         }
 
         // Space.
-        long usedMb = systemFacts.SizeBytes is { } size && systemFacts.FreeBytes is { } free ? Math.Max(0, (size - free) / (1024 * 1024)) : 0;
+        long rawUsedMb = systemFacts.SizeBytes is { } size && systemFacts.FreeBytes is { } free ? Math.Max(0, (size - free) / (1024 * 1024)) : 0;
+
+        // pagefile.sys, hiberfil.sys and swapfile.sys count as used space but the capture excludes them (DismImagingService.ExclusionList), so they are not
+        // in the baseline. The page file is added again below as its own term (it is recreated outside the VHDX), so it must not be counted twice.
+        long excludedMb = Math.Min(rawUsedMb, Math.Max(0, extra.SystemFilesMb ?? 0));
+        long usedMb = rawUsedMb - excludedMb;
         long? sizeMb = systemFacts.SizeBytes is { } total ? total / (1024 * 1024) : null;
         long? imageMb = imagePath ? (request.SizeGb ?? 64) * 1024 : null;
         InstallEstimate estimate = Estimate(imagePath ? 0 : usedMb, sizeMb, extra.PageFileMb ?? 0, request.Fixed, imageMb);
@@ -183,7 +197,7 @@ public sealed class NativePreflight
         else if (freeMb < estimate.RequiredFreeMb)
         {
             checks.Add(InstallCheck.Fail("free_space",
-                $"{hostLetter} has {freeMb / 1024.0:F1} GB free; {estimate.RequiredFreeMb / 1024.0:F1} GB are needed ({(imagePath ? "the disk" : $"used {usedMb / 1024.0:F1} GB x {SpaceFactor}")} + {_options.CriticalFreeMb / 1024.0:F0} GB critical host-space reserve + {(extra.PageFileMb ?? 0) / 1024.0:F1} GB page file)"));
+                $"{hostLetter} has {freeMb / 1024.0:F1} GB free; {estimate.RequiredFreeMb / 1024.0:F1} GB are needed ({(imagePath ? "the disk" : (excludedMb > 0 ? $"used {rawUsedMb / 1024.0:F1} GB - {excludedMb / 1024.0:F1} GB page, hibernation and swap files (not captured) = {usedMb / 1024.0:F1} GB x {SpaceFactor}" : $"used {usedMb / 1024.0:F1} GB x {SpaceFactor}"))} + {_options.CriticalFreeMb / 1024.0:F0} GB critical host-space reserve + {(extra.PageFileMb ?? 0) / 1024.0:F1} GB page file)"));
         }
         else
         {
@@ -262,7 +276,8 @@ public sealed class NativePreflight
 
         if (edition.StartsWith("Core", StringComparison.OrdinalIgnoreCase))
         {
-            return InstallCheck.Fail("edition", $"{edition} (Home) cannot boot from a VHDX: Pro, Education or Enterprise is needed");
+            // Microsoft's native-boot documents do not exclude any edition, and nothing was tested on Home yet: warn, do not block.
+            return InstallCheck.Warn("edition", $"{edition} (Home): native VHDX boot is not verified on Home yet (Microsoft's documentation does not exclude it); Pro, Education or Enterprise are the tested editions");
         }
 
         return SupportedEditions.Contains(edition, StringComparer.OrdinalIgnoreCase)

@@ -135,6 +135,9 @@ public sealed class SystemDriveGateRecord
 
     [JsonPropertyName("boot")] public string? Boot { get; set; }
 
+    /// <summary>The per-boot counter (<c>PrefetchParameters\BootId</c>) of that boot, when it could be read; it decides "same boot" before the clock does.</summary>
+    [JsonPropertyName("boot_id")] public int? BootId { get; set; }
+
     [JsonPropertyName("attempts")] public int Attempts { get; set; }
 
     [JsonPropertyName("last_at")] public DateTimeOffset? LastAt { get; set; }
@@ -303,6 +306,27 @@ public sealed class VhdxControl
     [JsonPropertyName("tamper_repaired_at")] public DateTimeOffset? TamperRepairedAt { get; set; }
 
     [JsonPropertyName("tamper_detail")] public string? TamperDetail { get; set; }
+
+    /// <summary>When child A was last created (UTC). The child's own System event log has no "operating system started" event after this time until it is booted.</summary>
+    [JsonPropertyName("child_a_prepared_at")] public DateTimeOffset? ChildAPreparedAt { get; set; }
+
+    /// <summary>When child B was last created (UTC).</summary>
+    [JsonPropertyName("child_b_prepared_at")] public DateTimeOffset? ChildBPreparedAt { get; set; }
+
+    /// <summary>The frozen child (<c>a</c>/<c>b</c>) the last engine start in a frozen session ran from; <c>null</c> after any other session. Used to notice a child that boots twice.</summary>
+    [JsonPropertyName("session_child")] public string? SessionChild { get; set; }
+
+    /// <summary>The baseline version of that session.</summary>
+    [JsonPropertyName("session_version")] public int? SessionVersion { get; set; }
+
+    /// <summary>The boot time (round-trip format) of that session, to tell a restart of the engine inside it from a later boot.</summary>
+    [JsonPropertyName("session_boot")] public string? SessionBoot { get; set; }
+
+    /// <summary>The Windows per-boot counter of that session (<c>BootId</c> in the child's own SYSTEM hive); <c>null</c> when it could not be read.</summary>
+    [JsonPropertyName("session_boot_id")] public int? SessionBootId { get; set; }
+
+    /// <summary>True when that session started in a child that an earlier session had already used (the freeze of the earlier session was not completed by a rotation).</summary>
+    [JsonPropertyName("session_child_reused")] public bool? SessionChildReused { get; set; }
 
     [JsonPropertyName("updated_at")] public DateTimeOffset UpdatedAt { get; set; }
 

@@ -158,7 +158,7 @@
                                         <details class="dv-menu" data-device-menu>
                                             <summary><x-icon name="ellipsis-vertical" :size="16" /><span class="sr-only">More actions</span></summary>
                                             <div class="dv-menu__list">
-                                                <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Existing identity will be revoked.');">
+                                                <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Its identity is revoked and DMS stops managing this PC. It does not come back by itself: you must run the agent install command on the PC again, as administrator, before it reappears in DMS.');">
                                                     @csrf
                                                     <button type="submit"><x-icon name="refresh-cw" :size="16" /><span>Re-enroll</span></button>
                                                 </form>
@@ -213,7 +213,7 @@
 
                     <div class="dc-actions">
                         <a class="dc-btn dc-btn--details" href="{{ route('admin.devices.show', $device->id) }}">Details</a>
-                        <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Existing identity will be revoked.');">
+                        <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Its identity is revoked and DMS stops managing this PC. It does not come back by itself: you must run the agent install command on the PC again, as administrator, before it reappears in DMS.');">
                             @csrf
                             <button type="submit" class="dc-btn dc-btn--reenroll">Re-enroll</button>
                         </form>

@@ -524,11 +524,13 @@ public class ServiceCompositionTests
         builder.Services.AddFreezeEngine(builder.Logging, interactive: false, dataRoot: temp.Combine("Freeze"), pipeName: "dms-freeze-test-" + Guid.NewGuid().ToString("N"));
         using IHost host = builder.Build();
 
+        // The slow bootstrap (and with it the log file) runs when the engine is first needed; the worker does that as its first step.
+        FreezeEngine engine = host.Services.GetRequiredService<FreezeEngine>();
         host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Test").LogWarning("hello from the composition test");
         FileLoggerProvider fileLog = host.Services.GetRequiredService<FileLoggerProvider>();
 
         Assert.Contains(fileLog.Tail(10), line => line.Contains("hello from the composition test", StringComparison.Ordinal));
-        string[] files = Directory.GetFiles(host.Services.GetRequiredService<FreezeEngine>().Layout.LogsDirectory, "dmsfreeze-*.log");
+        string[] files = Directory.GetFiles(engine.Layout.LogsDirectory, "dmsfreeze-*.log");
         Assert.Single(files);
         Assert.Contains("hello from the composition test", await File.ReadAllTextAsync(files[0]), StringComparison.Ordinal);
     }

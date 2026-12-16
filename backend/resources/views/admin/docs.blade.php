@@ -726,7 +726,17 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     </div>
                 </div>
                 <p>Auto, DMS Kernel Protection (<code>native</code>) and DMS Recovery are hidden from policy choices. Existing policies that use them keep working, and the Volume Management page still shows and manages them.</p>
-                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Experimental: DMS Native Protection</strong>It is pending validation on lab devices and is not production-ready. Do not describe it as tamper-proof. Nothing has been validated on a physical Windows machine yet: treat first deployments as pilots on a few devices.</div></x-ui.alert>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Experimental: DMS Native Protection</strong>It is not production-ready. Do not describe it as tamper-proof. On real hardware it has been tried once: a Windows 11 Pro PC was converted, installed and started protected. Treat first deployments as pilots on a few devices.</div></x-ui.alert>
+
+                <h3 id="native-install">Install DMS Native Protection from a PC page</h3>
+                <ul class="dk-list">
+                    <li><strong>Ready, not protected.</strong> A Windows Pro PC that has the engine but not the Windows Unified Write Filter shows <strong>Ready for DMS Native Protection</strong>. It is still not protected and stays under Needs attention. Open <strong>Install DMS Native Protection on this PC</strong>, press Check this PC, then install (experimental).</li>
+                    <li><strong>Progress.</strong> While the install runs, the page shows a progress bar with the percent, the current phase in plain words, when the PC last reported and how long the install has been running. After more than 15 minutes without a report, the page says so.</li>
+                    <li><strong>Disk space.</strong> Convert needs free space of about 1.7 times the space Windows uses now. The original Windows is kept as the recovery system, so Windows is stored twice.</li>
+                    <li><strong>VPN.</strong> If the adapter that carries the traffic to DMS looks like a VPN, the page warns you. After each protected restart such a PC stays offline in DMS until someone signs in and connects the VPN.</li>
+                    <li><strong>Engine not running.</strong> A PC that says it is protected while its protection engine is not running, or whose clean disk for the next restart is not ready, for more than 10 minutes (both are normal for a moment after every restart), shows a red warning and counts under Needs attention, never as plainly Protected. Restart the PC; if it persists, collect diagnostics with Diagnose this PC.</li>
+                    <li><strong>Tested so far.</strong> Convert on one Windows 11 Pro PC: installed and started protected. Not tested yet: freeze, maintenance, recovery boot and uninstall on that PC, and Install from image on real hardware.</li>
+                </ul>
 
                 <h3>Before you use it</h3>
                 <ol class="dk-steps">
@@ -1424,7 +1434,7 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <li>People who leave: an administrator lock in OpenLDAP disabled the domain account, moved it to quarantine and signed the person out of a PC; Kerberos and file shares refused it; unlocking reversed everything.</li>
                     <li>Agent updates through DMS on a virtual and a physical PC.</li>
                 </ul>
-                <p>Not tested yet on real systems: offline grace, several domain controllers, Native Protection and re-imaging on physical PCs, and the load of a large site on the Linux server stack.</p>
+                <p>Not tested yet on real systems: offline grace, several domain controllers, re-imaging on physical PCs, Native Protection freeze, maintenance, recovery and uninstall, Install from image for Native Protection, and the load of a large site on the Linux server stack.</p>
 
                 <h3 id="load-test">Load test</h3>
                 <p>Before a large roll-out, run the load test against a staging copy, never against production. It acts like many enrolled agents and signs every request the way the agent does. The steps are in the Operations Runbook below and in tools/loadtest/README.md.</p>
@@ -1505,6 +1515,11 @@ sudo dmsctl logs</code></pre><button type="button" data-docs-copy>Copy</button><
                     <li>If a re-image shows <strong>stalled</strong>, the PC did not come back within 6 hours. Go to the PC: the WinPE logs are in <code>\DMSRecovery\logs</code>, the first-start log in <code>C:\DMSRecovery\logs\bootstrap.log</code>. See the Imaging part of the Operations Runbook below.</li>
                     <li>If a PC made from an image with a sealed agent does not appear, run <code>&amp; 'C:\Program Files\DMS Agent\Dms.Agent.Service.exe' seal-status</code> on it: it says whether it still waits (Windows setup not finished, or the image was not made with sysprep). A refused token (expired, used up, revoked) is in <code>C:\ProgramData\DMS\Diagnostics\last-enrollment-error.txt</code>.</li>
                     <li>If an image upload stops, choose the same file again and press Upload: it continues where the server stopped. A file stuck in "being checked" is finished by <code>php artisan dms:imaging:process</code>.</li>
+                    <li>If a PC shows <strong>The protection engine is not running</strong>, it may still say Protected for the current session, but the clean disk for the next restart may not be prepared. Restart the PC; if it persists, open the device page and collect diagnostics with Diagnose this PC.</li>
+                    <li>If a PC says <strong>Last restart did not reset this PC</strong>, the protection engine missed a session and a frozen session started in a disk that an earlier session had used, so changes from the last session may have survived one restart. The next restart resets it. The page also tells you when the agent restarted a stopped protection engine, or could not.</li>
+                    <li>If a Native Protection install shows no progress for more than 15 minutes, check that the PC is on and online; long steps (copying Windows) can be quiet for a while. If it stays quiet, collect diagnostics with Diagnose this PC.</li>
+                    <li>If a PC that reaches DMS through a VPN stays offline after a protected restart, someone has to sign in and connect the VPN first.</li>
+                    <li>If you pressed Re-enroll by mistake, the PC stays unmanaged until you run the agent install command on it again, as administrator.</li>
                     <li>If the sign-in service log says the backend already has a different key for it, open the Windows sign-in service page and press Rotate the key. The service registers its key again by itself.</li>
                     <li>If Windows sign-in or its health page shows a directory server as not answering while the server itself is fine, check the Authentication Service log. Calls stuck inside the LDAP library are refused after 8 and the service restarts itself after 5 minutes; a manual restart is never required.</li>
                 </ul>
