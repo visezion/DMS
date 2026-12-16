@@ -636,7 +636,7 @@ return [
         ],
         'know' => [
             'The page is read only.',
-            'DMS Native Protection is experimental: on one physical Windows 11 Pro PC the convert install, freeze (changes are gone after a restart) and maintenance (a program installed in the window stays) work. Recovery boot, uninstall and Install from image on hardware are not tested yet. Treat first deployments as pilots.',
+            'DMS Native Protection is experimental: on one physical Windows 11 Pro PC the convert install, freeze (changes are gone after a restart), maintenance (a program installed in the window stays) and recovery boot work. Uninstall and Install from image on hardware are not tested yet. Treat first deployments as pilots.',
             'Start with Getting started at the top of this page: install the server, enroll a PC, first policy.',
         ],
         'related' => [
