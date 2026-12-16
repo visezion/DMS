@@ -199,4 +199,6 @@ return [
     'Nothing needs attention right now.' => 'Şu anda dikkat gerektiren bir şey yok.',
     '# item(s) need attention.' => '# öğe dikkat gerektiriyor.',
     'Header card: your organization (Settings > Branding), how many PCs are online now, whether anything needs attention (it opens the list), the number of devices, policy compliance and the security score.' => 'Başlık kartı: kuruluşunuz (Ayarlar > Marka), şu anda kaç bilgisayarın çevrimiçi olduğu, dikkat gerektiren bir şey olup olmadığı (listeyi açar), cihaz sayısı, ilke uyumluluğu ve güvenlik puanı.',
+    'Power schedule turned on' => 'Güç zamanlaması açıldı',
+    'Power schedule turned off' => 'Güç zamanlaması kapatıldı',
 ];
