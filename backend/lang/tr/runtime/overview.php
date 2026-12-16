@@ -44,9 +44,6 @@ return [
     'Still active' => 'Hâlâ etkin',
     'Legend' => 'Gösterge',
 
-    // OS distribution
-    'OS distribution' => 'İşletim sistemi dağılımı',
-
     // Recent activity
     'View all' => 'Tümünü gör',
     'No activity yet' => 'Henüz etkinlik yok',
@@ -107,13 +104,12 @@ return [
     'Each "needs attention" item has a button (Review, Open jobs, Open policies, View devices) that goes to the page that handles it. Items beyond the first five open under "Show more".' => 'Dikkat gerektiren her öğenin, sorunu ele alan sayfaya giden bir düğmesi vardır (İncele, Görevleri aç, İlkeleri aç, Cihazları gör). İlk beş öğenin ötesindekiler "Daha fazla göster" altında açılır.',
     'Quick actions open Enroll devices, All devices, Create group, Deploy software, Jobs, Policies, Workstation Protection, Helpdesk and Agent delivery. Only links you have permission for are shown.' => 'Hızlı eylemler Cihaz kaydet, Tüm cihazlar, Grup oluştur, Yazılım dağıt, Görevler, İlkeler, İş İstasyonu Koruması, Yardım masası ve Ajan dağıtımı sayfalarını açar. Yalnızca izniniz olan bağlantılar gösterilir.',
     'In Device health and compliance, pick a group in the scope list to see only its devices. The rows of the legend open the matching device list.' => 'Cihaz sağlığı ve uyumlulukta, yalnızca o grubun cihazlarını görmek için kapsam listesinden bir grup seçin. Göstergedeki satırlar ilgili cihaz listesini açar.',
-    'Job run activity has a link to the Jobs page; the operating system bars open the devices of that family.' => 'Görev çalıştırma etkinliğinin Görevler sayfasına bir bağlantısı vardır; işletim sistemi çubukları o ailenin cihazlarını açar.',
+    'Job run activity has a link to the Jobs page.' => 'Görev çalıştırma etkinliğinin Görevler sayfasına bir bağlantısı vardır.',
     'Recent activity, System health and Scheduled power open the audit log, the health check and the power schedules.' => 'Son etkinlik, Sistem sağlığı ve Zamanlanmış güç; denetim günlüğünü, sağlık denetimini ve güç zamanlamalarını açar.',
     'Tiles: real counts. Online and offline use the check-in window (2 minutes by default). Policy compliance is the share of compliance results that are compliant. The security score is the one in the top bar (Security hardening).' => 'Kutucuklar: gerçek sayılar. Çevrimiçi ve çevrimdışı, bağlantı kurma penceresini kullanır (varsayılan 2 dakika). İlke uyumluluğu, uyumlu olan uyumluluk sonuçlarının oranıdır. Güvenlik puanı, üst çubuktaki puandır (Güvenlik sıkılaştırma).',
     'Attention list: kill switch on, devices without a request-signing key, failed job runs of the last 7 days, non-compliant policy results, PCs with a protection error, devices waiting to enroll, offline or quarantined devices, runs waiting for a retry, and a failed or warning health check. An empty list means nothing needs action.' => 'Dikkat listesi: acil durdurma anahtarı açık, istek imzalama anahtarı olmayan cihazlar, son 7 günün başarısız görev çalıştırmaları, uyumsuz ilke sonuçları, koruma hatası olan bilgisayarlar, kaydı bekleyen cihazlar, çevrimdışı veya karantinadaki cihazlar, yeniden denemeyi bekleyen çalıştırmalar ve başarısız ya da uyarılı bir sağlık denetimi. Boş liste, işlem gerektiren bir şey olmadığı anlamına gelir.',
     'Device health and compliance: every device is counted once (online and compliant, online and non-compliant, offline, waiting to enroll, quarantined), with the total in the middle.' => 'Cihaz sağlığı ve uyumluluk: her cihaz bir kez sayılır (çevrimiçi ve uyumlu, çevrimiçi ve uyumsuz, çevrimdışı, kaydı bekleyen, karantinada); toplam ortadadır.',
     'Job run activity: per day for the last 7 days, runs that succeeded and failed (bars), with the totals in the legend. A table with the same numbers is there for screen readers.' => 'Görev çalıştırma etkinliği: son 7 gün için günlük başarılı ve başarısız çalıştırmalar (çubuklar); toplamlar göstergede. Ekran okuyucular için aynı sayıları içeren bir tablo da vardır.',
-    'OS distribution: devices by Windows, macOS, Linux, other, and not reported yet, from the operating system each device reports.' => 'İşletim sistemi dağılımı: her cihazın bildirdiği işletim sistemine göre Windows, macOS, Linux, diğer ve henüz bildirilmeyen cihazlar.',
     'Recent activity: the newest audit events (people with the audit permission). System health: the checks of the last health check, plus branch relays (people who manage settings). Scheduled power: active schedules, the PCs they cover, the next wake or shutdown and the schedules themselves (people who may see power schedules). A panel with nothing to show says so.' => 'Son etkinlik: en yeni denetim olayları (denetim iznine sahip kişiler). Sistem sağlığı: son sağlık denetiminin kontrolleri ve şube aktarıcıları (ayarları yöneten kişiler). Zamanlanmış güç: etkin zamanlamalar, kapsadıkları bilgisayarlar, sonraki uyandırma veya kapatma ve zamanlamaların kendisi (güç zamanlamalarını görebilen kişiler). Gösterecek bir şeyi olmayan panel bunu açıkça söyler.',
     'Latest job runs show what ran (job type and package) and on which PC. Recent devices show status badges (green Online or Succeeded, red Failed, blue Pending/Acked/Running, amber Quarantined, gray otherwise).' => 'Son görev çalıştırmaları neyin çalıştığını (görev türü ve paket) ve hangi bilgisayarda çalıştığını gösterir. Son cihazlar durum rozetlerini gösterir (yeşil Çevrimiçi veya Başarılı, kırmızı Başarısız, mavi Beklemede/Onaylandı/Çalışıyor, sarı Karantinada, aksi halde gri).',
     'Nothing is estimated: when there is no data (no health check yet, no power schedule, no compliance results) the panel says so instead of showing a number.' => 'Hiçbir şey tahmin edilmez: veri yoksa (henüz sağlık denetimi, güç zamanlaması veya uyumluluk sonucu yok) panel bir sayı göstermek yerine bunu söyler.',
@@ -199,4 +195,8 @@ return [
     'Native Protection install confirmed' => 'Native Protection kurulumu onaylandı',
     'Code signing key created' => 'Kod imzalama anahtarı oluşturuldu',
     'Server certificate issued' => 'Sunucu sertifikası verildi',
+    'PCs online now' => 'Şu anda çevrimiçi bilgisayarlar',
+    'Nothing needs attention right now.' => 'Şu anda dikkat gerektiren bir şey yok.',
+    '# item(s) need attention.' => '# öğe dikkat gerektiriyor.',
+    'Header card: your organization (Settings > Branding), how many PCs are online now, whether anything needs attention (it opens the list), the number of devices, policy compliance and the security score.' => 'Başlık kartı: kuruluşunuz (Ayarlar > Marka), şu anda kaç bilgisayarın çevrimiçi olduğu, dikkat gerektiren bir şey olup olmadığı (listeyi açar), cihaz sayısı, ilke uyumluluğu ve güvenlik puanı.',
 ];

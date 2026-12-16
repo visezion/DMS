@@ -113,6 +113,16 @@
                 'sub' => $securityScore >= 85 ? 'Good' : 'Needs attention'],
         ];
 
+        $kpiColor = ['accent' => 'blue', 'success' => 'green', 'warning' => 'orange', 'danger' => 'red', 'info' => 'purple', 'neutral' => 'slate'];
+        foreach ($kpis as $i => $k) {
+            $kpis[$i]['c'] = match (true) {
+                $k['key'] === 'jobs' => 'indigo',
+                $k['key'] === 'pending' => 'purple',
+                $k['key'] === 'compliance' && $k['tone'] === 'success' => 'teal',
+                default => $kpiColor[$k['tone']] ?? 'blue',
+            };
+        }
+
         // ---- Device health donut ----------------------------------------------------------------------------------------------------
         $dh = $deviceHealth ?? ['total' => 0, 'online_compliant' => 0, 'online_noncompliant' => 0, 'offline' => 0, 'pending' => 0, 'quarantined' => 0];
         $scoped = ($scopeGroup ?? null) !== null;
@@ -139,21 +149,18 @@
         // ---- Job run activity: stacked columns (succeeded under failed), one per day -------------------------------------------------
         $jobMax = max(1, (int) $jobTrend->max(fn ($p) => (int) $p['success'] + (int) $p['failed']));
         $jobNice = $jobMax <= 4 ? $jobMax : (int) (ceil($jobMax / (10 ** max(0, strlen((string) $jobMax) - 1))) * (10 ** max(0, strlen((string) $jobMax) - 1)));
-        $chartW = 420; $chartH = 250; $plotL = 30; $plotR = 412; $baseY = 214; $plotH = 176;
+        $chartW = 640; $chartH = 260; $plotL = 34; $plotR = 630; $baseY = 222; $plotH = 180;
         $step = ($plotR - $plotL) / max(1, $jobTrend->count());
-        $barW = 22;
+        $barW = 34;
         $sumSuccess = (int) $jobTrend->sum('success'); $sumFailed = (int) $jobTrend->sum('failed'); $sumActive = (int) $jobTrend->sum('active');
         // A column segment as a path: 4px rounded at the top when it is the top segment, square at the baseline.
         $segment = function (float $x, float $yTop, float $h, bool $round): string {
             $r = $round ? min(4.0, $h / 2) : 0.0;
-            $x2 = $x + 22;
+            $x2 = $x + 34;
             $yb = $yTop + $h;
             return sprintf('M%.2f %.2f L%.2f %.2f Q%.2f %.2f %.2f %.2f L%.2f %.2f Q%.2f %.2f %.2f %.2f L%.2f %.2f Z', $x, $yb, $x, $yTop + $r, $x, $yTop, $x + $r, $yTop, $x2 - $r, $yTop, $x2, $yTop, $x2, $yTop + $r, $x2, $yb);
         };
 
-        $os = $osDistribution ?? [];
-        $osMax = max(1, (int) collect($os)->max('count'));
-        $osSearch = ['windows' => 'Windows', 'macos' => 'mac', 'linux' => 'linux'];
         $brand = $branding ?? ['name' => '', 'logo_url' => ''];
     @endphp
 
@@ -162,34 +169,60 @@
         html[data-theme="dark"] .ov { --ov-good: #0aac23; --ov-info: #338ced; --ov-neutral: #8896ab; --ov-bar: #338ced; --ov-ok-text: #53c556; --ov-grid: #303030; --ov-axis: #474747; }
         .ov > * { min-width: 0; }
         .ov-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-        .ov-hero { display: grid; gap: 1rem; grid-template-columns: 1fr; align-items: stretch; }
-        @media (min-width: 900px) { .ov-hero { grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem); } }
-        .ov-hero__text { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-        .ov-hero__text .ds-page-header h1 { font-size: 2rem; }
-        .ov-banner { display: none; position: relative; overflow: hidden; align-items: center; gap: 1rem; padding: 1rem 1.25rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-xl, var(--ds-radius)); background: linear-gradient(135deg, var(--ds-accent-soft), var(--ds-surface)); color: var(--ds-accent-text); min-width: 0; }
-        @media (min-width: 900px) { .ov-banner { display: flex; } }
-        .ov-banner__art { flex: none; width: 5.5rem; height: 5.5rem; }
-        .ov-banner__logo { flex: none; max-width: 6rem; max-height: 5rem; object-fit: contain; }
-        .ov-banner__name { margin: 0; font-size: 1.125rem; font-weight: 700; line-height: 1.25; color: var(--ds-text); overflow-wrap: anywhere; }
-        .ov-banner__sub { margin: 0.25rem 0 0; font-size: 0.8125rem; color: var(--ds-text-2); }
+        /* Hero: the same look as the energy card of Power schedules (soft accent glow, a solid icon tile, a big number, fact pills, art). */
+        .ov-hero { position: relative; overflow: hidden; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-xl); box-shadow: var(--ds-shadow);
+            background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--ds-accent) 16%, transparent) 0%, transparent 55%), linear-gradient(120deg, var(--ds-surface) 40%, color-mix(in srgb, var(--ds-accent) 7%, var(--ds-surface)) 100%); }
+        .ov-hero__grid { display: grid; gap: 1.25rem; padding: 1.25rem 1.5rem; align-items: center; }
+        @media (min-width: 1280px) { .ov-hero__grid { grid-template-columns: minmax(0, 1fr) 17rem; } }
+        .ov-hero__icon { display: flex; flex: none; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: 1rem; color: #fff;
+            background: linear-gradient(135deg, color-mix(in srgb, var(--ds-accent) 65%, #fff), var(--ds-accent-strong)); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--ds-accent) 70%, transparent); }
+        .ov-hero__logo { flex: none; width: 3.5rem; height: 3.5rem; padding: .35rem; border-radius: 1rem; object-fit: contain; background: #fff; border: 1px solid var(--ds-border); }
+        .ov-hero__name { margin: 0; font-size: 1rem; font-weight: 600; color: var(--ds-text); overflow-wrap: anywhere; }
+        .ov-hero__value { margin: .15rem 0 0; font-size: 2.25rem; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ds-text-2); }
+        .ov-hero__value[data-tone="success"] { color: #16a34a; }
+        html[data-theme="dark"] .ov-hero__value[data-tone="success"] { color: #4ade80; }
+        .ov-hero__unit { font-size: 1.375rem; font-weight: 600; color: var(--ds-text-2); }
+        .ov-hero__cap { margin: 0; font-size: .875rem; font-weight: 500; color: var(--ds-text-2); }
+        .ov-hero__status { display: inline-flex; align-items: center; gap: .5rem; margin-top: .9rem; padding: .45rem .8rem; border-radius: .6rem; font-size: .875rem; font-weight: 600; text-decoration: none; border: 1px solid; }
+        .ov-hero__status[data-tone="success"] { color: var(--ds-success-fg); background: var(--ds-success-bg); border-color: var(--ds-success-bd); }
+        .ov-hero__status[data-tone="warning"] { color: var(--ds-warning-fg); background: var(--ds-warning-bg); border-color: var(--ds-warning-bd); }
+        .ov-hero__status[data-tone="danger"] { color: var(--ds-danger-fg); background: var(--ds-danger-bg); border-color: var(--ds-danger-bd); }
+        a.ov-hero__status:hover { filter: brightness(.97); }
+        .ov-hero__facts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+        .ov-fact { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .75rem; border-radius: .6rem; font-size: .8125rem; color: var(--ds-text);
+            background: color-mix(in srgb, var(--ds-accent) 9%, var(--ds-surface)); border: 1px solid color-mix(in srgb, var(--ds-accent) 18%, transparent); }
+        .ov-fact .ds-icon { color: var(--ds-accent-text); flex: none; }
+        .ov-fact strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+        .ov-hero__art { display: none; width: 100%; max-width: 17rem; height: auto; }
+        @media (min-width: 1280px) { .ov-hero__art { display: block; } }
 
         .ov-kpis { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
         @media (min-width: 720px) { .ov-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
         @media (min-width: 1800px) { .ov-kpis { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
-        .ov-kpi { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.875rem 1rem; background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius); box-shadow: var(--ds-shadow); text-decoration: none; color: inherit; min-width: 0; }
-        a.ov-kpi:hover { border-color: var(--ds-border-strong); background: var(--ds-surface-2); }
-        a.ov-kpi:focus-visible, .ov-q:focus-visible, .ov-legend a:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
-        .ov-tint { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: var(--ds-radius-sm); border: 1px solid var(--ds-neutral-bd); background: var(--ds-neutral-bg); color: var(--ds-neutral-fg); }
-        .ov-tint[data-tone="accent"] { border-color: transparent; background: var(--ds-accent-soft); color: var(--ds-accent-text); }
-        .ov-tint[data-tone="success"] { border-color: var(--ds-success-bd); background: var(--ds-success-bg); color: var(--ds-success-fg); }
-        .ov-tint[data-tone="warning"] { border-color: var(--ds-warning-bd); background: var(--ds-warning-bg); color: var(--ds-warning-fg); }
-        .ov-tint[data-tone="danger"] { border-color: var(--ds-danger-bd); background: var(--ds-danger-bg); color: var(--ds-danger-fg); }
-        .ov-tint[data-tone="info"] { border-color: var(--ds-info-bd); background: var(--ds-info-bg); color: var(--ds-info-fg); }
+        .ov-kpi { --t: #2563eb; position: relative; display: flex; align-items: flex-start; gap: .9rem; min-width: 0; padding: 1.1rem 1.2rem; text-decoration: none; color: inherit;
+            border: 1px solid color-mix(in srgb, var(--t) 22%, var(--ds-border)); border-left: 4px solid var(--t); border-radius: var(--ds-radius-xl); box-shadow: var(--ds-shadow);
+            background: linear-gradient(135deg, color-mix(in srgb, var(--t) 11%, var(--ds-surface)) 0%, var(--ds-surface) 85%); transition: transform .15s ease, box-shadow .15s ease; }
+        .ov-kpi[data-c="green"] { --t: #16a34a; } .ov-kpi[data-c="purple"] { --t: #7c3aed; } .ov-kpi[data-c="orange"] { --t: #ea580c; }
+        .ov-kpi[data-c="red"] { --t: #dc2626; } .ov-kpi[data-c="teal"] { --t: #0d9488; } .ov-kpi[data-c="indigo"] { --t: #4f46e5; } .ov-kpi[data-c="slate"] { --t: #64748b; }
+        a.ov-kpi:hover { transform: translateY(-2px); box-shadow: var(--ds-shadow-hover, var(--ds-shadow)); }
+        a.ov-kpi:focus-visible, .ov-q:focus-visible, .ov-legend a:focus-visible, a.ov-hero__status:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+        .ov-kpi .ov-tint { flex: none; display: flex; align-items: center; justify-content: center; width: 2.9rem; height: 2.9rem; border: 0; border-radius: .85rem; color: var(--t); background: color-mix(in srgb, var(--t) 14%, var(--ds-surface)); }
+        html[data-theme="dark"] .ov-kpi .ov-tint { color: color-mix(in srgb, var(--t) 65%, #fff); }
+        .ov-tint { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: var(--ds-radius-sm); }
         .ov-kpi__body { display: flex; flex-direction: column; min-width: 0; }
-        .ov-kpi__label { font-size: 0.8125rem; font-weight: 500; color: var(--ds-text-2); }
-        .ov-kpi__value { margin-top: 0.125rem; font-size: 1.625rem; line-height: 1.15; font-weight: 700; color: var(--ds-text); overflow-wrap: anywhere; }
-        .ov-kpi__sub { margin-top: 0.125rem; font-size: 0.75rem; color: var(--ds-muted); }
-        .ov-kpi[data-tone="danger"] .ov-kpi__sub, .ov-kpi[data-tone="warning"] .ov-kpi__sub { color: var(--ds-text-2); font-weight: 600; }
+        .ov-kpi__label { font-size: .875rem; font-weight: 600; color: var(--ds-text); }
+        .ov-kpi__value { margin-top: .15rem; font-size: 1.75rem; line-height: 1.15; font-weight: 700; color: var(--ds-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .ov-kpi__sub { margin-top: .2rem; font-size: .8125rem; color: var(--ds-text-2); }
+
+        /* Cards: rounder, with the title icon in a soft colored square (each card has its own tint). */
+        .ov .ds-card { --t: var(--ds-accent); border-radius: var(--ds-radius-xl); box-shadow: var(--ds-shadow); }
+        .ov .ds-card[data-tint="blue"] { --t: #2563eb; } .ov .ds-card[data-tint="green"] { --t: #16a34a; } .ov .ds-card[data-tint="purple"] { --t: #7c3aed; }
+        .ov .ds-card[data-tint="orange"] { --t: #ea580c; } .ov .ds-card[data-tint="red"] { --t: #dc2626; } .ov .ds-card[data-tint="teal"] { --t: #0d9488; }
+        .ov .ds-card[data-tint="indigo"] { --t: #4f46e5; } .ov .ds-card[data-tint="slate"] { --t: #64748b; }
+        .ov .ds-card__title { display: flex; align-items: center; gap: .75rem; font-size: 1.0625rem; }
+        .ov .ds-card__title > .ds-icon { flex: none; box-sizing: content-box; width: 20px; height: 20px; padding: .55rem; border-radius: .8rem; color: var(--t); background: color-mix(in srgb, var(--t) 13%, var(--ds-surface)); }
+        html[data-theme="dark"] .ov .ds-card__title > .ds-icon { color: color-mix(in srgb, var(--t) 65%, #fff); }
+        .ov .ds-card__title + .ds-card__desc { padding-left: 3.1rem; }
 
         .ov-grid-2 { display: grid; gap: 1rem; grid-template-columns: 1fr; }
         @media (min-width: 1100px) { .ov-grid-2 { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
@@ -206,13 +239,17 @@
         .ov-more > summary { cursor: pointer; padding: 0.625rem 1.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--ds-accent-text); border-top: 1px solid var(--ds-border); }
 
         .ov-quick { display: grid; gap: 0.625rem; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); }
-        .ov-q { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.875rem 0.5rem; min-height: 5.5rem; text-align: center; text-decoration: none; font-size: 0.8125rem; font-weight: 600; line-height: 1.25; color: var(--ds-text); background: var(--ds-surface-2); border: 1px solid var(--ds-border); border-radius: var(--ds-radius); }
-        .ov-q:hover { background: var(--ds-hover); border-color: var(--ds-border-strong); }
-        .ov-q[data-primary] { background: var(--ds-accent-strong); border-color: var(--ds-accent-strong); color: var(--ds-on-accent); }
-        .ov-q[data-primary]:hover { filter: brightness(1.1); }
+        .ov-q { --t: #2563eb; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .55rem; padding: .9rem .5rem; min-height: 6rem; text-align: center; text-decoration: none; font-size: .8125rem; font-weight: 600; line-height: 1.25; color: var(--ds-text);
+            background: linear-gradient(160deg, color-mix(in srgb, var(--t) 7%, var(--ds-surface)) 0%, var(--ds-surface) 80%); border: 1px solid color-mix(in srgb, var(--t) 18%, var(--ds-border)); border-radius: var(--ds-radius-lg, var(--ds-radius)); transition: transform .15s ease, box-shadow .15s ease; }
+        .ov-q:nth-child(6n+2) { --t: #16a34a; } .ov-q:nth-child(6n+3) { --t: #7c3aed; } .ov-q:nth-child(6n+4) { --t: #ea580c; } .ov-q:nth-child(6n+5) { --t: #0d9488; } .ov-q:nth-child(6n) { --t: #4f46e5; }
+        .ov-q:hover { transform: translateY(-2px); box-shadow: var(--ds-shadow-hover, var(--ds-shadow)); }
+        .ov-q__ico { display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 999px; color: var(--t); background: color-mix(in srgb, var(--t) 14%, var(--ds-surface)); }
+        html[data-theme="dark"] .ov-q__ico { color: color-mix(in srgb, var(--t) 65%, #fff); }
+        .ov-q[data-primary] { background: linear-gradient(135deg, color-mix(in srgb, var(--ds-accent) 80%, #fff), var(--ds-accent-strong)); border-color: transparent; color: var(--ds-on-accent); box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--ds-accent) 80%, transparent); }
+        .ov-q[data-primary] .ov-q__ico { color: var(--ds-on-accent); background: rgb(255 255 255 / .18); }
 
         .ov-donut { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
-        .ov-donut__ring { position: relative; flex: none; width: 9.5rem; height: 9.5rem; }
+        .ov-donut__ring { position: relative; flex: none; width: 11.5rem; height: 11.5rem; }
         .ov-donut__ring svg { width: 100%; height: 100%; display: block; transform: rotate(-90deg); }
         .ov-donut__ring circle { fill: none; stroke-width: 22; }
         .ov-donut__track { stroke: var(--ds-border); }
@@ -238,7 +275,7 @@
         .ov-scope { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
 
         .ov-chart { width: 100%; height: auto; display: block; }
-        .ov-chart text { font-family: var(--ds-font); fill: var(--ds-text-2); font-size: 14px; }
+        .ov-chart text { font-family: var(--ds-font); fill: var(--ds-text-2); font-size: 17px; }
         .ov-chart .ov-val { fill: var(--ds-text); font-weight: 650; }
         .ov-chart .ov-zero { fill: var(--ds-muted); }
         .ov-chart .ov-gridline { stroke: var(--ov-grid); stroke-width: 1; }
@@ -247,15 +284,6 @@
         .ov-key { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.8125rem; color: var(--ds-text); }
         .ov-key li { display: inline-flex; align-items: center; gap: 0.4rem; }
         .ov-key .ov-dot { border-radius: 2px; }
-
-        .ov-os { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
-        .ov-os__row { display: grid; grid-template-columns: minmax(5.5rem, 7rem) minmax(0, 1fr) auto auto; align-items: center; gap: 0.625rem; font-size: 0.8125rem; color: var(--ds-text); text-decoration: none; border-radius: var(--ds-radius-sm); }
-        a.ov-os__row:hover { background: var(--ds-hover); }
-        .ov-os__name { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
-        .ov-os__track { height: 10px; border-radius: 5px; background: var(--ds-border); overflow: hidden; }
-        .ov-os__bar { display: block; height: 100%; min-width: 4px; border-radius: 0 4px 4px 0; background: var(--ov-bar); }
-        .ov-os__n { font-weight: 650; min-width: 1.75rem; text-align: right; }
-        .ov-os__p { min-width: 3.25rem; text-align: right; color: var(--ds-muted); }
 
         .ov-sub { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--ds-text-2); }
         .ov-ico { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--ds-surface-2); border: 1px solid var(--ds-border); color: var(--ds-text-2); }
@@ -276,30 +304,77 @@
     </style>
 
     <div class="ov" data-overview>
-        {{-- Hero: title, one short line with the help button, and a banner that carries the organization's own name and logo (Settings > Branding). --}}
-        <div class="ov-hero" data-overview-hero>
-            <div class="ov-hero__text">
-                <x-ui.page-header title="Overview" description="Fleet status at a glance" help="Fleet status at a glance: what is online, what needs attention and where to go next. Every number on this page is live." icon="layout-dashboard" />
-            </div>
-            <aside class="ov-banner" aria-label="Organization" data-overview-banner>
-                @if (($brand['logo_url'] ?? '') !== '')
-                    <img class="ov-banner__logo" src="{{ $brand['logo_url'] }}" alt="{{ $brand['name'] }}">
-                @else
-                    <svg class="ov-banner__art" viewBox="0 0 88 88" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                        <rect x="10" y="14" width="46" height="30" rx="4" />
-                        <path d="M26 54h14M33 44v10" />
-                        <rect x="46" y="38" width="32" height="22" rx="3" opacity=".6" />
-                        <path d="M56 68h12M62 60v8" opacity=".6" />
-                        <path d="M64 14a14 14 0 0 1 14 14M64 22a6 6 0 0 1 6 6" opacity=".8" />
-                        <circle cx="62" cy="28" r="1.5" fill="currentColor" />
-                    </svg>
-                @endif
+        <x-ui.page-header title="Overview" description="Fleet status at a glance" help="Fleet status at a glance: what is online, what needs attention and where to go next. Every number on this page is live." icon="layout-dashboard" />
+
+        {{-- Hero: the organization (Settings > Branding), how many PCs are online now, whether anything needs attention, a few facts. --}}
+        <section class="ov-hero" aria-label="Organization" data-overview-hero data-overview-banner>
+            <div class="ov-hero__grid">
                 <div class="min-w-0">
-                    <p class="ov-banner__name" translate="no">{{ $brand['name'] }}</p>
-                    <p class="ov-banner__sub">@if ($total > 0)<span translate="no">{{ $total }}</span> <span>{{ $total === 1 ? 'device managed' : 'devices managed' }}</span>@else<span>No devices yet</span>@endif</p>
+                    <div class="flex items-start gap-4">
+                        @if (($brand['logo_url'] ?? '') !== '')
+                            <img class="ov-hero__logo" src="{{ $brand['logo_url'] }}" alt="{{ $brand['name'] }}">
+                        @else
+                            <span class="ov-hero__icon"><x-icon name="building-2" :size="30" /></span>
+                        @endif
+                        <div class="min-w-0">
+                            <h2 class="ov-hero__name" translate="no">{{ $brand['name'] }}</h2>
+                            <p class="ov-hero__value" data-tone="{{ $online > 0 ? 'success' : 'neutral' }}"><span translate="no">{{ $online }}</span> <span class="ov-hero__unit" translate="no">/ {{ $total }}</span></p>
+                            <p class="ov-hero__cap">PCs online now</p>
+                        </div>
+                    </div>
+                    @php
+                        $worst = collect($attention)->pluck('tone');
+                        $heroTone = $worst->contains('danger') ? 'danger' : ($worst->isNotEmpty() ? 'warning' : 'success');
+                        $heroCount = $worst->count();
+                    @endphp
+                    @if ($heroCount === 0)
+                        <p class="ov-hero__status" data-tone="success" data-hero-status><x-icon name="circle-check" :size="16" /> <span>Nothing needs attention right now.</span></p>
+                    @else
+                        <a class="ov-hero__status" data-tone="{{ $heroTone }}" href="#ov-attention" data-hero-status><x-icon name="triangle-alert" :size="16" /> <span>{{ $heroCount }} item(s) need attention.</span></a>
+                    @endif
+                    <div class="ov-hero__facts">
+                        <span class="ov-fact"><x-icon name="monitor" :size="16" /> @if ($total > 0)<strong translate="no">{{ $total }}</strong> <span>{{ $total === 1 ? 'device managed' : 'devices managed' }}</span>@else<span>No devices yet</span>@endif</span>
+                        @if ($complianceRate !== null)
+                            <span class="ov-fact"><x-icon name="scroll-text" :size="16" /> <span>Policy compliance</span> <strong translate="no">{{ $localRate($complianceRate) }}%</strong></span>
+                        @endif
+                        <span class="ov-fact"><x-icon name="shield-check" :size="16" /> <span>Security score</span> <strong translate="no">{{ $securityScore }}%</strong></span>
+                    </div>
                 </div>
-            </aside>
-        </div>
+                <svg class="ov-hero__art" viewBox="0 0 260 170" aria-hidden="true" focusable="false">
+                    <defs>
+                        <linearGradient id="ov-screen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6" /><stop offset="1" stop-color="#1d4ed8" /></linearGradient>
+                        <linearGradient id="ov-screen2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf" /><stop offset="1" stop-color="#0d9488" /></linearGradient>
+                        <linearGradient id="ov-ok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4ade80" /><stop offset="1" stop-color="#16a34a" /></linearGradient>
+                    </defs>
+                    <ellipse cx="130" cy="156" rx="114" ry="9" fill="#1e3a8a" opacity=".08" />
+                    <path d="M72 62 C54 62 49 70 49 80" fill="none" stroke="#93c5fd" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round" />
+                    <path d="M192 62 C212 62 222 66 222 74" fill="none" stroke="#93c5fd" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round" />
+                    <rect x="72" y="18" width="120" height="84" rx="8" fill="#1e293b" />
+                    <rect x="79" y="25" width="106" height="70" rx="4" fill="url(#ov-screen)" />
+                    <path d="M121 102 h22 l4 18 h-30z" fill="#94a3b8" />
+                    <rect x="106" y="119" width="52" height="6" rx="3" fill="#cbd5e1" />
+                    <path d="M132 35 l18 6 v13 c0 12-8 20-18 25 c-10-5-18-13-18-25 v-13z" fill="#fff" opacity=".95" />
+                    <path d="M124 57 l6 6 l11-12" fill="none" stroke="#2563eb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+                    <rect x="18" y="80" width="62" height="42" rx="4" fill="#334155" />
+                    <rect x="22" y="84" width="54" height="34" rx="2" fill="url(#ov-screen2)" />
+                    <rect x="30" y="104" width="6" height="8" rx="1" fill="#fff" opacity=".9" />
+                    <rect x="40" y="98" width="6" height="14" rx="1" fill="#fff" opacity=".9" />
+                    <rect x="50" y="92" width="6" height="20" rx="1" fill="#fff" opacity=".9" />
+                    <rect x="60" y="100" width="6" height="12" rx="1" fill="#fff" opacity=".9" />
+                    <path d="M10 122 h78 l-6 9 a4 4 0 0 1-3 2 H19 a4 4 0 0 1-3-2z" fill="#cbd5e1" />
+                    <rect x="206" y="74" width="34" height="64" rx="6" fill="#334155" />
+                    <circle cx="223" cy="88" r="3.5" fill="#4ade80" />
+                    <rect x="213" y="100" width="20" height="3" rx="1.5" fill="#64748b" />
+                    <rect x="213" y="108" width="20" height="3" rx="1.5" fill="#64748b" />
+                    <rect x="213" y="116" width="20" height="3" rx="1.5" fill="#64748b" />
+                    <circle cx="192" cy="20" r="13" fill="url(#ov-ok)" />
+                    <path d="M186 20 l4 4 l8-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                    <circle cx="60" cy="30" r="3" fill="#fbbf24" />
+                    <circle cx="240" cy="44" r="2.5" fill="#fbbf24" />
+                    <circle cx="36" cy="58" r="2" fill="#93c5fd" />
+                </svg>
+            </div>
+        </section>
 
         @include('admin.partials.getting-started-banner')
 
@@ -339,7 +414,7 @@
         <section class="ov-kpis" aria-label="Key numbers" data-overview-kpis>
             @foreach ($kpis as $k)
                 @php $tag = $k['url'] ? 'a' : 'div'; @endphp
-                <{{ $tag }} @if ($k['url']) href="{{ $k['url'] }}" @endif class="ov-kpi" data-kpi="{{ $k['key'] }}" data-tone="{{ $k['tone'] }}">
+                <{{ $tag }} @if ($k['url']) href="{{ $k['url'] }}" @endif class="ov-kpi" data-kpi="{{ $k['key'] }}" data-tone="{{ $k['tone'] }}" data-c="{{ $k['c'] }}">
                     <span class="ov-tint" data-tone="{{ $k['tone'] }}"><x-icon :name="$k['icon']" :size="20" /></span>
                     <span class="ov-kpi__body">
                         <span class="ov-kpi__label">{{ $k['label'] }}</span>
@@ -351,7 +426,7 @@
         </section>
 
         <div class="ov-grid-2">
-            <x-ui.card :title="$attentionTitle" icon="triangle-alert" description="Only things that are true right now." flush data-attention-card>
+            <x-ui.card :title="$attentionTitle" icon="triangle-alert" description="Only things that are true right now." flush id="ov-attention" data-tint="orange" data-attention-card>
                 @if($attention === [])
                     <x-ui.empty icon="circle-check" title="Nothing needs attention" text="No failed jobs, offline devices, pending enrollments or open warnings right now." />
                 @else
@@ -384,11 +459,11 @@
                 @endif
             </x-ui.card>
 
-            <x-ui.card title="Quick actions" icon="zap" data-quick-actions>
+            <x-ui.card title="Quick actions" icon="zap" data-tint="blue" data-quick-actions>
                 <div class="ov-quick">
                     @foreach($quick as $q)
                         <a class="ov-q" href="{{ $q['url'] }}" @if (! empty($q['primary'])) data-primary @endif>
-                            <x-icon :name="$q['icon']" :size="24" />
+                            <span class="ov-q__ico"><x-icon :name="$q['icon']" :size="22" /></span>
                             <span>{{ $q['label'] }}</span>
                         </a>
                     @endforeach
@@ -398,7 +473,7 @@
 
         <div class="ov-grid-3">
             {{-- Device health and compliance: every device is counted once; the total is in the middle. --}}
-            <x-ui.card title="Device health and compliance" icon="heart-pulse" data-health-card>
+            <x-ui.card title="Device health and compliance" icon="heart-pulse" data-tint="green" data-health-card>
                 <x-slot:actions>
                     <form method="get" action="{{ route('admin.dashboard') }}" class="ov-scope">
                         <select name="scope" class="ds-select" aria-label="Device scope" title="Device scope" onchange="this.form.submit()">
@@ -459,7 +534,7 @@
             </x-ui.card>
 
             {{-- Job run activity: stacked columns per day, succeeded under failed, with the day's total on top. --}}
-            <x-ui.card title="Job run activity" description="Last 7 days" icon="chart-no-axes-column" data-job-activity-card>
+            <x-ui.card title="Job run activity" description="Last 7 days" icon="chart-no-axes-column" data-tint="indigo" data-job-activity-card>
                 <x-slot:actions>
                     @if($canJobs)
                         <x-ui.button variant="ghost" size="sm" :href="route('admin.jobs')">View jobs</x-ui.button>
@@ -511,31 +586,11 @@
                     </tbody>
                 </table>
             </x-ui.card>
-
-            <x-ui.card title="OS distribution" icon="layers" data-os-card>
-                @if ($os === [])
-                    <x-ui.empty icon="monitor" title="No devices yet" text="Enroll your first computer and it will show up here." />
-                @else
-                    <ul class="ov-os" data-os-list>
-                        @foreach ($os as $row)
-                            @php $href = ($canDevices && isset($osSearch[$row['key']])) ? $devicesUrl(['q' => $osSearch[$row['key']]]) : null; @endphp
-                            <li>
-                                <{{ $href ? 'a' : 'div' }} class="ov-os__row" @if ($href) href="{{ $href }}" @endif data-os="{{ $row['key'] }}">
-                                    <span class="ov-os__name"><x-icon :name="$row['icon']" :size="16" /><span translate="no">{{ $row['label'] }}</span></span>
-                                    <span class="ov-os__track" aria-hidden="true"><span class="ov-os__bar" style="width: {{ round($row['count'] / $osMax * 100, 1) }}%"></span></span>
-                                    <span class="ov-os__n" translate="no">{{ $row['count'] }}</span>
-                                    <span class="ov-os__p" translate="no">{{ $localRate(number_format($row['percent'], 1, '.', '')) }}%</span>
-                                </{{ $href ? 'a' : 'div' }}>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </x-ui.card>
         </div>
 
         <div class="ov-grid-3">
             @if ($recentActivity !== null)
-                <x-ui.card title="Recent activity" icon="history" flush data-activity-card>
+                <x-ui.card title="Recent activity" icon="history" flush data-tint="purple" data-activity-card>
                     <x-slot:actions>
                         <x-ui.button variant="ghost" size="sm" :href="route('admin.audit')">View all</x-ui.button>
                     </x-slot:actions>
@@ -562,7 +617,7 @@
             @endif
 
             @if ($systemHealth !== null)
-                <x-ui.card title="System health" icon="server" flush data-system-card>
+                <x-ui.card title="System health" icon="server" flush data-tint="teal" data-system-card>
                     <x-slot:actions>
                         <x-ui.button variant="ghost" size="sm" :href="route('admin.health-check')">Open health check</x-ui.button>
                     </x-slot:actions>
@@ -592,7 +647,7 @@
             @endif
 
             @if ($power !== null)
-                <x-ui.card title="Scheduled power" description="Automation" icon="power" data-power-card>
+                <x-ui.card title="Scheduled power" description="Automation" icon="power" data-tint="orange" data-power-card>
                     <x-slot:actions>
                         <x-ui.button variant="ghost" size="sm" :href="route('admin.power.index')">View all</x-ui.button>
                     </x-slot:actions>
@@ -636,7 +691,7 @@
         </div>
 
         <div class="ds-grid-2">
-            <x-ui.card title="Recently active devices" icon="monitor" flush>
+            <x-ui.card title="Recently active devices" icon="monitor" flush data-tint="blue">
                 <x-slot:actions>
                     @if($canDevices)
                         <x-ui.button variant="ghost" size="sm" :href="route('admin.devices')">All devices</x-ui.button>
@@ -668,7 +723,7 @@
                 @endif
             </x-ui.card>
 
-            <x-ui.card title="Latest job runs" icon="list-checks" flush data-latest-runs>
+            <x-ui.card title="Latest job runs" icon="list-checks" flush data-tint="indigo" data-latest-runs>
                 <x-slot:actions>
                     @if($canJobs)
                         <x-ui.button variant="ghost" size="sm" :href="route('admin.jobs')">All jobs</x-ui.button>
@@ -700,7 +755,7 @@
             </x-ui.card>
         </div>
 
-        <x-ui.card title="Command signing" icon="key-round" description="Commands to devices are signed with a key you can rotate.">
+        <x-ui.card title="Command signing" icon="key-round" description="Commands to devices are signed with a key you can rotate." data-tint="slate">
             <dl class="grid gap-3 sm:grid-cols-3 text-sm">
                 <div>
                     <dt class="ds-help">Latest signing key created</dt>

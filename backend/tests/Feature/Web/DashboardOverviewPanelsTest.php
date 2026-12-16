@@ -46,7 +46,7 @@ class DashboardOverviewPanelsTest extends TestCase
             ->assertSee('No power schedules yet')
             ->assertSee('No health check has run yet')
             ->assertSee('No job runs yet')
-            ->assertDontSee('data-os-list', false)
+            ->assertDontSee('data-os-card', false)
             ->assertDontSee('data-health-legend', false);
     }
 
@@ -92,24 +92,6 @@ class DashboardOverviewPanelsTest extends TestCase
         $this->get('/admin')->assertOk()->assertSee('data-health-legend', false)->assertSee('data-legend="noncompliant"', false);
         $scoped = $this->get('/admin?scope='.$group->id)->assertOk()->assertSee('Showing the members of the group');
         $this->assertStringNotContainsString('data-legend="offline"'."\n".'href', $scoped->getContent());
-    }
-
-    public function test_os_distribution_groups_by_family_in_sql(): void
-    {
-        $this->actingAs($this->makeSuperAdmin());
-        $this->device('w1', 'Windows 11 Education');
-        $this->device('w2', 'Microsoft Windows 10 Pro');
-        $this->device('l1', 'Ubuntu 24.04');
-        $this->device('m1', 'macOS 14');
-        $this->device('x1', 'FreeBSD');
-
-        $rows = collect(app(OverviewPanels::class)->osDistribution())->keyBy('key');
-        $this->assertSame(2, $rows['windows']['count']);
-        $this->assertSame(40.0, $rows['windows']['percent']);
-        $this->assertSame(1, $rows['linux']['count']);
-        $this->assertSame(1, $rows['macos']['count']);
-        $this->assertSame(1, $rows['other']['count']);
-        $this->get('/admin')->assertOk()->assertSee('data-os="windows"', false);
     }
 
     public function test_job_activity_chart_and_accessible_table_use_the_real_runs(): void

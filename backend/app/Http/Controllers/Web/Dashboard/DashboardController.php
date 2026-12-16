@@ -129,7 +129,6 @@ class DashboardController extends Controller
             'deviceHealth' => $panels->deviceHealth($scopeGroup?->id),
             'scopeGroup' => $scopeGroup,
             'groupOptions' => $panels->groupOptions(),
-            'osDistribution' => $panels->osDistribution(),
             'recentActivity' => $can('audit.read') ? $panels->recentActivity(6) : null,
             'latestRuns' => $panels->latestRuns(8),
             'systemHealth' => $can('settings.manage') ? $panels->systemHealth($healthCheck, $user) : null,

@@ -98,42 +98,6 @@ final class OverviewPanels
         ];
     }
 
-    /**
-     * Devices by operating system family, from devices.os_name (grouped in SQL). A device that has not reported an OS yet is "Not reported".
-     *
-     * @return list<array{key:string,label:string,icon:string,count:int,percent:float}>
-     */
-    public function osDistribution(): array
-    {
-        $name = "lower(coalesce(os_name, ''))";
-        $rows = Device::query()
-            ->selectRaw("case when {$name} = '' then 'unknown'"
-                ." when {$name} like '%windows%' then 'windows'"
-                ." when {$name} like '%macos%' or {$name} like '%mac os%' or {$name} like '%darwin%' or {$name} like '%os x%' then 'macos'"
-                ." when {$name} like '%linux%' or {$name} like '%ubuntu%' or {$name} like '%debian%' or {$name} like '%fedora%' or {$name} like '%centos%' or {$name} like '%red hat%' or {$name} like '%suse%' then 'linux'"
-                ." else 'other' end as family, count(*) as total")
-            ->groupBy('family')
-            ->pluck('total', 'family');
-        $meta = [
-            'windows' => ['Windows', 'monitor'],
-            'macos' => ['macOS', 'laptop'],
-            'linux' => ['Linux', 'server'],
-            'other' => ['Other', 'cpu'],
-            'unknown' => ['Not reported', 'circle-help'],
-        ];
-        $sum = (int) $rows->sum();
-        $out = [];
-        foreach ($meta as $key => [$label, $icon]) {
-            $count = (int) ($rows[$key] ?? 0);
-            if ($count > 0) {
-                $out[] = ['key' => $key, 'label' => $label, 'icon' => $icon, 'count' => $count, 'percent' => round($count / max(1, $sum) * 100, 1)];
-            }
-        }
-        usort($out, fn (array $a, array $b) => $b['count'] <=> $a['count']);
-
-        return $out;
-    }
-
     /** Groups for the scope select of the health card (name and id only). */
     public function groupOptions(): array
     {
