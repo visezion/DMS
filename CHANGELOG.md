@@ -154,6 +154,11 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **Security: Symfony 7.4.27.** The Symfony components are updated from 7.4.26 to 7.4.27 for CVE-2026-149621 (a redirect could
+  take its host from the kept query string), published on 2026-12-16.
+- **Building the agent or the engine on a small server could make it stop answering.** MSBuild and the C# compiler kept server
+  processes running after a build (about 750 MB); the next build on a 4 GB test server then swapped until the server stopped
+  answering for about 30 minutes. Every build now switches those servers off.
 - **The protection engine could stay stopped for a whole session after a restart.** Found on a real Windows 11 Pro PC after it was powered
   off by hand: the DMS Freeze service did its slow start-up work (attaching its state, switching its state junctions) before it connected to
   the Windows service manager, timed out (events 7009 and 7000) and stayed stopped, so the clean disk for the next restart was never

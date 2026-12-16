@@ -367,6 +367,10 @@ class EngineBuildService
             'DOTNET_SKIP_FIRST_TIME_EXPERIENCE' => '1',
             'DOTNET_CLI_HOME' => $home,
             'NUGET_PACKAGES' => $packages,
+            // No MSBuild or compiler server left running after the build: on a small server they kept about 750 MB of memory.
+            'MSBUILDDISABLENODEREUSE' => '1',
+            'DOTNET_CLI_USE_MSBUILD_SERVER' => '0',
+            'UseSharedCompilation' => 'false',
         ];
         if (DIRECTORY_SEPARATOR !== '\\') {
             $env['HOME'] = $home;

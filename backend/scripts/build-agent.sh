@@ -236,6 +236,10 @@ EOF
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 export DOTNET_NOLOGO=1
+# No MSBuild or compiler server left running after the build: on a small server they kept about 750 MB of memory.
+export MSBUILDDISABLENODEREUSE=1
+export DOTNET_CLI_USE_MSBUILD_SERVER=0
+export UseSharedCompilation=false
 export DOTNET_CLI_HOME="$dotnet_home"
 export HOME="$dotnet_home"
 export TMPDIR="$tmp_path"
