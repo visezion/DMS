@@ -1,0 +1,214 @@
+<?php
+
+namespace Tests\Feature\Web;
+
+use App\Models\ComplianceResult;
+use App\Models\Device;
+use App\Models\DeviceGroup;
+use App\Models\DmsJob;
+use App\Models\Health\HealthCheckRun;
+use App\Models\JobRun;
+use App\Models\PackageModel;
+use App\Models\PackageVersion;
+use App\Models\Power\PowerSchedule;
+use App\Services\AuditLogger;
+use App\Services\Dashboard\OverviewPanels;
+use App\Support\UiTextLocalizer;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\CreatesProtectionFixtures;
+use Tests\TestCase;
+
+/** The redesigned Overview: every panel shows real data, says plainly when it has none, and links to the list it summarizes. */
+class DashboardOverviewPanelsTest extends TestCase
+{
+    use CreatesProtectionFixtures;
+    use RefreshDatabase;
+
+    private function device(string $host, string $os, string $status = 'online', ?\DateTimeInterface $seen = null, ?\DateTimeInterface $created = null): Device
+    {
+        $d = Device::query()->create(['hostname' => $host, 'os_name' => $os, 'os_version' => '1', 'agent_version' => '1.0.0', 'status' => $status, 'last_seen_at' => $seen ?? now()->subMinute()]);
+        if ($created !== null) {
+            DB::table('devices')->where('id', $d->id)->update(['created_at' => $created]);
+        }
+
+        return $d;
+    }
+
+    public function test_an_empty_fleet_says_so_plainly(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('No devices yet')
+            ->assertSee('Nothing needs attention')
+            ->assertSee('No power schedules yet')
+            ->assertSee('No health check has run yet')
+            ->assertSee('No job runs yet')
+            ->assertDontSee('data-os-list', false)
+            ->assertDontSee('data-health-legend', false);
+    }
+
+    public function test_tiles_show_real_counts_and_link_to_the_filtered_lists(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->device('pc-online-1', 'Windows 11');
+        $this->device('pc-online-2', 'Windows 10');
+        $this->device('pc-offline', 'Ubuntu 24.04', 'online', now()->subHour(), now()->subDays(90));
+        $this->device('pc-new', 'macOS 14', 'pending');
+        $job = DmsJob::query()->create(['job_type' => 'install_package', 'status' => 'failed', 'priority' => 100, 'payload' => ['winget_id' => 'Vendor.App'], 'target_type' => 'device', 'target_id' => (string) Str::uuid()]);
+        JobRun::query()->create(['job_id' => $job->id, 'device_id' => Device::query()->first()->id, 'status' => 'failed']);
+
+        $html = $this->get('/admin')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/data-kpi="devices".*?>4</s', $html);
+        $this->assertStringContainsString(route('admin.devices', ['status' => 'online']), html_entity_decode($html));
+        $this->assertStringContainsString(route('admin.devices', ['status' => 'offline']), html_entity_decode($html));
+        $this->assertStringContainsString(route('admin.devices', ['status' => 'pending']), html_entity_decode($html));
+        $this->assertStringContainsString(route('admin.jobs', ['status' => 'failed']), html_entity_decode($html));
+        // 2 of 4 devices are online: 50.0%.
+        $this->assertStringContainsString('50.0% of devices', $html);
+        // The 3 new devices of the last 30 days (the fourth is 90 days old): a plain count, no invented trend.
+        $this->assertStringContainsString('+3 in the last 30 days', $html);
+        $this->assertStringContainsString('data-needs-attention', $html);
+        $this->assertStringContainsString('1 job run(s) failed in the last 7 days.', $html);
+    }
+
+    public function test_health_donut_counts_every_device_once_and_scopes_to_a_group(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $ok = $this->device('pc-ok', 'Windows 11');
+        $bad = $this->device('pc-bad', 'Windows 11');
+        $this->device('pc-off', 'Windows 11', 'online', now()->subDay());
+        ComplianceResult::query()->create(['compliance_check_id' => (string) Str::uuid(), 'device_id' => $bad->id, 'status' => 'non_compliant', 'checked_at' => now()]);
+        $group = DeviceGroup::query()->create(['name' => 'Lab one']);
+        DB::table('device_group_memberships')->insert(['device_group_id' => $group->id, 'device_id' => $ok->id, 'created_at' => now()]);
+
+        $all = app(OverviewPanels::class)->deviceHealth();
+        $this->assertSame(['total' => 3, 'online' => 2, 'online_noncompliant' => 1, 'online_compliant' => 1, 'offline' => 1, 'pending' => 0, 'quarantined' => 0], $all);
+        $this->assertSame(1, app(OverviewPanels::class)->deviceHealth($group->id)['total']);
+
+        $this->get('/admin')->assertOk()->assertSee('data-health-legend', false)->assertSee('data-legend="noncompliant"', false);
+        $scoped = $this->get('/admin?scope='.$group->id)->assertOk()->assertSee('Showing the members of the group');
+        $this->assertStringNotContainsString('data-legend="offline"'."\n".'href', $scoped->getContent());
+    }
+
+    public function test_os_distribution_groups_by_family_in_sql(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->device('w1', 'Windows 11 Education');
+        $this->device('w2', 'Microsoft Windows 10 Pro');
+        $this->device('l1', 'Ubuntu 24.04');
+        $this->device('m1', 'macOS 14');
+        $this->device('x1', 'FreeBSD');
+
+        $rows = collect(app(OverviewPanels::class)->osDistribution())->keyBy('key');
+        $this->assertSame(2, $rows['windows']['count']);
+        $this->assertSame(40.0, $rows['windows']['percent']);
+        $this->assertSame(1, $rows['linux']['count']);
+        $this->assertSame(1, $rows['macos']['count']);
+        $this->assertSame(1, $rows['other']['count']);
+        $this->get('/admin')->assertOk()->assertSee('data-os="windows"', false);
+    }
+
+    public function test_job_activity_chart_and_accessible_table_use_the_real_runs(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $d = $this->device('pc', 'Windows 11');
+        $job = DmsJob::query()->create(['job_type' => 'install_package', 'status' => 'completed', 'priority' => 100, 'payload' => [], 'target_type' => 'device', 'target_id' => $d->id]);
+        foreach (['success', 'success', 'failed'] as $status) {
+            $other = DmsJob::query()->create(['job_type' => 'install_package', 'status' => 'completed', 'priority' => 100, 'payload' => [], 'target_type' => 'device', 'target_id' => $d->id]);
+            JobRun::query()->create(['job_id' => $other->id, 'device_id' => $d->id, 'status' => $status]);
+        }
+
+        $html = $this->get('/admin')->assertOk()->assertSee('data-job-chart', false)->assertSee('data-job-activity', false)->getContent();
+        $this->assertMatchesRegularExpression('/<strong translate="no">2<\/strong>/', $html);
+        $this->assertStringContainsString('Job run activity', $html);
+    }
+
+    public function test_latest_job_runs_are_readable_not_raw_ids(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $d = $this->device('LAB-PC-9', 'Windows 11');
+        $package = PackageModel::query()->create(['name' => 'Firefox Browser', 'slug' => 'firefox', 'publisher' => 'Mozilla', 'package_type' => 'winget', 'is_active' => true]);
+        $version = PackageVersion::query()->create(['package_id' => $package->id, 'version' => '130', 'channel' => 'stable', 'is_deprecated' => false, 'detection_rules' => ['type' => 'file', 'path' => 'C:\Apps\x.exe']]);
+        $job = DmsJob::query()->create(['job_type' => 'install_package', 'status' => 'completed', 'priority' => 100, 'payload' => ['package_version_id' => $version->id], 'target_type' => 'device', 'target_id' => $d->id]);
+        $run = JobRun::query()->create(['job_id' => $job->id, 'device_id' => $d->id, 'status' => 'success']);
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('Install package')
+            ->assertSee('Firefox Browser')
+            ->assertSee('LAB-PC-9')
+            ->assertDontSee($run->id);
+    }
+
+    public function test_recent_activity_system_health_and_power_use_their_own_sources(): void
+    {
+        $user = $this->makeSuperAdmin();
+        $this->actingAs($user);
+        app(AuditLogger::class)->log('power.schedule.create', 'power_schedule', 'x', null, null, $user->id);
+        app(AuditLogger::class)->log('some.unmapped.action', 'thing', 'y', null, null, $user->id);
+        app(AuditLogger::class)->log('gpo.create', 'gpo', 'z', null, null, $user->id);
+        // The agent's own job acknowledgements are left out (Latest job runs shows them), so they never push admin actions off the list.
+        foreach (range(1, 8) as $i) {
+            app(AuditLogger::class)->log('job.ack', 'job_run', 'run-'.$i, null, null, $user->id);
+        }
+        HealthCheckRun::query()->create(['trigger' => 'manual', 'status' => 'warning', 'started_at' => now()->subMinutes(5), 'finished_at' => now()->subMinutes(5), 'results' => [
+            ['key' => 'database', 'label' => 'The database answers', 'status' => 'pass', 'detail' => 'The database answers.', 'value' => null, 'scope' => 'server'],
+            ['key' => 'backups', 'label' => 'A recent good backup exists', 'status' => 'warn', 'detail' => 'Scheduled backups are off.', 'value' => null, 'scope' => 'server'],
+        ]]);
+        $a = $this->device('pc-a', 'Windows 11');
+        PowerSchedule::query()->create(['name' => 'Weekday lab', 'enabled' => true, 'days' => [1, 2, 3, 4, 5], 'wake_at' => '07:30', 'shutdown_at' => '21:00', 'timezone' => 'UTC', 'armed_at' => now()->subDay()]);
+        $schedule = PowerSchedule::query()->first();
+        \App\Models\Power\PowerScheduleTarget::query()->create(['schedule_id' => $schedule->id, 'target_type' => 'device', 'target_id' => $a->id]);
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('Power schedule created')
+            ->assertSee('some.unmapped.action')
+            ->assertSee('Group Policy object created')
+            ->assertDontSee('job.ack')
+            ->assertSee('The database answers')
+            ->assertSee('A recent good backup exists')
+            ->assertSee('Scheduled backups are off.')
+            ->assertSee('Weekday lab')
+            ->assertSee('07:30')
+            ->assertSee('data-power-list', false);
+
+        $power = app(OverviewPanels::class)->power();
+        $this->assertSame(1, $power['active']);
+        $this->assertSame(1, $power['pcs']);
+        $this->assertNotNull($power['next']);
+    }
+
+    public function test_panels_are_hidden_from_people_without_the_permission(): void
+    {
+        $user = \App\Models\User::factory()->create();
+        // No role: nothing about audit, health or power may show.
+        $this->actingAs($user)->get('/admin')
+            ->assertOk()
+            ->assertDontSee('data-activity-card', false)
+            ->assertDontSee('data-system-card', false)
+            ->assertDontSee('data-power-card', false);
+    }
+
+    public function test_the_overview_is_fully_turkish_with_every_panel_filled(): void
+    {
+        $user = $this->makeSuperAdmin();
+        $this->actingAs($user);
+        $a = $this->device('pc-a', 'Windows 11');
+        $this->device('pc-b', 'Ubuntu 24.04', 'online', now()->subDay());
+        $this->device('pc-c', 'macOS 14', 'pending');
+        app(AuditLogger::class)->log('power.schedule.create', 'power_schedule', 'x', null, null, $user->id);
+        HealthCheckRun::query()->create(['trigger' => 'manual', 'status' => 'warning', 'started_at' => now(), 'finished_at' => now(), 'results' => [
+            ['key' => 'database', 'label' => 'The database answers', 'status' => 'pass', 'detail' => 'The database answers.', 'value' => null, 'scope' => 'server'],
+        ]]);
+        PowerSchedule::query()->create(['name' => 'Weekday lab', 'enabled' => true, 'days' => [1, 2, 3, 4, 5], 'wake_at' => '07:30', 'shutdown_at' => '21:00', 'timezone' => 'UTC', 'armed_at' => now()->subDay()]);
+        $job = DmsJob::query()->create(['job_type' => 'install_package', 'status' => 'failed', 'priority' => 100, 'payload' => ['winget_id' => 'Vendor.App'], 'target_type' => 'device', 'target_id' => $a->id]);
+        JobRun::query()->create(['job_id' => $job->id, 'device_id' => $a->id, 'status' => 'failed']);
+        DeviceGroup::query()->create(['name' => 'Lab one']);
+
+        $html = $this->get('/admin')->assertOk()->getContent();
+        $this->assertSame([], app(UiTextLocalizer::class)->untranslated($html, 'tr', ['Lab', 'Weekday', 'Vendor', 'pc-a', 'pc-b', 'pc-c', 'pc', 'a', 'b', 'c', 'one']));
+    }
+}

@@ -3,26 +3,32 @@
 return [
 
     'admin.dashboard' => [
-        'purpose' => 'The Overview page. It shows the state of your device fleet at a glance and lists what needs attention, with links to the pages where you fix it.',
+        'purpose' => 'The Overview page. It shows the state of your device fleet at a glance and lists what needs attention, with links to the pages where you fix it. Every number on it is live: it is read from the database and the DMS services each time the page opens.',
         'actions' => [
-            'Enroll devices (top right) opens the enrollment page. It only shows if you may write devices.',
-            'Each "needs attention" item has a link (Review, Open jobs, Open policies, Open devices) that goes to the page that handles it.',
-            'The quick links row opens Enroll devices, All devices, Deploy software, Jobs, Workstation Protection, Helpdesk and Agent delivery. Only links you have permission for are shown.',
-            'All devices and All jobs open the full lists. Device names in the recent list open that device.',
+            'The row of tiles shows devices (with how many joined in the last 30 days), online, offline, waiting to enroll, active jobs, failed job runs of the last 7 days, policy compliance and the security score. Each tile opens the list it counts, for example Offline opens the devices that are offline.',
+            'Each "needs attention" item has a button (Review, Open jobs, Open policies, View devices) that goes to the page that handles it. Items beyond the first five open under "Show more".',
+            'Quick actions open Enroll devices, All devices, Create group, Deploy software, Jobs, Policies, Workstation Protection, Helpdesk and Agent delivery. Only links you have permission for are shown.',
+            'In Device health and compliance, pick a group in the scope list to see only its devices. The rows of the legend open the matching device list.',
+            'Job run activity has a link to the Jobs page; the operating system bars open the devices of that family.',
+            'Recent activity, System health and Scheduled power open the audit log, the health check and the power schedules.',
         ],
         'sees' => [
-            'Summary tiles: device totals and counts of online, offline and waiting-to-enroll devices, plus job and compliance counts. These are real counts from the database.',
-            'Attention list: kill switch on, devices without a request-signing key, failed job runs, non-compliant policy results, devices waiting to enroll, offline devices, and runs waiting for a retry. An empty list means nothing needs action.',
-            'A device counts as offline when it has not checked in during the last 2 minutes.',
-            'Job trend table: per day, how many job runs succeeded, failed or are still active.',
-            'Recent devices and recent jobs with status badges (green Online or Succeeded, red Failed, blue Pending/Acked/Running, amber Quarantined, gray otherwise).',
+            'Tiles: real counts. Online and offline use the check-in window (2 minutes by default). Policy compliance is the share of compliance results that are compliant. The security score is the one in the top bar (Security hardening).',
+            'Attention list: kill switch on, devices without a request-signing key, failed job runs of the last 7 days, non-compliant policy results, PCs with a protection error, devices waiting to enroll, offline or quarantined devices, runs waiting for a retry, and a failed or warning health check. An empty list means nothing needs action.',
+            'Device health and compliance: every device is counted once (online and compliant, online and non-compliant, offline, waiting to enroll, quarantined), with the total in the middle.',
+            'Job run activity: per day for the last 7 days, runs that succeeded and failed (bars), with the totals in the legend. A table with the same numbers is there for screen readers.',
+            'OS distribution: devices by Windows, macOS, Linux, other, and not reported yet, from the operating system each device reports.',
+            'Recent activity: the newest audit events (people with the audit permission). System health: the checks of the last health check, plus branch relays (people who manage settings). Scheduled power: active schedules, the PCs they cover, the next wake or shutdown and the schedules themselves (people who may see power schedules). A panel with nothing to show says so.',
+            'Latest job runs show what ran (job type and package) and on which PC. Recent devices show status badges (green Online or Succeeded, red Failed, blue Pending/Acked/Running, amber Quarantined, gray otherwise).',
             'Security counters: when the latest signing key was created, replay attempts rejected, and audit events recorded.',
             'A device authentication banner appears when some devices have no request-signing key. It says whether their unsigned requests are still accepted (compat mode) or already rejected.',
         ],
         'know' => [
             'The page only reads data. Nothing on it changes a device.',
+            'Nothing is estimated: when there is no data (no health check yet, no power schedule, no compliance results) the panel says so instead of showing a number.',
             'Devices without a signing key must be re-enrolled with a new enrollment token once compat mode ends.',
-            'Which tiles and links you see depends on your role permissions.',
+            'The banner on the right shows your organization name and logo from Settings > Branding.',
+            'Which tiles, panels and links you see depends on your role permissions.',
         ],
         'related' => [
             ['Devices', 'admin.devices'],

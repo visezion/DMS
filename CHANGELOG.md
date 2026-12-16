@@ -10,6 +10,10 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+### Changed
+
+- **A new Overview page.** The Overview (`/admin`) now reads top to bottom: a header with your organization's name and logo (Settings > Branding), eight key-number tiles (devices with how many joined in the last 30 days, online, offline, waiting to enroll, active jobs, failed job runs of the last 7 days, policy compliance, security score), **Needs attention** with a button per item, **Quick actions**, **Device health and compliance** (a donut with the total in the middle, a legend that opens the matching device list, and a group scope), **Job run activity** (stacked bars per day for 7 days, with an accessible table), **OS distribution**, **Recent activity** (readable audit events; the agents' own job acknowledgements and results are left out, Latest job runs shows those), **System health** (the last health check and branch relays) and **Scheduled power** (active schedules, PCs covered, the next wake or shutdown). Every number is live, read from the database and the DMS services when the page opens; a panel with nothing to show says so instead of inventing a figure. Tiles link to the list they count (for example Offline opens the offline devices, Failed job runs opens the failed jobs). **Latest job runs** now show the job type, package and PC instead of the raw job id. Offline now matches the Devices page filter (quarantined PCs are counted on their own). Available in Turkish and English; no external images, fonts or scripts are used.
+
 ## [0.14.0] - 2026-12-16
 
 ### Added
