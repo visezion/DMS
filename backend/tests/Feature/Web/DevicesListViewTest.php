@@ -43,6 +43,19 @@ class DevicesListViewTest extends TestCase
         $this->assertSame(2, substr_count($list, 'name="admin_password"'));
     }
 
+    public function test_the_device_page_shows_the_windows_logo_left_of_the_overview(): void
+    {
+        $this->actingAs($this->grantSuperAdmin(User::factory()->create()));
+        $device = Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'LOGO-PC-01', 'os_name' => 'Windows 11', 'agent_version' => '1.15.2', 'status' => 'online', 'last_seen_at' => now()]);
+
+        $html = $this->get(route('admin.devices.show', $device->id))->assertOk()->getContent();
+
+        $logo = strpos($html, 'data-device-os-icon');
+        $this->assertNotFalse($logo);
+        $this->assertSame(1, substr_count($html, 'data-device-os-icon'));
+        $this->assertLessThan(strpos($html, 'id="agent-version-line"'), $logo, 'the logo comes before (left of) the overview text');
+    }
+
     public function test_without_devices_there_is_no_list_and_the_empty_message_shows(): void
     {
         $this->actingAs($this->grantSuperAdmin(User::factory()->create()));

@@ -159,11 +159,22 @@
         $heroIcon = ['online' => 'circle-check', 'quarantined' => 'shield-alert', 'pending' => 'clock'][$heroPresence] ?? 'monitor';
     @endphp
     <x-ui.hero :tone="$heroTone" :icon="$heroIcon" eyebrow="Windows Device Overview" :title="$device->hostname" :data-title="true" data-device-hero>
+        <style>
+            .dd-hero-top { display: flex; align-items: flex-start; gap: .9rem; }
+            .dd-os-tile { flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: .9rem; border: 1px solid var(--ds-border); background: var(--ds-surface); }
+            .dd-os-tile svg { width: 1.9rem; height: 1.9rem; fill: #9f1239; }
+            html[data-theme="dark"] .dd-os-tile svg { fill: #fb7185; }
+        </style>
+        <div class="dd-hero-top">
+            <span class="dd-os-tile" data-device-os-icon title="Windows"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6.5" height="6.5" rx="0.6"/><rect x="8.5" y="1" width="6.5" height="6.5" rx="0.6"/><rect x="1" y="8.5" width="6.5" height="6.5" rx="0.6"/><rect x="8.5" y="8.5" width="6.5" height="6.5" rx="0.6"/></svg></span>
+            <div class="min-w-0">
         <p id="agent-version-line" class="ds-hero__text" style="margin-top:0"><span translate="no">{{ $device->os_name }} {{ $device->os_version }}</span> | <span>Agent</span> <span translate="no">{{ $device->agent_version }}</span></p>
         <p id="agent-build" class="ds-help font-mono"><span>Build:</span> <span @if($agentBuild !== 'unknown') translate="no" @endif>{{ $agentBuild }}</span></p>
         <div class="mt-3 flex flex-wrap items-center gap-2">
             <span id="device-status" class="ds-chip" data-tone="{{ ['online' => 'success', 'quarantined' => 'danger', 'pending' => 'warning'][$heroPresence] ?? 'neutral' }}"><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($heroPresence) }}</span></span>
             <span id="last-checkin" class="ds-chip"><span>Last check-in:</span> <span>{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span></span>
+        </div>
+            </div>
         </div>
         <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div class="device-detail-subpanel rounded-xl border px-3 py-2" style="border-color:var(--ds-border);background:var(--ds-surface)">
