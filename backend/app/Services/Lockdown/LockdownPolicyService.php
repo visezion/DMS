@@ -441,6 +441,53 @@ class LockdownPolicyService
     }
 
     /**
+     * "Remove application control from this PC" should leave it removed: the application control policies assigned to this PC
+     * directly lose that assignment (otherwise DMS deployed the policy again at once). A policy that reaches the PC through a
+     * group stays (other PCs of the group still need it); the names of those groups are returned so the page can say so.
+     *
+     * @return array{unassigned: list<string>, groups: list<string>}
+     */
+    public function unassignFromDevice(Device $device, User $actor): array
+    {
+        $groupIds = DB::table('device_group_memberships')->where('device_id', $device->id)->pluck('device_group_id')->all();
+        $unassigned = [];
+        $groups = [];
+        foreach (Policy::query()->whereIn('id', PolicyVersion::query()->whereIn('id', DB::table('policy_assignments')->where(function ($q) use ($device, $groupIds) {
+            $q->where(fn ($d) => $d->where('target_type', 'device')->where('target_id', $device->id));
+            if ($groupIds !== []) {
+                $q->orWhere(fn ($g) => $g->where('target_type', 'group')->whereIn('target_id', $groupIds));
+            }
+        })->pluck('policy_version_id'))->pluck('policy_id')->unique())->orderBy('name')->get() as $policy) {
+            if ($this->current($policy) === null) {
+                continue; // not an application control policy
+            }
+
+            $versionIds = PolicyVersion::query()->where('policy_id', $policy->id)->pluck('id');
+            $direct = DB::table('policy_assignments')->whereIn('policy_version_id', $versionIds)->where('target_type', 'device')->where('target_id', $device->id);
+            $rows = $direct->get();
+            if ($rows->isNotEmpty()) {
+                $direct->delete();
+                $unassigned[] = (string) $policy->name;
+                $this->audit->log('lockdown.unassign', 'policy', $policy->id, ['assignments' => $rows->pluck('id')->all()], ['device_id' => $device->id], $actor->id, $device->id);
+            }
+
+            if ($groupIds !== []) {
+                $viaGroups = DB::table('policy_assignments')->whereIn('policy_version_id', $versionIds)->where('target_type', 'group')->whereIn('target_id', $groupIds)->pluck('target_id')->all();
+                foreach (DB::table('device_groups')->whereIn('id', $viaGroups)->orderBy('name')->pluck('name') as $name) {
+                    $groups[] = (string) $name;
+                }
+            }
+        }
+
+        if ($unassigned !== []) {
+            // The PC's remaining policies are sent again without the removed one.
+            app(\App\Services\Policies\PolicyDispatchService::class)->queuePolicyReconcileForTarget('device', $device->id, $actor->id);
+        }
+
+        return ['unassigned' => $unassigned, 'groups' => array_values(array_unique($groups))];
+    }
+
+    /**
      * Whole-policy "back to audit": publishes the audit version (no approval, safe direction) and sends the kill switch
      * to every PC the policy reaches so the PCs stop enforcing now.
      */

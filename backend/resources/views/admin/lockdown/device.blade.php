@@ -83,7 +83,7 @@
             <details class="mt-4 text-sm">
                 <summary class="cursor-pointer" style="color: var(--ds-text-2)">Remove application control from this PC</summary>
                 <form method="post" action="{{ route('admin.lockdown.devices.remove', ['deviceId' => $device->id]) }}" class="mt-2 space-y-2">@csrf
-                    <p class="text-xs" style="color: var(--ds-text-2)">Removes the DMS policies from this PC. If the policy is still assigned, DMS puts it back. Windows' own policies are never touched.</p>
+                    <p class="text-xs" style="color: var(--ds-text-2)">Removes the DMS policies from this PC and takes the policy assigned to this PC off it. A policy that reaches the PC through a group stays assigned to that group, so DMS puts it back. Windows' own policies are never touched.</p>
                     <label class="block text-xs">Type REMOVE to confirm<input type="text" name="confirm" autocomplete="off" class="pr-field mt-1 w-full max-w-xs"></label>
                     <button type="submit" class="ds-btn ds-btn--danger"><x-icon name="trash-2" :size="16" /><span>Remove from this PC</span></button>
                 </form>

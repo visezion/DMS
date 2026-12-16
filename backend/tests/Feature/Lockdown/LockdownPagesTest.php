@@ -7,6 +7,7 @@ use App\Models\Lockdown\LockdownApproval;
 use App\Services\Lockdown\LockdownActor;
 use App\Services\Lockdown\LockdownPolicyService;
 use App\Services\Lockdown\LockdownText;
+use App\Support\UiTextLocalizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\CreatesLockdownFixtures;
 use Tests\Support\CreatesProtectionFixtures;
@@ -230,5 +231,33 @@ class LockdownPagesTest extends TestCase
         $this->assertSame(0, DmsJob::query()->where('job_type', 'app_control_remove')->count());
         $this->post(route('admin.lockdown.devices.remove', ['deviceId' => $device->id]), ['confirm' => 'REMOVE'])->assertSessionHas('status');
         $this->assertSame(1, DmsJob::query()->where('job_type', 'app_control_remove')->count());
+    }
+
+    public function test_remove_also_takes_the_policy_assigned_to_this_pc_off_it_and_names_a_group_that_still_reaches_it(): void
+    {
+        $alice = $this->lockdownUser();
+        $this->actingAs($alice);
+        $service = app(LockdownPolicyService::class);
+
+        $direct = $this->makeDevice();
+        $policy = $service->createFromPreset('app_control_audit', 'device', $direct->id, $alice, LockdownActor::HUMAN);
+        $this->assertSame($policy->id, $service->policyForDevice($direct->id)?->id);
+
+        $this->post(route('admin.lockdown.devices.remove', ['deviceId' => $direct->id]), ['confirm' => 'REMOVE'])
+            ->assertSessionHas('status', 'Removal sent to "'.$direct->hostname.'". The policy "'.$policy->name.'" is no longer assigned to this PC.');
+        $this->assertNull($service->policyForDevice($direct->id));
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'app_control_remove')->count());
+
+        $member = $this->makeDevice(['hostname' => 'LAB-07']);
+        $group = $this->makeGroup([$member->id], 'Lab Seven');
+        $service->createFromPreset('app_control_audit', 'group', $group->id, $alice, LockdownActor::HUMAN);
+        $status = $this->post(route('admin.lockdown.devices.remove', ['deviceId' => $member->id]), ['confirm' => 'REMOVE'])->getSession()->get('status');
+        $this->assertSame('Removal sent to "LAB-07". It still reaches this PC through the group "'.$group->name.'", so DMS will deploy it again: take the PC out of that group, or remove the assignment of that group on the Policies page.', $status);
+        $this->assertNotNull($service->policyForDevice($member->id), 'a group assignment stays: other PCs of the group still need it');
+
+        $tr = app(UiTextLocalizer::class)->translatePlain($status, 'tr');
+        $this->assertSame('', $tr['untranslated']);
+        $this->assertStringContainsString('"LAB-07"', $tr['text']);
+        $this->assertStringContainsString('"'.$group->name.'"', $tr['text']);
     }
 }

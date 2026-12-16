@@ -406,7 +406,7 @@ return [
         'actions' => [
             'Revert to audit now puts this PC back to audit (needs the kill switch permission).',
             'Refresh report asks the PC to send a new application control report.',
-            'Remove from this PC: type REMOVE to confirm. Removes the DMS policies from the PC (needs the kill switch permission).',
+            'Remove from this PC: type REMOVE to confirm. Removes the DMS policies from the PC and the policy assigned to this PC (needs the kill switch permission). A policy that reaches the PC through a group stays; the message names the group.',
         ],
         'sees' => [
             'Mode badge, plus Restart needed or "DMS policy missing: it will be re-applied" when they apply.',

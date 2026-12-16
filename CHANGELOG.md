@@ -185,6 +185,10 @@ The release workflow copies the section of a version into its GitHub release, so
   slug and the category, so "Disable Control Panel" was created with no version and did nothing until the same preset was picked again on
   the policy page. Creating from a preset now opens the new policy with the preset's rule filled in, ready to choose where it goes and
   publish. Start blank still returns to the list.
+- **"Remove application control from this PC" did not stay removed.** Found on TESTPC: the removal was sent, but the policy was still
+  assigned to the PC, so DMS deployed it again, and the message said to unassign the policy without saying where (the application control
+  pages have no unassign). Remove now also takes the policy assigned to this PC off it. A policy that reaches the PC through a group stays
+  (other PCs of the group need it) and the message names that group and what to do.
 - **Deleting a policy from its own page showed "404 Not Found".** The policy was deleted, but the page went back to the deleted policy. It now
   returns to Policies with "Policy deleted." Found while testing on the test server.
 - **A failed agent install said "completed" and closed its window.** Found on the CIU laptop: the agent was downloaded four times but never
@@ -258,9 +262,13 @@ The release workflow copies the section of a version into its GitHub release, so
   about 11 seconds and its pipe answers in about 21 seconds). Thaw, the engine 0.7.3 install while thawed, the agent 1.15.4 update and the
   refreeze into a fresh disk all worked; the PC then read Protected with the next disk ready. Diagnose this PC passed. In the frozen session
   a winget install (Everything), a registry policy (Disable Control Panel, compliant), the wake-up readiness check and Sync printers worked;
-  removing the policy's assignment removed the registry value. **Freeze works on hardware:** after a Restart from the protection page the PC
+  removing the policy's assignment removed the registry value. Patch scan, network discovery, Notify users (delivered to 1 of 1
+  session) and an App Control audit policy (deployed with CiTool, no restart) worked in the frozen session. **Freeze works on hardware:** after a Restart from the protection page the PC
   started from the other clean disk (child B, next disk ready, `child_reused` false) and the program installed in the frozen session was gone
   from its software list, while the 25 programs installed before the freeze were still there.
+  Engine 0.7.4 and agent 1.15.5 were then put on the same PC through thaw, engine install, agent update and refreeze: the engine logged
+  its `Session stamp:` line (one start since preparation, not reused), the frozen session logged no `state_commit_failed` (one is still
+  logged in the short transition session of a refreeze), and the PC page shows the withheld recovery key as "Not a failure".
 
 ### Not tested yet
 
