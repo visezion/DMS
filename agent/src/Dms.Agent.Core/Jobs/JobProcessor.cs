@@ -112,6 +112,9 @@ public sealed class JobProcessor
     private readonly Dms.Agent.Core.Printing.PrintRuntime _printing;
     private readonly Dms.Agent.Core.Power.PowerRuntime _power;
     private readonly SemaphoreSlim _softwareGate = new(1, 1);
+
+    /// <summary>Set when an <c>update_agent</c> job staged the updater during the current <see cref="ProcessAsync"/> batch: the updater stops this service shortly after.</summary>
+    private volatile bool _agentUpdateStaged;
     private readonly Func<bool> _signatureBypassActive;
     private readonly TimeSpan _noticeMaxAge;
     private readonly Func<string, TimeSpan> _jobTimeout;
@@ -277,8 +280,18 @@ public sealed class JobProcessor
 
         _verifier.UpdateKeys(await _api.GetKeysetAsync(cancellationToken));
 
+        _agentUpdateStaged = false;
         foreach (var command in commands)
         {
+            if (_agentUpdateStaged)
+            {
+                // The agent update is staged and the updater is about to stop this service. A command started now would be cut off in the
+                // middle (found on a laptop: an engine install next to the update failed with "The operation was canceled."). It is neither
+                // verified nor acknowledged, so it stays pending server-side and is delivered again after the new agent checks in.
+                _runtime.Log.Info($"Command {command.Envelope.CommandId} was not started because the agent is updating itself; it is delivered again after the update.");
+                continue;
+            }
+
             bool accepted = false;
             bool ackFailed = false;
             try
@@ -537,11 +550,39 @@ public sealed class JobProcessor
             return;
         }
 
+        if (cancellationToken.IsCancellationRequested)
+        {
+            // The agent is stopping (or updating itself) before the job even started: nothing ran, so the server is asked to send it again.
+            if (gated)
+            {
+                _softwareGate.Release();
+            }
+
+            var notRun = new Dictionary<string, object?>
+            {
+                ["error"] = ErrorCodes.Transient,
+                ["message"] = "The agent was stopping or updating itself before this job started; nothing was run. The job is sent again.",
+            };
+            await PostResultAsync(envelope.CommandId, "failed", 1, notRun, BuildResultMeta(envelope, "failed", 1, notRun, 0L), cancellationToken);
+            return;
+        }
+
         var stopwatch = Stopwatch.StartNew();
         (string Status, int ExitCode, object? Result) result;
         try
         {
             result = await RunHandlerWithTimeoutAsync(handler, command, _jobTimeout(envelope.Type), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The job did start and the agent stopped (or updated itself) under it: report it with a plain, distinct code, not "The operation was canceled.".
+            var cut = new Dictionary<string, object?>
+            {
+                ["error"] = ErrorCodes.Interrupted,
+                ["message"] = "The agent was stopping or updating itself while this job was running, so the job was interrupted. Check the device and send the job again if needed.",
+            };
+            await PostResultAsync(envelope.CommandId, "failed", 1, cut, BuildResultMeta(envelope, "failed", 1, cut, stopwatch.ElapsedMilliseconds), cancellationToken);
+            return;
         }
         finally
         {
@@ -551,6 +592,11 @@ public sealed class JobProcessor
             }
 
             stopwatch.Stop();
+        }
+
+        if (string.Equals(envelope.Type, "update_agent", StringComparison.OrdinalIgnoreCase) && string.Equals(result.Status, "success", StringComparison.OrdinalIgnoreCase))
+        {
+            _agentUpdateStaged = true; // the updater was launched: the commands behind this one wait for the new agent
         }
 
         if (string.Equals(result.Status, JobStatuses.Deferred, StringComparison.Ordinal))

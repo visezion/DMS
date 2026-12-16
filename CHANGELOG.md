@@ -185,6 +185,11 @@ The release workflow copies the section of a version into its GitHub release, so
   slug and the category, so "Disable Control Panel" was created with no version and did nothing until the same preset was picked again on
   the policy page. Creating from a preset now opens the new policy with the preset's rule filled in, ready to choose where it goes and
   publish. Start blank still returns to the list.
+- **A job sent together with an agent update failed with "The operation was canceled."** Found on the CIU laptop: an agent update and a
+  DMS Freeze engine install arrived at the same check-in, the update restarted the agent in the middle of the install, and the install was
+  reported as failed (sent again on its own, it worked). Agent 1.15.7 does not start the other jobs of that check-in once an update is
+  staged: they stay waiting and are delivered again to the new agent. A job that the agent's own stop cuts off is reported as interrupted
+  with a plain message, or sent again automatically when it never started.
 - **Maintenance could never start on a PC protected by DMS Native Protection (or the DMS driver provider).** Found on TESTPC: the agent
   refused with "the agent state directory is not excluded from the write filter", a check that only fits Windows UWF. These providers keep
   the agent and engine state through links into the host volume instead, so engine 0.7.5-preview reports those folders
