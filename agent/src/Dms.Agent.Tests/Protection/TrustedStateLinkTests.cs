@@ -103,18 +103,96 @@ public sealed class TrustedStateLinkTests : IDisposable
     [Theory]
     [InlineData("link-users-write", true)]
     [InlineData("target-users-write", false)]
-    public void ADurableLinkWhoseJunctionOrTargetLetsUsersChangeIt_IsRefused(string name, bool onLink)
+    public void ADurableLinkWhoseJunctionOrTargetLetsUsersChangeIt_IsRefused_WhenTheLinkCannotBeLocked(string name, bool onLink)
     {
         MakeEngineLink(StateDirectory, PersistTarget);
         StateAcl bad = With(Users, name.Contains("link") ? 0x10000 /* delete */ : Write);
-        var system = onLink ? new FakeLinkSystem(bad, AdminOnly()) : new FakeLinkSystem(AdminOnly(), bad);
+        var system = onLink ? new FakeLinkSystem(bad, AdminOnly()) { CanLock = false } : new FakeLinkSystem(AdminOnly(), bad);
         TrustedStateLink policy = Policy([StateDirectory], system);
 
         var store = new MaintenanceStateStore(Path.Combine(StateDirectory, "maintenance"), null, policy.Allows);
 
         IOException refused = Assert.Throws<IOException>(() => store.Save(NewState()));
-        Assert.Contains(onLink ? "the link itself can be changed" : "target", refused.Message);
+        Assert.Contains(onLink ? "could not be locked" : "target", refused.Message);
         Assert.Empty(FilesUnder(PersistTarget));
+        Assert.Equal(onLink, system.Locks > 0); // a link whose target is not admin-only is never touched
+    }
+
+    [Theory]
+    [InlineData(0x2 | 0x4 | 0x10 | 0x100)] // what C:\ProgramData passes on to Users: write data, append, write EA, write attributes (found on TESTPC)
+    [InlineData(0x10000)] // delete
+    public void TheEngineMadeLink_WithTheRulesItInheritedFromProgramData_IsLocked_ThenAccepted(int usersRights)
+    {
+        MakeEngineLink(StateDirectory, PersistTarget);
+        var system = new FakeLinkSystem(With(Users, usersRights), AdminOnly());
+        TrustedStateLink policy = Policy([StateDirectory], system);
+
+        new MaintenanceStateStore(Path.Combine(StateDirectory, "maintenance"), null, policy.Allows).Save(NewState());
+
+        Assert.Equal(1, system.Locks);
+        Assert.NotEmpty(FilesUnder(PersistTarget));
+    }
+
+    [Fact]
+    public void ALinkNotOwnedByAnAdministrator_IsNeverLocked_OrAccepted()
+    {
+        MakeEngineLink(StateDirectory, PersistTarget);
+        var system = new FakeLinkSystem(With(Users, Write, owner: Users), AdminOnly());
+
+        Assert.Contains("not owned", Policy([StateDirectory], system).Refusal(new DirectoryInfo(StateDirectory)));
+        Assert.Equal(0, system.Locks);
+    }
+
+    [Fact]
+    public void TheLinkIsLockedBeforeItsTargetIsRead_SoTheCheckedTargetIsTheOneWritesGoTo()
+    {
+        MakeEngineLink(StateDirectory, PersistTarget);
+        var system = new FakeLinkSystem(With(Users, Write), AdminOnly());
+
+        Assert.Null(Policy([StateDirectory], system).Refusal(new DirectoryInfo(StateDirectory)));
+
+        int locked = system.Calls.IndexOf("lock");
+        int targetRead = system.Calls.FindIndex(c => c.Equals(PersistTarget, StringComparison.OrdinalIgnoreCase));
+        Assert.True(locked >= 0 && targetRead > locked, string.Join(", ", system.Calls));
+    }
+
+    [Theory]
+    [InlineData(0)] // C:\ProgramData\DMS\Agent
+    [InlineData(1)] // C:\ProgramData\DMS
+    public void AParentFolderThatSomeoneElseOwnsOrCanSwapEntriesIn_IsRefused_AndTheLinkIsNeverLocked(int level)
+    {
+        MakeEngineLink(StateDirectory, PersistTarget);
+        string parent = level == 0 ? Path.GetDirectoryName(StateDirectory)! : Path.GetDirectoryName(Path.GetDirectoryName(StateDirectory))!;
+        foreach (StateAcl bad in new[] { With(Admins, FullControl, owner: Users), With(Users, 0x40 /* delete child */), With(Users, 0x40000 /* change permissions */) })
+        {
+            var system = new FakeLinkSystem(With(Users, Write), AdminOnly());
+            system.ByPath[parent] = bad;
+
+            Assert.Contains(parent, Policy([StateDirectory], system).Refusal(new DirectoryInfo(StateDirectory)));
+            Assert.Equal(0, system.Locks);
+        }
+
+        var fine = new FakeLinkSystem(AdminOnly(), AdminOnly());
+        fine.ByPath[parent] = With(Users, Write); // creating new entries (what C:\ProgramData lets Users do) cannot replace the link
+        Assert.True(Policy([StateDirectory], fine).Allows(new DirectoryInfo(StateDirectory)));
+    }
+
+    [Fact]
+    public void ALinkToAnAdminOnlyFolderThatIsNotTheEnginesAgentStateFolder_IsRefused()
+    {
+        MakeEngineLink(StateDirectory, Path.Combine(_root, "persist", "something", "else"));
+
+        Assert.Contains("agent", Policy([StateDirectory]).Refusal(new DirectoryInfo(StateDirectory)));
+    }
+
+    [Fact]
+    public void ALinkTheEngineDoesNotReportDurable_IsNeverLocked()
+    {
+        MakeEngineLink(StateDirectory, PersistTarget);
+        var system = new FakeLinkSystem(With(Users, Write), AdminOnly());
+
+        Assert.False(Policy(null, system).Allows(new DirectoryInfo(StateDirectory)));
+        Assert.Equal(0, system.Locks);
     }
 
     [Fact]
@@ -124,7 +202,7 @@ public sealed class TrustedStateLinkTests : IDisposable
         var directory = new DirectoryInfo(StateDirectory);
 
         Assert.True(Policy([StateDirectory], new FakeLinkSystem(AdminOnly(), With(Users, ReadOnly))).Allows(directory));
-        Assert.True(Policy([StateDirectory], new FakeLinkSystem(With(Users, Write), AdminOnly())).Allows(directory)); // creating entries acts on the target, not on the link
+        Assert.False(Policy([StateDirectory], new FakeLinkSystem(With(Users, Write), AdminOnly()) { CanLock = false }).Allows(directory)); // write data on the link itself can re-aim it
         Assert.False(Policy([StateDirectory], new FakeLinkSystem(AdminOnly(), With(Users, 0x40000000 /* generic write */))).Allows(directory));
         Assert.False(Policy([StateDirectory], new FakeLinkSystem(AdminOnly(), With(Users, 0x10000000 /* generic all */))).Allows(directory));
         Assert.False(Policy([StateDirectory], new FakeLinkSystem(AdminOnly(), With(Users, 0x40000 /* change permissions */))).Allows(directory));
@@ -272,6 +350,23 @@ public sealed class TrustedStateLinkTests : IDisposable
         Assert.True(system.IsFixedDrive(Path.GetPathRoot(_root)!) || !Directory.Exists(_root));
     }
 
+    [Fact]
+    public void TheWindowsSystem_LocksTheRulesOfAJunctionItself_AndLeavesItsTargetAlone()
+    {
+        MakeEngineLink(StateDirectory, PersistTarget);
+        var system = new WindowsStateLinkSystem();
+        StateAcl targetBefore = system.ReadAcl(PersistTarget, openLinkItself: false)!;
+
+        Assert.True(system.LockLink(StateDirectory));
+
+        StateAcl link = system.ReadAcl(StateDirectory, openLinkItself: true)!;
+        Assert.Equal(["S-1-5-18", "S-1-5-32-544", "S-1-5-32-545"], link.Allowed.Select(e => e.Sid).Order().ToArray());
+        Assert.All(link.Allowed.Where(e => e.Sid == "S-1-5-32-545"), e => Assert.Equal(0, e.AccessMask & (0x2 | 0x4 | 0x10 | 0x40 | 0x100 | 0x10000 | 0x40000 | 0x80000)));
+        StateAcl targetAfter = system.ReadAcl(PersistTarget, openLinkItself: false)!;
+        Assert.Equal(targetBefore.Allowed, targetAfter.Allowed);
+        Assert.True(Directory.Exists(StateDirectory)); // the link still resolves
+    }
+
     public void Dispose()
     {
         foreach (string junction in _junctions)
@@ -299,10 +394,39 @@ public sealed class TrustedStateLinkTests : IDisposable
     /// <summary>The ACLs are decided by the test: first the junction itself, then the folder it resolves to.</summary>
     private sealed class FakeLinkSystem(StateAcl? link, StateAcl? target) : IStateLinkSystem
     {
+        private StateAcl? _link = link;
+
         public bool FixedDrive { get; init; } = true;
 
-        public StateAcl? ReadAcl(string path, bool openLinkItself) => openLinkItself ? link : target;
+        /// <summary>Whether <see cref="LockLink"/> works (it then gives the link admin-only rules).</summary>
+        public bool CanLock { get; init; } = true;
+
+        public int Locks { get; private set; }
+
+        /// <summary>ACLs of other folders (the link's parents), by full path; everything not listed reads as the target's.</summary>
+        public Dictionary<string, StateAcl?> ByPath { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>What was asked, in order ("lock", "link", or the path read).</summary>
+        public List<string> Calls { get; } = [];
+
+        public StateAcl? ReadAcl(string path, bool openLinkItself)
+        {
+            Calls.Add(openLinkItself ? "link" : path);
+            return openLinkItself ? _link : ByPath.TryGetValue(path, out StateAcl? acl) ? acl : target;
+        }
 
         public bool IsFixedDrive(string root) => FixedDrive;
+
+        public bool LockLink(string path)
+        {
+            Locks++;
+            Calls.Add("lock");
+            if (CanLock)
+            {
+                _link = AdminOnly();
+            }
+
+            return CanLock;
+        }
     }
 }

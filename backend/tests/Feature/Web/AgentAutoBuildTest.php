@@ -53,12 +53,12 @@ class AgentAutoBuildTest extends TestCase
         $this->fakeBuilder($calls);
 
         $this->actingAs($this->admin())
-            ->post(route('admin.agent.releases.autobuild'), ['version' => '1.15.8', 'runtime' => 'win-x64', 'self_contained' => '0'])
+            ->post(route('admin.agent.releases.autobuild'), ['version' => '1.15.9', 'runtime' => 'win-x64', 'self_contained' => '0'])
             ->assertSessionHasNoErrors()
             ->assertSessionHas('status');
 
-        $this->assertSame([['1.15.8', 'win-x64']], $calls);
-        $built = AgentRelease::query()->where('version', '1.15.8')->firstOrFail();
+        $this->assertSame([['1.15.9', 'win-x64']], $calls);
+        $built = AgentRelease::query()->where('version', '1.15.9')->firstOrFail();
         $this->assertFalse((bool) $built->is_active);
         $this->assertTrue((bool) $active->fresh()->is_active);
     }
@@ -70,10 +70,10 @@ class AgentAutoBuildTest extends TestCase
         $this->fakeBuilder($calls);
 
         $this->actingAs($this->admin())
-            ->post(route('admin.agent.releases.autobuild'), ['version' => '1.15.8', 'activate_after_build' => '1'])
+            ->post(route('admin.agent.releases.autobuild'), ['version' => '1.15.9', 'activate_after_build' => '1'])
             ->assertSessionHasNoErrors();
 
-        $this->assertTrue((bool) AgentRelease::query()->where('version', '1.15.8')->value('is_active'));
+        $this->assertTrue((bool) AgentRelease::query()->where('version', '1.15.9')->value('is_active'));
         $this->assertFalse((bool) $old->fresh()->is_active);
     }
 
