@@ -181,6 +181,31 @@ class DashboardOverviewPanelsTest extends TestCase
         $this->assertNotNull($power['next']);
     }
 
+    public function test_repeated_events_are_one_row_and_health_problems_come_first(): void
+    {
+        $user = $this->makeSuperAdmin();
+        $this->actingAs($user);
+        app(AuditLogger::class)->log('power.schedule.create', 'power_schedule', 'x', null, null, $user->id);
+        // A scheduled job that ran 9 times in a row must not push everything else off the list.
+        foreach (range(1, 9) as $i) {
+            app(AuditLogger::class)->log('identity.lifecycle.run', 'identity', 'run-'.$i, null, null, null);
+        }
+
+        $rows = app(OverviewPanels::class)->recentActivity(6);
+        $this->assertCount(2, $rows);
+        $this->assertSame('identity.lifecycle.run', $rows[0]['action']);
+        $this->assertSame(9, $rows[0]['count']);
+        $this->assertSame('power.schedule.create', $rows[1]['action']);
+        $this->assertSame(1, $rows[1]['count']);
+        $this->get('/admin')->assertOk()->assertSee('Account lifecycle run')->assertSee('9 times in a row');
+
+        $health = app(OverviewPanels::class)->systemHealth(['at' => now(), 'results' => [
+            ['label' => 'A', 'status' => 'pass'], ['label' => 'B', 'status' => 'skip'], ['label' => 'C', 'status' => 'warn'],
+            ['label' => 'D', 'status' => 'fail'], ['label' => 'E', 'status' => 'pass'],
+        ]], $user);
+        $this->assertSame(['D', 'C', 'A', 'E', 'B'], array_column($health['rows'], 'label'));
+    }
+
     public function test_panels_are_hidden_from_people_without_the_permission(): void
     {
         $user = \App\Models\User::factory()->create();
@@ -200,6 +225,9 @@ class DashboardOverviewPanelsTest extends TestCase
         $this->device('pc-b', 'Ubuntu 24.04', 'online', now()->subDay());
         $this->device('pc-c', 'macOS 14', 'pending');
         app(AuditLogger::class)->log('power.schedule.create', 'power_schedule', 'x', null, null, $user->id);
+        foreach (range(1, 3) as $i) {
+            app(AuditLogger::class)->log('identity.lifecycle.run', 'identity', 'run-'.$i, null, null, null);
+        }
         HealthCheckRun::query()->create(['trigger' => 'manual', 'status' => 'warning', 'started_at' => now(), 'finished_at' => now(), 'results' => [
             ['key' => 'database', 'label' => 'The database answers', 'status' => 'pass', 'detail' => 'The database answers.', 'value' => null, 'scope' => 'server'],
         ]]);

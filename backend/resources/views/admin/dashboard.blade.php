@@ -552,7 +552,7 @@
                                         @else
                                             <p class="ov-row-title font-mono" translate="no">{{ $ev['action'] }}</p>
                                         @endif
-                                        <p class="ov-row-meta">@if ($ev['actor'] !== null)<span>by</span> <span translate="no">{{ $ev['actor'] }}</span> · @endif<span translate="no">{{ $ev['at'] ? $ev['at']->diffForHumans() : '' }}</span></p>
+                                        <p class="ov-row-meta">@if ($ev['actor'] !== null)<span>by</span> <span translate="no">{{ $ev['actor'] }}</span> · @endif<span translate="no">{{ $ev['at'] ? $ev['at']->diffForHumans() : '' }}</span>@if (($ev['count'] ?? 1) > 1) · <span>{{ $ev['count'] }} times in a row</span>@endif</p>
                                     </div>
                                 </li>
                             @endforeach

@@ -142,26 +142,41 @@ final class OverviewPanels
 
     /**
      * The newest audit events as short sentences: what happened (when the event has a readable sentence), who did it, when.
+     * Events in a row with the same action and actor (a scheduled job that runs every few minutes) are one row with a count.
      *
-     * @return list<array{label:?string,action:string,icon:string,actor:?string,at:\Illuminate\Support\Carbon|null}>
+     * @return list<array{label:?string,action:string,icon:string,actor:?string,at:\Illuminate\Support\Carbon|null,count:int}>
      */
     public function recentActivity(int $limit = 6): array
     {
-        $logs = AuditLog::query()->whereNotIn('action', AuditEventText::AGENT_NOISE)->latest('id')->limit($limit)->get(['id', 'action', 'actor_user_id', 'actor_device_id', 'created_at']);
+        $logs = AuditLog::query()->whereNotIn('action', AuditEventText::AGENT_NOISE)->latest('id')->limit($limit * 10)->get(['id', 'action', 'actor_user_id', 'actor_device_id', 'created_at']);
         $users = User::query()->whereIn('id', $logs->pluck('actor_user_id')->filter()->unique())->pluck('name', 'id');
         $devices = Device::query()->whereIn('id', $logs->pluck('actor_device_id')->filter()->unique())->pluck('hostname', 'id');
 
-        return $logs->map(function ($log) use ($users, $devices) {
-            [$label, $icon] = AuditEventText::describe((string) $log->action);
+        $rows = [];
+        $lastKey = null;
+        foreach ($logs as $log) {
+            $key = $log->action.'|'.$log->actor_user_id.'|'.$log->actor_device_id;
+            if ($key === $lastKey) {
+                $rows[count($rows) - 1]['count']++;
 
-            return [
+                continue;
+            }
+            if (count($rows) === $limit) {
+                break;
+            }
+            $lastKey = $key;
+            [$label, $icon] = AuditEventText::describe((string) $log->action);
+            $rows[] = [
                 'label' => $label,
                 'action' => (string) $log->action,
                 'icon' => $icon,
                 'actor' => $log->actor_user_id ? ($users[$log->actor_user_id] ?? null) : ($log->actor_device_id ? ($devices[$log->actor_device_id] ?? null) : null),
                 'at' => $log->created_at,
+                'count' => 1,
             ];
-        })->all();
+        }
+
+        return $rows;
     }
 
     /**
@@ -233,7 +248,11 @@ final class OverviewPanels
             }
         }
 
-        return ['rows' => $rows, 'at' => $last['at'] ?? null];
+        $rank = ['fail' => 0, 'warn' => 1, 'pass' => 2];
+        $order = array_keys($rows);
+        array_multisort(array_map(fn (array $r) => $rank[$r['status']] ?? 3, $rows), $order, $rows);
+
+        return ['rows' => array_values($rows), 'at' => $last['at'] ?? null];
     }
 
     /**
