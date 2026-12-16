@@ -1,21 +1,18 @@
 <x-printing.page title="Print profiles" description="Printers and settings for groups and PCs">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-                <h3 class="font-semibold text-slate-900">All print profiles</h3>
-                <p class="mt-1 text-sm text-slate-600">A print profile is a ready-made printer setup: which printers a PC gets, how they print (for example black and white, two-sided, A4), which one is the default, and the PaperCut client. Give it to a group and every PC in the group gets it.</p>
-            </div>
+    <x-ui.card title="All print profiles" icon="sliders-horizontal" description="A print profile is a ready-made printer setup: which printers a PC gets, how they print (for example black and white, two-sided, A4), which one is the default, and the PaperCut client. Give it to a group and every PC in the group gets it.">
+        <x-slot:actions>
             @if ($can['manage'])<x-ui.button variant="primary" size="sm" icon="plus" :href="route('admin.printing.profiles.create')">New print profile</x-ui.button>@endif
-        </div>
+        </x-slot:actions>
 
         @if ($profiles->isEmpty())
-            <div class="mt-4 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600" data-no-profiles>
-                <p class="font-medium text-slate-800">No print profiles yet.</p>
-                <p class="mt-1">Make one in three steps: choose printers, choose how they print, give the profile to a group.</p>
+            <div data-no-profiles>
+                <x-ui.empty icon="sliders-horizontal" title="No print profiles yet." text="Make one in three steps: choose printers, choose how they print, give the profile to a group.">
+                    @if ($can['manage'])<x-ui.button variant="primary" size="sm" icon="plus" :href="route('admin.printing.profiles.create')">New print profile</x-ui.button>@endif
+                </x-ui.empty>
             </div>
         @else
-            <div class="mt-4 overflow-x-auto"><table class="min-w-full text-sm">
-                <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Printers</th><th class="py-2 pr-3">Given to</th><th class="py-2 pr-3">PCs</th><th class="py-2 pr-3">Priority</th><th class="py-2 pr-3">State</th><th></th></tr></thead>
+            <div class="ds-table-wrap mt-4"><table class="ds-table">
+                <thead><tr><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Printers</th><th class="py-2 pr-3">Given to</th><th class="py-2 pr-3">PCs</th><th class="py-2 pr-3">Priority</th><th class="py-2 pr-3">State</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($profiles as $p)
                     @php $given = $assignments->get($p->id, collect()); @endphp
@@ -42,12 +39,11 @@
             </table></div>
             <p class="mt-3 text-xs text-slate-500">When a PC gets several profiles, it gets all their printers. For the settings of one printer, the default printer and the PaperCut client, a profile given to the PC itself wins over one given through a group; then the higher priority wins; then the name in alphabetical order.</p>
         @endif
-    </section>
+    </x-ui.card>
 
     @if ($can['manage'])
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-profile-import>
-            <h3 class="font-semibold text-slate-900">Import a print profile</h3>
-            <p class="mt-1 text-sm text-slate-600">Use a profile exported from another DMS server or organisation. You see what will happen before anything is created. The imported profile starts turned off and given to nobody.</p>
+        <x-ui.card title="Import a print profile" icon="upload" data-profile-import>
+            <p class="text-sm text-slate-600">Use a profile exported from another DMS server or organization. You see what will happen before anything is created. The imported profile starts turned off and given to nobody.</p>
             @if (is_array($importPlan))
                 <div class="mt-3 rounded-xl border {{ $importPlan['errors'] === [] ? 'border-sky-200 bg-sky-50' : 'border-rose-200 bg-rose-50' }} p-4 text-sm" data-import-plan>
                     @if ($importPlan['profile_name'] !== '')<p class="font-semibold"><span>Profile name:</span> <span translate="no">{{ $importPlan['profile_name'] }}</span></p>@endif
@@ -68,17 +64,16 @@
                 <label class="text-xs">Print profile file (.json)<input type="file" name="file" accept=".json,application/json" required class="mt-1 block rounded border {{ $errors->has('file') ? 'border-rose-500' : 'border-transparent' }} text-sm"><x-printing.field-error name="file" /></label>
                 <x-ui.button size="sm" type="submit">{{ is_array($importPlan) ? 'Check another file instead' : 'Check the file' }}</x-ui.button>
             </form>
-        </section>
+        </x-ui.card>
     @endif
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-print-tickets>
-        <h3 class="font-semibold text-slate-900">PrintTickets</h3>
-        <p class="mt-1 text-sm text-slate-600">PrintTickets are Windows files with every setting of a printer. You upload one, or DMS keeps the one it reads from a PC, and then choose it for a printer inside a print profile (Advanced). A PrintTicket that a profile still uses cannot be deleted.</p>
+    <x-ui.card title="PrintTickets" icon="file-text" data-print-tickets>
+        <p class="text-sm text-slate-600">PrintTickets are Windows files with every setting of a printer. You upload one, or DMS keeps the one it reads from a PC, and then choose it for a printer inside a print profile (Advanced). A PrintTicket that a profile still uses cannot be deleted.</p>
         @if ($ticketList === [])
-            <p class="mt-3 text-sm text-slate-600" data-no-tickets>No PrintTicket yet. Upload one on a print profile page, under Tools.</p>
+            <x-ui.empty class="mt-3" icon="file-text" title="No PrintTicket yet. Upload one on a print profile page, under Tools." data-no-tickets />
         @else
-            <div class="mt-3 overflow-x-auto"><table class="min-w-full text-sm">
-                <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Size</th><th class="py-2 pr-3">Used by</th><th class="py-2 pr-3">Uploaded</th><th></th></tr></thead>
+            <div class="ds-table-wrap mt-3"><table class="ds-table">
+                <thead><tr><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Size</th><th class="py-2 pr-3">Used by</th><th class="py-2 pr-3">Uploaded</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($ticketList as $t)
                     <tr class="border-t border-slate-100" data-print-ticket="{{ $t['id'] }}">
@@ -99,5 +94,5 @@
                 </tbody>
             </table></div>
         @endif
-    </section>
+    </x-ui.card>
 </x-printing.page>

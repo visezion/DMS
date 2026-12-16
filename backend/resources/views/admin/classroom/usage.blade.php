@@ -1,10 +1,14 @@
-<x-classroom.page title="Usage" description="How busy each room was" help="How busy each room was, from the sign-ins the PCs reported while classes were running. Sign-in records name users and are deleted after {{ $retention }} days.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-occupancy>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-lg font-semibold text-slate-900">Busiest PCs in use, by hour of the day (last {{ $days }} days)</h3>
+<x-classroom.page title="Usage" description="How busy each room was" help="How busy each room was, from the sign-ins the PCs reported while sessions were running. Sign-in records name users and are deleted after {{ $retention }} days.">
+    <section class="ds-stats" data-usage-summary>
+        <x-ui.stat label="Rooms" :value="count($occupancy)" icon="graduation-cap" no-translate />
+        <x-ui.stat label="Sign-ins" :value="collect($occupancy)->sum('signins')" icon="users" no-translate />
+        <x-ui.stat label="Recent sessions" :value="$runs->count()" icon="history" no-translate />
+    </section>
+    <x-ui.card title="Busiest PCs in use, by hour of the day (last {{ $days }} days)" icon="chart-no-axes-column" data-occupancy>
+        <x-slot:actions>
             <form method="get" class="flex items-center gap-2 text-xs text-slate-600">Days <select name="days" class="pr-field" onchange="this.form.submit()">@foreach ([7, 14, 30, 90] as $d)<option value="{{ $d }}" @selected($days === $d)>{{ $d }}</option>@endforeach</select></form>
-        </div>
-        <div class="mt-3 overflow-x-auto">
+        </x-slot:actions>
+        <div class="overflow-x-auto">
             <table class="min-w-full text-xs">
                 <thead><tr class="text-left text-slate-500"><th class="py-1 pr-3">Room</th><th class="pr-3">PCs</th><th class="pr-3">Sign-ins</th>@for ($h = 6; $h <= 22; $h++)<th class="px-1 text-center">{{ $h }}</th>@endfor</tr></thead>
                 <tbody>
@@ -20,18 +24,17 @@
                 </tbody>
             </table>
         </div>
-    </section>
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-run-usage>
-        <h3 class="text-lg font-semibold text-slate-900">Recent classes</h3>
+    </x-ui.card>
+    <x-ui.card title="Recent sessions" icon="history" data-run-usage>
         <p class="text-xs text-slate-500">@if ($orgTz)<span>Times are shown in the time zone</span> <span translate="no">{{ $tz }}</span>@else<span>Times are shown in the time zone of your browser:</span> <span translate="no" data-browser-zone>{{ $tz }}</span>@endif</p>
         <ul class="mt-2 divide-y divide-slate-100 text-sm">
             @forelse ($runs as $run)
                 <li class="py-2" data-run-usage-row><span translate="no" data-utc="{{ $run->starts_at->utc()->toIso8601String() }}" data-fmt="datetime">{{ $run->starts_at->timezone($tz)->format('Y-m-d H:i') }}</span> &middot; <strong translate="no">{{ $run->title }}</strong> <span translate="no">{{ $rooms[$run->room_id]->name ?? '' }}</span>: <span>{{ $summary[$run->id]['students'] ?? 0 }} user(s) on {{ $summary[$run->id]['pcs'] ?? 0 }} PC(s)</span></li>
             @empty
-                <li class="py-2 text-slate-500">No classes have run yet.</li>
+                <li class="py-2"><x-ui.empty icon="history" title="No sessions have run yet" /></li>
             @endforelse
         </ul>
-    </section>
+    </x-ui.card>
 @unless ($orgTz)
     <script>
         (function () {

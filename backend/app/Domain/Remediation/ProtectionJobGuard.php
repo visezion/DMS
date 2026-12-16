@@ -30,7 +30,7 @@ final class ProtectionJobGuard
     public const CODE_LOCKDOWN_JOB = 'lockdown_job_type_reserved';
     /** Patch install / policy jobs: only the Updates pages create them; AI may recommend, never approve or run. */
     public const CODE_PATCH_JOB = 'patch_job_type_reserved';
-    /** Classroom jobs (lock, lab profile, exam mode): a person only. */
+    /** Room jobs (lock, room profile, strict mode): a person only. */
     public const CODE_CLASSROOM_JOB = 'classroom_job_type_reserved';
 
     /**
@@ -89,6 +89,15 @@ final class ProtectionJobGuard
     {
         $type = self::normalize($jobType);
 
+        // The code-signing trust job makes PCs trust a certificate: only the server's own sync creates it, never AI or a person.
+        if (\App\Services\Trust\CodeSigningJobGuard::isCodeSigningJobType($type)) {
+            return [
+                'code' => \App\Services\Trust\CodeSigningJobGuard::CODE_RESERVED,
+                'message' => 'Code-signing trust jobs are created only by the DMS server itself, never by remediation, AI or autonomous response.',
+                'details' => ['job_type' => $type],
+            ];
+        }
+
         if (\App\Services\Lockdown\LockdownRules::isLockdownJobType($type)
             && ! ($type === 'app_control_revert_to_audit' && (bool) config('lockdown.ai_may_use_kill_switch', false))) {
             return [
@@ -107,11 +116,11 @@ final class ProtectionJobGuard
             ];
         }
 
-        // Classroom jobs lock screens and restrict what students can use: a person (or the timetable they set up) only. AI may suggest.
+        // Room jobs lock screens and restrict what users can use: a person (or the bookings they set up) only. AI may suggest.
         if (\App\Services\Classroom\ClassroomRules::isChangingJobType($type)) {
             return [
                 'code' => self::CODE_CLASSROOM_JOB,
-                'message' => 'Classroom controls (screen lock, lab profiles, exam mode) are used only from the Classroom pages by a person, never by remediation or autonomous response. AI may suggest.',
+                'message' => 'Room controls (screen lock, room profiles, strict mode) are used only from the Room pages by a person, never by remediation or autonomous response. AI may suggest.',
                 'details' => ['job_type' => $type],
             ];
         }

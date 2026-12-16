@@ -87,7 +87,7 @@ class DeviceDecommissionController extends Controller
         return back()->with('status', match ($action) {
             'retry' => 'The step is sent again.',
             'skip' => 'The step was skipped; the run goes on with the next step.',
-            'cancel' => 'The run was cancelled. What the PC already removed stays removed.',
+            'cancel' => 'The run was canceled. What the PC already removed stays removed.',
         });
     }
 }

@@ -29,6 +29,8 @@ final class AdminNavigation
             [
                 'key' => 'overview', 'label' => null, 'icon' => 'layout-dashboard', 'flat' => true, 'items' => [
                     self::item('overview', 'Overview', 'admin.dashboard', ['admin.dashboard'], 'layout-dashboard'),
+                    // Hidden once every required setup step is done; it comes back if one stops being done.
+                    self::item('getting-started', 'Getting started', 'admin.getting-started', ['admin.getting-started*'], 'list-checks', ['unless' => 'setup_complete']),
                 ],
             ],
             [
@@ -36,6 +38,7 @@ final class AdminNavigation
                     self::item('enroll', 'Enroll devices', 'admin.enroll-devices', ['admin.enroll-devices*'], 'plus', ['perm' => [['devices.write']]]),
                     self::item('devices', 'All devices', 'admin.devices', ['admin.devices', 'admin.devices.show', 'admin.devices.live', 'admin.devices.update', 'admin.devices.delete', 'admin.devices.reenroll'], 'monitor', ['perm' => $devices]),
                     self::item('groups', 'Groups', 'admin.groups', ['admin.groups*'], 'layers', ['perm' => [['groups.read', 'groups.write']]]),
+                    self::item('power', 'Power schedules', 'admin.power.index', ['admin.power*'], 'power', ['perm' => [['power.view', 'power.manage']], 'data' => 'data-power-nav']),
                     self::item('relays', 'Branch relays', 'admin.relays.index', ['admin.relays*'], 'router', ['perm' => [['relays.view', 'relays.manage']], 'data' => 'data-relays-nav']),
                     self::item('assets', 'Inventory and assets', 'admin.assets', ['admin.assets*'], 'boxes', ['perm' => $devices, 'children' => [
                         self::child('Asset overview', 'admin.assets', ['admin.assets']),
@@ -60,6 +63,7 @@ final class AdminNavigation
                         self::child('Policy categories', 'admin.policy-categories', ['admin.policy-categories*'], ['only' => 'super']),
                     ]]),
                     self::item('patch', 'Updates', 'admin.patch.index', ['admin.patch*'], 'refresh-cw', ['perm' => [['patch.view']], 'data' => 'data-patch-nav']),
+                    self::item('software-usage', 'Software usage', 'admin.software-usage.index', ['admin.software-usage*'], 'activity', ['perm' => [['software_usage.view']]]),
                     self::item('imaging', 'Windows images', 'admin.imaging.index', ['admin.imaging*'], 'hard-drive', ['perm' => [['imaging.view']], 'data' => 'data-imaging-nav']),
                     self::item('jobs', 'Jobs', 'admin.jobs', ['admin.jobs*'], 'list-checks', ['perm' => [['jobs.read']]]),
                     self::item('agent', 'Agent delivery', 'admin.agent', ['admin.agent*'], 'download', ['perm' => [['jobs.write']]]),
@@ -103,8 +107,8 @@ final class AdminNavigation
                 ],
             ],
             [
-                'key' => 'rooms', 'label' => 'Classrooms and network', 'icon' => 'graduation-cap', 'items' => [
-                    self::item('classroom', 'Classrooms', 'admin.classroom.index', ['admin.classroom*'], 'graduation-cap', ['perm' => [['classroom.view', 'classroom.teach', 'classroom.manage']], 'data' => 'data-classroom-nav']),
+                'key' => 'rooms', 'label' => 'Rooms and network', 'icon' => 'graduation-cap', 'items' => [
+                    self::item('classroom', 'Rooms', 'admin.classroom.index', ['admin.classroom*'], 'graduation-cap', ['perm' => [['classroom.view', 'classroom.teach', 'classroom.manage']], 'data' => 'data-classroom-nav']),
                     self::item('network', 'Network', 'admin.network.index', ['admin.network*'], 'network', ['perm' => [['network.view']], 'data' => 'data-network-nav']),
                     self::item('printing', 'Printing', 'admin.printing.index', ['admin.printing*'], 'printer', ['perm' => [['printing.view']], 'data' => 'data-printing-nav']),
                 ],
@@ -125,6 +129,7 @@ final class AdminNavigation
                     self::item('branding', 'Branding', 'admin.settings.branding', ['admin.settings.branding*'], 'palette'),
                     self::item('integrations', 'Integrations', 'admin.integrations.index', ['admin.integrations*'], 'plug'),
                     self::item('backups', 'Backups and recovery', 'admin.backups.index', ['admin.backups*'], 'hard-drive', ['perm' => [['backup.view', 'backup.manage']], 'data' => 'data-backups-nav']),
+                    self::item('health-check', 'Health check', 'admin.health-check', ['admin.health-check*'], 'heart-pulse', ['perm' => [['settings.manage']], 'data' => 'data-health-nav']),
                     self::item('config-history', 'Configuration history', 'admin.config-history.index', ['admin.config-history*'], 'history', ['perm' => [['config.history.view', 'config.history.rollback']]]),
                     // The page itself requires platform.admin (it manages the internal CA), so the link is only shown to platform admins.
                     self::item('certificates', 'Certificates and trust', 'admin.settings.certificates.index', ['admin.settings.certificates*'], 'file-badge', ['perm' => [['platform.admin']]]),
@@ -233,6 +238,10 @@ final class AdminNavigation
     {
         $only = $node['only'] ?? null;
         if ($only !== null && empty($flags[$only])) {
+            return false;
+        }
+        $unless = $node['unless'] ?? null;
+        if ($unless !== null && ! empty($flags[$unless])) {
             return false;
         }
         foreach ($node['perm'] ?? [] as $anyOf) {

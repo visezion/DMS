@@ -15,13 +15,13 @@ internal sealed class EngineWorker : BackgroundService
 {
     private static readonly TimeSpan PipeRetryDelay = TimeSpan.FromSeconds(10);
 
-    private readonly FreezeEngine _engine;
-    private readonly PipeServer _pipe;
-    private readonly ServiceLoops _loops;
+    private readonly IEngineLifecycle _engine;
+    private readonly IPipeHost _pipe;
+    private readonly IJobRunner _loops;
     private readonly IHostApplicationLifetime _lifetime;
     private readonly ILogger<EngineWorker> _logger;
 
-    public EngineWorker(FreezeEngine engine, PipeServer pipe, ServiceLoops loops, IHostApplicationLifetime lifetime, ILogger<EngineWorker> logger)
+    public EngineWorker(IEngineLifecycle engine, IPipeHost pipe, IJobRunner loops, IHostApplicationLifetime lifetime, ILogger<EngineWorker> logger)
     {
         _engine = engine;
         _pipe = pipe;
@@ -32,11 +32,15 @@ internal sealed class EngineWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Give control back to the host at once: the host's StartAsync (and so the service's "started" report to the SCM) must never wait for the
+        // slow start-up work below (state space, junctions, state load, provider start).
+        await Task.Yield();
+
         try
         {
+            await _engine.PrepareAsync(stoppingToken).ConfigureAwait(false);
             await _engine.InitializeAsync(stoppingToken).ConfigureAwait(false);
-            _logger.LogInformation("DMS Freeze engine {Version} initialised (install id {InstallId}, operating mode {Mode}).",
-                _engine.Version, _engine.State.InstallId, _engine.State.OperatingMode);
+            _logger.LogInformation("{Description}", _engine.Describe());
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

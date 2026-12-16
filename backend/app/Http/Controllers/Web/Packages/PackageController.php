@@ -123,8 +123,26 @@ class PackageController extends Controller
             ->get()
             ->keyBy('job_id');
 
+        // A new version starts from the newest one: its install settings and how DMS checks it.
+        $latest = $versions->first();
+        $latestDetection = $latest ? PackagePayloadBuilder::detectionToForm(is_array($latest->detection_rules) ? $latest->detection_rules : []) : null;
+        $runTotals = ['success' => 0, 'failed' => 0, 'pending' => 0];
+        foreach ($deploymentJobs as $job) {
+            if (! str_starts_with((string) $job->job_type, 'install_')) {
+                continue;
+            }
+            $summary = $runSummaryByJob[$job->id] ?? null;
+            $runTotals['success'] += (int) ($summary->success_runs ?? 0);
+            $runTotals['failed'] += (int) ($summary->failed_runs ?? 0);
+            $runTotals['pending'] += (int) ($summary->pending_runs ?? 0);
+        }
+
         return view('admin.package-detail', [
             'package' => $package,
+            'latestVersion' => $latest,
+            'latestDetection' => $latestDetection,
+            'runTotals' => $runTotals,
+            'maxArtifactBytes' => (int) config('dms.max_package_artifact_kb', 1048576) * 1024,
             'defaultPublicBase' => rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/'),
             'versions' => $versions,
             'filesByVersion' => $filesByVersion,
@@ -156,7 +174,11 @@ class PackageController extends Controller
         return back()->with('status', 'Package created.');
     }
 
-    public function createPackageVersion(Request $request, string $packageId, AuditLogger $auditLogger): RedirectResponse
+    /**
+     * Saves a new version. The page sends it with a progress bar (Accept: application/json): it then gets JSON (422 with the
+     * errors per field, or the page to open next) instead of a redirect.
+     */
+    public function createPackageVersion(Request $request, string $packageId, AuditLogger $auditLogger): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'version' => ['required', 'string', 'max:100'],
@@ -173,51 +195,124 @@ class PackageController extends Controller
             'config_target_path' => ['nullable', 'string', 'max:1000'],
             'backup_existing' => ['nullable', 'boolean'],
             'restart_service' => ['nullable', 'string', 'max:120'],
+            // The plain install and uninstall fields of the page (the JSON fields stay for anything they do not cover).
+            'silent_args' => ['nullable', 'string', 'max:1000'],
+            'msi_args' => ['nullable', 'string', 'max:1000'],
+            'winget_id' => ['nullable', 'string', 'max:128', 'regex:/^[A-Za-z0-9][A-Za-z0-9.+_-]{0,127}$/'],
+            'winget_scope' => ['nullable', 'in:machine,user'],
+            'extract_to' => ['nullable', 'string', 'max:500'],
+            'archive_options' => ['nullable', 'boolean'],
+            'clean_target' => ['nullable', 'boolean'],
+            'strip_top_level' => ['nullable', 'boolean'],
+            'post_install_command' => ['nullable', 'string', 'max:2000'],
+            'uninstall_command' => ['nullable', 'string', 'max:2000'],
+            'product_code' => ['nullable', 'string', 'regex:/^\{[0-9A-Fa-f-]{36}\}$/'],
+            'remove_path' => ['nullable', 'string', 'max:500'],
+        ], [
+            'product_code.regex' => 'A product code looks like {23170F69-40C1-2702-2409-000001000000}.',
+            'winget_id.regex' => 'A winget ID looks like Vendor.App, for example 7zip.7zip.',
         ]);
+
+        $fail = function (array $errors) use ($request): RedirectResponse|JsonResponse {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => (string) reset($errors), 'errors' => array_map(fn ($m) => [(string) $m], $errors)], 422);
+            }
+
+            return back()->withErrors($errors)->withInput();
+        };
 
         $hasSourceUri = ! empty($data['source_uri']);
         $hasSha256 = ! empty($data['sha256']);
         if ($hasSourceUri xor $hasSha256) {
-            return back()->withErrors([
-                'package_version' => 'Source URI requires SHA256, and SHA256 requires Source URI. Provide both fields together.',
-            ])->withInput();
+            $message = 'A download link needs its SHA-256 checksum, and a checksum needs its link: fill in both, or upload the file instead.';
+
+            return $fail(['package_version' => $message, $hasSourceUri ? 'sha256' : 'source_uri' => $message]);
         }
 
         $detection = PackagePayloadBuilder::detectionFromForm((string) $data['detection_type'], (string) $data['detection_value']);
         if ($detection === null) {
-            return back()->withErrors([
+            return $fail([
                 'detection_value' => match ((string) $data['detection_type']) {
                     'registry' => 'Registry detection needs key path|value name|expected value, for example HKLM\\SOFTWARE\\Vendor\\App|Version|2.1.',
                     'version' => 'Version detection needs file path|minimum version, for example C:\\Program Files\\App\\app.exe|2.1.0.',
                     'product_code' => 'A product code looks like {23170F69-40C1-2702-2409-000001000000}.',
                     default => 'File detection needs one file path, for example C:\\Program Files\\7-Zip\\7z.exe.',
                 },
-            ])->withInput();
+            ]);
         }
 
         $package = PackageModel::query()->findOrFail($packageId);
-        $installArgs = null;
+        $installArgs = [];
         if (! empty($data['install_args_json'])) {
             $installArgs = json_decode($data['install_args_json'], true, 512, JSON_THROW_ON_ERROR);
+            if (! is_array($installArgs)) {
+                return $fail(['install_args_json' => 'Extra install settings must be a JSON object, for example {"silent_args":"/S"}.']);
+            }
         }
-        if ($package->package_type === 'config_file') {
+        $uninstallArgs = [];
+        if (! empty($data['uninstall_args_json'])) {
+            $uninstallArgs = json_decode($data['uninstall_args_json'], true, 512, JSON_THROW_ON_ERROR);
+            if (! is_array($uninstallArgs)) {
+                return $fail(['uninstall_args_json' => 'Extra uninstall settings must be a JSON object, for example {"command":"C:\\\\App\\\\uninstall.exe /S"}.']);
+            }
+        }
+
+        // The plain fields win over the same keys in the JSON fields.
+        $filled = fn (string $key): ?string => isset($data[$key]) && trim((string) $data[$key]) !== '' ? trim((string) $data[$key]) : null;
+        $type = (string) $package->package_type;
+        if (in_array($type, ['exe', 'custom'], true) && $filled('silent_args') !== null) {
+            $installArgs['silent_args'] = $filled('silent_args');
+        }
+        if ($type === 'msi' && $filled('msi_args') !== null) {
+            $installArgs['msi_args'] = $filled('msi_args');
+        }
+        if ($type === 'winget') {
+            if ($filled('winget_id') !== null) {
+                $installArgs['winget_id'] = $filled('winget_id');
+            }
+            if ($filled('winget_scope') !== null) {
+                $installArgs['scope'] = $filled('winget_scope');
+            }
+        }
+        if ($type === 'archive_bundle') {
+            if ($filled('extract_to') !== null) {
+                $installArgs['extract_to'] = $filled('extract_to');
+            }
+            if (! empty($data['archive_options'])) {
+                $installArgs['clean_target'] = (bool) ($data['clean_target'] ?? false);
+                $installArgs['strip_top_level'] = (bool) ($data['strip_top_level'] ?? false);
+            }
+            if ($filled('post_install_command') !== null) {
+                $installArgs['post_install_command'] = $filled('post_install_command');
+            }
+            if (trim((string) ($installArgs['extract_to'] ?? $installArgs['target_dir'] ?? $installArgs['install_dir'] ?? '')) === '') {
+                return $fail(['extract_to' => 'Choose the folder the ZIP archive is extracted to, for example C:\\Apps\\MyApp.']);
+            }
+            if ($filled('remove_path') !== null) {
+                $uninstallArgs['remove_path'] = $filled('remove_path');
+            }
+        }
+        if ($filled('uninstall_command') !== null) {
+            $uninstallArgs['uninstall_command'] = $filled('uninstall_command');
+        }
+        if ($type === 'msi' && $filled('product_code') !== null) {
+            $uninstallArgs['product_code'] = strtoupper((string) $filled('product_code'));
+        }
+        if ($type === 'config_file') {
             $targetPath = trim((string) ($data['config_target_path'] ?? ''));
             if ($targetPath === '') {
-                return back()->withErrors([
-                    'package_version' => 'Config file package requires target path (for example C:\\ProgramData\\Vendor\\config.json).',
-                ])->withInput();
+                return $fail([
+                    'config_target_path' => 'Config file package requires target path (for example C:\\ProgramData\\Vendor\\config.json).',
+                ]);
             }
-            $installArgs = is_array($installArgs) ? $installArgs : [];
             $installArgs['config_target_path'] = $targetPath;
             $installArgs['backup_existing'] = (bool) ($data['backup_existing'] ?? true);
             if (! empty($data['restart_service'])) {
                 $installArgs['restart_service'] = trim((string) $data['restart_service']);
             }
         }
-        $uninstallArgs = null;
-        if (! empty($data['uninstall_args_json'])) {
-            $uninstallArgs = json_decode($data['uninstall_args_json'], true, 512, JSON_THROW_ON_ERROR);
-        }
+        $installArgs = $installArgs === [] ? null : $installArgs;
+        $uninstallArgs = $uninstallArgs === [] ? null : $uninstallArgs;
 
         $version = PackageVersion::query()->create([
             'id' => (string) Str::uuid(),
@@ -261,6 +356,12 @@ class PackageController extends Controller
         }
 
         $auditLogger->log('package.version.create.web', 'package_version', $version->id, null, $version->toArray(), $request->user()?->id);
+
+        if ($request->expectsJson()) {
+            session()->flash('status', 'Package version created.');
+
+            return response()->json(['status' => 'created', 'version_id' => $version->id, 'redirect' => route('admin.packages.show', $package->id).'#version-'.$version->id]);
+        }
 
         return back()->with('status', 'Package version created.');
     }
@@ -354,7 +455,7 @@ class PackageController extends Controller
         ]);
 
         if ($data['target_scope'] !== 'all' && empty($data['target_id'])) {
-            return back()->withErrors(['package_deploy' => 'Select a target device/group, or use "all".', 'target_id' => 'Select a target device/group, or use "all".'])->withInput();
+            return back()->withErrors(['package_deploy' => 'Choose the PC or the group, or choose Every PC.', 'target_id' => 'Choose the PC or the group, or choose Every PC.'])->withInput();
         }
 
         $version = PackageVersion::query()->findOrFail($versionId);

@@ -1,6 +1,6 @@
 @extends('setup.layout')
 @section('content')
-    <h2>1. Your organization</h2>
+    <h2><span class="ico"><x-icon name="building-2" :size="18" /></span>1. Your organization</h2>
     <p>The name appears in the console and on the certificates DMS generates. The time zone is used for schedules and reports.</p>
     <form method="POST" action="{{ route('setup.organization.save') }}">
         @csrf

@@ -61,7 +61,8 @@ public sealed class JobTimeoutTests : IDisposable
         Handlers = handlers,
         SignatureBypassActive = () => false,
         Maintenance = new MaintenanceOptions { AutoRun = false },
-        JobTimeout = _ => TimeSpan.FromMilliseconds(300),
+        // Only the jobs meant to time out get the short limit: a quick job on a slow CI runner can take longer than 300 ms.
+        JobTimeout = type => type == "quick_job" ? TimeSpan.FromSeconds(30) : TimeSpan.FromMilliseconds(300),
     });
 
     private SignedCommandDto Signed(string type, long? sequence = null)
@@ -253,6 +254,75 @@ public sealed class JobTimeoutTests : IDisposable
         await processor.ProcessAsync([newer, stale], CancellationToken.None);
 
         Assert.Equal(ErrorCodes.Replay, ErrorOf(1));
+    }
+
+    [Fact]
+    public async Task AnUpdateJobAndAnotherJobInOneBatch_TheOtherJobIsNotStartedAndStaysPending()
+    {
+        // Found on a laptop: update_agent and protection_engine_install arrived together; the updater stopped the service in the middle of the install.
+        var update = new StubJobHandler("update_agent", _ => ("success", 0, new { message = "update staged" }));
+        var other = new StubJobHandler("quick_job", _ => ("success", 0, new { ok = true }));
+        JobProcessor processor = NewProcessor(update, other);
+        SignedCommandDto first = Signed("update_agent");
+        SignedCommandDto second = Signed("quick_job");
+
+        await processor.ProcessAsync([first, second], CancellationToken.None);
+
+        Assert.Equal(0, other.Executions);
+        Assert.Equal([first.Envelope.CommandId], _api.Acks); // the second command was not even acknowledged: the server delivers it again
+        Assert.Equal(first.Envelope.CommandId, Assert.Single(_api.Results).JobRunId);
+        Assert.Equal("success", _api.Results[0].Status);
+
+        // After the update the (new) agent gets the same command again and runs it normally.
+        await processor.ProcessAsync([second], CancellationToken.None);
+        Assert.Equal(1, other.Executions);
+        Assert.Equal("success", _api.Results[1].Status);
+    }
+
+    [Fact]
+    public async Task AFailedUpdateJob_DoesNotHoldBackTheJobsBehindIt()
+    {
+        var update = new StubJobHandler("update_agent", _ => ("failed", 1, new { error = "download_url missing" }));
+        var other = new StubJobHandler("quick_job", _ => ("success", 0, new { ok = true }));
+        JobProcessor processor = NewProcessor(update, other);
+
+        await processor.ProcessAsync([Signed("update_agent"), Signed("quick_job")], CancellationToken.None);
+
+        Assert.Equal(1, other.Executions);
+        Assert.Equal(2, _api.Results.Count);
+    }
+
+    [Fact]
+    public async Task AJobCutOffByTheServiceStopping_IsReportedAsInterrupted_NotAsOperationCanceled()
+    {
+        using var stopping = new CancellationTokenSource();
+        var cut = new StubJobHandler("quick_job", _ =>
+        {
+            stopping.Cancel(); // the updater stops the service while the job runs
+            throw new OperationCanceledException(stopping.Token);
+        });
+        JobProcessor processor = NewProcessor(cut);
+
+        await processor.ProcessAsync([Signed("quick_job")], stopping.Token);
+
+        Assert.Equal("failed", Assert.Single(_api.Results).Status);
+        Assert.Equal(ErrorCodes.Interrupted, ErrorOf(0));
+        Assert.DoesNotContain("canceled", _api.ResultJson(0).GetProperty("message").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AJobThatWasAcknowledgedWhileTheServiceIsStopping_IsNotRun_AndIsAskedToBeSentAgain()
+    {
+        using var stopping = new CancellationTokenSource();
+        var handler = new StubJobHandler("quick_job", _ => ("success", 0, null));
+        JobProcessor processor = NewProcessor(handler);
+        stopping.Cancel();
+
+        await processor.ProcessAsync([Signed("quick_job")], stopping.Token);
+
+        Assert.Equal(0, handler.Executions);
+        Assert.Equal("failed", Assert.Single(_api.Results).Status);
+        Assert.Equal(ErrorCodes.Transient, ErrorOf(0)); // the server retries E_TRANSIENT on its own
     }
 
     private sealed class ThrowOnFirstResultApi(FakeJobApi inner, Func<bool> failThisOne) : IDeviceJobApi

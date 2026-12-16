@@ -93,6 +93,8 @@ final class ProtectionStatus
     public const REPORT_ONLY_ERROR_CODES = [
         // Engine 0.5.3: a restart is needed to finish a change and has not happened yet. A warning, never critical by itself.
         'restart_pending',
+        // Agent 1.15.5: the agent withheld the recovery key because the DMS address is not https. A warning, never critical.
+        'recovery_key_withheld',
         'state_not_durable', 'driver_filter_without_driver', 'layout_moved', 'state_space_unavailable',
         // DMS Native Protection (`vhdx`, experimental), draft contract v0: report only, never returned by an operation.
         'host_volume_low_space', 'boot_configuration_tampered', 'baseline_integrity_failed', 'child_rotation_failed', 'native_boot_not_active',
@@ -109,6 +111,7 @@ final class ProtectionStatus
      *
      * @param  bool  $offline  device last seen longer ago than protection.offline_after_minutes
      * @param  bool  $everReported  a protection report has been received at least once
+     * @param  bool  $engineUnhealthy  NativeEngineHealth found a problem; it only turns `protected` into `error`
      */
     public static function deriveDisplayStatus(
         bool $offline,
@@ -116,6 +119,7 @@ final class ProtectionStatus
         ?string $effectiveState,
         bool $restartRequired,
         bool $hasCriticalError,
+        bool $engineUnhealthy = false,
     ): string {
         if ($offline) {
             return 'offline';
@@ -142,7 +146,8 @@ final class ProtectionStatus
         }
 
         if ($effectiveState === 'protected') {
-            return 'protected';
+            // A protected session whose engine is not running (DMS Native Protection) is not plainly healthy: the next restart may not start clean.
+            return $engineUnhealthy ? 'error' : 'protected';
         }
 
         if ($effectiveState === 'unprotected') {

@@ -130,7 +130,7 @@ final class UiOperations
                 'danger'),
             new UiOperation('native_boot_once', 'Recovery boot (once)', 'native_boot_once', 'native', true,
                 'Starts the original Windows (recovery system) on the next boot only. The following restart returns to the protected disk.',
-                'The PC is not protected while it runs the recovery system.',
+                'The PC is not protected while it runs the recovery system, and DMS cannot reach it there: the DMS agent runs only in the protected Windows. Someone has to restart the PC locally (at the PC or through Remote Desktop) to return to the protected disk.',
                 'caution', null, null, ['now', 'if_no_users', 'none']),
 
             // Launched from their own pages (policies, volumes, persistent storage); not part of the generic picker.

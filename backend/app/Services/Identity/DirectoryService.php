@@ -62,7 +62,7 @@ class DirectoryService
         $ou->delete();
     }
 
-    /** Finds or creates the OU chain for a path like "/Campus/Lab 1" (used by import and sync). */
+    /** Finds or creates the OU chain for a path like "/Site/Lab 1" (used by import and sync). */
     public function ensureOuPath(string $path, string $source = 'local', ?int $actor = null): ?DirectoryOu
     {
         $parts = array_values(array_filter(array_map('trim', explode('/', $path)), fn ($p) => $p !== ''));
@@ -399,18 +399,18 @@ class DirectoryService
                 continue;
             }
             if (! in_array($attr, self::RULE_ATTRIBUTES, true) && ! str_starts_with($attr, 'attr.')) {
-                throw new DirectoryException('Rules can use: department, title, location, employee_id, email, state, ou, source or attr.<name> for custom attributes.');
+                throw new DirectoryRuleException('Rules can use: department, title, location, employee_id, email, state, ou, source or attr.<name> for custom attributes.');
             }
             if (! in_array($op, self::RULE_OPS, true)) {
-                throw new DirectoryException('Unknown rule comparison "'.$op.'".');
+                throw new DirectoryRuleException('Unknown rule comparison "'.$op.'".');
             }
             if ($value === '') {
-                throw new DirectoryException('Every rule needs a value to compare with.');
+                throw new DirectoryRuleException('Every rule needs a value to compare with.');
             }
             $conditions[] = ['attribute' => $attr, 'op' => $op, 'value' => $value];
         }
         if ($conditions === []) {
-            throw new DirectoryException('A dynamic group needs at least one rule, for example department equals Science.');
+            throw new DirectoryRuleException('A dynamic group needs at least one rule, for example department equals Science.');
         }
 
         return ['match' => $match, 'conditions' => $conditions];

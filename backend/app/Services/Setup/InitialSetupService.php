@@ -20,7 +20,7 @@ class InitialSetupService
     public const MIN_PASSWORD_LENGTH = 12;
 
     public const PERMISSION_SLUGS = [
-        'devices.read', 'devices.write',
+        'devices.read', 'devices.write', 'devices.diagnose',
         'groups.read', 'groups.write',
         'packages.read', 'packages.write',
         'policies.read', 'policies.write',
@@ -35,6 +35,8 @@ class InitialSetupService
         'autonomy.manage',
         'autonomous.read', 'autonomous.manage', 'autonomous.approve', 'autonomous.execute',
         'protection.view', 'protection.operate', 'protection.manage', 'protection.recovery', 'protection.releases',
+        'power.view', 'power.manage',
+        'software_usage.view', 'software_usage.manage',
         'platform.admin',
     ];
 

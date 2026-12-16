@@ -190,7 +190,7 @@ final class ProtectionFormat
             'succeeded' => 'Succeeded',
             'failed' => 'Failed',
             'expired' => 'Expired',
-            'cancelled' => 'Cancelled',
+            'cancelled' => 'Canceled',
             'rejected' => 'Rejected',
         ][(string) $status] ?? self::humanize($status);
     }
@@ -283,6 +283,8 @@ final class ProtectionFormat
         return [
             'restart_pending' => 'The PC must restart to finish a protection change. Restart it when nobody is working on it.',
             'engine_unavailable' => 'The engine service did not answer on the device.',
+            'engine_service_start' => 'The agent found the protection engine service stopped and tried to start it. The message says whether that worked.',
+            'engine_not_ready_at_agent_start' => 'At start-up the agent waited for the protection engine, but it did not report ready within 2 minutes. The agent went on without it.',
             'unsupported_api_version' => 'The engine speaks a different API version than the agent.',
             'provider_unavailable' => 'No usable protection provider, or the provider does not support what was asked (for example persistent spaces, or commit/servicing with the native driver).',
             'edition_unsupported' => 'This Windows edition cannot be protected by the available provider.',
@@ -305,6 +307,7 @@ final class ProtectionFormat
             'download_failed' => 'The device could not download the file.',
             'install_failed' => 'The installation failed on the device.',
             'internal_error' => 'The engine reported an unexpected failure.',
+            'recovery_key_withheld' => 'Not a failure: the agent kept the recovery key on the PC because the DMS address is not https, so offline recovery codes cannot be made for this PC yet. Move DMS to https; the agent sends the key at the next report.',
             'layout_moved' => 'The pass-through layout of a volume no longer matches the disk (the volume was defragmented, resized or moved while the driver was not watching). The driver protects nothing on it until the layout is rebuilt in a thawed session.',
             'state_space_unavailable' => 'The state space (a small virtual disk holding the engine and agent state on a frozen system volume) did not attach. State writes fail closed; restart the PC thawed and check the engine log.',
             'host_volume_low_space' => 'The disk that holds the protected Windows image is running low on free space. Restarting no longer has room to start from a clean copy, so protection can stop working. Free space on C: (move or delete user data that is not in a persistent folder) or enlarge the disk.',
@@ -318,7 +321,7 @@ final class ProtectionFormat
             'native_layout_missing' => 'This PC does not report a DMS Native Protection layout, so there is nothing to uninstall or to boot into.',
             'native_install_in_progress' => 'An install is already waiting for approval or running on this PC.',
             'native_boot_not_active' => 'DMS Native Protection is configured but Windows is not running from the DMS virtual disk, so nothing is being protected in this session. The device may have been started from another boot entry.',
-            'cancelled' => 'Cancelled by an operator.',
+            'cancelled' => 'Canceled by an operator.',
             'superseded' => 'Replaced by a newer mode or configuration command for the same device.',
             'expired' => 'The device did not pick the command up in time.',
             'approval_rejected' => 'The approval was rejected.',

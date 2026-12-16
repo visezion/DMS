@@ -54,6 +54,7 @@ class DeviceProtectionState extends Model
             'collected_at' => 'datetime',
             'reported_at' => 'datetime',
             'recovery_key_received_at' => 'datetime',
+            'engine_problem_since' => 'datetime',
         ];
     }
 

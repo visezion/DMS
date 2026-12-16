@@ -1,5 +1,7 @@
 # Operations Runbook
 
+New setup? Open **Getting started** in the dashboard (under Overview): it checks every setup step live. The same path and the debugging order are in [docs/GETTING_STARTED.md](../GETTING_STARTED.md).
+
 ## Daily checks
 - Queue depth and worker health.
 - Device online/offline deltas.
@@ -164,7 +166,12 @@ The status of a device comes only from what its engine reported: **Protected** o
 - An engine cannot be installed or upgraded while the current session is protected (`state_conflict`): thaw the device, install, freeze it again (see "Engine upgrade and rollback").
 - When a maintenance deadline passes, the engine returns the device to its prior mode for the next boot and asks for a restart: by default it keeps asking while somebody is signed in, and starts a restart with a 120-second countdown once nobody is. The restart-loop guard can drop it. Restarts and shutdowns started by the agent wait at least 10 seconds.
 - A device runs one software job or maintenance task at a time. A second software job gets a transient failure and is retried.
-- Use a blackout period (exam weeks) to keep maintenance away from devices; it is checked when the window opens and again at dispatch.
+- Use a blackout period (for example a busy week) to keep maintenance away from devices; it is checked when the window opens and again at dispatch.
+- DMS Native Protection install (experimental) on the PC page: a Windows Pro PC with the engine but without UWF reads "Ready for DMS Native Protection" (not protected yet, still counted under Needs attention). While the install runs the page shows the percent, the phase in plain words, when the PC last reported and how long it has run, and a note after 15 minutes without a report. Convert needs free space of about 1.7 times the space Windows uses now, because the original Windows is kept (Windows is stored twice). A VPN adapter carrying the DMS traffic raises a warning: after each protected restart the PC stays offline until someone signs in and connects the VPN.
+- A PC that reports Protected while its engine is not running (`engine_reachable` false, or `boot.next_child_ready` false in a frozen session) is stored and shown as Error, counted under Needs attention, with "The protection engine is not running: the next restart may not start clean." Fix: restart the PC; if it persists, run Diagnose this PC.
+- Re-enroll revokes the PC's identity: the PC stops being managed until the agent install command is run on it again, as administrator. The confirmation says so.
+- Tested on real hardware so far, on one Windows 11 Pro PC: convert install (started protected), freeze (changes gone after a restart) and maintenance (a program installed in the window stays) and recovery boot (back on the protected disk after a local restart). Not tested yet: uninstall there, and Install from image.
+- Recovery boot (once) starts the original Windows, where the DMS agent and engine services are disabled on purpose: DMS cannot reach the PC there. Plan for someone to restart it locally (at the PC or through Remote Desktop) to return to the protected disk.
 
 ### Engine upgrade and rollback
 1. Engine & Driver Releases: "Register an engine release" with the zip from `freeze\scripts\build-release.ps1` (version, channel, platform `windows-x64`). The server computes the SHA-256 and the size. Activate it. Start with a pilot group.
@@ -203,6 +210,10 @@ Meaning: the device is protected in the current session, and one of the engine's
 3. A device with no stored recovery key cannot get a code; the engine delivers its key with its first report after install.
 4. Audit: Recovery Management lists who asked, why, and the last three digits of the challenge. Codes and secrets are never stored or logged.
 5. If the engine rejects a code that the server computed and the engine was reinstalled recently, the server may still hold the old key: see "Incident: the server refused a device's new recovery key". Each rejected code counts as a failed attempt (five lock code entry for 15 minutes).
+
+### Incident: a reinstalled PC never appears (401 `unknown_device`)
+
+- A PC that was enrolled with another DMS server (old `C:\ProgramData\DMS\device-id.txt` or machine variable `DMS_DEVICE_ID`) gets 401 `unknown_device`. Install the agent again with a new enrollment token: agent 1.15.2 and newer then drop the old identity and enroll. Older agents need the service stopped, `device-id.txt` removed and the machine variable `DMS_DEVICE_ID` cleared first.
 
 ### Incident: commands are not reaching devices
 - Delivery needs the device to check in (the agent polls about once a minute). An offline device receives the command when it returns, until the command expires (Protection Settings, default 60 minutes).
@@ -370,7 +381,7 @@ Sign in with the local administrator (reveal the password from the progress page
 ## Windows sign-in: DMS unreachable, offline grace, cached logons
 - Windows sign-in, Settings, **If the service is unreachable**: `Deny` (default) shows "The DMS sign-in service is unavailable" on the tile; `Offline grace` lets only people DMS verified on that PC within N hours (1 to 720, default 24) sign in; `Native` is legacy and insecure and needs a confirmation tick. Press **Configure** on the PCs afterwards. A PC with an older logon service or agent receives `deny` for `Offline grace`.
 - Emergency access: local accounts (`.\name` or `COMPUTERNAME\name`, for example the DMS-managed LAPS administrator) always sign in through Windows itself, in every mode. Test it once per lab before enforcing `Deny`.
-- `Deny` does not stop Windows cached domain logons through the standard Windows sign-in option. Turn on `University sign-in only` to hide it and set the GPO `Interactive logon: Number of previous logons to cache` (`CachedLogonsCount`) to 0 if cached logons must stop as well.
+- `Deny` does not stop Windows cached domain logons through the standard Windows sign-in option. Turn on `Organization sign-in only` to hide it and set the GPO `Interactive logon: Number of previous logons to cache` (`CachedLogonsCount`) to 0 if cached logons must stop as well.
 - Offline grace data is on the PC in `%ProgramData%\DMS\Identity\grace.dat` (DPAPI, SYSTEM only, user hashes only). Delete it to end every user's grace period at once.
 - A user stuck with `ad_account_disabled`: the lifecycle job disabled it (`adminDescription` = `dms-off:<time>`), an administrator did, or it was made by an old version without the `description=dms-provisioned` tag. New half-finished accounts are completed automatically at the next sign-in.
 - With several domain controllers, each sign-in that changes a password also writes it to the other reachable DCs; `ad_replicas_failed` in the sign-in record shows how many could not be reached. Limit or switch this off in the Samba AD connection (`Domain controllers to align`, `Write the password to the other domain controllers too`).
@@ -401,7 +412,7 @@ Sign in with the local administrator (reveal the password from the progress page
 - Find what is missing: `DMS_I18N_REPORT=missing.json php artisan test --filter=TurkishCoverageTest` (lists each phrase and the pages it appears on).
 - Add the phrases to `backend/lang/tr/runtime/manual.php` (English exactly as rendered => Turkish; `#` for numbers). Use proper Turkish letters and the same terms as the rest (cihaz, ajan, ilke, görev, imaj, etki alanı).
 - Text in code blocks, commands, file names and form values stays English on purpose. Error messages shown after an action are in `messages.php`.
-- The guides embedded on the docs page (this runbook, the architecture, the function guide, the docs policy) are Markdown files. Their Turkish lines are in `backend/lang/tr/runbooks.php` (key: the Markdown line without its `#` or list marker; `summary:<title>` is the paragraph under a title). A line without an entry stays English and the page labels it as an English reference. A new heading needs an entry (`GuiRound6PlatformTest` checks this).
+- The guides embedded on the docs page (this runbook, the architecture, the function guide, the docs policy) are Markdown files. Each has a Turkish copy next to it (`<name>.tr.md`), which the docs page shows in Turkish mode. Change both in the same commit: `DocsTranslationSyncTest` fails when their headings or code blocks differ, and checks that `.dockerignore` ships both files. A guide without a Turkish copy is shown in English with an English reference label.
 - No restart is needed: the dictionaries are reloaded when a file changes (with OPcache, after its revalidation interval).
 
 ## Group Policy: a GPO does not apply to a PC or person it should
@@ -415,7 +426,7 @@ The policy page warns when another DMS policy sets the same registry value diffe
 
 ## Dynamic device groups (OU targeting)
 - OU rules need the computer accounts in DMS. When people come from OpenLDAP and the computers live in Samba AD, add a second directory source for the Samba AD domain that reads only computers: People filter that matches nothing (for example `(&(objectClass=user)(cn=dms-no-people))`), Sync groups off, Sync computers on, a read-only account. The sync links each computer account to its device by name. Without it the OU of every PC is empty and OU groups stay empty.
-- A PC does not join its OU group: check that the directory sync links its computer account to the device (Directory, Computers: the device column) and that the OU path matches the rule (`within /Campus/Lab 1` also covers sub-OUs). Press Update members now on the group page.
+- A PC does not join its OU group: check that the directory sync links its computer account to the device (Directory, Computers: the device column) and that the OU path matches the rule (`within /Site/Lab 1` also covers sub-OUs). Press Update members now on the group page.
 - "The rule would take N of M devices out of the group at once": usually a failed or partial directory sync. Fix the sync first; if the change is real, update past the safety limit (type SYNC). Leaving queues the removal profiles of the group policies.
 
 ## Printing (pilot)

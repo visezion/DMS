@@ -15,7 +15,7 @@ return [
             'Attention list: kill switch on, devices without a request-signing key, failed job runs, non-compliant policy results, devices waiting to enroll, offline devices, and runs waiting for a retry. An empty list means nothing needs action.',
             'A device counts as offline when it has not checked in during the last 2 minutes.',
             'Job trend table: per day, how many job runs succeeded, failed or are still active.',
-            'Recent devices and recent jobs with status badges (green Online or Succeeded, red Failed, blue Pending/Acked/Running, amber Quarantined, grey otherwise).',
+            'Recent devices and recent jobs with status badges (green Online or Succeeded, red Failed, blue Pending/Acked/Running, amber Quarantined, gray otherwise).',
             'Security counters: when the latest signing key was created, replay attempts rejected, and audit events recorded.',
             'A device authentication banner appears when some devices have no request-signing key. It says whether their unsigned requests are still accepted (compat mode) or already rejected.',
         ],
@@ -29,7 +29,31 @@ return [
             ['Jobs', 'admin.jobs'],
             ['Policies', 'admin.policies'],
             ['Enroll devices', 'admin.enroll-devices'],
-            ['Getting started', 'admin.docs'],
+            ['Getting started', 'admin.getting-started'],
+        ],
+    ],
+
+    'admin.getting-started' => [
+        'purpose' => 'The setup checklist: every step to do before DMS is used for real, in the order that works, and whether the system is ready for production.',
+        'actions' => [
+            'Each step has a button that opens the page where you do it. A bar on that page leads back here.',
+            'Skip moves on to the next step; Undo skip brings it back. A skipped required step still counts as missing for production.',
+            'Tick "This system is ready for production" once every required step is done. Untick it at any time.',
+            'Skip setup for now hides the banner on Overview for you. This page stays in the menu.',
+        ],
+        'sees' => [
+            'Progress: required steps done, optional steps set up, and what production still needs.',
+            'The next step, with why it matters and how to do it.',
+            'Four parts: secure the server, connect your organization, prepare the PCs, deliver software and settings.',
+        ],
+        'know' => [
+            'Every step is checked against the real state each time the page opens, never ticked by hand.',
+            'If a required step breaks later (backups stop, HTTPS is off), the page and the Overview banner say so.',
+            'Skipping and the production confirmation need the settings permission and are in the audit log.',
+        ],
+        'related' => [
+            ['Overview', 'admin.dashboard'],
+            ['Docs', 'admin.docs'],
         ],
     ],
 
@@ -38,8 +62,9 @@ return [
         'actions' => [
             'Enroll New Device opens the enrollment page.',
             'Search filters by hostname, mesh ID, OS or device ID. Clear removes the filter.',
+            'Cards and List (the two buttons next to Search) show the devices as cards or as a compact list with Details and a menu for Re-enroll, Delete and Force Delete. The choice is kept in this browser.',
             'Details opens the full device page.',
-            'Re-enroll asks for confirmation, then revokes the device identity so it must enroll again.',
+            'Re-enroll asks for confirmation, then revokes the device identity. The PC stops being managed and does not come back until you run the agent install command on it again, as administrator.',
             'Quick Edit lets you change the device status and Save it.',
             'Delete queues an agent uninstall first, then removes the record after the uninstall succeeds. It asks for your admin password.',
             'Force Delete removes the device and its server-side records immediately, without waiting for the uninstall. It asks for your admin password.',
@@ -53,7 +78,7 @@ return [
         'know' => [
             'Delete and Force Delete are protected actions: the admin password is required.',
             'Prefer Delete. Force Delete leaves the agent installed on the PC if it was not removed first.',
-            'Re-enroll revokes the existing identity. The device is not managed again until it enrolls.',
+            'Re-enroll revokes the existing identity. The device is not managed again until the agent install command has been run on the PC again, as administrator.',
             'Which buttons you see depends on your permissions.',
         ],
         'related' => [
@@ -161,7 +186,7 @@ return [
             'Recent Enrollment Tokens: the latest 5, with created and expiry times and a status of Active, Used (with the device) or Expired.',
         ],
         'know' => [
-            'Before the first PC, follow the checklist in Docs, Getting started: HTTPS on, the server certificate covers the address PCs use, an agent built and active on Agent delivery, Connectivity Test passed.',
+            'Before the first PC, follow the Getting started checklist: HTTPS on, the server certificate covers the address PCs use, an agent built and active on Agent delivery, Connectivity Test passed.',
             'Run the install script on the target PC in an elevated (Run as Administrator) PowerShell window.',
             'Without an active agent release no installer can be generated. Activate one in Agent Delivery first.',
             'Treat the generated command as a secret. It contains the enrollment token.',
@@ -172,7 +197,7 @@ return [
             ['Agent delivery', 'admin.agent'],
             ['Devices', 'admin.devices'],
             ['Groups', 'admin.groups'],
-            ['Getting started', 'admin.docs'],
+            ['Getting started', 'admin.getting-started'],
         ],
     ],
 
@@ -227,7 +252,7 @@ return [
         'purpose' => 'Manage one group: who is in it, which policies apply to it and which software is deployed to it.',
         'actions' => [
             'Add Member picks a device from the searchable list and adds it. Remove takes a member out.',
-            'Membership: choose Dynamic and a rule (for example OU of the computer is in or below /Campus/Lab 1) so PCs join and leave by themselves and get the group policies and packages. Update members now applies the rule at once.',
+            'Membership: choose Dynamic and a rule (for example OU of the computer is in or below /Site/Lab 1) so PCs join and leave by themselves and get the group policies and packages. Update members now applies the rule at once.',
             'Assign Policy adds a policy version to the group. The option "Queue apply policy now" sends the policy to current members straight away. Remove un-assigns it.',
             'Assign Package deploys a package version to the group. Remove un-assigns it and queues an uninstall on all current group devices.',
             'The tabs under the summary switch between PCs, Software, Policies, Printing and Advanced. One section shows at a time; the address keeps the tab (for example #software) and a form you send returns to the same tab.',
@@ -272,7 +297,7 @@ return [
         'sees' => [
             'Header chips: kill switch enabled or disabled, retry attempts and backoff seconds.',
             'Jobs Timeline columns: Job, Type, Target, Status, Priority, Created, Actions.',
-            'Statuses: pending, acked, running, completed, failed, not compliant, cancelled, expired.',
+            'Statuses: pending, acked, running, completed, failed, not compliant, canceled, expired.',
             'Runtime Policy Snapshot: kill switch, retry policy, backoff and allowed hashes. Change them in the settings page, not here.',
             'Jobs that were skipped because the software was already installed show a "Skipped installed" count.',
         ],
@@ -281,7 +306,7 @@ return [
             'Run command is off by default on agents. A device runs it only after a signed agent policy enables it, and only for allowlisted script hashes.',
             'Archive and clear all cannot be undone in the interface.',
             'Workstation Protection jobs cannot be re-run from here.',
-            'Jobs that can never finish are closed every 15 minutes: cancelled when the device was deleted, expired when it did not pick the job up before it expired or sent no answer within 24 hours. The reason is in the last error of the run.',
+            'Jobs that can never finish are closed every 15 minutes: canceled when the device was deleted, expired when it did not pick the job up before it expired or sent no answer within 24 hours. The reason is in the last error of the run.',
         ],
         'related' => [
             ['Overview', 'admin.dashboard'],
@@ -332,7 +357,7 @@ return [
         'sees' => [
             'Summary tiles: package count and publisher count.',
             'One card per package with name, publisher, type, number of versions, deployments, latest version and last update.',
-            'Package types: winget, msi, exe, custom, config_file and archive_bundle (shown as colour tags on the card).',
+            'Package types: winget, msi, exe, custom, config_file and archive_bundle (shown as color tags on the card).',
             'An icon for each package when one can be found.',
         ],
         'know' => [
@@ -363,10 +388,10 @@ return [
         ],
         'know' => [
             'Each PC downloads the app from the vendor through winget, so the PCs need internet access and App Installer (included in Windows 10 and 11). Without internet use Import from URL instead.',
-            'The package installs the newest version each time it runs. Adding an app accepts the vendor\'s licence for your organisation.',
-            'Paid apps found by the search (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a licence your organisation owns.',
+            'The package installs the newest version each time it runs. Adding an app accepts the vendor\'s license for your organization.',
+            'Paid apps found by the search (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a license your organization owns.',
             'Servers without internet access: turn the search off with DMS_WINGET_INDEX_ENABLED=false.',
-            'Organisations can add their own entries in config/app_catalog_local.php.',
+            'Organizations can add their own entries in config/app_catalog_local.php.',
         ],
         'related' => [
             ['Packages', 'admin.packages'],
@@ -376,14 +401,14 @@ return [
     ],
 
     'admin.packages.import.form' => [
-        'purpose' => 'Turn an installer download link into a package. DMS downloads the MSI or EXE onto this server, hashes it, recognises the installer type and suggests the silent switches.',
+        'purpose' => 'Turn an installer download link into a package. DMS downloads the MSI or EXE onto this server, hashes it, recognizes the installer type and suggests the silent switches.',
         'actions' => [
             'Paste the download URL and press "Download and check". The page updates by itself while the file downloads.',
             'Check the name, version and silent switches, optionally add a detection value, then press "Create package".',
             '"Discard the download" removes the downloaded file.',
         ],
         'sees' => [
-            'File name, size, SHA-256 and the recognised installer type: MSI, Inno Setup, NSIS, WiX Burn or Squirrel.',
+            'File name, size, SHA-256 and the recognized installer type: MSI, Inno Setup, NSIS, WiX Burn or Squirrel.',
             'Why a download could not be used, for example a ZIP archive, a page that is not an installer, or an address inside your network.',
         ],
         'know' => [
@@ -398,25 +423,22 @@ return [
     ],
 
     'admin.packages.show' => [
-        'purpose' => 'One software package. Add versions, deploy a version to devices or groups, and review earlier rollouts.',
+        'purpose' => 'One software package: its versions, where each one is installed, and how to add the next version.',
         'actions' => [
-            'Add Version: set version, channel, optional source URI with SHA256 (Fetch SHA256 can look it up), or upload an artifact file. Add install and uninstall arguments as JSON and a detection rule (registry, file, product_code or version).',
-            'Config file packages take a target path, an optional .bak backup and an optional service restart. Archive bundle packages need install_args_json with at least extract_to.',
-            'Save Version stores the version.',
-            'Deploy This Version: choose scope (device, group or all devices), target, priority, stagger seconds, signed URL hours and public base URL.',
-            'Delete Version removes one version with its files and jobs.',
-            'Delete Package removes the whole package. Back to Packages returns to the list.',
+            'Add a version: the version number, the file (upload it with a progress bar, or paste a download link and press Get checksum), how it installs and uninstalls, and how DMS checks that it is installed. The fields start with the settings of the newest version.',
+            'Install on PCs, under each version: choose One PC, A group or Every PC, pick the name, then press Install now. More options holds the priority, the wait between PCs, how long the download link is valid and the server address PCs download from.',
+            'Delete version removes one version with its file. Delete package removes the whole package. PCs that have it get an uninstall job.',
         ],
         'sees' => [
-            'Deployment History: recent rollout jobs with target, job type, status and run totals (success, failed, pending).',
-            'Versions list: version, channel and the artifact file name, or a note that it uses a source URI.',
-            'An upload overlay appears while a large artifact is uploading.',
+            'Tiles: the number of versions and of successful, failed and waiting installs.',
+            'Versions: for each one its installer file, its silent switches or MSI options, how DMS checks it and how it is uninstalled.',
+            'Install history: when, where (a PC or a group), what, the status and how many PCs succeeded, failed or are still waiting. Details opens the job.',
         ],
         'know' => [
-            'Keep the tab open while an artifact uploads.',
-            'A source URI needs a SHA256 so devices can verify the download.',
-            'Deploying with scope "all devices" reaches every enrolled device. Test on one device or group first.',
-            'Deleting a version or package also deletes its files and jobs.',
+            'The largest file this server accepts is shown under the file field. A larger file is refused before the upload starts: use a download link instead.',
+            'A download link needs its SHA-256 checksum so PCs can verify the file.',
+            'Every PC reaches every PC that DMS manages. Try one PC or a small group first.',
+            'Extra settings as JSON, under Advanced, are only for settings the fields do not cover.',
         ],
         'related' => [
             ['Packages', 'admin.packages'],
@@ -429,18 +451,18 @@ return [
     'admin.policies' => [
         'purpose' => 'Create policies and manage the ones you have made. A policy holds versions of rules that devices apply and can remove again.',
         'actions' => [
-            'One-Click Fill buttons copy a preset from the catalog into the create form.',
+            'Your policies comes first. Search it, or use the All, Active, Draft and Disabled buttons to narrow the list.',
+            'New policy jumps to Create Policy. Pick a preset card (filter them by area or search them) or Start blank; the card fills in the name, slug and category, and Create opens the new policy with the preset\'s rule already filled in, ready to choose where it goes and publish.',
             'Create Policy needs a name, slug and category. Use Create to save it.',
-            'Search Created Policies filters the cards.',
             'Open shows the policy page where you edit it and publish versions.',
-            'Delete removes a policy after confirmation.',
+            'The bin button deletes a policy after confirmation.',
             'The Policy Catalog link opens the preset library.',
             'A policy with the "Privileged (runs as SYSTEM)" badge has a version that can run a free-form command on devices. It cannot be sent to a device until an administrator with the privileged execution permission confirms it with their own password on the policy page.',
         ],
         'sees' => [
-            'The preset library, each with the target it applies to and how it is removed.',
-            'One card per policy with name, slug, category, status, number of versions and last update.',
-            'The total number of policies.',
+            'Totals over all your policies: how many there are, how many are active, assigned and privileged.',
+            'One row per policy with name, status, category, number of versions, what it is assigned to (groups and PCs, or Not assigned yet) and last update.',
+            'The preset gallery: each card says what it does and whether it is for groups, PCs or both. The selected preset also says whether removing the policy sets the PCs back.',
         ],
         'know' => [
             'Delete versions first. A policy that still has versions cannot be deleted.',
@@ -531,7 +553,7 @@ return [
         ],
         'sees' => [
             'Category Directory with one row per category.',
-            'Usage badges for policies and presets. The colour goes from grey (not used) through green (little use) to amber (5 or more uses).',
+            'Usage badges for policies and presets. The color goes from gray (not used) through green (little use) to amber (5 or more uses).',
             'A hint that explains usage before you rename or delete.',
         ],
         'know' => [
@@ -557,12 +579,13 @@ return [
         ],
         'sees' => [
             'Agent Backend Server status: not configured, running or not running, with host, port and start command.',
-            'Agent Releases table: version, file, SHA256, size, status (Active or Inactive) and actions.',
+            'Agent Releases table: version, file, SHA256, size, status (Active or Inactive), whether the build is signed (and by which certificate thumbprint) and actions.',
             'Generated Installer Bundle: script URL, download URL, one-liner and CMD script with an expiry time.',
             'Latest Build Output and the Connectivity Report with status and latency.',
         ],
         'know' => [
             'Keep one stable active release for production.',
+            'Agents built here are signed with the code-signing certificate of this server when a signer is available (Settings, Certificates and trust, Agent code signing). An unsigned build is marked Unsigned.',
             'An installer cannot be built while the server has no agent trust root: a red warning explains it and links to Settings, Certificates and trust, where a platform administrator creates the root.',
             'Over HTTPS the command trusts only the certificate authority of this server, so a new PC needs nothing installed. The address in the command must be in the server certificate; if it is not, a red warning names it.',
             'Auto build runs on the Laravel server and needs the .NET 8 SDK and PowerShell. Do not close the tab while it builds.',
@@ -613,7 +636,7 @@ return [
         ],
         'know' => [
             'The page is read only.',
-            'DMS Native Protection is experimental: it has been tried on one lab VM and one physical PC so far. Treat first deployments as pilots.',
+            'DMS Native Protection is experimental: on one physical Windows 11 Pro PC the convert install, freeze (changes are gone after a restart), maintenance (a program installed in the window stays) and recovery boot work. Uninstall and Install from image on hardware are not tested yet. Treat first deployments as pilots.',
             'Start with Getting started at the top of this page: install the server, enroll a PC, first policy.',
         ],
         'related' => [

@@ -258,13 +258,16 @@ public sealed class MaintenanceStateStore
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = false };
     private readonly string _directory;
     private readonly Action<string>? _hardenDirectory;
+    private readonly Func<DirectoryInfo, bool>? _allowedLink;
     private readonly object _gate = new();
     private bool _hardened;
 
-    public MaintenanceStateStore(string directory, Action<string>? hardenDirectory = null)
+    /// <param name="allowedLink">Accepts the agent state directory when the protection engine made it a junction (<see cref="TrustedStateLink.Allows"/>); <c>null</c> = no link at all.</param>
+    public MaintenanceStateStore(string directory, Action<string>? hardenDirectory = null, Func<DirectoryInfo, bool>? allowedLink = null)
     {
         _directory = directory;
         _hardenDirectory = hardenDirectory;
+        _allowedLink = allowedLink;
     }
 
     public string DirectoryPath => _directory;
@@ -319,7 +322,7 @@ public sealed class MaintenanceStateStore
     {
         lock (_gate)
         {
-            SafeFolder.EnsureNoLinks(_directory, levels: 4); // ...\DMS\Agent\state\maintenance: none of the four may be a link
+            SafeFolder.EnsureNoLinks(_directory, levels: 4, _allowedLink); // ...\DMS\Agent\state\maintenance: none of the four may be a link, except state when the engine made it one
             if (!_hardened)
             {
                 try

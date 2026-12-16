@@ -216,14 +216,14 @@ class GuiRound3PlatformTest extends TestCase
 
     // ---- R2-53: runbooks ---------------------------------------------------------------------------------------------------
 
-    public function test_embedded_runbooks_are_formatted_and_marked_english_only_on_a_turkish_page(): void
+    public function test_embedded_runbooks_are_formatted_and_shown_from_the_turkish_copies_on_a_turkish_page(): void
     {
         $en = $this->get(route('admin.docs'))->assertOk();
         $en->assertDontSee('<pre class="dk-raw">', false)->assertDontSee('data-runbooks-english-only', false)->assertSee('class="dk-runbook', false);
         $this->assertMatchesRegularExpression('/<article lang="en" translate="no" class="dk-runbook[^"]*"><h1>/', $en->getContent());
 
         $tr = $this->withSession(['locale' => 'tr'])->get(route('admin.docs'))->assertOk();
-        $tr->assertSee('data-runbooks-english-only', false)->assertSee('İngilizce başvuru');
+        $tr->assertDontSee('data-runbooks-english-only', false)->assertSee('<article lang="tr" translate="no" class="dk-runbook', false);
         $this->assertStringContainsString('<h1>', $tr->getContent());
     }
 

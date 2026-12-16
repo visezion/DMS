@@ -3,7 +3,7 @@
 // Printing: PaperCut connector (manifest texts, status and validation messages).
 return [
     'PaperCut (print accounting, read only)' => 'PaperCut (yazdırma muhasebesi, salt okunur)',
-    'Shows the status of your PaperCut server next to the DMS Printing pages and lets DMS point PCs at it. Read only: DMS never changes anything in PaperCut. You run PaperCut with your own licence; DMS ships no PaperCut files.' => 'PaperCut sunucunuzun durumunu DMS Yazdırma sayfalarının yanında gösterir ve DMS\'in bilgisayarları ona yönlendirmesini sağlar. Salt okunur: DMS PaperCut\'ta hiçbir şeyi değiştirmez. PaperCut\'ı kendi lisansınızla çalıştırırsınız; DMS hiçbir PaperCut dosyası içermez.',
+    'Shows the status of your PaperCut server next to the DMS Printing pages and lets DMS point PCs at it. Read only: DMS never changes anything in PaperCut. You run PaperCut with your own license; DMS ships no PaperCut files.' => 'PaperCut sunucunuzun durumunu DMS Yazdırma sayfalarının yanında gösterir ve DMS\'in bilgisayarları ona yönlendirmesini sağlar. Salt okunur: DMS PaperCut\'ta hiçbir şeyi değiştirmez. PaperCut\'ı kendi lisansınızla çalıştırırsınız; DMS hiçbir PaperCut dosyası içermez.',
     'PaperCut server address' => 'PaperCut sunucu adresi',
     'Must be a host name or IPv4 address (no https://, no port).' => 'Bir ana bilgisayar adı veya IPv4 adresi olmalıdır (https:// ve bağlantı noktası olmadan).',
     'papercut.example.org' => 'papercut.example.org',
@@ -18,7 +18,7 @@ return [
     'CA certificate (PEM, optional)' => 'CA sertifikası (PEM, isteğe bağlı)',
     'Only needed when the PaperCut server uses a certificate from your own CA. Paste the CA certificate (public part only).' => 'Yalnızca PaperCut sunucusu kendi CA\'nızdan bir sertifika kullanıyorsa gerekir. CA sertifikasını yapıştırın (yalnızca açık kısım).',
     'PaperCut is on a private network address' => 'PaperCut özel bir ağ adresinde',
-    'I confirm my organization has its own PaperCut licence' => 'Kuruluşumun kendi PaperCut lisansı olduğunu onaylıyorum',
+    'I confirm my organization has its own PaperCut license' => 'Kuruluşumun kendi PaperCut lisansı olduğunu onaylıyorum',
     'DMS does not include or sell PaperCut. This must be ticked to save.' => 'DMS PaperCut içermez ve satmaz. Kaydetmek için bu kutunun işaretlenmesi gerekir.',
     'This must be confirmed.' => 'Bunun onaylanması gerekir.',
     'XML-RPC authentication token' => 'XML-RPC kimlik doğrulama belirteci',

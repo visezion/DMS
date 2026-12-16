@@ -22,10 +22,13 @@ class AgentReleaseController extends Controller
     public function uploadAgentRelease(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
         $data = $request->validate([
-            'version' => ['required', 'string', 'max:100'],
+            // A number the agent can report (1.14.0, 1.14.0.1, 1.13.0-profiles): free text such as "latest" made version gates refuse PCs.
+            'version' => ['required', 'string', 'max:100', 'regex:/^\d{1,5}\.\d{1,5}\.\d{1,5}(\.\d{1,5})?([-+][0-9A-Za-z.-]{1,40})?$/'],
             'platform' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:255'],
             'installer' => ['required', 'file', 'max:307200', 'extensions:exe,msi,zip'],
+        ], [
+            'version.regex' => 'The version must look like 1.2.3 (numbers separated by dots), as the agent reports it. Nothing was uploaded.',
         ]);
 
         $file = $request->file('installer');
@@ -87,6 +90,7 @@ class AgentReleaseController extends Controller
                 'size_bytes' => $build['size_bytes'],
                 'sha256' => $build['sha256'],
                 'notes' => AgentBuildService::releaseNote('Auto-built via dashboard', $build),
+                'signed_thumbprint' => $build['signed_thumbprint'] ?? null,
                 'is_active' => false,
                 'uploaded_by' => $request->user()?->id,
             ]);
@@ -100,6 +104,7 @@ class AgentReleaseController extends Controller
             $auditLogger->log('agent.release.autobuild.web', 'agent_release', $release->id, null, [
                 'file_name' => $release->file_name,
                 'sha256' => $release->sha256,
+                'signed_thumbprint' => $release->signed_thumbprint,
                 'source_commit' => $build['source_commit'] ?? null,
                 'source_dirty' => $build['source_dirty'] ?? null,
                 'source_warning' => $build['source_warning'] ?? null,

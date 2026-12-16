@@ -70,7 +70,7 @@ internal sealed class ApiClientOptions
     public AgentSeal? Seal { get; init; }
 }
 
-public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi, Dms.Agent.Core.Policies.IPolicyComplianceApi, Dms.Agent.Core.Policies.ISignedInUsersApi
+public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi, Dms.Agent.Core.Policies.IPolicyComplianceApi, Dms.Agent.Core.Policies.ISignedInUsersApi, Dms.Agent.Core.Usage.IUsageApi
 {
     private readonly HttpClient? _http;
     private readonly string? _transportRefusal;
@@ -276,7 +276,11 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
 
         HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, BuildPayload(deviceId, runtimeDiagnostics), cancellationToken);
 
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound && !string.IsNullOrWhiteSpace(ResolveEnrollmentToken()))
+        // The server does not know this device (404 from older servers, 401 "unknown_device" from current ones). Only with a fresh enrolment
+        // token on this PC: then the saved identity is a leftover (e.g. from an install against another server) and the PC enrols again. Without
+        // a token nothing is dropped, so a server-side mistake can never erase a working identity.
+        if ((response.StatusCode == System.Net.HttpStatusCode.NotFound || await IsUnknownDeviceAsync(response, cancellationToken))
+            && !string.IsNullOrWhiteSpace(ResolveEnrollmentToken()))
         {
             response.Dispose();
             ClearPersistedDeviceId();
@@ -651,12 +655,8 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
 
     private string ResolveDeviceId()
     {
-        string? envDeviceId = Environment.GetEnvironmentVariable("DMS_DEVICE_ID");
-        if (IsValidNonEmptyGuid(envDeviceId))
-        {
-            return envDeviceId!;
-        }
-
+        // The file is the identity; the variable is only a fallback. A Windows service keeps the environment it got at boot, so after an
+        // identity change the variable can still name the old device until the next restart of Windows.
         if (File.Exists(_deviceIdPath))
         {
             string fileId = File.ReadAllText(_deviceIdPath).Trim();
@@ -664,6 +664,12 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             {
                 return fileId;
             }
+        }
+
+        string? envDeviceId = Environment.GetEnvironmentVariable("DMS_DEVICE_ID");
+        if (IsValidNonEmptyGuid(envDeviceId))
+        {
+            return envDeviceId!;
         }
 
         return EmptyDeviceId;
@@ -703,6 +709,37 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
         }
 
         Environment.SetEnvironmentVariable("DMS_DEVICE_ID", EmptyDeviceId, EnvironmentVariableTarget.Process);
+        try
+        {
+            // The machine-wide copy too: the service process inherits it at the next start and would bring the old identity back.
+            _environment.Set("DMS_DEVICE_ID", null, EnvironmentVariableTarget.Machine);
+        }
+        catch
+        {
+            // Non-admin context: the file is gone and the next enrolment overwrites the machine value.
+        }
+    }
+
+    private static async Task<bool> IsUnknownDeviceAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.StatusCode != HttpStatusCode.Unauthorized)
+        {
+            return false;
+        }
+
+        try
+        {
+            string body = await response.Content.ReadAsStringAsync(cancellationToken);
+            using JsonDocument document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("reason", out JsonElement reason)
+                && reason.ValueKind == JsonValueKind.String
+                && string.Equals(reason.GetString(), "unknown_device", StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is JsonException or HttpRequestException or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private static bool IsValidNonEmptyGuid(string? value)
@@ -853,6 +890,7 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             ["device_key_storage"] = "dpapi_machine",
             ["policy_version"] = policy.Version,
             ["run_command_enabled"] = policy.RunCommand.Enabled,
+            ["code_signing"] = Dms.Agent.Core.CodeSigning.CodeSigningReport.Current(),
             ["events"] = events.Take(20).Select(e => new { at = e.At.ToString("O"), kind = e.Kind, detail = e.Detail }).ToArray(),
         };
     }
@@ -1039,6 +1077,30 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
         };
         using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/compliance-report", deviceId, payload, cancellationToken);
         return response.IsSuccessStatusCode;
+    }
+
+    /// <summary>The server URL this agent is configured with (diagnostics probe its host and port; nothing is hard-coded).</summary>
+    public string ConfiguredServerUrl => _bootstrapConfiguration.ResolvedApiBaseUrl;
+
+    /// <summary>The version this agent reports at check-in.</summary>
+    public static string AgentVersion => ResolveAgentVersion();
+
+    /// <summary>
+    /// POST /device/usage-report (program usage per day). Returns the HTTP status code, or 0 when the server could not be reached.
+    /// The caller decides what each status means (backoff rules in <c>UsageReporter</c>).
+    /// </summary>
+    public async Task<int> PostUsageReportAsync(object body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            string deviceId = ResolveDeviceId();
+            using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/usage-report", deviceId, body, cancellationToken);
+            return (int)response.StatusCode;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return 0;
+        }
     }
 
     public async Task<bool> PostSignedInUsersAsync(IReadOnlyList<string> accounts, CancellationToken cancellationToken)

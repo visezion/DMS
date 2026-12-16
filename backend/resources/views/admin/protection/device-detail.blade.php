@@ -7,6 +7,8 @@
     $p = $detail['protection'];
     $reported = (bool) ($p['reported'] ?? false);
     $status = $p['display_status'];
+    $nativeReady = $reported && $status === 'unsupported' && PlainStatus::nativeReady($p['engine']['installed'] ?? null, $p['providers'] ?? [], $p['active_provider'] ?? null, $p['boot'] ?? null);
+    $engineHealth = $reported && $status !== 'offline' ? ($p['engine_health'] ?? null) : null;
     $yesNo = fn ($value) => $value === null ? ProtectionFormat::EMPTY : ($value ? 'Yes' : 'No');
     $onOff = fn ($value) => $value === null ? 'Unknown' : ($value ? 'On' : 'Off');
     $permissionFlags = [
@@ -17,7 +19,9 @@
     $why = match ($status) {
         'offline' => 'The device has not checked in within the offline threshold, so the server makes no claim about its protection. The values below are what its last report said.',
         'unknown' => $reported ? 'The engine report does not allow a conclusion about the current session.' : 'No protection report has ever been received from this device. Install the engine, or wait for the agent to report.',
-        'unsupported' => 'No provider can protect this device (for example an edition the Windows Unified Write Filter does not support, and no native driver that can load there).',
+        'unsupported' => $nativeReady
+            ? 'Windows Unified Write Filter is not available on this edition, but the engine on this PC can install DMS Native Protection (experimental). It is not installed yet, so the PC is not protected.'
+            : 'No provider can protect this device (for example an edition the Windows Unified Write Filter does not support, and no native driver that can load there).',
         'error' => 'The engine or provider reported a failure, or a critical error. See the errors below.',
         'maintenance' => 'A maintenance session is running and the engine confirms the current session is thawed.',
         'pending_restart' => 'The current session differs from what is configured for the next one. A restart is needed to apply the change.',
@@ -51,11 +55,16 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
                 <p class="flex flex-wrap items-center gap-2"><x-protection.status :status="$status" />
-                    <span class="text-xs text-slate-500">{{ $device['online'] ? 'online' : 'offline' }} · last seen {{ ProtectionFormat::ago($device['last_seen_at']) ?? 'never' }}</span></p>
-                <h3 class="mt-2 text-xl font-semibold text-slate-900" data-status-headline>{{ PlainStatus::headline($status, $p['requested_mode'] ?? null) }}</h3>
-                <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::nextStep($status, $p['requested_mode'] ?? null) }}</p>
+                    <span class="text-xs text-slate-500"><span>{{ $device['online'] ? 'online' : 'offline' }}</span> · last seen <span>{{ ProtectionFormat::ago($device['last_seen_at']) ?? 'never' }}</span></span></p>
+                @if ($status === 'offline' && ! empty($detail['recovery_boot_at']))
+                    <h3 class="mt-2 text-xl font-semibold text-slate-900" data-status-headline data-recovery-boot-silent>{{ PlainStatus::RECOVERY_BOOT_HEADLINE }}</h3>
+                    <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::RECOVERY_BOOT_NEXT_STEP }}</p>
+                @else
+                    <h3 class="mt-2 text-xl font-semibold text-slate-900" data-status-headline>{{ PlainStatus::headline($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</h3>
+                    <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::nextStep($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</p>
+                @endif
                 @if ($status === 'offline' && $reported)
-                    <p class="mt-1 text-xs text-slate-500">The last report from this PC said: {{ ProtectionFormat::statusLabel($p['last_reported_display_status'] ?? null) }}. That is not confirmed now.</p>
+                    <p class="mt-1 text-xs text-slate-500">The last report from this PC said: <span>{{ ProtectionFormat::statusLabel($p['last_reported_display_status'] ?? null) }}</span>. That is not confirmed now.</p>
                 @endif
                 @if ($why !== '')
                     <details class="mt-2 text-xs text-slate-500"><summary class="cursor-pointer underline">Why does it say this?</summary><p class="mt-1 max-w-3xl">{{ $why }}</p></details>
@@ -80,10 +89,26 @@
         @if ($waitingNote)
             <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-status-waiting="{{ $waitingNote['reason'] }}" role="status">
                 <p class="font-semibold">{{ $waitingNote['title'] }}</p>
-                <p class="mt-0.5">{{ $waitingNote['text'] }} The change applies at the next restart.@if ($reportWaiting === null && $latestCommand) {{ ProtectionFormat::actionLabel($latestCommand['action']) }} is recorded as sent, but the PC is not in its new state yet.@elseif (! empty($reportWaiting['what'])) It is waiting to finish: {{ str_replace('_', ' ', $reportWaiting['what']) }}.@endif</p>
+                <p class="mt-0.5"><span>{{ $waitingNote['text'] }}</span> The change applies at the next restart.@if ($reportWaiting === null && $latestCommand) <span>{{ ProtectionFormat::actionLabel($latestCommand['action']) }}</span> is recorded as sent, but the PC is not in its new state yet.@elseif (! empty($reportWaiting['what'])) It is waiting to finish: <span translate="no">{{ str_replace('_', ' ', $reportWaiting['what']) }}</span>.@endif</p>
                 @if ($status !== 'offline' && (! empty($p['restart_required']) || $reportWaiting !== null) && ! empty($ops))
                     @include('admin.protection.partials.quick-action', ['op' => 'restart', 'label' => 'Restart now (override)', 'deviceId' => $device['id'], 'class' => 'pr-btn pr-btn-secondary mt-2', 'force' => true])
                 @endif
+            </div>
+        @endif
+
+        @if ($engineHealth)
+            <div class="mt-3 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900" data-engine-health="{{ $engineHealth['code'] }}" role="alert">
+                <p class="font-semibold">{{ $engineHealth['message'] }}</p>
+                <p class="mt-0.5">{{ $engineHealth['fix'] }}</p>
+                @if ($engineHealth['code'] !== 'child_reused')
+                <p class="mt-1 text-xs text-rose-800">The PC may still say Protected for the current session. That only means the session is clean now; without the engine the clean disk for the next restart is not prepared.</p>
+                @endif
+            </div>
+        @endif
+        @if (! empty($p['engine_service_start']) && $status !== 'offline')
+            <div class="mt-3 rounded-lg border p-3 text-sm {{ $p['engine_service_start']['started'] ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-rose-300 bg-rose-50 text-rose-900' }}" data-engine-service-start="{{ $p['engine_service_start']['started'] ? 'started' : 'failed' }}" role="status">
+                <p class="font-semibold">{{ $p['engine_service_start']['message'] }}</p>
+                @if ($p['engine_service_start']['detail'])<p class="mt-0.5 text-xs" translate="no">{{ $p['engine_service_start']['detail'] }}</p>@endif
             </div>
         @endif
 
@@ -186,7 +211,7 @@
                 </form>
                 @if ($refusedRecoveryKeyId)
                 <details class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-forget-recovery-key @if ($errors->forgetKey->any()) open @endif>
-                    <summary class="cursor-pointer font-medium">The device offered a different recovery key (<span class="pr-mono text-xs">{{ $refusedRecoveryKeyId }}</span>), which the server refused because the request was not signed</summary>
+                    <summary class="cursor-pointer font-medium">The device offered a different recovery key <span class="pr-mono text-xs" translate="no">({{ $refusedRecoveryKeyId }})</span>, which the server refused because the request was not signed</summary>
                     <p class="mt-2">This happens after the engine was reinstalled with its data removed on a device that does not sign its requests, but a forged check-in looks the same. Forget the stored key <span class="pr-mono text-xs">{{ $recovery['key_id'] }}</span> only when you know the reinstall was yours. The next key the device delivers is then stored; until it arrives no code can be produced.</p>
                     <form method="POST" action="{{ route('admin.protection.devices.recovery-key.forget', $device['id']) }}" class="mt-3 flex flex-wrap items-end gap-3" onsubmit="return confirm('Forget the stored recovery key of this device? No code can be produced until the engine delivers its next key.');">
                         @csrf
@@ -219,7 +244,7 @@
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Pending for next boot</dt><dd class="font-medium">@if (! empty($p['pending'])){{ ProtectionFormat::modeLabel($p['pending']['mode'] ?? null) }}@if (! empty($p['pending']['reason'])) <span class="text-xs font-normal text-slate-500">({{ $p['pending']['reason'] }})</span>@endif @else {{ ProtectionFormat::EMPTY }} @endif</dd></div>
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Provider</dt><dd class="font-medium text-xs">{{ ($p['active_provider'] ?? null) ? $p['provider_label'] : 'none active' }}@if (! empty($p['provider_stability']) && $p['provider_stability'] !== 'production') <x-protection.badge :tone="\App\Support\Protection\ProtectionProviders::stabilityTone($p['active_provider'])">{{ $p['provider_stability'] }}</x-protection.badge>@endif<span class="block pr-mono text-[11px] font-normal text-slate-500">{{ $p['active_provider'] ?? '' }}</span></dd></div>
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Can be protected</dt><dd class="font-medium">{{ $yesNo($p['protection_capable']) }}</dd></div>
-                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Source</dt><dd class="font-medium">{{ $p['source'] ?? ProtectionFormat::EMPTY }}@if ($p['last_report_channel']) <span class="text-xs font-normal text-slate-500">via {{ $p['last_report_channel'] }}</span>@endif</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Source</dt><dd class="font-medium">{{ $p['source'] ?? ProtectionFormat::EMPTY }}@if ($p['last_report_channel']) <span class="text-xs font-normal text-slate-500">via <span translate="no">{{ $p['last_report_channel'] }}</span></span>@endif</dd></div>
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Report revision</dt><dd class="font-medium">{{ $p['state_revision'] ?? ProtectionFormat::EMPTY }}</dd></div>
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Collected on the device</dt><dd><x-protection.time :value="$p['collected_at']" /></dd></div>
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Received by the server</dt><dd><x-protection.time :value="$p['reported_at']" /></dd></div>
@@ -352,7 +377,7 @@
                                 <span class="pr-mono text-xs">{{ $desired['policy_version_id'] ?? 'unknown version' }}</span>
                             @endif
                             <x-protection.badge :tone="($desired['status'] ?? null) === 'success' ? 'emerald' : 'amber'">{{ $desired['status'] ?? 'unknown' }}</x-protection.badge>
-                            <p class="text-xs text-slate-500">applied <x-protection.time :value="$desired['applied_at'] ?? null" :relative="false" class="inline" />@if (! empty($desired['config_sha256'])) · config {{ ProtectionFormat::shortHash($desired['config_sha256']) }}@endif</p>
+                            <p class="text-xs text-slate-500">applied <x-protection.time :value="$desired['applied_at'] ?? null" :relative="false" class="inline" />@if (! empty($desired['config_sha256'])) · config <span translate="no">{{ ProtectionFormat::shortHash($desired['config_sha256']) }}</span>@endif</p>
                         @else
                             <span class="text-slate-400">No protection policy has been applied to this device.</span>
                         @endif
@@ -387,7 +412,7 @@
             @if (! empty($maintenance))
                 <div class="mt-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-active-maintenance>
                     <p class="font-semibold">A maintenance session is reported: phase <span class="pr-mono">{{ $maintenance['phase'] ?? 'unknown' }}</span></p>
-                    <p class="text-xs">started <x-protection.time :value="$maintenance['started_at'] ?? null" :relative="false" class="inline" /> · deadline <x-protection.time :value="$maintenance['deadline_at'] ?? null" :relative="false" class="inline" /> · tasks {{ $maintenance['tasks_completed'] ?? 0 }}/{{ $maintenance['tasks_total'] ?? 0 }}@if (! empty($maintenance['last_error'])) · last error {{ $maintenance['last_error'] }}@endif</p>
+                    <p class="text-xs">started <x-protection.time :value="$maintenance['started_at'] ?? null" :relative="false" class="inline" /> · deadline <x-protection.time :value="$maintenance['deadline_at'] ?? null" :relative="false" class="inline" /> · tasks {{ $maintenance['tasks_completed'] ?? 0 }}/{{ $maintenance['tasks_total'] ?? 0 }}@if (! empty($maintenance['last_error'])) · last error <span translate="no">{{ $maintenance['last_error'] }}</span>@endif</p>
                     <p class="mt-1 text-xs">The engine owns the deadline: when it passes, the previous mode is re-requested for the next boot even if this server is unreachable.</p>
                 </div>
             @endif
@@ -462,7 +487,7 @@
                                     @if (data_get($command['result_summary'], 'reason'))<p class="text-[11px] text-slate-600"><span class="pr-mono">{{ data_get($command['result_summary'], 'reason') }}</span> {{ ProtectionFormat::reasonHint(data_get($command['result_summary'], 'reason')) }}</p>@endif
                                     @if ($message)<p class="text-[11px] text-slate-500">{{ $message }}</p>@endif
                                     @include('admin.protection.partials.restart-notice', ['summary' => $command['result_summary'], 'offerRestart' => $loop->first && $commandHistory->currentPage() === 1 && ! empty($p['restart_required']), 'deviceId' => $device['id']])
-                                    @if ($command['finished_at'])<p class="text-[11px] text-slate-400">finished {{ ProtectionFormat::dateTime($command['finished_at']) }}</p>@endif
+                                    @if ($command['finished_at'])<p class="text-[11px] text-slate-400">finished <span translate="no">{{ ProtectionFormat::dateTime($command['finished_at']) }}</span></p>@endif
                                 </td>
                                 <td class="text-xs text-slate-600">{{ $command['requested_by'] ? ($users[$command['requested_by']] ?? 'User '.$command['requested_by']) : ucfirst($command['origin']) }}<p class="text-[11px] text-slate-400">{{ $command['origin'] }}@if ($command['batch_id']) · <a href="{{ route('admin.protection.batches.show', ['batchId' => $command['batch_id']]) }}" class="underline">batch</a>@endif</p></td>
                                 <td>

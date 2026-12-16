@@ -297,6 +297,91 @@ public sealed class NativeInstallTests
     }
 
     [Fact]
+    public async Task The_space_rule_does_not_count_the_page_hibernation_and_swap_files_that_the_capture_excludes()
+    {
+        var rig = new InstallRig();
+        rig.Host.Facts = rig.Host.Facts with { SystemFilesMb = 6 * 1024 }; // pagefile + hiberfil + swapfile on C:, of the 40 GB used
+        PreflightReport report = await rig.Installer.PreflightAsync(rig.Request, CancellationToken.None);
+
+        Assert.Equal(34 * 1024, report.Estimate.UsedMb);
+        // the page file stays a separate term (it is recreated outside the VHDX)
+        Assert.Equal((long)Math.Ceiling(34 * 1024 * 1.7) + 10240 + 2048, report.Estimate.RequiredFreeMb);
+    }
+
+    [Fact]
+    public async Task The_space_failure_text_shows_the_subtraction_of_the_excluded_files()
+    {
+        var rig = new InstallRig();
+        rig.Host.Facts = rig.Host.Facts with { SystemFilesMb = 6 * 1024 };
+        rig.Rig.Info.Volumes["E:"] = new VolumeFacts("E:", true, "NTFS", 500L << 30, 50L << 30, true);
+        PreflightReport report = await rig.Installer.PreflightAsync(rig.Request, CancellationToken.None);
+
+        InstallCheck check = Assert.Single(report.Checks, c => c.Id == "free_space" && c.Status == "fail");
+        Assert.Contains("used 40.0 GB - 6.0 GB page, hibernation and swap files (not captured) = 34.0 GB x 1.7", check.Detail, StringComparison.Ordinal);
+        Assert.Contains("2.0 GB page file", check.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Unreadable_system_file_sizes_leave_the_used_space_as_it_was()
+    {
+        var rig = new InstallRig(); // SystemFilesMb is null
+        PreflightReport report = await rig.Installer.PreflightAsync(rig.Request, CancellationToken.None);
+
+        Assert.Equal(40 * 1024, report.Estimate.UsedMb);
+    }
+
+    [Fact]
+    public async Task System_files_larger_than_the_used_space_never_make_it_negative()
+    {
+        var rig = new InstallRig();
+        rig.Host.Facts = rig.Host.Facts with { SystemFilesMb = 500 * 1024 };
+        PreflightReport report = await rig.Installer.PreflightAsync(rig.Request, CancellationToken.None);
+
+        Assert.Equal(0, report.Estimate.UsedMb);
+    }
+
+    [Theory]
+    [InlineData(50, 90)]   // the measured run: about 50 GB used took about 90 minutes
+    [InlineData(100, 170)]
+    [InlineData(1, 12)]
+    [InlineData(0, 10)]
+    public void The_convert_time_estimate_follows_the_measured_run(int usedGb, int minutes)
+    {
+        var rig = new InstallRig();
+        var preflight = new NativePreflight(rig.Rig.Info, new FakePlatform(), rig.Host, rig.Rig.World, rig.Options);
+
+        InstallEstimate estimate = preflight.Estimate(usedGb * 1024L, 500L * 1024, 0, fixedVhdx: false);
+
+        Assert.Equal(minutes, estimate.Minutes);
+    }
+
+    [Fact]
+    public void The_image_install_time_estimate_is_unchanged()
+    {
+        var rig = new InstallRig();
+        var preflight = new NativePreflight(rig.Rig.Info, new FakePlatform(), rig.Host, rig.Rig.World, rig.Options);
+
+        Assert.Equal(15, preflight.Estimate(0, null, 0, fixedVhdx: false, imageDiskMb: 64 * 1024).Minutes);
+    }
+
+    [Theory]
+    [InlineData("Core")]
+    [InlineData("CoreSingleLanguage")]
+    [InlineData("CoreN")]
+    public async Task Windows_Home_is_a_warning_not_a_blocker(string editionId)
+    {
+        var rig = new InstallRig();
+        rig.Rig.Info.Facts = rig.Rig.Info.Facts with { EditionId = editionId };
+        PreflightReport report = await rig.Installer.PreflightAsync(rig.Request, CancellationToken.None);
+
+        InstallCheck check = Assert.Single(report.Checks, c => c.Id == "edition");
+        Assert.Equal("warn", check.Status);
+        Assert.Contains("not verified on Home", check.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("cannot boot", check.Detail, StringComparison.Ordinal);
+        Assert.True(report.CanConvert, string.Join("; ", report.Checks.Where(c => c.Status == "fail").Select(c => c.Detail)));
+    }
+
+    [Fact]
     public async Task Preflight_changes_nothing()
     {
         var rig = new InstallRig();
@@ -316,7 +401,6 @@ public sealed class NativeInstallTests
     public static IEnumerable<object[]> Blockers() => Rows(
         ("bitlocker", "BitLocker is on", r => r.Rig.Info.BitLocker = new Dictionary<string, string> { ["C:"] = "on", ["E:"] = "off" }),
         ("bitlocker", "BitLocker is on", r => r.Rig.Info.BitLocker = new Dictionary<string, string> { ["C:"] = "off", ["E:"] = "on" }),
-        ("edition", "Home", r => r.Rig.Info.Facts = r.Rig.Info.Facts with { EditionId = "Core" }),
         ("dynamic_disk", "dynamic disk", r => r.Host.Facts = r.Host.Facts with { DynamicDisk = true }),
         ("pending_reboot", "restart is pending", r => r.Host.Facts = r.Host.Facts with { PendingReboot = true }),
         ("disk_health", "Unhealthy", r => r.Host.Facts = r.Host.Facts with { DiskHealth = "Unhealthy" }),

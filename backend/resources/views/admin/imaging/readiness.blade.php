@@ -2,10 +2,11 @@
     <div class="space-y-5" data-imaging-readiness>
         @include('admin.imaging.partials.subnav', ['title' => 'Imaging readiness', 'description' => 'What still keeps Imaging a pilot', 'icon' => 'shield-check'])
 
-        <section class="rounded-2xl border {{ $met === count($criteria) ? 'border-emerald-300 bg-emerald-50' : 'border-amber-300 bg-amber-50' }} p-5 text-sm" data-readiness-summary>
+        <x-ui.hero :tone="$met === count($criteria) ? 'success' : 'warning'" icon="shield-check" data-readiness-summary>
+            <x-slot:aside><div class="flex justify-center md:justify-end"><x-ui.progress :ring="true" :value="$met" :max="max(1, count($criteria))" label="Criteria met" :size="96" :tone="$met === count($criteria) ? 'success' : null" /></div></x-slot:aside>
             <p class="text-base font-semibold">{{ $met }} of {{ count($criteria) }} criteria met.</p>
-            <p class="mt-1">{{ $met === count($criteria) ? 'Every criterion holds. Review the evidence, then decide whether to use Imaging outside the pilot.' : 'Imaging stays a pilot. Use it on lab PCs whose contents may be replaced (take a VM snapshot first) until every line below holds.' }}</p>
-        </section>
+            <p class="mt-1 text-sm">{{ $met === count($criteria) ? 'Every criterion holds. Review the evidence, then decide whether to use Imaging outside the pilot.' : 'Imaging stays a pilot. Use it on lab PCs whose contents may be replaced (take a VM snapshot first) until every line below holds.' }}</p>
+        </x-ui.hero>
         <x-ui.card title="Criteria" icon="list-checks">
             <ol class="space-y-3">
                 @foreach ($criteria as $c)

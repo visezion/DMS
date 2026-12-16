@@ -80,6 +80,7 @@ public class FakeEngine(FakeClock clock) : IFreezeEngineClient
     public string RestartRefusalReason { get; set; } = "restart_loop_guard";
     public int Boots { get; private set; }
     public List<string> FilesCurrentExclusions { get; set; } = [];
+    public List<string>? DurablePathsCurrent { get; set; }
     public RecoveryKeyReport? RecoveryKey { get; set; }
     public List<EngineEvent> Events { get; } = [];
     public List<string> AckedEventIds { get; } = [];
@@ -146,7 +147,7 @@ public class FakeEngine(FakeClock clock) : IFreezeEngineClient
             Maintenance = Session?.ToReport(),
             // With no usable provider nothing is known about the volumes.
             Volumes = ProviderAvailable ? [new VolumeReport { Volume = "C:", ProtectedCurrent = currentProtected, ProtectedNext = nextProtected, Filesystem = "NTFS" }] : [],
-            Exclusions = new ExclusionsReport { Files = [.. FilesCurrentExclusions], FilesCurrent = [.. FilesCurrentExclusions] },
+            Exclusions = new ExclusionsReport { Files = [.. FilesCurrentExclusions], FilesCurrent = [.. FilesCurrentExclusions], DurablePathsCurrent = DurablePathsCurrent is null ? null : [.. DurablePathsCurrent] },
             Events = [.. Events.Where(e => !AckedEventIds.Contains(e.Id))],
             StateRevision = ++_revision,
         };

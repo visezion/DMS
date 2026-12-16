@@ -29,7 +29,7 @@
         'succeeded' => 'Finished',
         'failed' => 'Failed',
         'expired' => 'Expired before the PC picked it up',
-        'cancelled' => 'Cancelled',
+        'cancelled' => 'Canceled',
         'rejected' => 'Rejected',
     ];
     $hidden = function (string $op, array $extra = []) use ($device) {
@@ -108,7 +108,7 @@
                     @if (! empty($pre['estimate']))
                         Estimate:
                         @if (isset($pre['estimate']['minutes']))about {{ $pre['estimate']['minutes'] }} minutes @endif
-                        @if (isset($pre['estimate']['temp_mb']))and {{ ProtectionFormat::megabytes($pre['estimate']['temp_mb']) }} of temporary disk space @endif
+                        @if (isset($pre['estimate']['temp_mb']))and <span translate="no">{{ ProtectionFormat::megabytes($pre['estimate']['temp_mb']) }}</span> of temporary disk space @endif
                     @endif
                 </p>
             @endif
@@ -117,6 +117,13 @@
         {{-- Step 2: install --}}
         <div class="mt-6" data-native-step="install">
             <h4 class="text-sm font-semibold text-slate-900">Step 2: Install</h4>
+            @if (! empty($native['vpn']))
+                <div class="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-native-vpn-warning role="alert">
+                    <p class="font-semibold">This PC reaches DMS through a VPN.</p>
+                    <p class="mt-0.5">The network adapter that carries the traffic between this PC and DMS looks like a VPN. After each protected restart the PC stays offline in DMS until someone signs in and connects the VPN. DMS cannot manage it while it is offline. Prefer a PC on the lab network, or a VPN that connects before sign-in.</p>
+                    <p class="mt-1 text-xs"><span>Adapter:</span> <span class="font-medium" translate="no">{{ $native['vpn']['description'] !== '' ? $native['vpn']['description'] : $native['vpn']['name'] }}</span></p>
+                </div>
+            @endif
             @if ($can['manage'])
                 <div class="mt-2 flex flex-wrap items-start gap-3">
                     <form method="POST" action="{{ route('admin.protection.actions.start') }}">
@@ -128,6 +135,7 @@
                         <button type="submit" class="pr-btn pr-btn-secondary" data-native-install="image" @disabled(! $native['can_install'])>Install from image</button>
                     </form>
                 </div>
+                <p class="mt-2 text-xs text-slate-500" data-native-install-notes>Convert needs free disk space of about 1.7 times the space Windows uses now, because the original Windows is kept as the recovery system: Windows is stored twice. Install from image has not been tested on real hardware yet. Installing can take an hour or more; you can watch the progress here.</p>
                 @if (! $native['can_install'] && $native['install_block'] && ! $native['active'])
                     <p class="mt-2 text-sm text-slate-600" data-native-install-block data-block-code="{{ $native['install_block']['code'] }}">{{ $native['install_block']['message'] }}</p>
                 @elseif ($native['can_install'])
@@ -168,9 +176,9 @@
     {{-- Install progress and outcome (also shown after the PC became protected, as the record of the install) --}}
     @if ($install)
         @php($tone = $stateTone[$install['state']] ?? 'slate')
-        <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4" data-native-progress data-native-state="{{ $install['state'] }}">
+        <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4" data-native-progress data-native-state="{{ $install['state'] }}" data-native-phase-id="{{ $install['phase'] }}" data-native-quiet-flag="{{ ! empty($install['progress_stale']) ? '1' : '0' }}">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="text-sm font-semibold text-slate-900">Install {{ $install['mode'] === 'image' ? 'from image' : '(convert this PC)' }}</h4>
+                <h4 class="text-sm font-semibold text-slate-900">Install <span>{{ $install['mode'] === 'image' ? 'from image' : '(convert this PC)' }}</span></h4>
                 <x-protection.badge :tone="$tone" data-native-install-state>{{ $stateText[$install['state']] ?? $install['state'] }}</x-protection.badge>
             </div>
             @if ($install['state'] === 'awaiting_approval')
@@ -181,6 +189,17 @@
                 <p class="mt-3 text-sm font-medium text-slate-800" data-native-phase aria-live="polite">{{ $install['state'] === 'queued' ? 'Waiting for the PC to pick the job up' : $install['phase_label'] }}@if ($install['percent'] !== null) <span class="font-normal text-slate-500">{{ $install['percent'] }}%</span>@endif</p>
                 <x-protection.bar :percent="$install['percent']" :tone="$install['state'] === 'succeeded' ? 'emerald' : 'sky'" class="mt-2" />
                 @if (! empty($install['progress_message']))<p class="mt-1 text-xs text-slate-600" data-native-progress-message>{{ $install['progress_message'] }}</p>@endif
+            @endif
+            @if ($install['state'] === 'running')
+                <div class="mt-2 flex flex-wrap items-start gap-x-6 gap-y-1 text-xs text-slate-600" data-native-timing>
+                    <div>@if ($install['progress_at'])<span>Last progress report:</span> <x-protection.time :value="$install['progress_at']" class="inline" />@else<span>No progress report has arrived yet</span>@endif</div>
+                    @if ($install['running_for'])<div><span>Running for</span> <span class="font-medium" data-native-running-for>{{ $install['running_for'] }}</span></div>@endif
+                </div>
+                @if ($install['progress_stale'])
+                    <p class="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-native-stale role="alert">
+                        No progress has arrived for more than {{ \App\Services\Protection\NativeInstallFacts::PROGRESS_STALE_MINUTES }} minutes. The PC may be busy with a long step, switched off, or offline. Check that it is on and shows as online; if it stays quiet, collect diagnostics with Diagnose this PC.
+                    </p>
+                @endif
             @endif
             @if ($install['state'] === 'succeeded')
                 <p class="mt-3 text-sm text-slate-700" data-native-outcome>The install finished on the PC. @if ($install['restart_scheduled'] === true)The PC is restarting into the protected disk.@elseif ($install['restart_scheduled'] === false)No restart was scheduled: restart the PC to start from the protected disk.@else A restart starts the PC from the protected disk.@endif
@@ -223,7 +242,10 @@
                             var current = card.querySelector('[data-native-progress]');
                             var shown = current ? current.getAttribute('data-native-state') : null;
                             // A changed state (approved, running, finished) or a finished check needs the whole section: reload it.
-                            if ((d.install && shown && d.install.state !== shown) || (wasActive && !active)) {
+                            // A new phase or a quiet PC also changes the timing lines and notes: reload the section for those too.
+                            var phaseChanged = !!(current && d.install && d.install.state === 'running' && (d.install.phase || '') !== (current.getAttribute('data-native-phase-id') || ''));
+                            var staleChanged = !!(current && d.install && d.install.state === 'running' && (d.install.progress_stale ? '1' : '0') !== current.getAttribute('data-native-quiet-flag'));
+                            if ((d.install && shown && d.install.state !== shown) || (wasActive && !active) || phaseChanged || staleChanged) {
                                 clearInterval(timer);
                                 window.location.reload();
                             }

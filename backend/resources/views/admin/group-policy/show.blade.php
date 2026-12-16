@@ -15,10 +15,10 @@
 
         @if ($gpo)
             <div class="grid gap-3 md:grid-cols-4">
-                <x-ui.stat label="Computer part" :value="$gpo->computerEnabled() ? 'On' : 'Off'" :tone="$gpo->computerEnabled() ? null : 'warning'" />
-                <x-ui.stat label="User part" :value="$gpo->userEnabled() ? 'On' : 'Off'" :tone="$gpo->userEnabled() ? null : 'warning'" />
-                <x-ui.stat label="Version (computer / user)" :value="$gpo->computerVersion().' / '.$gpo->userVersion()" />
-                <x-ui.stat label="Linked to" :value="count($links).' container(s)'" />
+                <x-ui.stat label="Computer part" :value="$gpo->computerEnabled() ? 'On' : 'Off'" :tone="$gpo->computerEnabled() ? 'success' : 'warning'" icon="monitor" />
+                <x-ui.stat label="User part" :value="$gpo->userEnabled() ? 'On' : 'Off'" :tone="$gpo->userEnabled() ? 'success' : 'warning'" icon="user-round" />
+                <x-ui.stat label="Version (computer / user)" :value="$gpo->computerVersion().' / '.$gpo->userVersion()" icon="hash" />
+                <x-ui.stat label="Linked to" :value="count($links).' container(s)'" icon="network" />
             </div>
             @if ($gpo->isProtected())<x-ui.alert tone="info" data-gpo-protected>"{{ $gpo->name }}" is built into the domain. DMS shows it but does not change it; use GPMC for the rare changes it needs.</x-ui.alert>@endif
             @if ($gpo->otherSettings() !== [])<x-ui.alert tone="info">This GPO also holds {{ implode(', ', $gpo->otherSettings()) }}. DMS keeps them as they are and edits only registry-based settings.</x-ui.alert>@endif
@@ -69,7 +69,7 @@
                     @foreach ($categories as $catKey => $catLabel)
                         @php $items = array_values(array_filter($catalog, fn ($e) => $e['category'] === $catKey)); @endphp
                         @continue($items === [])
-                        <x-ui.card :title="$catLabel">
+                        <x-ui.card :title="$catLabel" icon="sliders-horizontal">
                             @if ($catKey === 'admx')
                                 {{-- Imported templates can hold hundreds of settings: one folding section per template category, open when one of its settings is set. --}}
                                 <div class="space-y-2" data-gpo-admx>
@@ -242,7 +242,7 @@
                         <x-ui.button type="submit">Rename</x-ui.button>
                     </form>
                 </x-ui.card>
-                <x-ui.card title="Delete this GPO" icon="trash-2" description="Removes the GPO and all its links. DMS first keeps a backup copy on the DMS server.">
+                <x-ui.card class="border-rose-300 dark:border-rose-400/30" title="Delete this GPO" icon="trash-2" description="Removes the GPO and all its links. DMS first keeps a backup copy on the DMS server.">
                     <form method="POST" action="{{ route('admin.gpo.destroy', $guidUrl) }}" class="flex flex-wrap items-end gap-3" data-gpo-delete>@csrf
                         <x-ui.field label="Type the name to confirm" for="gpo-confirm"><input id="gpo-confirm" class="ds-input" name="confirm_name" required placeholder="{{ $gpo->name }}"></x-ui.field>
                         <x-ui.button type="submit" variant="danger" icon="trash-2">Delete</x-ui.button>

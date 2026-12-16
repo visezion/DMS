@@ -31,5 +31,7 @@ Route::middleware(['auth', 'permission:platform.admin'])->prefix('admin/settings
     Route::post('/renew', [CertificatesController::class, 'renew'])->middleware('throttle:10,1')->name('renew');
     Route::post('/rotate-issuing', [CertificatesController::class, 'rotateIssuing'])->middleware('throttle:5,1')->name('rotate');
     Route::post('/trust-root', [CertificatesController::class, 'createTrustRoot'])->middleware('throttle:5,1')->name('trust-root');
+    Route::post('/code-signing/rotate', [CertificatesController::class, 'rotateCodeSigning'])->middleware('throttle:5,1')->name('code-signing.rotate');
+    Route::post('/code-signing/timestamp', [CertificatesController::class, 'saveCodeSigningTimestamp'])->middleware('throttle:10,1')->name('code-signing.timestamp');
     Route::post('/mtls', [CertificatesController::class, 'updateMtls'])->middleware('throttle:10,1')->name('mtls');
 });

@@ -12,7 +12,7 @@ use RuntimeException;
  * Dynamic device groups: the members follow a rule instead of being added by hand, so a DMS policy assigned to the group reaches
  * every PC of an OU (or of a naming scheme) by itself. Rule (device_groups.dynamic_rule):
  *   {match: all|any, conditions: [{attribute, op, value}]}
- *   attribute: ou (directory OU path of the computer linked to the device, for example /Campus/Lab 1, from the directory sync),
+ *   attribute: ou (directory OU path of the computer linked to the device, for example /Site/Lab 1, from the directory sync),
  *              hostname, os (os_name), os_version, agent_version
  *   op: equals, not_equals, starts_with, contains, in (comma list), within (ou only: that OU and every OU below it)
  * Joining and leaving go through DeviceGroupMembership (policies, removal profiles, packages). A sync that would remove more than
@@ -53,7 +53,7 @@ class DynamicDeviceGroups
             $conditions[] = ['attribute' => $attr, 'op' => $op, 'value' => $value];
         }
         if ($conditions === []) {
-            throw new RuntimeException('A dynamic group needs at least one condition, for example OU of the computer is in or below /Campus/Lab 1.');
+            throw new RuntimeException('A dynamic group needs at least one condition, for example OU of the computer is in or below /Site/Lab 1.');
         }
 
         return ['match' => (($input['match'] ?? 'all') === 'any') ? 'any' : 'all', 'conditions' => array_slice($conditions, 0, 20)];

@@ -44,6 +44,11 @@
             $attention[] = ['tone' => 'warning', 'icon' => 'refresh-cw', 'text' => $retrying.' job run(s) are waiting for a retry.', 'url' => route('admin.jobs'), 'link' => 'Open jobs', 'show' => $can('jobs.read') || $can('jobs.write')];
         }
 
+        $health = $healthCheck ?? null;
+        if (is_array($health) && in_array($health['status'], ['failed', 'warning'], true)) {
+            $attention[] = ['tone' => $health['status'] === 'failed' ? 'danger' : 'warning', 'icon' => 'heart-pulse', 'text' => $health['status'] === 'failed' ? 'The last health check failed.' : 'The last health check found warnings.', 'url' => route('admin.health-check'), 'link' => 'Open health check', 'show' => $can('settings.manage')];
+        }
+
         $quick = array_values(array_filter([
             ['label' => 'Enroll devices', 'icon' => 'plus', 'url' => route('admin.enroll-devices'), 'show' => $can('devices.write')],
             ['label' => 'All devices', 'icon' => 'monitor', 'url' => route('admin.devices'), 'show' => $can('devices.read') || $can('devices.write')],
@@ -70,11 +75,17 @@
         @endif
     </x-ui.page-header>
 
+    @include('admin.partials.getting-started-banner')
+
+    @if(is_array($health ?? null) && ($health['status'] ?? '') === 'passed')
+        <p class="mb-3 flex items-center gap-2 text-xs text-slate-500" data-health-line><x-icon name="heart-pulse" :size="16" /> <span>Health check passed</span> <a class="underline" href="{{ route('admin.health-check') }}" translate="no">{{ $health['at']->diffForHumans() }}</a></p>
+    @endif
+
     @if(! empty($deviceAuthWarning) && (int) ($deviceAuthWarning['unsigned_count'] ?? 0) === 0)
         {{-- Grace (compat) mode is still on but nothing depends on it: suggest strict mode instead of warning. --}}
         <x-ui.alert tone="info" id="device-auth-warning" data-testid="device-auth-compat-unneeded">
             <p class="font-semibold">Every device signs its requests.</p>
-            <p class="mt-1">Device sign-in is still in grace (compat) mode{{ $deviceAuthWarning['compat_until'] ? ' until '.$deviceAuthWarning['compat_until'] : '' }}, which no device needs. Switch to strict mode with <span class="font-mono">php artisan dms:device-auth required</span>.</p>
+            <p class="mt-1">Device sign-in is still in grace (compat) mode{{ $deviceAuthWarning['compat_until'] ? ' until '.$deviceAuthWarning['compat_until'] : '' }}, which no device needs. Switch to strict mode with <span class="font-mono" translate="no">php artisan dms:device-auth required</span>.</p>
         </x-ui.alert>
     @elseif(! empty($deviceAuthWarning))
         <x-ui.alert tone="warning" id="device-auth-warning" data-testid="device-auth-warning">
@@ -97,6 +108,39 @@
             @endif
         </x-ui.alert>
     @endif
+
+    @php
+        $attentionCount = count($attention);
+        $onlinePercent = $total > 0 ? (int) round($online / $total * 100) : 0;
+        if ($total === 0) {
+            [$heroTone, $heroIcon, $heroTitle, $heroText] = ['accent', 'monitor', 'No devices yet', 'Enroll your first computer and it will show up here.'];
+        } elseif ($failedJobs > 0 || $killSwitchOn) {
+            [$heroTone, $heroIcon, $heroTitle, $heroText] = ['danger', 'triangle-alert', 'Problems need your attention', 'Something failed or is switched off. Start with the list below.'];
+        } elseif ($attentionCount > 0) {
+            [$heroTone, $heroIcon, $heroTitle, $heroText] = ['warning', 'triangle-alert', 'A few things need a look', 'Nothing is broken, but the list below has items to check.'];
+        } else {
+            [$heroTone, $heroIcon, $heroTitle, $heroText] = ['success', 'circle-check', 'Everything looks healthy', 'Devices are checking in and no jobs have failed.'];
+        }
+    @endphp
+    <x-ui.hero :tone="$heroTone" :icon="$heroIcon" eyebrow="Fleet status" :title="$heroTitle" :text="$heroText" data-overview-hero>
+        <div class="flex flex-wrap gap-2">
+            @foreach($quick as $q)
+                <x-ui.button :variant="$loop->first ? 'primary' : 'secondary'" :icon="$q['icon']" :href="$q['url']">{{ $q['label'] }}</x-ui.button>
+            @endforeach
+        </div>
+        @if($total > 0)
+            <x-slot:aside>
+                <div class="flex items-center gap-5 lg:justify-end">
+                    <x-ui.progress ring :value="$online" :max="max(1, $total)" label="Devices online" sub="Online" :size="112" :tone="$offline === 0 && $pending === 0 ? 'success' : ($onlinePercent < 50 ? 'warning' : null)" />
+                    <ul class="min-w-0 space-y-1.5 text-sm" aria-label="Device states">
+                        <li class="flex items-center gap-2"><x-ui.badge tone="success" icon="circle-check" label="Online" /> <span translate="no">{{ $online }}</span></li>
+                        <li class="flex items-center gap-2"><x-ui.badge tone="neutral" icon="circle-dashed" label="Offline" /> <span translate="no">{{ $offline }}</span></li>
+                        <li class="flex items-center gap-2"><x-ui.badge tone="info" icon="clock" label="Pending" /> <span translate="no">{{ $pending }}</span></li>
+                    </ul>
+                </div>
+            </x-slot:aside>
+        @endif
+    </x-ui.hero>
 
     <section class="ds-stats" aria-label="Key numbers">
         <x-ui.stat label="Devices" :value="$total" icon="monitor" hint="Enrolled and waiting" :href="($can('devices.read') || $can('devices.write')) ? route('admin.devices') : null" />
@@ -127,16 +171,7 @@
             @endif
         </x-ui.card>
 
-        <x-ui.card title="Quick actions" icon="arrow-right" description="Common starting points for your role.">
-            <div class="flex flex-wrap gap-2">
-                @foreach($quick as $q)
-                    <x-ui.button variant="secondary" :icon="$q['icon']" :href="$q['url']">{{ $q['label'] }}</x-ui.button>
-                @endforeach
-            </div>
-        </x-ui.card>
-    </div>
-
-    <x-ui.card title="Job run activity, last 7 days" icon="list-checks" description="Runs updated per day, by outcome." flush>
+        <x-ui.card title="Job run activity, last 7 days" icon="list-checks" description="Runs updated per day, by outcome." flush>
         <div class="ds-table-wrap">
             <table class="ds-table" data-job-activity>
                 <thead>
@@ -154,7 +189,8 @@
                 </tbody>
             </table>
         </div>
-    </x-ui.card>
+        </x-ui.card>
+    </div>
 
     <div class="ds-grid-2">
         <x-ui.card title="Recently active devices" icon="monitor" flush>

@@ -52,7 +52,6 @@ public sealed class PrintPayloadTests
     }
 
     [Theory]
-    [InlineData("q q")]
     [InlineData("q\\\\x")]
     [InlineData("q/x")]
     [InlineData("-q")]
@@ -60,7 +59,28 @@ public sealed class PrintPayloadTests
     [InlineData("q,x")]
     [InlineData("q\\\"")]
     [InlineData("q'")]
+    [InlineData(" q")]
+    [InlineData("q ")]
+    [InlineData("q\\tq")]
+    [InlineData("q\\nq")]
+    [InlineData("q q\\n")]
+    [InlineData("q \\\"x\\\"")]
+    [InlineData("q q;calc")]
+    [InlineData("q q/x")]
+    [InlineData("q q\\\\x")]
+    [InlineData("q&q q")]
     public void RejectsBadQueues(string queue) => Assert.Throws<PayloadException>(() => PrintJson.Parse(PrintJson.Smb(queue: queue)));
+
+    [Fact]
+    public void AcceptsSpacesInASharedPrinterNameButNotInOtherQueues()
+    {
+        PrintPayload p = PrintJson.Parse(PrintJson.Payload([PrintJson.Smb(queue: "Lab 1 Laser")]));
+        Assert.Equal(@"\\print.example.org\Lab 1 Laser", p.Printers[0].LocalName);
+        Assert.True(PrintRules.IsLocalName(@"\\print.example.org\Lab 1 Laser"));
+        Assert.False(PrintRules.IsLocalName(@"\\print.example.org\Lab 1 Laser "));
+        Assert.False(PrintRules.Queue.IsMatch("Lab 1"));
+        Assert.Throws<PayloadException>(() => PrintJson.Parse(PrintJson.Tcp(protocol: "lpr", lpr: "lab 1")));
+    }
 
     [Theory]
     [InlineData("HP;calc")]

@@ -1,3 +1,15 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-power-diagnose">
+            <p class="font-medium text-slate-900">0.14.0: Power schedules with proof of wake, Diagnose this PC, software usage and a setup checklist.</p>
+            <p>- New: power schedules wake lab PCs before the first class and shut them down after the last one, per room or PC. The Wake-up readiness table checks and prepares each PC for Wake-on-LAN, one PC per network can relay the wake, and every scheduled wake records whether the PC really woke up.</p>
+            <p>- New: Diagnose this PC on the device page answers why a PC is not working in one click. Software usage shows which programs are really used (agent 1.14.0 or newer). Health check tests the server after every upgrade, and Getting started lists every setup step with a production sign-off.</p>
+            <p>- New: the server signs the agent with its own code-signing certificate, builds the protection engine itself, and the room calendar shows the week of every classroom. Devices can be shown as cards or as a list.</p>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-native-protection-hardware">
+            <p class="font-medium text-slate-900">0.14.0: DMS Native Protection tested on a real PC: freeze, maintenance and recovery boot work (still experimental).</p>
+            <p>- Tested on a Windows 11 Pro PC: a program installed while frozen was gone after a restart; a program installed in a maintenance window stayed after frozen restarts; a recovery boot came back on the protected disk after a local restart. Not tested yet: uninstall, Install from image, Windows Education or Home, and use over weeks.</p>
+            <p>- Fixed (agent 1.15.9, engine 0.7.5): maintenance could not start on a protected PC, protection commands could run twice, a standard user could re-aim the agent state folder, the engine could stay stopped after a restart, and a restart after a missed session did not reset the PC.</p>
+            <p>- Also fixed: Remove application control from this PC now stays removed, a policy made from a preset gets its rule, a job sent with an agent update waits for the new agent, and upgrades no longer give errors while people use the dashboard.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-print-profiles">
             <p class="font-medium text-slate-900">0.13.0: Print profiles: printer settings, a default printer and PaperCut for groups and PCs.</p>
             <p>- New: Printing, Print profiles. A profile holds printers with their settings (colour, two-sided, paper size, orientation, quality, pages per sheet, tray, paper type, vendor options or a whole PrintTicket), a default printer and the PaperCut client behaviour, and is given to groups and PCs. When profiles disagree, a profile given to the PC itself wins, then the higher priority, then the name; the profile page and the PC page say why. Needs agent 1.13.0 or newer; an older agent gets the printers without settings.</p>

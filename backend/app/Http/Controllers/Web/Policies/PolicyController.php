@@ -20,6 +20,7 @@ use App\Support\Admin\AuthorizesAdminAccess;
 use App\Support\Admin\ReadsControlPlaneSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -46,7 +47,32 @@ class PolicyController extends Controller
         $versions->whereNull('execution_class')->each(fn (PolicyVersion $version) => $privileged->syncClassification($version, auth()->id()));
         $privilegedPolicyIds = PolicyVersion::query()->whereIn('policy_id', $policyIds)->where('execution_class', 'privileged')->pluck('policy_id')->unique()->flip()->all();
 
+        // What each listed policy reaches: assignments hang off versions, and the versions above are already tenant-scoped.
+        $policyOfVersion = $versions->pluck('policy_id', 'id');
+        $assignedByPolicy = [];
+        if ($policyOfVersion->isNotEmpty()) {
+            DB::table('policy_assignments')
+                ->whereIn('policy_version_id', $policyOfVersion->keys())
+                ->select('policy_version_id', 'target_type', 'target_id')
+                ->get()
+                ->each(function ($row) use ($policyOfVersion, &$assignedByPolicy): void {
+                    $type = $row->target_type === 'group' ? 'groups' : 'devices';
+                    $assignedByPolicy[$policyOfVersion[$row->policy_version_id]][$type][$row->target_id] = true;
+                });
+        }
+        $assignedByPolicy = array_map(fn (array $t): array => ['groups' => count($t['groups'] ?? []), 'devices' => count($t['devices'] ?? [])], $assignedByPolicy);
+
+        // Totals over every policy of the tenant, not only this page.
+        $totals = [
+            'all' => $policies->total(),
+            'active' => Policy::query()->where('status', 'active')->count(),
+            'assigned' => PolicyVersion::query()->whereIn('id', DB::table('policy_assignments')->select('policy_version_id'))->distinct()->count('policy_id'),
+            'privileged' => PolicyVersion::query()->where('execution_class', 'privileged')->distinct()->count('policy_id'),
+        ];
+
         return view('admin.policies', [
+            'assignedByPolicy' => $assignedByPolicy,
+            'totals' => $totals,
             'privilegedPolicyIds' => $privilegedPolicyIds,
             'policies' => $policies,
             'versionsByPolicy' => $versions->groupBy('policy_id'),
@@ -157,7 +183,10 @@ class PolicyController extends Controller
             'slug' => ['required', 'string', 'max:255', new \App\Rules\FreeSlug(Policy::class)],
             'category' => ['required', 'string', 'max:100'],
             'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'preset' => ['nullable', 'string', 'max:100', 'regex:/^[a-z0-9_\-]+$/'],
         ]);
+        $preset = $data['preset'] ?? null;
+        unset($data['preset']);
         $data['priority'] = (int) ($data['priority'] ?? 50);
 
         $policy = Policy::query()->create([
@@ -166,6 +195,12 @@ class PolicyController extends Controller
         ]);
 
         $auditLogger->log('policy.create.web', 'policy', $policy->id, null, $policy->toArray(), $request->user()?->id);
+
+        // Made from a preset: open the policy with the preset's rule filled in, ready to publish (it used to come back with no rule at all).
+        if ($preset !== null && $preset !== '') {
+            return redirect()->to(route('admin.policies.show', $policy->id).'?preset='.urlencode($preset).'#publish-version')
+                ->with('status', 'Policy created. The rule of the preset is filled in below: choose where it goes, then publish the version.');
+        }
 
         return back()->with('status', 'Policy created.');
     }
@@ -233,7 +268,8 @@ class PolicyController extends Controller
         $policy->delete();
         $auditLogger->log('policy.delete.web', 'policy', $policy->id, $before, null, $request->user()?->id);
 
-        return back()->with('status', 'Policy deleted.');
+        // Never "back": deleting from the policy's own page went back to that page, which no longer exists (404).
+        return redirect()->route('admin.policies')->with('status', 'Policy deleted.');
     }
 
     public function createPolicyVersion(Request $request, string $policyId, AuditLogger $auditLogger): RedirectResponse

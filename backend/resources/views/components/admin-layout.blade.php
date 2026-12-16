@@ -125,7 +125,7 @@
     }
     $topbarMetricsTtlSeconds = max(15, min(300, (int) config('dms.layout_metrics_ttl_seconds', 45)));
     // Tenant-scoped counters only exist inside a resolved tenant context (a platform user who has not selected an
-    // organisation sees none); the cache key follows the resolved context, never the session alone.
+    // organization sees none); the cache key follows the resolved context, never the session alone.
     $topbarTenantContext = app(\App\Support\TenantContext::class);
     $topbarTenancyReady = $topbarTenantContext->tenantId() !== null || $topbarTenantContext->isPlatform();
     $topbarMetricsTenantScope = (string) ($topbarTenantContext->tenantId() ?? ($topbarTenantContext->isPlatform() ? 'platform-all' : 'none'));
@@ -381,7 +381,11 @@
     // checks the target route's own permission middleware, so no link ends in a 403.
     $navContext = \App\Support\Navigation\NavContext::forRequest();
     $navFlags = $navContext->flags();
-    $navGroups = \App\Support\Navigation\AdminNavigation::visible($navContext->canClosure(), $navFlags);
+    // "Getting started" leaves the sidebar at 100% (cached check); on the page itself it stays so the menu shows where you are.
+    if (auth()->user() && ! request()->routeIs('admin.getting-started*')) {
+        $navFlags['setup_complete'] = app(\App\Services\Setup\GettingStartedGuide::class)->setupComplete(auth()->user(), $navContext);
+    }
+    $navGroups =\App\Support\Navigation\AdminNavigation::visible($navContext->canClosure(), $navFlags);
     $navCurrent = \App\Support\Navigation\AdminNavigation::current($navGroups);
     $breadcrumbs = \App\Support\Navigation\Breadcrumbs::trail($navGroups, request()->route()?->getName(), $heading ?? $title ?? null, route('admin.dashboard'));
     // A ticket page ends the trail with the ticket number, so the reader knows which ticket it is.
@@ -655,6 +659,17 @@
                 <x-ui.alert tone="warning">@foreach($missingErrors as $errorMessage)<span class="block">{{ $errorMessage }}</span>@endforeach</x-ui.alert>
             @endif
 
+            @php $gettingStartedReturn = session(\App\Http\Controllers\Web\GettingStartedController::RETURN_KEY); @endphp
+            @if (is_array($gettingStartedReturn) && ! request()->routeIs('admin.getting-started'))
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-950" data-getting-started-return="{{ $gettingStartedReturn['key'] ?? '' }}">
+                    <p><span class="font-semibold">Getting started:</span> <span>{{ $gettingStartedReturn['title'] ?? '' }}</span></p>
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('admin.getting-started') }}" class="ds-btn ds-btn--secondary ds-btn--sm"><x-icon name="list-checks" :size="16" /><span>Back to Getting started</span></a>
+                        <form method="POST" action="{{ route('admin.getting-started.leave') }}">@csrf<button type="submit" class="ds-btn ds-btn--ghost ds-btn--sm">Close</button></form>
+                    </div>
+                </div>
+            @endif
+
             {{ $slot }}
         </div>
     </main>
@@ -686,7 +701,7 @@
                         {{-- Restoring showed the engage list ("dispatch is blocked immediately"). --}}
                         <ul id="kill-switch-impact-restore" class="mt-1 hidden list-disc space-y-1 pl-4">
                             <li>Queued commands are handed to the devices again at their next check-in.</li>
-                            <li>Jobs that expired or were cancelled in the meantime do not come back.</li>
+                            <li>Jobs that expired or were canceled in the meantime do not come back.</li>
                         </ul>
                     </div>
                     <input type="hidden" name="enabled" id="kill-switch-enabled" value="">
@@ -774,6 +789,13 @@
             });
         }
 
+        // The agent page renders one translated badge per state; the poll only switches which one is visible.
+        function showBackendState(state) {
+            agentStatusLine?.querySelectorAll('[data-backend-state]').forEach(function (el) {
+                el.classList.toggle('hidden', el.dataset.backendState !== state);
+            });
+        }
+
         async function pollAgentStatus() {
             try {
                 const res = await fetch(backendStatusUrl, {
@@ -791,9 +813,7 @@
                 const configured = data.configured !== false;
                 if (!configured) {
                     if (agentEndpointLine) agentEndpointLine.textContent = `${data.host}:${data.port}`;
-                    if (agentStatusLine) {
-                        agentStatusLine.innerHTML = 'Status: <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">not configured</span>';
-                    }
+                    showBackendState('not_configured');
                     if (agentCard) {
                         agentCard.classList.add('hidden');
                     }
@@ -808,11 +828,7 @@
                 if (metaErr) metaErr.textContent = data.error || '';
                 document.getElementById('global-agent-backend-error-wrap')?.classList.toggle('hidden', !data.error);
                 if (agentEndpointLine) agentEndpointLine.textContent = `${data.host}:${data.port}`;
-                if (agentStatusLine) {
-                    agentStatusLine.innerHTML = running
-                        ? 'Status: <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700">running</span>'
-                        : 'Status: <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-700">not running</span>';
-                }
+                showBackendState(running ? 'running' : 'not_running');
 
                 if (agentCard) {
                     agentCard.classList.toggle('hidden', running);

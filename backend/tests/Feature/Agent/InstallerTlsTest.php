@@ -116,6 +116,54 @@ class InstallerTlsTest extends TestCase
         $this->assertNull($covered['certificate_warning']);
     }
 
+    public function test_the_install_script_logs_each_run_reports_antivirus_blocks_read_only_and_fails_loudly(): void
+    {
+        $this->bootPki();
+        $user = $this->operator();
+        $release = $this->release();
+        $bundle = $this->actingAs($user)->postJson('/admin/agent/releases/generate-json', [
+            'release_id' => $release->id,
+            'api_base_url' => 'https://dms.acme.test/api/v1',
+            'public_base_url' => 'https://dms.acme.test',
+        ])->assertOk()->json('bundle');
+
+        $script = $this->get($bundle['script_url'])->assertOk()->getContent();
+
+        // Every elevated run writes a log, started only after elevation (the first, unelevated run just relaunches).
+        $this->assertGreaterThan(strpos($script, '-Verb RunAs'), strpos($script, 'Start-Transcript -Path $LogFile'));
+        $this->assertStringContainsString('agent-install-', $script);
+        // Files removed by an antivirus right after unpacking are noticed before the install starts.
+        $this->assertLessThan(strpos($script, 'windows-service-install.ps1"'), strpos($script, 'Dms.Agent.Service.exe is missing'));
+        // A failed service install is a failure, not "completed".
+        $this->assertStringContainsString('$innerExit = $LASTEXITCODE', $script);
+        $this->assertStringContainsString('if ($innerExit -ne 0)', $script);
+        // An App Control block names the policy from the Code Integrity log; removing a policy is only printed as advice, never run.
+        $this->assertStringContainsString('Show-DmsAppControlBlock', $script);
+        // Smart App Control On: refused before any setting is written, the agent is downloaded or a running agent is stopped.
+        $sacStop = strpos($script, 'Smart App Control is on, and it blocks the DMS agent');
+        $this->assertNotFalse($sacStop);
+        $this->assertLessThan(strpos($script, '[Environment]::SetEnvironmentVariable("DMS_API_BASE_URL"'), $sacStop);
+        $this->assertLessThan(strpos($script, 'Invoke-WebRequest -Uri $DownloadUrl'), $sacStop);
+        $this->assertStringContainsString('Smart App Control is in evaluation on this PC.', $script);
+        $this->assertStringContainsString('Microsoft-Windows-CodeIntegrity/Operational', $script);
+        foreach (preg_split('/\R/', $script) as $line) {
+            if (str_contains($line, 'CiTool') || str_contains($line, 'Remove-CIPolicy')) {
+                $this->assertStringStartsWith('Write-Host', ltrim($line));
+            }
+        }
+        $this->assertStringContainsString('DMS AGENT NOT INSTALLED', $script);
+        $this->assertStringContainsString('exit 1', $script);
+        // Defender's detections are only read: the script never weakens Defender.
+        $this->assertStringContainsString('Get-MpThreatDetection', $script);
+        foreach (['Add-MpPreference', 'Set-MpPreference', 'ExclusionPath', 'DisableRealtimeMonitoring'] as $weakening) {
+            $this->assertStringNotContainsString($weakening, $script);
+        }
+        // The window waits only when someone can press Enter; unattended runs never hang.
+        $this->assertMatchesRegularExpression('/if \(\[Environment\]::UserInteractive -and -not .*NonInteractive.*\)\s*\{\s*Read-Host/s', $script);
+        // The enrollment token is written to its file, never printed to the log.
+        $this->assertDoesNotMatchRegularExpression('/Write-Host[^\n]*\$EnrollmentToken/', $script);
+    }
+
     public function test_the_enroll_page_shows_the_certificate_warning(): void
     {
         $this->bootPki();

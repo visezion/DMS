@@ -78,6 +78,12 @@ class AgentSecurityService
         ];
         $tags['agent_security'] = $snapshot;
 
+        // DMS code signing: which DMS certificates this PC trusts and who signed its agent; queues the trust job when it is out of step.
+        $codeSigning = app(\App\Services\Trust\CodeSigningTrustDispatcher::class)->ingest($device, $report['code_signing'] ?? null);
+        if ($codeSigning !== null) {
+            $tags['code_signing'] = $codeSigning;
+        }
+
         $limit = max(1, (int) config('dms.agent_security.events_per_checkin', 50));
         $events = array_slice(array_values(array_filter((array) ($report['events'] ?? []), 'is_array')), 0, $limit);
         foreach ($events as $event) {

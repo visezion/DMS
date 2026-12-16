@@ -52,8 +52,8 @@
             <x-ui.stat label="Updated in last 7 days on this page" :value="$recentlyUpdatedCount" icon="clock" />
         </section>
 
-        <section class="panel-surface rounded-3xl p-5">
-            <div class="mt-4 grid gap-2 xl:grid-cols-[minmax(0,1fr),auto] xl:items-center">
+        <x-ui.card>
+            <div class="grid gap-2 xl:grid-cols-[minmax(0,1fr),auto] xl:items-center">
                 <label class="catalog-search flex items-center gap-3 rounded-2xl px-4 py-2.5">
                     <svg viewBox="0 0 24 24" class="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                         <circle cx="11" cy="11" r="6"></circle>
@@ -72,18 +72,14 @@
                     @endforeach
                 </div>
             </div>
-        </section>
-        <br>
-        <section class="panel-surface rounded-3xl p-6">
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 class="mt-1 text-xl font-semibold text-slate-900">Software packages</h2>
-                    <p class="mt-1 text-sm text-slate-500">Browse software cards, open package details, or remove packages from the catalog.</p>
-                </div>
+        </x-ui.card>
+
+        <x-ui.card title="Software packages" description="Browse software cards, open package details, or remove packages from the catalog." icon="package">
+            <x-slot:actions>
                 <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">
                     {{ $packages->total() }} packages in library
                 </span>
-            </div>
+            </x-slot:actions>
 
             @if($packages->count() > 0)
                 <div id="package-catalog-grid" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -120,7 +116,7 @@
                                         loading="lazy"
                                         onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
                                     />
-                                    <div class="flex hidden h-14 w-14 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-500 shadow-sm" role="img" aria-label="{{ $package->name }} (no icon available)">
+                                    <div class="flex hidden h-14 w-14 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-500 shadow-sm" role="img" aria-label="{{ $package->name }} ({{ \App\Support\Admin\UiText::t('no icon available') }})">
                                         <x-icon name="package" :size="28" />
                                     </div>
                                 </div>
@@ -163,31 +159,28 @@
                             </div>
 
                             <div class="mt-auto flex items-center gap-2">
-                                <a href="{{ route('admin.packages.show', $package->id) }}" class="inline-flex flex-1 items-center justify-center rounded-xl bg-ink px-3 py-2.5 text-xs font-medium text-white hover:bg-slate-800">
-                                    Open Package
-                                </a>
+                                <x-ui.button variant="primary" size="sm" icon="package" class="flex-1 justify-center" :href="route('admin.packages.show', $package->id)">Open Package</x-ui.button>
                                 <form class="flex-1" method="POST" action="{{ route('admin.packages.delete', $package->id) }}" onsubmit="return confirm('Delete package {{ $package->name }} and all versions/files/jobs?');">
                                     @csrf
                                     @method('DELETE')
-                                    <button class="w-full rounded-xl bg-red-600 px-3 py-2.5 text-xs font-medium text-white hover:bg-red-700">Delete</button>
+                                    <x-ui.button variant="danger" size="sm" icon="trash-2" type="submit" class="w-full justify-center">Delete</x-ui.button>
                                 </form>
                             </div>
                         </article>
                     @endforeach
                 </div>
 
-                <div id="packages-filter-empty" class="hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
-                    <p class="text-sm font-medium text-slate-700">No software matches the current filter</p>
-                    <p class="mt-1 text-xs text-slate-500">Change the search text or select another package type.</p>
-                </div>
+                <div id="packages-filter-empty" class="hidden"><x-ui.empty icon="search" title="No software matches the current filter" text="Change the search text or select another package type." /></div>
             @else
                 <x-ui.empty icon="package" title="No software packages yet" text="Create your first software package from the modal to start building the catalog.">
                     <x-ui.button variant="primary" icon="plus" type="button" data-open-package-modal>Create Package</x-ui.button>
+                    <x-ui.button icon="layout-grid" :href="route('admin.packages.catalog')">App catalog</x-ui.button>
+                    <x-ui.button icon="download" :href="route('admin.packages.import.form')">Import from URL</x-ui.button>
                 </x-ui.empty>
             @endif
 
             <div class="mt-4">{{ $packages->links() }}</div>
-        </section>
+        </x-ui.card>
     </div>
 
     <div id="create-package-modal" class="{{ $shouldOpenCreateModal ? '' : 'hidden' }} fixed inset-0 z-50 flex items-center justify-center px-4 py-6">
@@ -262,12 +255,8 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
-                    <button type="button" data-package-modal-close class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                        Cancel
-                    </button>
-                    <button class="rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
-                        Create Package
-                    </button>
+                    <x-ui.button type="button" data-package-modal-close>Cancel</x-ui.button>
+                    <x-ui.button variant="primary" type="submit" icon="plus">Create Package</x-ui.button>
                 </div>
             </form>
         </div>

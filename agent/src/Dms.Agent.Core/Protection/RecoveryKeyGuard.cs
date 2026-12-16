@@ -17,6 +17,9 @@ public static class RecoveryKeyGuard
 {
     public const string AllowInsecureVariable = "DMS_ALLOW_INSECURE_RECOVERY_KEY";
 
+    /// <summary>The report-only warning code (agent 1.15.5 and later; older agents sent <c>internal_error</c> with the same message, which read as an engine failure).</summary>
+    public const string WithheldCode = "recovery_key_withheld";
+
     public const string WithheldMessage =
         "The recovery key was withheld because the DMS server address is not https. Use https, or set DMS_ALLOW_INSECURE_RECOVERY_KEY=true on the agent to send it anyway.";
 
@@ -44,7 +47,7 @@ public static class RecoveryKeyGuard
             copy["errors"] = errors;
         }
 
-        errors.Add(new JsonObject { ["code"] = "internal_error", ["message"] = WithheldMessage, ["severity"] = "warning" });
+        errors.Add(new JsonObject { ["code"] = WithheldCode, ["message"] = WithheldMessage, ["severity"] = "warning" });
         return JsonSerializer.SerializeToElement(copy);
     }
 

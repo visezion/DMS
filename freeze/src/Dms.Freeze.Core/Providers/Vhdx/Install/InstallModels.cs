@@ -61,6 +61,12 @@ public sealed record InstallFacts
 
     public long? PageFileMb { get; init; }
 
+    /// <summary>
+    /// The combined size of <c>pagefile.sys</c>, <c>hiberfil.sys</c> and <c>swapfile.sys</c> at the root of the system volume (MB). The capture excludes them
+    /// (<c>DismImagingService.ExclusionList</c>), so the space rule must not count them as used space. <c>null</c> when it could not be read.
+    /// </summary>
+    public long? SystemFilesMb { get; init; }
+
     public string? Error { get; init; }
 }
 

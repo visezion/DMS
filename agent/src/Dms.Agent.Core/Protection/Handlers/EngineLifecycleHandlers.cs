@@ -177,8 +177,13 @@ public sealed partial class ProtectionEngineInstallHandler(ProtectionRuntime run
                 arguments.Add("-Upgrade");
             }
 
-            ProcessResult run = await Runtime.Processes.RunAsync(
-                new ProcessRequest(Runtime.Paths.PowerShellExe, arguments, TimeSpan.FromMinutes(15)), cancellationToken).ConfigureAwait(false);
+            ProcessResult run;
+            using (EngineServiceStarter.Suspend())
+            {
+                // The installer stops the service for an upgrade on purpose; the agent must not start it again in the middle.
+                run = await Runtime.Processes.RunAsync(
+                    new ProcessRequest(Runtime.Paths.PowerShellExe, arguments, TimeSpan.FromMinutes(15)), cancellationToken).ConfigureAwait(false);
+            }
             var response = new Dictionary<string, object?>
             {
                 ["version"] = version,
@@ -479,12 +484,17 @@ public sealed class ProtectionEngineUninstallHandler(ProtectionRuntime runtime) 
                 cancellationToken).ConfigureAwait(false);
         }
 
-        ProcessResult run = await Runtime.Processes.RunAsync(
-            new ProcessRequest(
-                Runtime.Paths.PowerShellExe,
-                ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script],
-                TimeSpan.FromMinutes(10)),
-            cancellationToken).ConfigureAwait(false);
+        ProcessResult run;
+        using (EngineServiceStarter.Suspend())
+        {
+            // The uninstaller stops and deletes the service; the agent must not fight it.
+            run = await Runtime.Processes.RunAsync(
+                new ProcessRequest(
+                    Runtime.Paths.PowerShellExe,
+                    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script],
+                    TimeSpan.FromMinutes(10)),
+                cancellationToken).ConfigureAwait(false);
+        }
 
         var response = new Dictionary<string, object?>
         {

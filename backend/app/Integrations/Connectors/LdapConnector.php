@@ -336,7 +336,7 @@ final class LdapConnector implements Connector, DirectorySource
     }
 
     /**
-     * Turns the DN into an OU path below the search base: "CN=Ann,OU=Lab 1,OU=Campus,DC=x" becomes "/Campus/Lab 1".
+     * Turns the DN into an OU path below the search base: "CN=Ann,OU=Lab 1,OU=Site,DC=x" becomes "/Site/Lab 1".
      */
     public static function ouPath(string $dn, string $baseDn): string
     {

@@ -40,6 +40,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // Stored dates have no zone and are read in PHP's default zone (the organization's time zone once set, see boot()).
+        // A date written in another zone (code often keeps instants in UTC) must be converted first, or it comes back shifted
+        // by the zone offset: a class booked for 23:34 in Europe/Athens came back as 21:34 local. Eloquent attributes go through
+        // Date::instance(), query values through the connection (App\Database\NormalizesDateBindings).
+        \Illuminate\Support\Facades\Date::useCallable(static function ($date) {
+            return $date instanceof \Carbon\CarbonInterface && $date->getTimezone()->getName() !== date_default_timezone_get()
+                ? $date->setTimezone(date_default_timezone_get())
+                : $date;
+        });
+        \Illuminate\Database\Connection::resolverFor('pgsql', fn ($connection, $database, $prefix, $config) => new \App\Database\PostgresConnection($connection, $database, $prefix, $config));
+        \Illuminate\Database\Connection::resolverFor('sqlite', fn ($connection, $database, $prefix, $config) => new \App\Database\SQLiteConnection($connection, $database, $prefix, $config));
+
         $this->app->singleton(TenantContext::class);
         $this->app->singleton(SettingsService::class);
         $this->app->scoped(\App\Services\Printing\PrintPcReadiness::class);
@@ -63,6 +75,8 @@ class AppServiceProvider extends ServiceProvider
         DeviceRiskScore::observe(DeviceRiskScoreObserver::class);
         DeviceHealthScore::observe(DeviceHealthScoreObserver::class);
         JobRun::observe(JobRunObserver::class);
+        // Only the code-signing trust sync may create codesign_trust jobs (see CodeSigningJobGuard).
+        \App\Models\DmsJob::observe(\App\Observers\DmsJobCodeSigningObserver::class);
         // AI protection commands (vetted remediation actions) report their progress back to the remediation action.
         ProtectionCommand::observe(ProtectionRemediationLinkObserver::class);
         ApprovalRequest::observe(ProtectionRemediationLinkObserver::class);

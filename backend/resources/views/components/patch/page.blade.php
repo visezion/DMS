@@ -15,13 +15,13 @@
         <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="refresh-cw" eyebrow="Updates" />
         <x-ui.tabs label="Updates sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
         @if (is_array($patchError) && ! empty($patchError['message']))
-            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-patch-error data-error-code="{{ $patchError['code'] ?? '' }}"><p class="font-semibold">{{ $patchError['message'] }}</p></section>
+            <x-ui.alert tone="danger" data-patch-error data-error-code="{{ $patchError['code'] ?? '' }}"><p class="font-semibold">{{ $patchError['message'] }}</p></x-ui.alert>
         @endif
         @if (is_string($patchStatus) && $patchStatus !== '')
-            <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-patch-status>{{ $patchStatus }}</section>
+            <x-ui.alert tone="success" data-patch-status>{{ $patchStatus }}</x-ui.alert>
         @endif
         @if ($errors->any())
-            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</section>
+            <x-ui.alert tone="danger">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</x-ui.alert>
         @endif
         {{ $slot }}
     </div>

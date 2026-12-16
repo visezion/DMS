@@ -219,7 +219,7 @@ class EndpointBackupService
         if ($ok && $record->action === 'init') {
             $pub = (string) ($result['public_key'] ?? '');
             $kid = (string) ($result['key_id'] ?? '');
-            if ($pub === '' || preg_match('/^[0-9a-f]{8,32}$/', $kid) !== 1 || $this->publicKeyPem($pub) === null) {
+            if ($pub === '' || preg_match('/^[0-9a-f]{8,32}$/', $kid) !== 1 || self::publicKeyPem($pub) === null) {
                 $ok = false;
                 $result = ['error' => 'E_BAD_KEY', 'message' => 'The computer sent no usable key.'];
             } else {
@@ -244,13 +244,22 @@ class EndpointBackupService
     /** "v1.<kid>.<b64u ephemeral SPKI>.<b64u nonce>.<b64u ct>.<b64u tag>", AAD = "dms-backup-v1|kid|device id|restic". */
     public function seal(string $plaintext, DeviceBackupKey $key, string $deviceId): string
     {
-        $devicePem = $this->publicKeyPem($key->public_key_b64) ?? throw new RuntimeException('The device key is not valid.');
+        return self::sealTo($plaintext, $key, $deviceId, self::SCHEME, 'restic');
+    }
+
+    /**
+     * The one sealing construction for everything the server sends to a PC's own key (backup credentials, the BIOS password): only the scheme
+     * name and the purpose differ, and both are bound into the key and the authenticated data, so a blob made for one use never opens for another.
+     */
+    public static function sealTo(string $plaintext, DeviceBackupKey $key, string $deviceId, string $scheme, string $purpose): string
+    {
+        $devicePem = self::publicKeyPem($key->public_key_b64) ?? throw new RuntimeException('The device key is not valid.');
         $ephemeral = OpenSslKeys::generateEc();
         $z = openssl_pkey_derive($devicePem, $ephemeral, 32);
         if ($z === false) {
             throw new RuntimeException('The key agreement failed.');
         }
-        $info = self::SCHEME.'|'.$key->key_id.'|'.strtolower($deviceId).'|restic';
+        $info = $scheme.'|'.$key->key_id.'|'.strtolower($deviceId).'|'.$purpose;
         $aes = hash_hkdf('sha256', $z, 32, $info, '');
         $nonce = random_bytes(12);
         $tag = '';
@@ -260,7 +269,7 @@ class EndpointBackupService
         return implode('.', ['v1', $key->key_id, $b(OpenSslKeys::pemToDer(OpenSslKeys::publicPem($ephemeral))), $b($nonce), $b((string) $ct), $b($tag)]);
     }
 
-    private function publicKeyPem(string $b64): ?string
+    public static function publicKeyPem(string $b64): ?string
     {
         $der = base64_decode($b64, true);
         if ($der === false || $der === '') {

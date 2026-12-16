@@ -5,16 +5,14 @@
     <div class="space-y-5" data-imaging-index>
         @include('admin.imaging.partials.subnav', ['title' => 'Windows images', 'description' => 'Standard Windows images for lab PCs', 'icon' => 'hard-drive'])
 
-        <x-ui.alert tone="info">
-            <div>
-                An image is a Windows installation captured once and put on many computers. Each image has numbered versions; only an
-                <strong>approved</strong> version that is <strong>generalized</strong> (sysprep) and has no enrolled DMS agent inside can be deployed (a <a class="underline" href="{{ route('admin.imaging.sealed') }}">sealed agent</a> is fine).
-                Computers need an active <a class="underline" href="{{ route('admin.imaging.boot') }}">boot environment</a> to re-image themselves.
-            </div>
-        </x-ui.alert>
-
-        @php $allDone = $setupSummary['done'] === $setupSummary['total']; @endphp
-        <x-ui.card title="Setup checklist" icon="list-checks" data-imaging-setup>
+        @php
+            $allDone = $setupSummary['done'] === $setupSummary['total'];
+            $approvedCount = $versionsByImage->sum(fn ($v) => collect($v)->where('status', 'approved')->count());
+        @endphp
+        <x-ui.hero :tone="$allDone ? 'success' : 'warning'" icon="hard-drive" title="Setup checklist" data-imaging-setup>
+            <x-slot:aside>
+                <div class="flex justify-center md:justify-end"><x-ui.progress :ring="true" :value="$setupSummary['done']" :max="max(1, $setupSummary['total'])" label="Setup steps done" :size="96" :tone="$allDone ? 'success' : null" /></div>
+            </x-slot:aside>
             <details @if (! $allDone) open @endif>
                 <summary class="cursor-pointer text-sm">
                     <strong>{{ $setupSummary['done'] }} of {{ $setupSummary['total'] }} steps done.</strong>
@@ -39,11 +37,25 @@
                     @endforeach
                 </ol>
             </details>
-        </x-ui.card>
+        </x-ui.hero>
+
+        <section class="ds-stats" aria-label="Image summary">
+            <x-ui.stat label="Images" :value="$images->count()" icon="hard-drive" />
+            <x-ui.stat label="Approved versions" :value="$approvedCount" icon="circle-check" :tone="$approvedCount === 0 && $images->isNotEmpty() ? 'warning' : null" />
+            <x-ui.stat label="Image files not used yet" :value="$pendingFiles->count()" icon="upload" />
+        </section>
+
+        <x-ui.alert tone="info">
+            <div>
+                An image is a Windows installation captured once and put on many computers. Each image has numbered versions; only an
+                <strong>approved</strong> version that is <strong>generalized</strong> (sysprep) and has no enrolled DMS agent inside can be deployed (a <a class="underline" href="{{ route('admin.imaging.sealed') }}">sealed agent</a> is fine).
+                Computers need an active <a class="underline" href="{{ route('admin.imaging.boot') }}">boot environment</a> to re-image themselves.
+            </div>
+        </x-ui.alert>
 
         <x-ui.card title="Images" icon="hard-drive" flush>
             @if ($images->isEmpty())
-                <x-ui.empty icon="hard-drive" title="No images yet" text="Create an image below, then add its first version from a WIM file (for example install.wim from Windows installation media)." />
+                <x-ui.empty icon="hard-drive" title="No images yet" text="Create an image below, then add its first version from a WIM file (for example install.wim from Windows installation media).">@if ($canManage)<x-ui.button variant="primary" icon="plus" href="#create-image">Create an image</x-ui.button>@endif</x-ui.empty>
             @else
                 <div class="ds-table-wrap"><table class="ds-table" data-imaging-images>
                     <thead><tr><th>Image</th><th>Architecture</th><th>Latest version</th><th>Approved</th><th>Versions</th></tr></thead>

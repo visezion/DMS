@@ -2,15 +2,23 @@
     <div class="space-y-5" data-imaging-deployments>
         @include('admin.imaging.partials.subnav', ['title' => 'Image deployments', 'description' => 'Re-images and captures, newest first', 'icon' => 'hard-drive'])
 
-        <div class="flex flex-wrap gap-2 text-sm">
-            @foreach (['' => 'All', 'active' => 'In progress', 'done' => 'Done', 'failed' => 'Failed', 'stalled' => 'Stalled', 'cancelled' => 'Cancelled'] as $key => $label)
-                <a href="{{ route('admin.imaging.deployments', $key !== '' ? ['status' => $key] : []) }}" class="rounded-full border px-3 py-1 {{ $status === $key ? 'bg-slate-900 text-white' : 'bg-white' }}">{{ $label }}@if ($key !== '' && $key !== 'active') ({{ (int) ($counts[$key] ?? 0) }})@endif</a>
-            @endforeach
-        </div>
+        <section class="ds-stats" aria-label="Deployment summary">
+            <x-ui.stat label="Done" :value="(int) ($counts['done'] ?? 0)" icon="circle-check" />
+            <x-ui.stat label="Failed" :value="(int) ($counts['failed'] ?? 0)" icon="circle-x" :tone="(int) ($counts['failed'] ?? 0) > 0 ? 'danger' : null" />
+            <x-ui.stat label="Stalled" :value="(int) ($counts['stalled'] ?? 0)" icon="triangle-alert" :tone="(int) ($counts['stalled'] ?? 0) > 0 ? 'warning' : null" />
+        </section>
+
+        @php
+            $depTabs = [];
+            foreach (['' => 'All', 'active' => 'In progress', 'done' => 'Done', 'failed' => 'Failed', 'stalled' => 'Stalled', 'cancelled' => 'Canceled'] as $key => $label) {
+                $depTabs[] = ['label' => $label, 'url' => route('admin.imaging.deployments', $key !== '' ? ['status' => $key] : []), 'active' => $status === $key];
+            }
+        @endphp
+        <x-ui.tabs label="Filter by state" :items="$depTabs" />
 
         <x-ui.card title="Deployments" icon="list-checks" flush>
             @if ($deployments->isEmpty())
-                <x-ui.empty icon="hard-drive" title="Nothing yet" text="Open an approved version on the Images page and choose Deploy, or capture a reference PC from an image's page." />
+                <x-ui.empty icon="hard-drive" title="Nothing yet" text="Open an approved version on the Images page and choose Deploy, or capture a reference PC from an image's page."><x-ui.button variant="primary" icon="hard-drive" :href="route('admin.imaging.index')">Windows images</x-ui.button></x-ui.empty>
             @else
                 <div class="ds-table-wrap"><table class="ds-table" data-imaging-deployment-list>
                     <thead><tr><th>Computer</th><th>What</th><th>State</th><th>Requested</th><th></th></tr></thead>

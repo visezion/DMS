@@ -1,19 +1,24 @@
 <x-admin-layout title="Audit" heading="Audit logs">
     <x-ui.page-header title="Audit logs" description="Who did what, append-only" help="An append-only record of who did what. Entries cannot be edited or removed. Filter the list to investigate a change." icon="scroll-text" />
 
+    <section class="ds-stats">
+        <x-ui.stat :label="$filtered ? 'Events matching the filter' : 'Recorded events'" :value="number_format($logs->total())" icon="scroll-text" :tone="$filtered ? 'info' : null" hint="Append-only: entries cannot be edited or removed." />
+        <x-ui.stat label="On this page" :value="$logs->count()" icon="list-checks" :hint="$filtered ? 'Filter is on.' : 'Newest first.'" />
+    </section>
+
     <x-ui.card title="Audit Events" icon="history" flush>
-        <form method="GET" action="{{ route('admin.audit') }}" class="flex flex-wrap items-end gap-2 px-4 pt-4">
-            <label class="text-xs text-slate-600">Action contains<input name="action" value="{{ $filters['action'] }}" maxlength="120" class="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-sm" placeholder="for example policy."></label>
-            <label class="text-xs text-slate-600">Done by<select name="user" class="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-sm"><option value="">Anyone</option>@foreach ($users as $u)<option value="{{ $u->id }}" @selected($filters['user'] === (string) $u->id)>{{ $u->name }}</option>@endforeach</select></label>
-            <label class="text-xs text-slate-600">From<input type="date" name="from" value="{{ $filters['from'] }}" class="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-sm"></label>
-            <label class="text-xs text-slate-600">To<input type="date" name="to" value="{{ $filters['to'] }}" class="mt-1 block rounded-lg border border-slate-300 px-2 py-1.5 text-sm"></label>
-            <button class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">Filter</button>
-            @if ($filtered)<a href="{{ route('admin.audit') }}" class="px-2 py-1.5 text-sm text-sky-700 hover:underline">Clear</a>@endif
+        <form method="GET" action="{{ route('admin.audit') }}" class="flex flex-wrap items-end gap-3 px-4 pt-4" data-audit-filter>
+            <label class="ds-label">Action contains<input name="action" value="{{ $filters['action'] }}" maxlength="120" class="ds-input mt-1" placeholder="for example policy."></label>
+            <label class="ds-label">Done by<select name="user" class="ds-input mt-1"><option value="">Anyone</option>@foreach ($users as $u)<option value="{{ $u->id }}" @selected($filters['user'] === (string) $u->id)>{{ $u->name }}</option>@endforeach</select></label>
+            <label class="ds-label">From<input type="date" name="from" value="{{ $filters['from'] }}" class="ds-input mt-1"></label>
+            <label class="ds-label">To<input type="date" name="to" value="{{ $filters['to'] }}" class="ds-input mt-1"></label>
+            <x-ui.button variant="primary" type="submit" icon="search">Filter</x-ui.button>
+            @if ($filtered)<x-ui.button variant="ghost" icon="x" :href="route('admin.audit')">Clear</x-ui.button>@endif
         </form>
         @if (! empty($dateErrors))
-            <div class="mx-4 mt-3 space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert" data-audit-date-error>
+            <x-ui.alert tone="warning" class="mx-4 mt-3" data-audit-date-error>
                 @foreach ($dateErrors as $dateError)<p>{{ $dateError }}</p>@endforeach
-            </div>
+            </x-ui.alert>
         @endif
         <div class="ds-table-wrap">
             <table class="ds-table">

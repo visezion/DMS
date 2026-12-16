@@ -35,10 +35,11 @@ class WakeOnLanPlanner
      * @return array{ok:true,relay:Device,target:array{device_id:string,mac:string,broadcast:string,port:int}}
      *     |array{ok:false,skip:bool,code:string,reason:string}
      */
-    public function plan(Device $target, int $port = self::DEFAULT_PORT, ?string $broadcastOverride = null, array &$relayCache = []): array
+    public function plan(Device $target, int $port = self::DEFAULT_PORT, ?string $broadcastOverride = null, array &$relayCache = [], bool $knownOff = false): array
     {
         $offlineAfter = $this->settings->offlineAfterMinutes();
-        if (! ProtectionStatus::isOffline($target->last_seen_at, $offlineAfter)) {
+        // knownOff: DMS itself confirmed the shutdown (power schedule), so a check-in just before it does not mean the PC is still on.
+        if (! $knownOff && ! ProtectionStatus::isOffline($target->last_seen_at, $offlineAfter)) {
             return $this->fail('target_online', 'The device checked in recently and is already online.', true);
         }
 
@@ -87,6 +88,23 @@ class WakeOnLanPlanner
                 'port' => $port,
             ],
         ];
+    }
+
+    /**
+     * The network segment a PC sits in, as a label: its IPAM subnet (CIDR) when the Network module knows it, else the /24 "a.b.c.0/24" of its
+     * first IPv4 address. Null when no address is known. Two PCs with the same label are in the same segment.
+     *
+     * @param  array<string,mixed>  $tags
+     */
+    public function segmentKey(array $tags): ?string
+    {
+        $ips = $this->ipv4Addresses($tags);
+        if ($ips === []) {
+            return null;
+        }
+        $cidr = $this->knownSubnet($ips);
+
+        return $cidr !== null ? (string) $cidr : self::subnetKey($ips[0]).'.0/24';
     }
 
     /**

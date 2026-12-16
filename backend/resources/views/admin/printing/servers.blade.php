@@ -1,18 +1,17 @@
 <x-printing.page title="Print servers" description="Your CUPS and Samba print servers">
-    <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">Servers</h3>
+    <x-ui.card title="Servers" icon="server">
+        <x-slot:actions>
             @if ($can['integrations'])
                 <div class="flex flex-wrap gap-2">
                     <x-ui.button size="sm" icon="plus" aria-label="Add a CUPS server" title="Add a CUPS server" :href="route('admin.integrations.create', ['connector' => 'cups', 'return' => 'printing-servers'])">Add a CUPS server</x-ui.button>
                     <x-ui.button size="sm" icon="plus" aria-label="Add a Samba or Windows print server" title="Add a Samba or Windows print server" :href="route('admin.integrations.create', ['connector' => 'smb_print_server', 'return' => 'printing-servers'])">Add a Samba or Windows print server</x-ui.button>
                 </div>
             @endif
-        </div>
+        </x-slot:actions>
         @if ($servers->isEmpty())
-            <p class="mt-3 text-sm text-slate-600">No print server yet. DMS does not install one: connect the CUPS or Samba server your organization already runs.@if ($noServer) You said you only use direct network printers.@endif</p>
+            <x-ui.empty icon="server" title="No print server yet." text="DMS does not install one: connect the CUPS or Samba server your organization already runs.">@if ($noServer)<p class="text-sm text-slate-600">You said you only use direct network printers.</p>@endif</x-ui.empty>
         @else
-            <div class="mt-3 overflow-x-auto"><table class="min-w-full text-sm">
+            <div class="ds-table-wrap"><table class="ds-table">
                 <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Kind</th><th class="py-2 pr-3">Address</th><th class="py-2 pr-3">Can DMS import queues?</th><th class="py-2 pr-3">Printers</th><th class="py-2 pr-3">State</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($servers as $s)
@@ -44,7 +43,7 @@
             </table></div>
         @endif
         <p class="mt-3 text-xs text-slate-500">Turning a server off or removing it never removes printers from PCs. A server that printers still use cannot be deleted.</p>
-    </section>
+    </x-ui.card>
     @include('admin.printing.partials.queues')
     @include('admin.printing.partials.server-setup')
     @include('admin.printing.partials.windows-shares')

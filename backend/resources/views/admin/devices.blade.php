@@ -20,7 +20,7 @@
         <x-ui.stat label="Quarantined on this page" :value="$quarantinedCount" icon="triangle-alert" :tone="$quarantinedCount > 0 ? 'danger' : null" />
     </section>
 
-    <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section class="ds-card mt-5" style="padding:1rem">
         @error('device_delete')
             <div class="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">{{ $message }}</div>
         @enderror
@@ -34,9 +34,59 @@
             .device-toolbar-form > select { flex: 0 1 auto; max-width: 100%; }
             .device-toolbar-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
             .device-toolbar-wrap > form { flex: 1 1 18rem; }
+            /* Cards or list: the choice is kept in this browser. */
+            .dv-view { display: inline-flex; gap: .35rem; }
+            .dv-view button { display: flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: .6rem; border: 1px solid var(--ds-border); background: var(--ds-surface); color: var(--ds-text-2); }
+            .dv-view button[aria-pressed="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent-text); }
+            .dv-table td { vertical-align: middle; }
+            .dv-table .dv-host { font-weight: 600; color: var(--ds-text); }
+            .dv-actions { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; }
+            .dv-menu { position: relative; }
+            .dv-menu > summary { list-style: none; display: flex; align-items: center; justify-content: center; width: 2.2rem; height: 2.2rem; border: 1px solid var(--ds-border); border-radius: .6rem; cursor: pointer; color: var(--ds-text-2); background: var(--ds-surface); }
+            .dv-menu > summary::-webkit-details-marker { display: none; }
+            .dv-menu > summary:hover, .dv-menu[open] > summary { background: var(--ds-hover); color: var(--ds-text); }
+            .dv-menu__list { position: absolute; right: 0; top: calc(100% + .25rem); z-index: 30; min-width: 11rem; padding: .3rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-surface); box-shadow: var(--ds-shadow-hover); }
+            .dv-menu__list button { display: flex; width: 100%; align-items: center; gap: .5rem; padding: .45rem .6rem; border-radius: .4rem; font-size: .875rem; color: var(--ds-text); text-align: left; }
+            .dv-menu__list button:hover { background: var(--ds-hover); }
+            .dv-menu__list .is-danger { color: var(--ds-danger-fg); }
+            /* Device cards. */
+            .dc-card { display: grid; gap: .75rem; align-content: start; min-width: 0; padding: 1rem; border: 1px solid var(--ds-border); border-radius: 1rem; background: var(--ds-surface); }
+            .dc-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
+            .dc-title { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+            .dc-os { width: 1rem; height: 1rem; flex: none; fill: #9f1239; }
+            .dc-dot { width: .6rem; height: .6rem; flex: none; border-radius: 999px; background: #cbd5e1; }
+            .dc-dot[data-tone="success"] { background: #16a34a; }
+            .dc-dot[data-tone="danger"] { background: #dc2626; }
+            .dc-dot[data-tone="info"] { background: #2563eb; }
+            .dc-host { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; font-weight: 700; color: var(--ds-text); }
+            .dc-host a { color: inherit; }
+            .dc-pill { flex: none; padding: .2rem .6rem; border-radius: .5rem; font-size: .75rem; font-weight: 600; background: var(--ds-surface-2); color: var(--ds-text-2); }
+            .dc-pill[data-tone="success"] { background: var(--ds-success-bg); color: var(--ds-success-fg); }
+            .dc-pill[data-tone="danger"] { background: var(--ds-danger-bg); color: var(--ds-danger-fg); }
+            .dc-pill[data-tone="info"] { background: var(--ds-accent-soft); color: var(--ds-accent-text); }
+            .dc-os-line { margin: -.4rem 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; color: var(--ds-text-2); }
+            .dc-seen { display: grid; gap: .15rem; padding: .55rem .7rem; border: 1px solid var(--ds-border); border-radius: .6rem; }
+            .dc-seen__label { font-size: .75rem; color: var(--ds-text-2); }
+            .dc-seen__value { font-size: .875rem; font-weight: 500; color: var(--ds-text); }
+            .dc-actions { display: flex; flex-wrap: wrap; gap: .3rem; }
+            .dc-btn { display: inline-flex; align-items: center; min-height: 2rem; padding: .3rem .55rem; border-radius: .55rem; font-size: .78rem; font-weight: 600; white-space: nowrap; color: #fff; text-decoration: none; }
+            .dc-btn:hover { filter: brightness(1.12); }
+            .dc-btn:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+            .dc-btn--details { background: #1e293b; }
+            html[data-theme="dark"] .dc-btn--details { background: #475569; }
+            .dc-btn--reenroll { background: #b45309; }
+            .dc-btn--delete { background: #e11d48; }
+            .dc-btn--force { background: #991b1b; }
+            .dc-edit { border: 1px solid var(--ds-border); border-radius: .6rem; }
+            .dc-edit > summary { cursor: pointer; padding: .5rem .7rem; font-size: .8rem; font-weight: 500; color: var(--ds-text); }
+            .dc-edit__form { display: grid; gap: .4rem; padding: .6rem .7rem; border-top: 1px solid var(--ds-border); }
+            [data-devices-cards][hidden], [data-devices-list][hidden] { display: none !important; }
+            /* The list does not scroll sideways, so the actions menu is never cut off; on a phone the cards are used. */
+            .dv-list { overflow: visible; }
+            @media (max-width: 767px) { .dv-view, .dv-list { display: none !important; } [data-devices-cards][hidden] { display: grid !important; } }
         </style>
         <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center" style="min-width:0">
-            <h2 class="font-semibold">Device List</h2>
+            <h2 class="ds-card__title"><x-icon name="list-checks" :size="16" /><span>Device List</span></h2>
             <div class="device-toolbar-wrap">
                 <form method="GET" action="{{ route('admin.devices') }}" class="device-toolbar-form">
                     <input
@@ -44,99 +94,153 @@
                         name="q"
                         value="{{ $searchQuery ?? '' }}"
                         placeholder="Search hostname, mesh ID, OS, device ID..."
-                        class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                        class="ds-input w-full"
                     />
-                    <select name="status" aria-label="Status" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                    <select name="status" aria-label="Status" class="ds-select">
                         <option value="">All statuses</option>
                         @foreach(['online' => 'Online', 'offline' => 'Offline', 'pending' => 'Pending', 'quarantined' => 'Quarantined'] as $statusValue => $statusLabel)
                             <option value="{{ $statusValue }}" @selected(($statusFilter ?? '') === $statusValue)>{{ $statusLabel }}</option>
                         @endforeach
                     </select>
-                    <select name="sort" aria-label="Sort by" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                    <select name="sort" aria-label="Sort by" class="ds-select">
                         <option value="">Recently updated</option>
                         <option value="hostname" @selected(($sortKey ?? '') === 'hostname')>Hostname</option>
                         <option value="last_seen" @selected(($sortKey ?? '') === 'last_seen')>Last Check-in</option>
                     </select>
-                    <select name="dir" aria-label="Order" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                    <select name="dir" aria-label="Order" class="ds-select">
                         <option value="" @selected(! in_array(request()->query('dir'), ['asc', 'desc'], true))>Automatic order</option>
                         <option value="asc" @selected(request()->query('dir') === 'asc')>Ascending</option>
                         <option value="desc" @selected(request()->query('dir') === 'desc')>Descending</option>
                     </select>
-                    <button class="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white">Search</button>
+                    <x-ui.button type="submit" variant="primary" icon="search">Search</x-ui.button>
                 </form>
                 @if(!empty($searchQuery))
-                    <a href="{{ route('admin.devices') }}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Clear</a>
+                    <x-ui.button variant="secondary" icon="x" :href="route('admin.devices')">Clear</x-ui.button>
                 @endif
+                <div class="dv-view" role="group" aria-label="{{ \App\Support\Admin\UiText::t('View') }}">
+                    <button type="button" aria-pressed="true" data-devices-view="cards"><x-icon name="layout-grid" :size="18" /><span class="sr-only">Cards</span></button>
+                    <button type="button" aria-pressed="false" data-devices-view="list"><x-icon name="menu" :size="18" /><span class="sr-only">List</span></button>
+                </div>
             </div>
-            <p class="text-xs text-slate-500 lg:text-right">Page {{ $devices->currentPage() }} of {{ $devices->lastPage() }} | Showing {{ $devices->count() }} / {{ $devices->total() }}</p>
+            <p class="ds-help lg:text-right">Page {{ $devices->currentPage() }} of {{ $devices->lastPage() }} | Showing {{ $devices->count() }} / {{ $devices->total() }}</p>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        @if($devices->count() > 0)
+            <div class="dv-list" data-devices-list hidden>
+                <table class="ds-table dv-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Device</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Agent</th>
+                            <th scope="col">Last Check-in</th>
+                            <th scope="col"><span class="sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($devices as $device)
+                            @php
+                                $currentStatus = $effectiveStatus($device);
+                                $badgeTone = ['online' => 'success', 'quarantined' => 'danger', 'pending' => 'info'][$currentStatus] ?? 'neutral';
+                                $badgeIcon = ['online' => 'circle-check', 'quarantined' => 'triangle-alert', 'pending' => 'clock'][$currentStatus] ?? 'circle-dashed';
+                            @endphp
+                            <tr data-device-row>
+                                <td>
+                                    <a class="dv-host" href="{{ route('admin.devices.show', $device->id) }}" translate="no">{{ $device->hostname }}</a>
+                                    <div class="ds-help" translate="no">{{ trim($device->os_name.' '.$device->os_version) }}</div>
+                                </td>
+                                <td><x-ui.badge :tone="$badgeTone" :icon="$badgeIcon" :label="\App\Support\Admin\JobTypeLabel::statusLabel($currentStatus)" /></td>
+                                <td><span translate="no">{{ $device->agent_version ?: '-' }}</span></td>
+                                <td>{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</td>
+                                <td>
+                                    <div class="dv-actions">
+                                        <x-ui.button variant="secondary" size="sm" icon="arrow-right" :href="route('admin.devices.show', $device->id)">Details</x-ui.button>
+                                        <details class="dv-menu" data-device-menu>
+                                            <summary><x-icon name="ellipsis-vertical" :size="16" /><span class="sr-only">More actions</span></summary>
+                                            <div class="dv-menu__list">
+                                                <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Its identity is revoked and DMS stops managing this PC. It does not come back by itself: you must run the agent install command on the PC again, as administrator, before it reappears in DMS.');">
+                                                    @csrf
+                                                    <button type="submit"><x-icon name="refresh-cw" :size="16" /><span>Re-enroll</span></button>
+                                                </form>
+                                                <form method="POST" action="{{ route('admin.devices.delete', $device->id) }}" class="device-delete-form" data-delete-mode="delete" onsubmit="return handleDeviceDeleteSubmit(event);">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <input type="hidden" name="admin_password" value="">
+                                                    <button type="submit" class="is-danger"><x-icon name="trash-2" :size="16" /><span>Delete</span></button>
+                                                </form>
+                                                <form method="POST" action="{{ route('admin.devices.force-delete', $device->id) }}" class="device-delete-form" data-delete-mode="force" onsubmit="return handleDeviceDeleteSubmit(event);">
+                                                    @csrf
+                                                    <input type="hidden" name="admin_password" value="">
+                                                    <button type="submit" class="is-danger"><x-icon name="shield-alert" :size="16" /><span>Force Delete</span></button>
+                                                </form>
+                                            </div>
+                                        </details>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" data-devices-cards>
             @forelse($devices as $device)
                 @php
                     $currentStatus = $effectiveStatus($device);
-                    $statusClass = match($currentStatus) {
-                        'online' => 'bg-emerald-100 text-emerald-700',
-                        'quarantined' => 'bg-rose-100 text-rose-700',
-                        'pending' => 'bg-amber-100 text-amber-700',
-                        default => 'bg-slate-100 text-slate-700',
-                    };
-                    $presenceClass = $currentStatus === 'online' ? 'text-emerald-600' : 'text-slate-400';
+                    $badgeTone = ['online' => 'success', 'quarantined' => 'danger', 'pending' => 'info'][$currentStatus] ?? 'neutral';
+                    $badgeIcon = ['online' => 'circle-check', 'quarantined' => 'triangle-alert', 'pending' => 'clock'][$currentStatus] ?? 'circle-dashed';
                 @endphp
-                <article class="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-1.5">
-                                <span class="inline-flex h-4 w-4 items-center justify-center rounded bg-sky-50 text-sky-600">
-                                    <svg viewBox="0 0 24 24" class="h-3 w-3" fill="currentColor" aria-hidden="true">
-                                        <path d="M2 4.5 11 3v8H2v-6.5Zm10 6.5V2.9l10-1.4V11H12ZM2 13h9v8l-9-1.3V13Zm10 0h10v10.5L12 22v-9Z"/>
-                                    </svg>
-                                </span>
-                                <span class="h-2 w-2 rounded-full {{ $presenceClass === 'text-emerald-600' ? 'bg-emerald-500' : 'bg-slate-300' }}"></span>
-                                <h4 class="truncate text-sm font-semibold text-slate-900" translate="no">{{ $device->hostname }}</h4>
-                            </div>
-                            <p class="mt-0.5 truncate text-[11px] text-slate-500">{{ $device->os_name }} {{ $device->os_version }}</p>
+                <article class="dc-card" data-device-card>
+                    <div class="dc-head">
+                        <div class="dc-title">
+                            @if(stripos((string) $device->os_name, 'windows') !== false)
+                                <svg class="dc-os" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6.5" height="6.5" rx="0.6"/><rect x="8.5" y="1" width="6.5" height="6.5" rx="0.6"/><rect x="1" y="8.5" width="6.5" height="6.5" rx="0.6"/><rect x="8.5" y="8.5" width="6.5" height="6.5" rx="0.6"/></svg>
+                            @else
+                                <x-icon name="monitor" :size="16" />
+                            @endif
+                            <span class="dc-dot" data-tone="{{ $badgeTone }}" aria-hidden="true"></span>
+                            <h4 class="dc-host" translate="no"><a href="{{ route('admin.devices.show', $device->id) }}">{{ $device->hostname }}</a></h4>
                         </div>
-                        <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $statusClass }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($currentStatus) }}</span>
+                        <span class="dc-pill" data-tone="{{ $badgeTone }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($currentStatus) }}</span>
+                    </div>
+                    <p class="dc-os-line" translate="no" title="{{ trim($device->os_name.' '.$device->os_version) }}">{{ trim($device->os_name.' '.$device->os_version) }}</p>
+
+                    <div class="dc-seen">
+                        <span class="dc-seen__label">Last Check-in</span>
+                        <span class="dc-seen__value">{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span>
                     </div>
 
-                    <div class="mt-2 grid grid-cols-1 gap-1.5 text-[11px]">
-                        <div class="rounded-md border border-slate-200 bg-white px-2 py-1">
-                            <p class="text-slate-500">Last Check-in</p>
-                            <p class="font-medium text-slate-700">{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</p>
-                        </div>
-                    </div>
-
-                    <div class="mt-2 flex flex-wrap gap-1.5">
-                        <a href="{{ route('admin.devices.show', $device->id) }}" class="rounded-md bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-white">Details</a>
-                        <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Existing identity will be revoked.');">
+                    <div class="dc-actions">
+                        <a class="dc-btn dc-btn--details" href="{{ route('admin.devices.show', $device->id) }}">Details</a>
+                        <form method="POST" action="{{ route('admin.devices.reenroll', $device->id) }}" onsubmit="return confirm('Re-enroll this device? Its identity is revoked and DMS stops managing this PC. It does not come back by itself: you must run the agent install command on the PC again, as administrator, before it reappears in DMS.');">
                             @csrf
-                            <button class="rounded-md bg-amber-600 px-2.5 py-1 text-[11px] font-medium text-white">Re-enroll</button>
+                            <button type="submit" class="dc-btn dc-btn--reenroll">Re-enroll</button>
                         </form>
                         <form method="POST" action="{{ route('admin.devices.delete', $device->id) }}" class="device-delete-form" data-delete-mode="delete" onsubmit="return handleDeviceDeleteSubmit(event);">
                             @csrf
                             @method('DELETE')
                             <input type="hidden" name="admin_password" value="">
-                            <button class="rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-medium text-white">Delete</button>
+                            <button type="submit" class="dc-btn dc-btn--delete">Delete</button>
                         </form>
                         <form method="POST" action="{{ route('admin.devices.force-delete', $device->id) }}" class="device-delete-form" data-delete-mode="force" onsubmit="return handleDeviceDeleteSubmit(event);">
                             @csrf
                             <input type="hidden" name="admin_password" value="">
-                            <button class="rounded-md bg-red-800 px-2.5 py-1 text-[11px] font-medium text-white">Force Delete</button>
+                            <button type="submit" class="dc-btn dc-btn--force">Force Delete</button>
                         </form>
                     </div>
 
-                    <details class="mt-2 rounded-md border border-slate-200 bg-white">
-                        <summary class="cursor-pointer px-2 py-1.5 text-[11px] font-medium text-slate-600">Quick Edit</summary>
-                        <form method="POST" action="{{ route('admin.devices.update', $device->id) }}" class="grid gap-1.5 border-t border-slate-200 px-2 py-2">
+                    <details class="dc-edit">
+                        <summary>Quick Edit</summary>
+                        <form method="POST" action="{{ route('admin.devices.update', $device->id) }}" class="dc-edit__form">
                             @csrf
                             @method('PATCH')
-                            <select name="status" class="w-full rounded-md border border-slate-300 px-2 py-1 text-[11px]">
+                            <select name="status" class="ds-select w-full" aria-label="Status">
                                 @foreach(['pending','online','offline','quarantined'] as $status)
                                     <option value="{{ $status }}" @selected($device->status === $status)>{{ \App\Support\Admin\JobTypeLabel::statusLabel($status) }}</option>
                                 @endforeach
                             </select>
-                            <button class="rounded-md bg-ink px-2.5 py-1 text-[11px] font-medium text-white">Save</button>
+                            <x-ui.button type="submit" variant="secondary" size="sm" icon="save">Save</x-ui.button>
                         </form>
                     </details>
                 </article>
@@ -178,6 +282,29 @@
     </div>
 
     <script>
+        (function () {
+            // Cards or list. Without devices there is no list: the empty message stays visible.
+            var list = document.querySelector('[data-devices-list]');
+            var cards = document.querySelector('[data-devices-cards]');
+            var buttons = document.querySelectorAll('[data-devices-view]');
+            function setView(view) {
+                if (!list || !cards) { return; }
+                var asList = view === 'list';
+                list.hidden = !asList;
+                cards.hidden = asList;
+                buttons.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-devices-view') === view ? 'true' : 'false'); });
+                try { localStorage.setItem('dms.devices.view', asList ? 'list' : 'cards'); } catch (e) {}
+            }
+            buttons.forEach(function (b) { b.addEventListener('click', function () { setView(b.getAttribute('data-devices-view')); }); });
+            try { if (localStorage.getItem('dms.devices.view') === 'list') { setView('list'); } } catch (e) {}
+            document.addEventListener('click', function (e) {
+                document.querySelectorAll('[data-device-menu][open]').forEach(function (m) { if (!m.contains(e.target)) { m.removeAttribute('open'); } });
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') { document.querySelectorAll('[data-device-menu][open]').forEach(function (m) { m.removeAttribute('open'); }); }
+            });
+        })();
+
         (function () {
             const modal = document.getElementById('delete-device-modal');
             const passwordInput = document.getElementById('delete-device-password');

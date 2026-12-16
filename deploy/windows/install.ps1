@@ -317,7 +317,7 @@ function New-PhpIni {
         'output_buffering=4096',
         'expose_php=Off',
         'max_execution_time=300',
-        'max_input_time=120',
+        'max_input_time=600',
         'memory_limit=512M',
         'error_reporting=E_ALL & ~E_DEPRECATED & ~E_STRICT',
         'display_errors=Off',
@@ -328,8 +328,8 @@ function New-PhpIni {
         'request_order="GP"',
         'default_charset="UTF-8"',
         'file_uploads=On',
-        'upload_max_filesize=100M',
-        'post_max_size=110M',
+        'upload_max_filesize=1024M',
+        'post_max_size=1100M',
         'max_file_uploads=20',
         'allow_url_fopen=On',
         'cgi.force_redirect=0',
@@ -415,7 +415,14 @@ function New-Caddyfile {
 (dms_site) {
 	root * @@ROOT@@
 	encode zstd gzip
-	request_body {
+	# Package files (Software packages, PaperCut client) may be up to 1 GB (dms.max_package_artifact_kb): only their two upload
+	# addresses take request bodies that large; every other address stops at 100 MB.
+	@dms_package_upload path_regexp dms_package_upload ^/admin/(packages/[0-9A-Fa-f-]+/versions|printing/papercut-client/upload)$
+	@dms_other_request not path_regexp dms_other_request ^/admin/(packages/[0-9A-Fa-f-]+/versions|printing/papercut-client/upload)$
+	request_body @dms_package_upload {
+		max_size 1100MB
+	}
+	request_body @dms_other_request {
 		max_size 100MB
 	}
 	header {

@@ -24,13 +24,13 @@ Use this section as a quick map of what the platform does and why it exists.
   - Example: Find a staff laptop, confirm it is online, and review hardware inventory.
 - **Target with groups**
   - Meaning: Use groups as the targeting layer for policies, packages, and jobs.
-  - Example: Add all classroom devices to `Student Lab - Floor 2` and manage them as one unit.
+  - Example: Add all room devices to `Lab - Floor 2` and manage them as one unit.
 - **Deploy software packages**
   - Meaning: Create package versions with hashes/detection rules and deploy them to devices or groups.
   - Example: Deploy Notepad++ to the Accounting group and monitor job results.
 - **Apply policy rules**
   - Meaning: Assign versioned policy rules (registry, firewall, DNS, scheduled tasks, etc.) with cleanup logic.
-  - Example: Disable Control Panel for student labs, then remove it to restore defaults.
+  - Example: Disable Control Panel for lab PCs, then remove it to restore defaults.
 - **Run jobs and actions**
   - Meaning: Queue jobs such as install/uninstall, run_command, snapshots, and reboot across targets.
   - Example: Run a single `hostname` command against one endpoint to validate connectivity.
@@ -43,6 +43,11 @@ Use this section as a quick map of what the platform does and why it exists.
   - Compilers differ: Windows downloads the .NET SDK pinned in `agent/global.json` (10.x); the Docker image installs
     `DOTNET_CHANNEL` (8.0), whose older C# compiler rejects some code the newer one accepts. The CI job "Agent build on
     Linux" (`.github/workflows/agent-engine.yml`) runs `build-agent.sh` with that SDK on every agent/engine change.
+  - Signing: after the build the server signs the DMS programs (`Dms.*.exe`, `Dms.*.dll`) with its own code-signing certificate
+    (`osslsigncode` in the Docker image, PowerShell `Set-AuthenticodeSignature` on a Windows server), checks every signature and
+    only then takes the SHA-256 of the zip. Agent delivery shows "Signed by <thumbprint>" or "Unsigned" for each release. The
+    agent trusts that one certificate on the PC (code signing only). It gives a verified publisher on your PCs and tamper
+    evidence; it does not improve SmartScreen or antivirus reputation. See `docs/strategy/SETUP_AND_PKI.md`.
   - Example: Activate agent 1.3.0, pilot on one device, then push update to all devices.
 - **Security and operations controls**
   - Meaning: Kill switch, signature/allowlist controls, auth posture, and environment hardening settings.
@@ -54,12 +59,12 @@ Use this section as a quick map of what the platform does and why it exists.
   - Meaning: Collect health/behavior telemetry and surface incidents, risk, and remediation queues. Scores are fixed-weight rules; the assistant and advisor run in rule-based mode unless an OpenAI key or HTTP advisor endpoint is configured. No models are trained.
   - Example: Review a new incident, approve remediation, and track the action history.
 - **Workstation Protection (DMS Freeze)**
-  - Status: **experimental, not production-ready.** The kernel driver is research only (branch `feature/dms-freeze-kernel-driver`). The production candidate is DMS Native Protection (`vhdx`, certificate-free), verified in a lab VM with Secure Boot ON and Memory Integrity (`freeze/docs/native-protection/PRODUCTION_READINESS_REPORT.md`); physical hardware is not yet tested. UWF is optional and only on Enterprise/Education.
+  - Status: **experimental, not production-ready.** The kernel driver is research only (branch `feature/dms-freeze-kernel-driver`). The production candidate is DMS Native Protection (`vhdx`, certificate-free), verified in a lab VM with Secure Boot ON and Memory Integrity (`freeze/docs/native-protection/PRODUCTION_READINESS_REPORT.md`); on physical hardware only a convert install on one Windows 11 Pro PC has been tried (it started protected); freeze, maintenance, recovery boot, uninstall and Install from image are not tested there yet. The PC page shows install progress (percent, phase, last report, running time), a warning when the protection engine is not running, and a warning when the PC reaches DMS through a VPN. UWF is optional and only on Enterprise/Education.
   - Meaning: Reboot-to-restore protection for Windows PCs. Protected volumes return to their baseline at every restart. DMS shows the state each device confirmed, sends freeze, thaw and maintenance commands, and schedules the maintenance windows in which changes may last.
-  - Example (works only where the engine is validated; lab use only today): Protect `Student Lab - Floor 2`, then install new software in a Friday-evening maintenance window.
+  - Example (works only where the engine is validated; lab use only today): Protect `Lab - Floor 2`, then install new software in a Friday-evening maintenance window.
 - **Group Policy for Samba AD (optional)**
   - Meaning: Manage the domain's native Group Policy (GPOs, settings, links, OUs) from DMS and see which PCs applied each GPO. Shown only while a Samba AD connection is enabled; nothing is set up on the domain controller by hand.
-  - Example: Create "Students - restrictions" with "Prevent access to the command prompt", link it to the students' OU and confirm on a PC's report that it applied.
+  - Example: Create "Users - restrictions" with "Prevent access to the command prompt", link it to the users' OU and confirm on a PC's report that it applied.
 - **Golden images (Imaging)**
   - Status: **built, pilot only.** The image library (versions, approval rules), WinPE boot environments, driver packs, re-imaging enrolled PCs from the dashboard (they keep their name, device record and groups and rejoin the domain by themselves), capturing a reference PC into the library, USB kits for new or broken PCs, group images with scheduled replacement, a sealed DMS agent that can live inside a golden image (each PC made from it enrols on its own, with its own identity, whatever tool deploys it), and a readiness page. Until the readiness page shows every check passed (a virtual machine and a physical pilot PC re-imaged, rejoined, captured and kit-imaged), treat it as a pilot.
   - Meaning: Keep standard Windows images (WIM) with numbered versions and deploy them to lab PCs, which re-image themselves from their own disk, keep their name, DMS record and groups, and rejoin the domain.
@@ -129,7 +134,7 @@ Source: `backend/routes/web.php`
 - `POST /admin/packages/hash-from-uri` -> derive SHA256 from package URL
 - `GET /admin/packages/{packageId}` -> package detail
 - `POST /admin/packages` -> create package
-- `POST /admin/packages/{packageId}/versions` -> create package version
+- `POST /admin/packages/{packageId}/versions` -> create package version. Besides the file or link and `install_args_json`/`uninstall_args_json` it takes plain fields: `silent_args` (exe/custom), `msi_args`, `product_code` (`{GUID}`, also used to uninstall an MSI), `winget_id` + `winget_scope` (machine|user), `extract_to` (required for a ZIP) with `clean_target`/`strip_top_level`/`post_install_command`, `uninstall_command`, `remove_path`. A plain field wins over the same JSON key. The page sends it with XHR (progress bar); a JSON request gets `{status, version_id, redirect}` or 422 `{message, errors}` with one message per field, a normal form post is redirected as before. The page fills the form from the newest version (`PackagePayloadBuilder::detectionToForm` turns its detection rule back into the form's type and value).
 - `DELETE /admin/packages/{packageId}` -> delete package
 - `DELETE /admin/packages/{packageId}/versions/{versionId}` -> delete package version
 - `POST /admin/packages/versions/{versionId}/deploy` -> deploy version (queue jobs)
@@ -268,7 +273,7 @@ Check-in never hands out a run whose job is `cancelled` or `expired`. Job status
 
 ### 1.10 Docs, Notes, Profile, Settings, RBAC, Audit
 - Languages: every admin page is available in English and Turkish (Profile > Language, kept per user and in the session). `ApplyLocalizedUiStrings` translates the rendered HTML with `App\Support\UiTextLocalizer` and the phrase dictionaries `backend/lang/tr/runtime.php` (navigation and common words) and `lang/tr/runtime/*.php` (`pages.php`, `docs.php`, `messages.php` generated from translation rounds; `manual.php` maintained by hand): English phrase => Turkish, `#` for a number (`#1`, `#2` reorder). Whole text first, then the number template, then the longest phrases at word boundaries, but only when nothing English is left over (otherwise the text stays English rather than half-translated: "Taşı to Open", a translated word inside a person's name); a text made of parts joined by " · ", " | ", " - ", " — " or ": " (a page title and the organisation name, a label and a value) is translated part by part, each whole or not at all. Laravel's validation messages come from `lang/tr/validation.php`; code, `pre`, form fields and scripts are not translated, except script string literals that are exactly a known phrase. `tests/Feature/Web/TurkishCoverageTest.php` renders every admin page and fails on English left over; `DMS_I18N_REPORT=<file.json> php artisan test --filter=TurkishCoverageTest` lists the missing phrases with their pages.
-- `GET /admin/getting-started` -> onboarding page
+- `GET /admin/getting-started` -> the Getting started checklist (`App\Services\Setup\GettingStartedGuide`): 16 steps in four parts, each `{key, done, optional, skipped, managed, detail}` read from the real state. `GET /admin/getting-started/go/{step}` remembers the step in the session (the layout then shows a "Back to Getting started" bar) and redirects to its page; `POST /admin/getting-started/leave` closes that bar. `POST /admin/getting-started/steps/{step}/skip|unskip` and `POST /admin/getting-started/production` (`ready=1|0`, refused while a required step is missing) need `settings.manage` and are audited (`setup.step.skipped|unskipped`, `setup.production_ready.confirmed|withdrawn`). `POST /admin/getting-started/banner` (`hidden=1|0`) hides or shows the Overview banner for the signed-in admin. Stored in control-plane settings `onboarding.skipped`, `onboarding.production_ready` and `users.onboarding.<id>`.
 - `GET /admin/docs` -> docs page
 - `GET /admin/notes` -> notes page
 - `POST /admin/notes` -> create note
@@ -331,6 +336,7 @@ Every route carries a `permission:protection.*` slug. Pages need `protection.vie
 - `GET /admin/protection/events` -> protection events with filters and a daily trend
 - `GET /admin/protection/recovery` -> key coverage, approvals inbox, issued codes; `POST /admin/protection/recovery/response` -> recovery code response, shown once (`protection.recovery`, throttled; emergency recovery needs the admin's own password in `confirm_password` and the code is issued at once, audited; no second person)
 - `GET /admin/protection/releases` -> engine releases (there is no driver release); `POST .../releases`, `PATCH|DELETE .../releases/{id}`, `POST .../releases/{id}/activate|retire` (`protection.releases`)
+- `POST /admin/protection/releases/build` -> build the engine on this server now (`protection.releases`, throttled 6 per 10 minutes). With a running scheduler it is queued for the next minute; without one it builds during the request. `GET /admin/protection/releases/build-status` (`protection.view`) -> JSON `{status, version, message}` that the page polls while it builds. Releases have an `origin`: `upload`, `registered` or `server_build`.
 - `GET /admin/protection/reports` -> maintenance and command outcomes, attention counts
 - `GET /admin/protection/settings` -> limits, thresholds and the console password; `POST .../settings`, `POST|DELETE .../settings/local-password` (`protection.manage`)
 - `POST /admin/protection/actions` -> start an action on selected devices (runs at once, or opens a review); `GET|POST /admin/protection/actions/review/{token}` -> review (device count, impact, reason) and confirm
@@ -396,9 +402,9 @@ Keeps the Samba AD accounts of the managed OU in line with the people the LDAP s
 
 ### 1.16 Windows sign-in: role rules (OU and security groups per role)
 Source: `backend/routes/identity-logon.php` (`admin.identity.logon.roles*`), `backend/app/Http/Controllers/Web/Identity/RoleRulesController.php`, `backend/app/Services/Identity/Roles/{RoleRuleService,RolePlacement}.php`, tables `identity_role_rules`, `directory_ad_groups`, `directory_ad_group_members`, column `directory_ad_accounts.placed_ou_dn`.
-Puts each person's Samba AD account in an OU inside the managed OU and in DMS security groups, from OpenLDAP data, so user GPOs can be linked per role (students, lecturers, staff) on the same PC.
+Puts each person's Samba AD account in an OU inside the managed OU and in DMS security groups, from OpenLDAP data, so user GPOs can be linked per role (participants, hosts, staff) on the same PC.
 - `GET /admin/identity/logon/roles` (`identity.logon.view`): rules in priority order with status (`active`, `needs_request`, `pending`, `rejected`, `off`), `?test=<username>` shows what the rules in effect give that person, `?edit=<id>` loads a rule into the form, plus the DMS groups and how many members DMS added. `POST .../roles`, `.../roles/{rule}`, `.../roles/{rule}/delete`, `.../roles/{rule}/request-approval` need `identity.logon.manage`; `POST .../roles/{rule}/decide` (`decision=approve|reject`, `reason`) needs `identity.roles.approve`.
-- A rule: `conditions` {match all|any, up to 20 of attribute/op/value}, optional `exceptions` (any match skips the rule), `target_ou` (relative path such as `Students/Year 1`, at most 5 levels, created inside the managed OU), `ad_groups` (up to 10 names, created as global security groups in `groups_ou`, default `OU=DMS Groups,<managed OU>`), `priority` (lowest first), `privileged`. Attributes: `group` (synced directory group, nested membership included), `username`, `department`, `title`, `location`, `employee_id`, `email`, `ou`, `attr.<name>` (extra attribute copied by the LDAP source). Ops: `equals`, `not_equals`, `contains`, `starts_with`, `in` (comma list), `has` (one value of a multi-valued attribute).
+- A rule: `conditions` {match all|any, up to 20 of attribute/op/value}, optional `exceptions` (any match skips the rule), `target_ou` (relative path such as `Participants/Team 1`, at most 5 levels, created inside the managed OU), `ad_groups` (up to 10 names, created as global security groups in `groups_ou`, default `OU=DMS Groups,<managed OU>`), `priority` (lowest first), `privileged`. Attributes: `group` (synced directory group, nested membership included), `username`, `department`, `title`, `location`, `employee_id`, `email`, `ou`, `attr.<name>` (extra attribute copied by the LDAP source). Ops: `equals`, `not_equals`, `contains`, `starts_with`, `in` (comma list), `has` (one value of a multi-valued attribute).
 - Evaluation: the first matching rule with a target OU decides the OU; the groups of all matching rules are combined.
 - Applied by the account lifecycle run (`AdAccountLifecycleService` -> `RolePlacement`), same preview/report/enforce modes: enabled accounts of active people (not in the quarantine OU, not changed by the lifecycle in the same run) are moved when they sit in the managed OU itself, in a rule's OU, or in `placed_ou_dn` (else reported as `placed_elsewhere`); missing groups are created; members are added; memberships DMS added (`directory_ad_group_members`) that no rule gives any more are removed. Members added by hand are never removed; groups and OUs are never deleted. Report kinds `place`, `group_add`, `group_remove`, `group_create`, `placed_elsewhere`; done counters `placed`, `group_added`, `group_removed`, `groups_created`. Its own limit (same numbers as the lifecycle limit) stops only the placement (`placement_aborted`); disabling leavers continues. Audit: `identity.role_rule.created|updated|deleted|approval_requested|approved|rejected|approval_refused`, `identity.ad_account.placed`, `identity.ad_group.created|member_added|member_removed`.
 - Safety: built-in AD group names (Domain Admins, Administrators, Account Operators, Remote Desktop Users and the rest of `RoleRuleService::PROTECTED_GROUPS`) are refused. A rule is privileged when marked so, when a group name matches admin/operator/owner/root/sudo/privileg, or when a privileged rule already uses one of its groups (a non-privileged rule may not reuse it). A privileged rule must use match "all" with at least one `group` or `username` condition (equals/in/has), and is in effect only with an `approval_requests` row (`request_type=identity_role_rule`) approved for its exact `content_sha256` (conditions, exceptions, OU, groups, privileged flag) by someone who did not create, last change or request it; any such edit invalidates the approval and the next run removes the memberships it gave. Pending requests expire after 14 days.
@@ -435,6 +441,26 @@ Source: `backend/routes/printing.php` (`admin.printing.*`), `backend/app/Http/Co
 - Agent job `print_capture` (agent 1.13.0+, read only, made only by the Printing module): the PC reads one installed printer's features and options, its current settings and its PrintTicket; the result is stored in `print_captures` (at most 100 features of 200 options) and fills the Advanced choices of the profile editor.
 - PaperCut client page `GET /admin/printing/papercut-client`: upload the ZIP of the client folder of your own PaperCut server (DMS checks the MSI and the files next to it and makes the package), set the server address if the PCs must use another one, tick the groups that get the client.
 
+### 1.20 Diagnose this PC and Health check
+Source: `backend/routes/diagnostics.php`, `docs/DIAGNOSTICS.md`, `docs/HEALTH_CHECK.md`. Needs agent 1.14.0 or newer for the PC part.
+- Diagnose this PC (Device Detail): `POST /admin/devices/{device}/diagnose` (`admin.devices.diagnose`, `devices.diagnose`, queues the read-only agent job `collect_diagnostics`), `GET /admin/devices/{device}/diagnose/status` (`admin.devices.diagnose.status`, `devices.read`, JSON). The result lists findings worst first with a next step; the last 10 per PC are kept. Without a usable agent or while the PC is offline the result is server-only and says why. Nothing on the PC is changed.
+- Health check (Settings, Health check): `GET /admin/health-check` (`admin.health-check`), `POST .../health-check/settings` (`admin.health-check.settings`, chooses the test PC), `POST .../health-check/run` (`admin.health-check.run`, Run now), `GET .../health-check/status` (`admin.health-check.status`, JSON). All need `settings.manage`. It tests the server (database, pending migrations, scheduler and queue heartbeats, storage, command signing, agent release file, engine release, backups, disk) and one always-on test PC (online, answers a diagnostics job within 5 minutes, no critical findings). It runs daily at 04:10, once after an upgrade and on Run now; the last 20 runs are kept and the Overview shows an attention item on a failure or warning.
+- Commands: `dms:health-check` and `dms:health:tick` (see 3).
+
+### 1.21 Software usage
+Source: `backend/routes/software-usage.php` (`admin.software-usage.*`), `docs/SOFTWARE_USAGE.md`. Menu: Software and updates, Software usage.
+- Pages (`software_usage.view`): `GET /admin/software-usage` (licensed programs for 30, 90 or 365 days), `.../all` (all programs, with "Track as a licensed program"), `.../programs/{id}` (program detail), `.../export` (CSV). Actions (`software_usage.manage`): `GET .../programs/new`, `.../programs/{id}/edit`, `POST .../programs`, `.../programs/{id}` (update), `.../programs/{id}/delete`, `.../settings` (currency label). The PC page has a usage panel.
+- Data comes from agent 1.14.0+: it notes once a minute which programs run in interactive sessions (no user names, command lines or window titles) and sends daily minutes and launches per program about once an hour to `POST /api/v1/device/usage-report` (device authentication). Kept 400 days; `dms:software-usage:prune` removes older rows.
+
+### 1.22 Power schedules
+Source: `backend/routes/power.php` (`admin.power.*`), `docs/POWER_SCHEDULES.md`. Menu: Devices, Power schedules.
+- Pages: `GET /admin/power-schedules` (`power.view`), `.../{id}` (`power.view`, results per PC), `.../new` and `.../{id}/edit` (`power.manage`). Actions (`power.manage`): `POST /admin/power-schedules` (create), `.../{id}` (update), `.../{id}/toggle`, `.../{id}/delete`, `.../settings` (watts per PC, price, currency label), `.../{id}/run/{action}` (`shutdown` or `wake`: Run shutdown now, Wake now).
+- A schedule has groups or PCs, weekdays, wake time, shutdown time, time zone and holidays. At shutdown time every online PC that is not busy (session in its room, maintenance window, update run, blackout) gets the normal power command; a PC with someone signed in is left on unless the box is unticked (then 0 to 30 warning minutes). At wake time offline PCs get Wake-on-LAN through another online PC on the same network. Each action runs once, at most 10 minutes late. Energy saved (last 30 days) is an estimate. Creating, enabling, Run shutdown now and Wake now ask for the password and are audited. Driven by `dms:power:tick` (every minute).
+
+### 1.23 Room calendar
+Source: `backend/routes/classroom.php` (`admin.classroom.calendar*`), `docs/ROOM_CALENDAR.md`. Menu: Rooms, Calendar.
+- `GET /admin/classrooms/calendar` (week grid of every room or one room; `classroom.view`), `GET .../calendar/rooms/{roomId}.ics` (download one room's week; `classroom.view`), `POST .../calendar/book` (book a session as a one-time booked session; `classroom.manage`; an overlap in the same room is refused unless "Book anyway", a maintenance window gives a warning), `POST .../calendar/exam-profile` (create the standard strict profile; `classroom.manage`). Times use the organization time zone.
+
 ## 2. API Functions (`/api/v1`)
 Source: `backend/routes/api.php`
 
@@ -451,6 +477,7 @@ Source: `backend/routes/api.php`
 - `POST /api/v1/device/job-ack` -> acknowledge command receipt
 - `POST /api/v1/device/job-result` -> upload execution result
 - `POST /api/v1/device/compliance-report` -> upload compliance report
+- `POST /api/v1/device/usage-report` -> upload daily program usage minutes and launches (agent 1.14.0+, device authentication; see 1.21)
 - `POST /api/v1/device/behavior-log` -> ingest behavioral telemetry events (logon/app launch/file access)
 - `GET /api/v1/device/packages/{packageVersionId}/download-meta` -> fetch package metadata (URI/hash/size). Requires device request signing and the version must be assigned to the calling device (404 otherwise)
 
@@ -528,6 +555,8 @@ Source: `backend/routes/console.php`
 - `php artisan dms:protection:dispatch-maintenance [--now=<ISO-8601>] [--skip-housekeeping]`
   - Workstation Protection scheduler tick (every minute, without overlapping): opens due maintenance windows, dispatches them in concurrency-limited waves, ends finished windows, expires undelivered commands. Needs `php artisan schedule:run` to run every minute (or the Docker `scheduler` container, or the `dms-scheduler` supervisor program).
   - `--now` evaluates as of another instant (diagnostics: it dispatches real jobs). `--skip-housekeeping` skips the expiry of undelivered commands. Prints counters (windows opened, missed and ended, skipped, dispatched, failed, timed out, commands expired). While the jobs kill switch is on nothing is dispatched.
+- `php artisan dms:protection:engine-build [--if-needed] [--force]`
+  - Builds the protection engine from the shipped source (`../freeze` or `/var/www/freeze`, or `DMS_ENGINE_BUILD_SOURCE_PATH`) with the .NET SDK, signs the DMS programs, registers it for every organization that does not have that version yet and activates it unless an uploaded package is active. `--if-needed` (scheduled every minute) does nothing when every organization has the version or a failure is less than six hours old; `--force` rebuilds and re-registers. Needs about 200 MB free disk space and network access to nuget.org on the first build.
 - `php artisan dms:protection:prune-events [--days=N]`
   - Deletes protection events and finished maintenance runs older than the retention (`--days`, default the setting `protection.events.retention_days`, 365). Commands and audit logs are kept. Scheduled daily at 03:15.
 - `php artisan dms:intelligence:prune [--days=N]`
@@ -545,6 +574,15 @@ Source: `backend/routes/console.php`
   - Printing (1.19). Every 5 minutes, per organization: queues a `print_sync` for each PC whose desired printers differ from what was last applied (respecting back-off), re-checks refused PCs (for example after an agent upgrade) and refreshes the cached PaperCut status. Does nothing for an organization with printing off.
 - `php artisan dms:gpo:tick`
   - Group Policy (1.13). While the module is off it cancels waiting `gpo_refresh` and `gpo_report` jobs and their runs. Otherwise it asks online, domain-joined PCs with agent 1.7.9 or later for a fresh report when theirs is older than `gpo.report_interval_hours` (default 24; 0 turns it off), at most 50 per run. Scheduled hourly.
+
+- `php artisan dms:health-check [--trigger=manual|upgrade|daily]`
+  - Runs the health check (1.20): server tests and the test PC. Scheduled daily at 04:10 (`--trigger=daily`); also started once after an upgrade.
+- `php artisan dms:health:tick`
+  - Health check (1.20). Every minute: starts a waiting run, finishes runs whose test PC answered or timed out and raises or clears the attention item.
+- `php artisan dms:power:tick`
+  - Power schedules (1.22). Every minute: queues the due shutdown and wake actions of enabled schedules, skips busy PCs and records results per PC.
+- `php artisan dms:software-usage:prune [--days=400]`
+  - Software usage (1.21). Deletes usage rows older than `--days` (default 400). Scheduled daily at 03:55.
 
 ## 4. Backend Script Functions
 Source folder: `backend/scripts`
@@ -697,7 +735,7 @@ The assistant, the remediation planner and the autonomous response engine can pr
 - The address in the command must be in the server certificate (the agent refuses any other). When it is not, Agent Delivery and Enroll Devices show a red warning with the covered addresses. Fix: Settings > Certificates and trust, issue the server certificate with the address, run `sudo dmsctl reload-proxy`, then generate the command again.
 - Example:
   - Onboard `LAB-PC-22`.
-  - Open `Enroll Devices`, click One-Click Install Agent, run the script on the device, then add it to `Student Lab`.
+  - Open `Enroll Devices`, click One-Click Install Agent, run the script on the device, then add it to `Lab`.
 
 ### 9.3 Devices
 - Use `Devices` and `Device Detail` to inspect inventory, network state, assignments, and one-off actions.
@@ -708,8 +746,8 @@ The assistant, the remediation planner and the autonomous response engine can pr
 ### 9.4 Groups
 - Groups are the main targeting layer for member devices, policy versions, and package deployments.
 - Example:
-  - Create `Student Lab - Floor 2`.
-  - Add classroom devices, attach the kiosk lockdown bundle, then assign the required packages once for the whole lab.
+  - Create `Lab - Floor 2`.
+  - Add room devices, attach the kiosk lockdown bundle, then assign the required packages once for the whole lab.
 
 ### 9.5 Packages
 - Create a package shell first, then create versions with detection rules and deploy those versions to devices or groups.
@@ -719,7 +757,7 @@ The assistant, the remediation planner and the autonomous response engine can pr
 ### 9.6 Policies
 - Policies are versioned rules that support assignment and cleanup.
 - Example:
-  - Assign `Disable Control Panel` to `Student Lab`.
+  - Assign `Disable Control Panel` to `Lab`.
   - When you remove the policy assignment, cleanup restores the Windows default behavior.
 
 ### 9.7 Network Policies
@@ -761,7 +799,7 @@ The assistant, the remediation planner and the autonomous response engine can pr
 ### 9.12 Workstation Protection
 - Use it to keep lab PCs in a known state: protected volumes return to their baseline at every restart. A device is shown as Protected only when its engine confirmed it.
 - Example:
-  - Deploy the engine to `Student Lab - Floor 2` (Protected Devices, Deploy engine), assign a `workstation_protection` policy, and restart the devices. Confirm they show Protected.
+  - Deploy the engine to `Lab - Floor 2` (Protected Devices, Deploy engine), assign a `workstation_protection` policy, and restart the devices. Confirm they show Protected.
   - Install new software through a maintenance schedule: each device thaws, installs and is frozen again. A software job pushed to a protected device outside a window reports success and the change is gone after the next restart.
 
 ### 2.5 Application control (lockdown) API and jobs

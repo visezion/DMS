@@ -37,7 +37,12 @@ public sealed class WindowsInstallHost : IInstallHost
             try { $tpm = [bool](Get-Tpm -ErrorAction Stop).TpmPresent } catch { }
             $pageMb = $null
             try { $pageMb = [int64]((Get-CimInstance -ClassName Win32_PageFileUsage | Measure-Object -Property AllocatedBaseSize -Sum).Sum) } catch { }
-            [ordered]@{ ok = $true; pending = $pending; dynamic = $dynamic; health = $health; tpm = $tpm; page_mb = $pageMb }
+            # pagefile.sys, hiberfil.sys and swapfile.sys at the root of the system volume: the DISM capture excludes them, so they are not part of the baseline
+            $sysFilesMb = 0
+            foreach ($n in 'pagefile.sys', 'hiberfil.sys', 'swapfile.sys') {
+              try { $sysFilesMb += [int64]((Get-Item -LiteralPath ($letter + ':' + [char]92 + $n) -Force -ErrorAction Stop).Length / 1MB) } catch { }
+            }
+            [ordered]@{ ok = $true; pending = $pending; dynamic = $dynamic; health = $health; tpm = $tpm; page_mb = $pageMb; system_files_mb = $sysFilesMb }
             """;
         PowerShellResult result = await _powerShell.RunAsync(Script, new { letter = systemVolume }, TimeSpan.FromSeconds(90), cancellationToken).ConfigureAwait(false);
         if (!result.Ok)
@@ -54,6 +59,7 @@ public sealed class WindowsInstallHost : IInstallHost
             TpmPresent = Bool("tpm"),
             DiskHealth = json.TryGetProperty("health", out var health) && health.ValueKind == System.Text.Json.JsonValueKind.String ? health.GetString() : null,
             PageFileMb = json.TryGetProperty("page_mb", out var page) && page.ValueKind == System.Text.Json.JsonValueKind.Number ? page.GetInt64() : null,
+            SystemFilesMb = json.TryGetProperty("system_files_mb", out var sysFiles) && sysFiles.ValueKind == System.Text.Json.JsonValueKind.Number ? sysFiles.GetInt64() : null,
         };
     }
 

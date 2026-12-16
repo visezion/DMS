@@ -1,12 +1,14 @@
 <x-printing.page title="Printing settings" description="Turn printing on and choose who manages printers">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <x-ui.card title="Printing" icon="settings">
         <form method="post" action="{{ route('admin.printing.settings.update') }}" class="space-y-4" data-printing-settings>@csrf
-            @if ($enablePending)<p class="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950" data-enable-pending>The box below is ticked for you. Click Save to turn printing on.</p>@endif
+            @if ($enablePending)<x-ui.alert tone="warning" data-enable-pending>The box below is ticked for you. Click Save to turn printing on.</x-ui.alert>@endif
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" @checked($enabled) @disabled(! $can['manage'])> Turn printing on for this organization</label>
             <fieldset class="space-y-2 text-sm" @disabled(! $can['manage'])>
-                <legend class="font-semibold text-slate-900">Who manages the printers on PCs</legend>
-                <label class="flex items-start gap-2"><input type="radio" name="printer_authority" value="dms" @checked($authority === 'dms')> <span>DMS. It adds the printers you assign and removes the ones it added.</span></label>
-                <label class="flex items-start gap-2"><input type="radio" name="printer_authority" value="papercut_print_deploy" @checked($authority === 'papercut_print_deploy')> <span>PaperCut Print Deploy. DMS only installs the PaperCut client settings and never adds or removes a printer.</span></label>
+                <legend class="mb-2 font-semibold text-slate-900">Who manages the printers on PCs</legend>
+                <div class="grid gap-3 md:grid-cols-2">
+                    <x-ui.choice name="printer_authority" value="dms" :checked="$authority === 'dms'" icon="printer" title="DMS" text="It adds the printers you assign and removes the ones it added." />
+                    <x-ui.choice name="printer_authority" value="papercut_print_deploy" :checked="$authority === 'papercut_print_deploy'" icon="file-text" title="PaperCut Print Deploy" text="DMS only installs the PaperCut client settings and never adds or removes a printer." />
+                </div>
             </fieldset>
             <label class="block text-sm">PaperCut client package (optional)
                 <select name="papercut_package_version_id" class="mt-1 block w-full max-w-md rounded border-slate-300 text-sm" @disabled(! $can['manage'])>
@@ -24,9 +26,8 @@
             </label>
             @if ($can['manage'])<x-ui.button variant="primary" type="submit">Save</x-ui.button>@endif
         </form>
-    </section>
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-link>
-        <h3 class="font-semibold text-slate-900">PaperCut connection</h3>
+    </x-ui.card>
+    <x-ui.card title="PaperCut connection" icon="plug" data-papercut-link>
         @if (! $papercutAvailable)
             <p class="mt-2 text-sm text-slate-600">The PaperCut connector is not available in this version.</p>
         @elseif ($papercut)
@@ -36,5 +37,5 @@
             <p class="mt-2 text-sm text-slate-600">No PaperCut server is connected. This is optional.</p>
             @if ($can['integrations'])<p class="mt-2"><x-ui.button size="sm" icon="plus" :href="route('admin.integrations.create', ['connector' => 'papercut', 'return' => 'printing-settings'])">Connect PaperCut</x-ui.button></p>@endif
         @endif
-    </section>
+    </x-ui.card>
 </x-printing.page>

@@ -111,7 +111,7 @@ class RelayAdminController extends Controller
             return back()->withErrors(['relay' => $e->getMessage()]);
         }
 
-        return back()->with('status', 'New enrolment token created. Copy it now: it is shown once. Any earlier open token stopped working.')
+        return back()->with('status', 'New enrollment token created. Copy it now: it is shown once. Any earlier open token stopped working.')
             ->with('relay_token', ['relay_id' => $relay->relay_id, 'token' => $issued['token'], 'expires_at' => \App\Support\Protection\ProtectionFormat::dateTime($issued['expires_at'])]);
     }
 
@@ -120,7 +120,7 @@ class RelayAdminController extends Controller
         $user = $this->manager($request);
         $this->relays->revokeToken(Relay::query()->findOrFail($relayId), $user->id);
 
-        return back()->with('status', 'Open enrolment tokens revoked.');
+        return back()->with('status', 'Open enrollment tokens revoked.');
     }
 
     public function disable(Request $request, string $relayId): RedirectResponse

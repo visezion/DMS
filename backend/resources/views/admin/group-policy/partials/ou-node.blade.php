@@ -1,4 +1,4 @@
-{{-- One container in the Organisation tree, with the OUs inside it (recursive). Needs $tree, $selected and $key. --}}
+{{-- One container in the Organization tree, with the OUs inside it (recursive). Needs $tree, $selected and $key. --}}
 @php
     $c = $tree->container($key);
     $kids = $tree->children($key);

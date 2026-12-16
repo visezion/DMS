@@ -39,50 +39,25 @@
             ->values();
     @endphp
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <p class="text-xs uppercase tracking-wide text-slate-500">User Overview</p>
-                <h3 class="text-xl font-semibold">Admin Users</h3>
-                <p class="text-sm text-slate-500">Gallery view with quick role editing and popup user creation.</p>
-            </div>
-            <button
-                type="button"
-                id="open-access-user-modal"
-                class="rounded-lg bg-skyline px-4 py-2 text-sm font-medium text-white hover:bg-sky-600"
-            >
-                Add User
-            </button>
+    <x-ui.hero :tone="$usersWithoutRole > 0 ? 'warning' : 'accent'" icon="users" eyebrow="User overview" title="Admin users" text="Everyone who can sign in to this dashboard, and the roles they hold.">
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <x-ui.stat label="Total Users" :value="$userCollection->count()" icon="users" />
+            <x-ui.stat label="Active" :value="$activeUsers" icon="user-check" />
+            <x-ui.stat label="Inactive" :value="$inactiveUsers" icon="user-x" :tone="$inactiveUsers > 0 ? 'warning' : null" />
+            @if($tenantScopedMode)
+                <x-ui.stat label="Platform Users" :value="$platformUsers" icon="layers" />
+            @else
+                <x-ui.stat label="Users without a role" :value="$usersWithoutRole" icon="user-x" :tone="$usersWithoutRole > 0 ? 'warning' : null" />
+            @endif
+            <x-ui.stat label="Super Admins" :value="$superAdminUsers" icon="shield-check" />
         </div>
-
-        <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p class="text-xs text-slate-500">Total Users</p>
-                <p class="text-xl font-semibold text-slate-900">{{ $userCollection->count() }}</p>
+        <x-slot:aside>
+            <div class="flex flex-wrap items-center gap-2 lg:justify-end">
+                <x-ui.button variant="primary" icon="plus" id="open-access-user-modal">Add User</x-ui.button>
+                <x-ui.button icon="shield-check" :href="route('admin.access.roles')">Open Roles</x-ui.button>
             </div>
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                <p class="text-xs text-emerald-700">Active</p>
-                <p class="text-xl font-semibold text-emerald-700">{{ $activeUsers }}</p>
-            </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p class="text-xs text-slate-500">Inactive</p>
-                <p class="text-xl font-semibold text-slate-700">{{ $inactiveUsers }}</p>
-            </div>
-            <div class="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                @if($tenantScopedMode)
-                    <p class="text-xs text-amber-700">Platform Users</p>
-                    <p class="text-xl font-semibold text-amber-700">{{ $platformUsers }}</p>
-                @else
-                    <p class="text-xs text-amber-700">Users without a role</p>
-                    <p class="text-xl font-semibold text-amber-700">{{ $usersWithoutRole }}</p>
-                @endif
-            </div>
-            <div class="rounded-xl border border-rose-200 bg-rose-50 p-3">
-                <p class="text-xs text-rose-700">Super Admins</p>
-                <p class="text-xl font-semibold text-rose-700">{{ $superAdminUsers }}</p>
-            </div>
-        </div>
-    </section>
+        </x-slot:aside>
+    </x-ui.hero>
 
     <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         @if($shouldShowUserEditErrors && $userEditErrors->isNotEmpty())
@@ -170,9 +145,7 @@
                                 </div>
                             </div>
                         </div>
-                        <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $statusClass }}">
-                            {{ $user->is_active ? 'active' : 'inactive' }}
-                        </span>
+                        <x-ui.badge :tone="$user->is_active ? 'success' : 'neutral'" :label="$user->is_active ? 'active' : 'inactive'" />
                     </div>
 
                     <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
@@ -201,7 +174,7 @@
                             <span class="text-[11px] text-slate-500">No roles assigned</span>
                         @endforelse
                     @if($userHasSuperAdmin)
-                        <span class="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] text-rose-700">super-admin</span>
+                        <x-ui.badge tone="danger" label="super-admin" icon="shield-check" />
                     @endif
                     </div>
 
@@ -213,7 +186,7 @@
                             <form method="POST" action="{{ route('admin.access.users.delete', $user->id) }}" onsubmit="return confirm('Delete user &quot;{{ $user->email }}&quot;? This removes their access immediately.');">
                                 @csrf
                                 @method('DELETE')
-                                <button class="rounded-md border border-rose-300 px-2.5 py-1 text-[11px] font-medium text-rose-700">Delete User</button>
+                                <x-ui.button type="submit" variant="danger" size="sm" icon="trash-2">Delete User</x-ui.button>
                             </form>
                         @endif
                     </div>
@@ -291,22 +264,21 @@
 
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-[11px] text-slate-500">Save profile, access state, and role changes together.</span>
-                                <button class="rounded-md bg-ink px-2.5 py-1 text-[11px] font-medium text-white">Save User</button>
+                                <x-ui.button type="submit" variant="primary" size="sm" icon="check">Save User</x-ui.button>
                             </div>
                         </form>
                     </details>
                 </article>
             @empty
-                <div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
-                    <p class="text-sm font-medium text-slate-700">No users found</p>
-                    <p class="mt-1 text-xs text-slate-500">Use Add User to create your first admin account.</p>
-                </div>
+                <x-ui.empty class="col-span-full" icon="users" title="No users found" text="Use Add User to create your first admin account.">
+                    <x-ui.button variant="primary" icon="plus" data-open-access-user-modal>Add User</x-ui.button>
+                </x-ui.empty>
             @endforelse
         </div>
 
-        <div id="access-users-table-view" class="hidden overflow-hidden rounded-xl border border-slate-200">
+        <div id="access-users-table-view" class="hidden ds-table-wrap">
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <table class="ds-table">
                     <thead class="bg-slate-50">
                         <tr>
                             <th class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-slate-500">User</th>
@@ -333,9 +305,7 @@
                                 </td>
                                 <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
                                 <td class="px-4 py-3">
-                                    <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $user->is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700' }}">
-                                        {{ $user->is_active ? 'active' : 'inactive' }}
-                                    </span>
+                                    <x-ui.badge :tone="$user->is_active ? 'success' : 'neutral'" :label="$user->is_active ? 'active' : 'inactive'" />
                                 </td>
                                 <td class="px-4 py-3 text-slate-600">
                                     @if($tenantScopedMode)
@@ -354,7 +324,7 @@
                                             <span class="text-[11px] text-slate-500">No roles assigned</span>
                                         @endforelse
                                         @if($tableUserHasSuperAdmin)
-                                            <span class="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] text-rose-700">super-admin</span>
+                                            <x-ui.badge tone="danger" label="super-admin" icon="shield-check" />
                                         @endif
                                     </div>
                                 </td>
@@ -371,7 +341,7 @@
                                             <form method="POST" action="{{ route('admin.access.users.delete', $user->id) }}" onsubmit="return confirm('Delete user &quot;{{ $user->email }}&quot;? This removes their access immediately.');">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button class="rounded-md border border-rose-300 px-3 py-1.5 text-[11px] font-medium text-rose-700">Delete</button>
+                                                <x-ui.button type="submit" variant="danger" size="sm" icon="trash-2">Delete</x-ui.button>
                                             </form>
                                         @else
                                             <span class="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500">Current session</span>
@@ -381,9 +351,8 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-4 py-10 text-center">
-                                    <p class="text-sm font-medium text-slate-700">No users found</p>
-                                    <p class="mt-1 text-xs text-slate-500">Use Add User to create your first admin account.</p>
+                                <td colspan="6" class="px-4 py-2">
+                                    <x-ui.empty icon="users" title="No users found" text="Use Add User to create your first admin account." />
                                 </td>
                             </tr>
                         @endforelse
@@ -481,12 +450,8 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-end gap-2">
-                    <button type="button" data-access-user-modal-close class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                        Cancel
-                    </button>
-                    <button class="rounded-xl bg-ink px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-slate-800">
-                        Create User
-                    </button>
+                    <x-ui.button data-access-user-modal-close>Cancel</x-ui.button>
+                    <x-ui.button type="submit" variant="primary" icon="plus">Create User</x-ui.button>
                 </div>
             </form>
         </div>

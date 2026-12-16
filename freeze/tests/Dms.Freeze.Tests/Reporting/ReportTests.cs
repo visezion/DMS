@@ -45,7 +45,7 @@ public class ReportShapeTests
         }
         """;
 
-    private static readonly string[] AdditiveKeys = ["files_current", "registry_current", "next_type", "next_max_size_mb"];
+    private static readonly string[] AdditiveKeys = ["files_current", "registry_current", "durable_paths_current", "next_type", "next_max_size_mb"];
 
     private static readonly HashSet<string> ReasonValues =
     [

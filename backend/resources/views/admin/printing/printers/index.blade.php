@@ -1,29 +1,25 @@
 <x-printing.page title="Printers" description="Printers DMS puts on your PCs">
     @if ($can['manage'])
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-add-by-address>
-            <h3 class="font-semibold text-slate-900">Paste a printer address</h3>
-            <p class="mt-1 text-sm text-slate-600">The fastest way to add a printer: paste the address you copied from the print server or a PC. DMS works out the rest.</p>
+        <x-ui.card title="Paste a printer address" icon="link" data-add-by-address>
+            <p class="text-sm text-slate-600">The fastest way to add a printer: paste the address you copied from the print server or a PC. DMS works out the rest.</p>
             <form method="post" action="{{ route('admin.printing.printers.by-address') }}" class="mt-3 grid gap-2 sm:grid-cols-6" data-by-address-form>@csrf
                 <label class="text-xs sm:col-span-3">Printer address<input name="address" value="{{ old('address') }}" required maxlength="450" class="mt-1 w-full rounded {{ $errors->has('address') ? 'border-rose-500' : 'border-slate-300' }} text-sm" placeholder="https://print.example.org:631/printers/lab1" autocomplete="off"><x-printing.field-error name="address" /></label>
                 <label class="text-xs sm:col-span-2">Name (optional)<input name="printer_name" value="{{ old('printer_name') }}" maxlength="64" class="mt-1 w-full rounded {{ $errors->has('printer_name') ? 'border-rose-500' : 'border-slate-300' }} text-sm"><x-printing.field-error name="printer_name" /></label>
                 <div class="flex items-end"><x-ui.button variant="primary" size="sm" type="submit" icon="plus">Add printer</x-ui.button></div>
             </form>
             <p class="mt-2 text-xs text-slate-500">Examples: http://print.example.org:631/printers/lab1, ipps://print.example.org/printers/lab1 or \\print.example.org\lab1 (the print server must be connected in DMS first).</p>
-        </section>
+        </x-ui.card>
     @endif
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">All printers</h3>
+    <x-ui.card title="All printers" icon="printer">
+        <x-slot:actions>
             @if ($can['manage'])<x-ui.button variant="primary" size="sm" icon="plus" :href="route('admin.printing.printers.create')">Add a printer</x-ui.button>@endif
-        </div>
+        </x-slot:actions>
         @if ($printers->isEmpty())
-            <div class="mt-3 text-sm text-slate-600" data-no-printers>
-                <p>No printers yet.</p>
-                <p class="mt-1">Add a printer yourself, or import the queues your print server already has.</p>
-                <p class="mt-2 flex flex-wrap gap-2">
+            <div data-no-printers>
+                <x-ui.empty icon="printer" title="No printers yet." text="Add a printer yourself, or import the queues your print server already has.">
                     @if ($can['manage'])<x-ui.button variant="primary" size="sm" icon="plus" :href="route('admin.printing.printers.create')">Add a printer</x-ui.button>@endif
                     <x-ui.button size="sm" :href="route('admin.printing.servers')">Go to Print servers</x-ui.button>
-                </p>
+                </x-ui.empty>
             </div>
         @else
             <form method="post" action="{{ route('admin.printing.printers.assign-bulk') }}" data-bulk-form>@csrf
@@ -41,8 +37,8 @@
                     @endif
                 </div>
             @endif
-            <div class="mt-3 overflow-x-auto"><table class="min-w-full text-sm">
-                <thead><tr class="text-left text-xs uppercase text-slate-500">
+            <div class="ds-table-wrap mt-3"><table class="ds-table">
+                <thead><tr>
                     @if ($can['deploy'] && $allGroups->isNotEmpty())<th class="py-2 pr-3"><input type="checkbox" data-select-all aria-label="Select all"></th>@endif
                     <th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Kind</th><th class="py-2 pr-3">Address</th><th class="py-2 pr-3">Location</th><th class="py-2 pr-3">Assigned to</th><th class="py-2 pr-3">State</th><th></th></tr></thead>
                 <tbody>
@@ -96,5 +92,5 @@
                 })();
             </script>
         @endif
-    </section>
+    </x-ui.card>
 </x-printing.page>

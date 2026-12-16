@@ -3,34 +3,26 @@
 
     @include('admin.partials.trust-root-warning')
 
+    @php $activeAgentRelease = collect($releases)->firstWhere('is_active', true); @endphp
+    <x-ui.hero :tone="$activeAgentRelease ? ($activeAgentRelease->signed_thumbprint ? 'success' : 'accent') : 'warning'" :icon="$activeAgentRelease ? 'circle-check' : 'triangle-alert'" eyebrow="Active release" :title="$activeAgentRelease ? $activeAgentRelease->version : 'No active release'" :data-title="(bool) $activeAgentRelease" text="Agent delivery operations for Windows endpoints. Keep one stable active release for production rollout." data-agent-hero>
+        <div class="flex flex-wrap items-center gap-2">
+            @if($activeAgentRelease)
+                <x-ui.badge tone="success" icon="circle-check" label="Active" />
+                @if($activeAgentRelease->signed_thumbprint)
+                    <x-ui.badge tone="success" icon="shield-check" label="Signed" />
+                @else
+                    <x-ui.badge tone="warning" icon="shield-alert" label="Unsigned" />
+                @endif
+                <span class="ds-chip" translate="no">{{ $activeAgentRelease->file_name }}</span>
+            @else
+                <x-ui.badge tone="warning" icon="triangle-alert" label="No active release" />
+                <span class="ds-help">Build or upload a release below, then make it active.</span>
+            @endif
+            <x-ui.button variant="secondary" icon="monitor-up" :href="route('admin.enroll-devices')">Enroll devices</x-ui.button>
+        </div>
+    </x-ui.hero>
+
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="px-5 pt-3">
-            <div class="flex flex-wrap gap-4 border-b border-slate-200 text-sm">
-                <span class="inline-flex items-center gap-1.5 px-1 py-2 text-slate-500">
-                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 8a5 5 0 0 1 10 0v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8Z"/><path d="M9 5 7 3M15 5l2-2M9 12h.01M15 12h.01"/></svg>
-                    Android
-                </span>
-                <span class="inline-flex items-center gap-1.5 px-1 py-2 text-slate-500">
-                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10 5h4M11 18h2"/></svg>
-                    iOS
-                </span>
-                <span class="inline-flex items-center gap-1.5 px-1 py-2 text-slate-500">
-                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 7.5c.8-1 1.2-2.2 1.1-3.5-1.2.1-2.4.7-3.2 1.7-.7.8-1.2 2-1 3.2 1.2.1 2.3-.5 3.1-1.4Z"/><path d="M18 12.5c0 3.6-2.4 7.3-4.8 7.3-1.1 0-1.8-.6-2.9-.6-1.1 0-1.9.6-3 .6-2.4 0-4.8-3.6-4.8-7.2 0-2.8 1.8-4.6 3.6-4.6 1.1 0 2 .7 3 .7.9 0 2-.8 3.3-.8 1.2 0 2.2.5 2.9 1.4-2.6 1.4-2.3 4.9.7 6.1-.3.9-.7 1.8-1 2.1"/></svg>
-                    macOS
-                </span>
-                <span class="inline-flex items-center gap-1.5 border-b-2 border-sky-500 px-1 py-2 font-semibold text-slate-900">
-                    <svg viewBox="0 0 24 24" class="h-4 w-4 text-sky-600" fill="currentColor" aria-hidden="true"><path d="M2 4.5 11 3v8H2v-6.5Zm10 6.5V2.9l10-1.4V11H12ZM2 13h9v8l-9-1.3V13Zm10 0h10v10.5L12 22v-9Z"/></svg>
-                    Windows
-                </span>
-                <span class="inline-flex items-center gap-1.5 px-1 py-2 text-slate-500">
-                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v4M7.5 5l2 2M16.5 5l-2 2"/><path d="M4 10h16v3a8 8 0 0 1-16 0v-3Z"/><path d="M9 18h6"/></svg>
-                    Linux
-                </span>
-            </div>
-        </div>
-        <div class="mx-5 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs italic text-amber-900">
-            Agent delivery operations for Windows endpoints. Keep one stable active release for production rollout.
-        </div>
         <div class="p-5">
     <div class="grid gap-4 lg:grid-cols-3">
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
@@ -49,14 +41,12 @@
                         @enderror
                         <div class="space-y-2 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
                             <p id="agent-backend-status-line" class="text-sm">
-                                Status:
-                                @if(!(bool) ($backendServer['configured'] ?? false))
-                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">not configured</span>
-                                @elseif(($backendServer['running'] ?? false))
-                                    <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700">running</span>
-                                @else
-                                    <span class="inline-flex items-center rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700">not running</span>
-                                @endif
+                                @php($backendState = ! (bool) ($backendServer['configured'] ?? false) ? 'not_configured' : (($backendServer['running'] ?? false) ? 'running' : 'not_running'))
+                                {{-- All three badges are rendered (and translated) here; the status poll only shows the current one. --}}
+                                <span>Status:</span>
+                                <span data-backend-state="not_configured" @class(['hidden' => $backendState !== 'not_configured'])><x-ui.badge tone="neutral" icon="circle-dashed" label="not configured" /></span>
+                                <span data-backend-state="running" @class(['hidden' => $backendState !== 'running'])><x-ui.badge tone="success" icon="circle-check" label="running" /></span>
+                                <span data-backend-state="not_running" @class(['hidden' => $backendState !== 'not_running'])><x-ui.badge tone="danger" icon="circle-x" label="not running" /></span>
                             </p>
                             <p id="agent-backend-endpoint-line" translate="no" class="font-mono text-xs text-slate-500">{{ $backendServer['host'] ?? '127.0.0.1' }}:{{ $backendServer['port'] ?? 8000 }}</p>
                             @if((bool) ($backendServer['configured'] ?? false))
@@ -103,7 +93,8 @@
                         <form method="POST" action="{{ route('admin.agent.releases.upload') }}" enctype="multipart/form-data" class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
                             @csrf
                             <label class="block text-xs uppercase text-slate-500">Version</label>
-                            <input name="version" required placeholder="Version (e.g. 1.0.0)" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <input name="version" required value="{{ old('version') }}" placeholder="{{ $suggestedAgentVersion ?? '' }}" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <p class="text-xs text-slate-500">Type the version the agent itself reports. A wrong number makes printing, imaging and Group Policy refuse the PCs.</p>
                             <label class="block text-xs uppercase text-slate-500">Platform</label>
                             <input name="platform" value="windows-x64" placeholder="Platform" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
                             <label class="block text-xs uppercase text-slate-500">Installer File</label>
@@ -188,51 +179,58 @@
         </div>
 
         <div class="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 lg:col-span-2">
-            <h3 class="font-semibold">Agent Releases</h3>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
+            <h3 class="ds-card__title"><x-icon name="package" :size="16" /><span>Agent Releases</span></h3>
+            <div class="ds-table-wrap">
+                <table class="ds-table">
                     <thead>
-                    <tr class="text-left text-slate-500 border-b">
-                        <th class="py-2">Version</th>
-                        <th class="py-2">File</th>
-                        <th class="py-2">SHA256</th>
-                        <th class="py-2">Size</th>
-                        <th class="py-2">Status</th>
-                        <th class="py-2">Action</th>
+                    <tr>
+                        <th>Version</th>
+                        <th>File</th>
+                        <th>SHA256</th>
+                        <th>Size</th>
+                        <th>Status</th>
+                        <th>Action</th>
                     </tr>
                     </thead>
                     <tbody>
                     @forelse($releases as $release)
-                        <tr class="border-b align-top">
-                            <td class="py-2 font-medium">{{ $release->version }}</td>
-                            <td class="py-2">{{ $release->file_name }}</td>
-                            <td class="py-2 font-mono text-xs break-all">{{ $release->sha256 }}</td>
-                            <td class="py-2">{{ number_format($release->size_bytes / 1024, 1) }} KB</td>
-                            <td class="py-2">
+                        <tr>
+                            <td class="font-medium">{{ $release->version }}</td>
+                            <td>{{ $release->file_name }}</td>
+                            <td class="font-mono text-xs break-all">{{ $release->sha256 }}</td>
+                            <td>{{ number_format($release->size_bytes / 1024, 1) }} KB</td>
+                            <td>
+                                <div class="flex flex-col items-start gap-1">
                                 @if($release->is_active)
-                                    <span class="rounded-full bg-green-100 text-green-700 px-2 py-1 text-xs">Active</span>
+                                    <x-ui.badge tone="success" icon="circle-check" label="Active" />
                                 @else
-                                    <span class="rounded-full bg-slate-100 text-slate-600 px-2 py-1 text-xs">Inactive</span>
+                                    <x-ui.badge tone="neutral" icon="circle-dashed" label="Inactive" />
                                 @endif
+                                @if($release->signed_thumbprint)
+                                    <x-ui.badge tone="success" icon="shield-check" data-release-signed><span>Signed by</span> <span class="font-mono" translate="no">{{ $release->signed_thumbprint }}</span></x-ui.badge>
+                                @else
+                                    <x-ui.badge tone="warning" icon="shield-alert" label="Unsigned" data-release-unsigned />
+                                @endif
+                                </div>
                             </td>
-                            <td class="py-2">
+                            <td>
                                 @if(!$release->is_active)
                                     <div class="flex items-center gap-2">
                                         <form method="POST" action="{{ route('admin.agent.releases.activate', $release->id) }}">
                                             @csrf
-                                            <button class="rounded bg-skyline text-white px-2 py-1 text-xs">Make Active</button>
+                                            <x-ui.button type="submit" variant="primary" size="sm" icon="circle-check">Make Active</x-ui.button>
                                         </form>
                                         <form method="POST" action="{{ route('admin.agent.releases.delete', $release->id) }}" onsubmit="return confirm('Delete this release permanently?');">
                                             @csrf
                                             @method('DELETE')
-                                            <button class="rounded bg-red-600 text-white px-2 py-1 text-xs">Delete</button>
+                                            <x-ui.button type="submit" variant="danger" size="sm" icon="trash-2">Delete</x-ui.button>
                                         </form>
                                     </div>
                                 @endif
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="py-4 text-slate-500">No releases uploaded yet.</td></tr>
+                        <tr><td colspan="6" style="padding:0"><x-ui.empty icon="package" title="No releases uploaded yet." text="Build a release with Auto Build or upload an installer, then make it active." /></td></tr>
                     @endforelse
                     </tbody>
                 </table>

@@ -1,5 +1,8 @@
 <x-printing.page title="Printing" description="Printers on your PCs, in one place">
-    @php $allDone = $setupSummary['done'] === $setupSummary['total']; @endphp
+    @php
+        $allDone = $setupSummary['done'] === $setupSummary['total'];
+        $heroTone = ! $summary['enabled'] ? 'warning' : ((($summary['by_status']['refused'] ?? 0) + ($summary['by_status']['failed'] ?? 0)) > 0 ? 'warning' : ($allDone ? 'success' : 'accent'));
+    @endphp
     <x-ui.card title="Set up printing" icon="list-checks" data-printing-setup>
         <details @if (! $allDone) open @endif>
             <summary class="cursor-pointer text-sm">
@@ -12,7 +15,7 @@
             </summary>
             <ol class="mt-3 space-y-2" data-printing-setup-steps>
                 @foreach ($setup as $step)
-                    <li class="flex items-start gap-3 rounded-lg border p-3 {{ $step['done'] ? 'border-emerald-200 bg-emerald-50/50' : (($setupSummary['next']['key'] ?? null) === $step['key'] ? 'border-amber-300 bg-amber-50' : 'border-slate-200') }}" data-printing-setup-step="{{ $step['key'] }}" data-done="{{ $step['done'] ? '1' : '0' }}">
+                    <li class="flex items-start gap-3 rounded-xl border p-3 {{ $step['done'] ? 'border-emerald-200 bg-emerald-50/50' : (($setupSummary['next']['key'] ?? null) === $step['key'] ? 'border-sky-300 bg-sky-50' : 'border-slate-200') }}" data-printing-setup-step="{{ $step['key'] }}" data-done="{{ $step['done'] ? '1' : '0' }}">
                         <x-icon :name="$step['done'] ? 'circle-check' : ($step['optional'] ? 'circle-dashed' : 'circle-x')" :size="20" class="{{ $step['done'] ? 'text-emerald-600' : 'text-slate-400' }} mt-0.5 shrink-0" />
                         <div class="min-w-0 flex-1">
                             <p class="text-sm font-medium">{{ $step['title'] }}@if ($step['optional']) <span class="text-xs font-normal text-slate-500">(optional)</span>@endif</p>
@@ -34,16 +37,16 @@
         </details>
     </x-ui.card>
     @unless ($summary['enabled'])
-        <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" data-printing-off>
+        <x-ui.alert tone="warning" data-printing-off>
             Printing is turned off. No printer is sent to any PC.
             @if ($can['manage']) <a class="underline" href="{{ route('admin.printing.settings') }}">Turn it on in Settings</a>. @endif
-        </section>
+        </x-ui.alert>
     @endunless
     @if ($summary['authority'] === 'papercut_print_deploy')
-        <section class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">PaperCut Print Deploy manages the printers. DMS only sends the PaperCut client settings and never adds or removes a printer.</section>
+        <x-ui.alert tone="info">PaperCut Print Deploy manages the printers. DMS only sends the PaperCut client settings and never adds or removes a printer.</x-ui.alert>
     @endif
     @if ($summary['authority'] !== 'papercut_print_deploy')
-    <section class="grid gap-3 sm:grid-cols-5">
+    <section class="ds-stats">
         <x-ui.stat label="Printers" :value="$summary['printers']" :href="route('admin.printing.printers.index')" icon="printer" />
         <x-ui.stat label="Turned on" :value="$summary['printers_enabled']" icon="circle-check" />
         <x-ui.stat label="Print profiles" :value="$summary['profiles'] ?? 0" :href="route('admin.printing.profiles.index')" icon="sliders-horizontal" />
@@ -51,36 +54,33 @@
         <x-ui.stat label="PCs refused" :value="($summary['by_status']['refused'] ?? 0)" :href="route('admin.printing.pcs', ['status' => 'refused'])" :tone="($summary['by_status']['refused'] ?? 0) > 0 ? 'warning' : null" icon="triangle-alert" />
     </section>
     @endif
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-sync-status>
-        <h3 class="font-semibold text-slate-900">PCs by printer sync status</h3>
+    <x-ui.card title="PCs by printer sync status" icon="refresh-cw" data-sync-status>
         @php $labels = ['idle' => 'Waiting', 'queued' => 'Sent to the PC', 'applied' => 'Done', 'partial' => 'Partly done', 'failed' => 'Failed', 'refused' => 'Refused']; @endphp
         @if (array_sum($summary['by_status']) === 0)
-            <p class="mt-2 text-sm text-slate-600">No PC has been given a printer yet.</p>
+            <x-ui.empty icon="monitor" title="No PC has been given a printer yet." />
         @else
-            <ul class="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+            <ul class="grid gap-2 text-sm sm:grid-cols-3">
                 @foreach ($labels as $key => $label)
                     <li><a href="{{ route('admin.printing.pcs', ['status' => $key]) }}" class="flex justify-between rounded-lg border px-3 py-2 hover:bg-slate-50 {{ in_array($key, ['failed', 'partial'], true) && ($summary['by_status'][$key] ?? 0) > 0 ? 'border-rose-200 bg-rose-50/50' : 'border-slate-200' }}" data-sync-status-link="{{ $key }}"><span>{{ $label }}</span><strong>{{ $summary['by_status'][$key] ?? 0 }}</strong></a></li>
                 @endforeach
             </ul>
         @endif
-    </section>
+    </x-ui.card>
     @if ($summary['refused'] !== [])
-        <section id="refusals" class="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm" data-refusals>
-            <h3 class="font-semibold text-amber-950">PCs that cannot get printers</h3>
-            <ul class="mt-2 space-y-1 text-sm text-amber-950">
+        <x-ui.card id="refusals" title="PCs that cannot get printers" icon="triangle-alert" data-refusals style="border-color: var(--ds-warning-bd)">
+            <ul class="space-y-1 text-sm">
                 @foreach ($summary['refused'] as $r)
                     <li><a class="underline" href="{{ route('admin.devices.show', ['deviceId' => $r['device_id']]) }}" translate="no">{{ $r['hostname'] }}</a><span>:</span> <span>{{ $r['reason'] }}</span>@if ($r['agent_old']) <a class="underline" href="{{ route('admin.agent') }}">Update the agent</a>@endif</li>
                 @endforeach
             </ul>
             @if ($summary['refused_total'] > count($summary['refused']))
-                <p class="mt-2 text-xs text-amber-900">Only the first {{ count($summary['refused']) }} of {{ $summary['refused_total'] }} PCs are listed.</p>
+                <p class="mt-2 text-xs text-slate-600">Only the first {{ count($summary['refused']) }} of {{ $summary['refused_total'] }} PCs are listed.</p>
             @endif
-        </section>
+        </x-ui.card>
     @else
-        <section id="refusals" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">PCs that cannot get printers</h3>
-            <p class="mt-2 text-sm text-slate-600">No PC has been refused.</p>
-        </section>
+        <x-ui.card id="refusals" title="PCs that cannot get printers" icon="circle-check">
+            <p class="text-sm text-slate-600">No PC has been refused.</p>
+        </x-ui.card>
     @endif
     @if (($summary['agent_old_waiting'] ?? 0) > 0)
         <p class="text-sm text-slate-600" data-agent-old-waiting><strong>{{ $summary['agent_old_waiting'] }}</strong> @if ($summary['refused_total'] > 0)<span>other PC(s) need agent</span>@else<span>PC(s) need agent</span>@endif <span translate="no">{{ $summary['min_agent'] }}</span> <span>before they can get printers.</span> @if (($summary['authority'] ?? 'dms') === 'papercut_print_deploy')<span>DMS has nothing to send them yet (the PaperCut connector is off or no client package is chosen), so they are not refused.</span>@else<span>No printer is assigned to these PCs, nor to a group they are in, so they are not refused.</span>@endif <a class="underline" href="{{ route('admin.agent') }}">Update the agent</a></p>

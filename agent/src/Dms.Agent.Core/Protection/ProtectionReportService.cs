@@ -55,11 +55,18 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
     private ProtectionReport? _probeCache;
     private DateTimeOffset _probeCachedAt;
     private ProtectionSnapshot? _snapshot;
+    private IReadOnlyList<string>? _durablePaths;
     private DateTimeOffset? _probeFailedAt;
     private static readonly TimeSpan ProbeFailureBackoff = TimeSpan.FromMinutes(1);
 
     /// <summary>The <c>native_install</c> object of a running or just finished native install (agent job <c>protection_native_install</c>); <c>null</c> = nothing to report.</summary>
     public Func<System.Text.Json.Nodes.JsonObject?>? NativeInstallReport { get; set; }
+
+    /// <summary>Starts the engine's service when it is installed (automatic) but stopped and its pipe is missing (bounded; never stops or reconfigures it). <c>null</c> = off.</summary>
+    public EngineServiceStarter? EngineStarter { get; set; }
+
+    /// <summary>How the agent's start-up wait for the engine ended. Default: the run's <see cref="EngineReadyGate.Last"/>.</summary>
+    public Func<EngineReadyOutcome?> EngineReady { get; set; } = () => EngineReadyGate.Last;
 
     /// <summary>The agent's own <c>native_install_progress</c> events (the engine does not run the install, so they do not come from its event log).</summary>
     public Func<IReadOnlyList<Native.NativeProgressEvent>>? NativeInstallEvents { get; set; }
@@ -91,11 +98,14 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
         await _collectLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            await TryStartEngineAsync(cancellationToken).ConfigureAwait(false);
+
             // A cached probe report is a good answer while the engine's pipe is absent, but not for a caller that has just changed something
             // (an installer or an uninstaller ran): it asks for a fresh one.
             ProtectionReport? cached = forceFresh ? null : GetFreshProbeReport();
             if (cached is not null && !SafePipeExists())
             {
+                DecorateReport(cached);
                 return cached;
             }
 
@@ -141,6 +151,7 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
                 _probeFailedAt = null;
             }
 
+            DecorateReport(report);
             Remember(report);
             return report;
         }
@@ -381,6 +392,39 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
         }
     }
 
+    /// <summary>Adds the agent's own findings about the engine's service (the start it did, the start-up wait that timed out) to a report.</summary>
+    private void DecorateReport(ProtectionReport report)
+    {
+        EngineStarter?.AddTo(report);
+        report.Errors.RemoveAll(e => e.Code == "engine_not_ready_at_agent_start");
+        EngineReadyOutcome? gate = EngineReady();
+        if (gate is { Problem: true } && _options.Clock() - gate.At < TimeSpan.FromHours(1))
+        {
+            report.Errors.Add(new ReportError { Code = "engine_not_ready_at_agent_start", Message = gate.Detail, Severity = EventSeverity.Warning });
+        }
+    }
+
+    private async Task TryStartEngineAsync(CancellationToken cancellationToken)
+    {
+        if (EngineStarter is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await EngineStarter.EnsureRunningAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _log.Warning("Checking the engine service failed.", ex);
+        }
+    }
+
     private bool SafePipeExists()
     {
         try
@@ -393,11 +437,27 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
         }
     }
 
+    /// <summary>
+    /// The engine's <c>exclusions.durable_paths_current</c> from the latest report that was collected; <c>null</c> when the latest report was
+    /// the agent's own probe, came from an engine that does not report it, or there is none yet (unknown is never treated as durable).
+    /// </summary>
+    public IReadOnlyList<string>? DurablePathsCurrent
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _durablePaths;
+            }
+        }
+    }
+
     private void Remember(ProtectionReport report)
     {
         DateTimeOffset now = _options.Clock();
         lock (_gate)
         {
+            _durablePaths = report.Source == ReportSource.AgentProbe ? null : report.Exclusions?.DurablePathsCurrent?.ToArray();
             _snapshot = ProtectionSnapshot.From(report, now);
             if (report.Source == ReportSource.AgentProbe)
             {

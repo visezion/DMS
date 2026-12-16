@@ -109,4 +109,12 @@ class AgentReleaseCommandTest extends TestCase
         $this->assertTrue(\App\Services\Agent\AgentVersionGuard::crossesKeyFormatBoundary('1.7.1', '1.6.2'));
         $this->assertFalse(\App\Services\Agent\AgentVersionGuard::crossesKeyFormatBoundary('1.7.1', '1.7.0'));
     }
+
+    public function test_build_refuses_a_version_below_the_source_feature_level_or_not_a_number(): void
+    {
+        // TESTPC once reported 1.0.0 and every version-gated feature refused it; the command line build now has the dashboard's check.
+        $this->artisan('dms:agent:release', ['action' => 'build', 'version' => '1.0.0'])->assertFailed();
+        $this->artisan('dms:agent:release', ['action' => 'build', 'version' => 'latest'])->assertFailed();
+        $this->assertSame(0, AgentRelease::query()->count());
+    }
 }

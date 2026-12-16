@@ -606,7 +606,7 @@ class PrivilegedExecutionService
                 ->where('request_type', self::REQUEST_TYPE)
                 ->where('request_ref_id', $version->id)
                 ->whereIn('status', ['pending', 'approved'])
-                ->update(['status' => 'revoked', 'decision_note' => 'Cancelled by '.$actor->email.': '.$reason]) > 0;
+                ->update(['status' => 'revoked', 'decision_note' => 'Canceled by '.$actor->email.': '.$reason]) > 0;
         }
 
         $this->audit->log('policy.privileged.cancelled', 'policy_version', $version->id, null, [
@@ -700,7 +700,7 @@ class PrivilegedExecutionService
             self::REJECTED => 'Rejected',
             self::EXPIRED => 'Approval expired',
             self::INVALIDATED => 'Edited after approval',
-            self::REVOKED => 'Cancelled and revoked',
+            self::REVOKED => 'Canceled and revoked',
             default => 'Not required',
         };
     }
@@ -716,7 +716,7 @@ class PrivilegedExecutionService
             self::REJECTED => 'This policy version was rejected by an approver and was not sent to any device. Change it and ask again.',
             self::EXPIRED => 'This policy version had an approval that expired because it was not sent within '.$days.' days. It was not sent to any device. Ask for a new approval.',
             self::INVALIDATED => 'This policy version was edited after it was approved, so the approval no longer applies. It was not sent to any device. Ask for a new approval.',
-            self::REVOKED => 'This policy version was cancelled and its approval revoked. It was not sent to any device. Ask for a new approval.',
+            self::REVOKED => 'This policy version was canceled and its approval revoked. It was not sent to any device. Ask for a new approval.',
             default => 'This policy version needs approval before it can be sent to devices.',
         };
     }

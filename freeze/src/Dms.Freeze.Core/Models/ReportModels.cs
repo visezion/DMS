@@ -136,6 +136,13 @@ public sealed class ExclusionsReport
     [JsonPropertyName("registry")] public List<string> Registry { get; set; } = new();
     [JsonPropertyName("files_current")] public List<string>? FilesCurrent { get; set; }
     [JsonPropertyName("registry_current")] public List<string>? RegistryCurrent { get; set; }
+
+    /// <summary>
+    /// Directories the active provider keeps durable across a restart without a write-filter exclusion (the vhdx and native providers redirect them
+    /// into the host volume or the state space) and has verified in force now (additive, engine 0.7.5). Empty when there are none;
+    /// <c>null</c> (omitted) when the provider state could not be read, and from engines before 0.7.5.
+    /// </summary>
+    [JsonPropertyName("durable_paths_current")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? DurablePathsCurrent { get; set; }
 }
 
 /// <summary>One entry of <c>persistent_spaces[]</c>.</summary>

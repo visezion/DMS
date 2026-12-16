@@ -141,6 +141,31 @@ class ClassroomTest extends TestCase
         );
     }
 
+    public function test_a_profile_that_cannot_be_sent_marks_each_pc_failed_instead_of_failing_silently(): void
+    {
+        $t0 = CarbonImmutable::parse('2026-12-07 08:55:00', 'UTC');
+        CarbonImmutable::setTestNow($t0);
+        Carbon::setTestNow($t0);
+        ['room' => $room] = $this->room(2);
+        $profile = $this->profile();
+        // A list stored as a JSON string inside JSON (what a raw copy of a profile produced in the lab) can not be turned into a payload.
+        \Illuminate\Support\Facades\DB::table('classroom_profiles')->where('id', $profile->id)->update(['blocked_apps' => json_encode(json_encode(['games']))]);
+        $this->makeSession($room, $profile->fresh(), null, $t0->addMinutes(5), 60);
+        $scheduler = app(ClassroomScheduler::class);
+        $scheduler->tick($t0);
+
+        $t1 = $t0->addMinutes(6);
+        Carbon::setTestNow($t1);
+        $this->assertSame(1, $scheduler->tick($t1)['started']);
+        $this->assertSame(0, DmsJob::query()->where('job_type', ClassroomRules::JOB_APPLY)->count());
+        $rows = ClassroomRunDevice::query()->get();
+        $this->assertCount(2, $rows);
+        foreach ($rows as $row) {
+            $this->assertSame('failed', $row->apply_state);
+            $this->assertStringStartsWith('The room profile could not be sent', (string) $row->error);
+        }
+    }
+
     public function test_weekly_recurrence_makes_one_run_per_week_until_the_end_date_and_never_starts_a_class_in_the_past(): void
     {
         $t0 = CarbonImmutable::parse('2026-12-07 07:00:00', 'UTC');
@@ -332,6 +357,16 @@ class ClassroomTest extends TestCase
         $this->assertSame(1, ClassroomAttendance::query()->where('username', 'student1')->count(), 'the same sign-in is one record');
         $this->assertSame($run->id, ClassroomAttendance::query()->first()->run_id);
         $this->assertDatabaseHas('classroom_device_state', ['device_id' => $devices[0]->id, 'profile_active' => true, 'killed_count' => 4]);
+
+        // The end of the class: a successful revert and unlock clear the live state without waiting for another report.
+        $ingestor->ingestJobResult($devices[0], $job(ClassroomRules::JOB_LOCK), ['message' => 'locked']);
+        $this->assertDatabaseHas('classroom_device_state', ['device_id' => $devices[0]->id, 'locked' => true]);
+        $ingestor->ingestJobResult($devices[0], $job(ClassroomRules::JOB_REVERT, ['run_id' => $run->id]), ['error_code' => 'x', 'error' => 'could not']);
+        $this->assertDatabaseHas('classroom_device_state', ['device_id' => $devices[0]->id, 'profile_active' => true]); // a failed revert changes nothing
+        $ingestor->ingestJobResult($devices[0], $job(ClassroomRules::JOB_REVERT, ['run_id' => $run->id]), ['message' => 'The room profile was taken off.']);
+        $ingestor->ingestJobResult($devices[0], $job(ClassroomRules::JOB_UNLOCK), ['message' => 'The lock was removed.']);
+        $this->assertDatabaseHas('classroom_device_state', ['device_id' => $devices[0]->id, 'profile_active' => false, 'locked' => false]);
+        $this->assertSame('reverted', $row->fresh()->revert_state);
     }
 
     public function test_usage_report_counts_pcs_in_use_per_hour_and_old_records_are_pruned(): void

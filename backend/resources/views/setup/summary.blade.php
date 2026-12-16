@@ -1,7 +1,7 @@
 @extends('setup.layout')
 @section('content')
-    <h2>5. Review and finish</h2>
-    <p>Organization: <strong>{{ $summary['organization'] }}</strong> ({{ $summary['timezone'] }})<br>
+    <h2><span class="ico"><x-icon name="circle-check" :size="18" /></span>5. Review and finish</h2>
+    <p style="border:1px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--soft)">Organization: <strong>{{ $summary['organization'] }}</strong> ({{ $summary['timezone'] }})<br>
         Administrator: <strong>{{ $summary['admin'] }}</strong> (MFA enabled)<br>
         Server address(es): <span class="mono">{{ implode(', ', $summary['urls']) }}</span><br>
         Certificates: <strong>{{ match ($summary['pki_mode']) { 'internal' => 'internal CA', 'imported' => 'imported CA', 'acme' => 'public/ACME (managed by your proxy)', default => '-' } }}</strong></p>
@@ -15,5 +15,6 @@
         @elseif ($summary['trust_root'] === 'unreadable')<strong>its private key cannot be read</strong>. Restore the key folder and APP_KEY from a backup.
         @else<strong>will be created when you finish</strong>. Without it no agent can run a job.@endif</p>
     <p>Finishing closes this wizard permanently and signs you out. Then sign in with the administrator account and its authenticator app.</p>
+    <p>After you sign in, <strong>Getting started</strong> (in the menu under Overview) shows the rest of the setup in order: backups, your directory, the agent, the first PC and more, and tells you when the system is ready for production.</p>
     <form method="POST" action="{{ route('setup.complete') }}">@csrf<button type="submit">Finish setup</button></form>
 @endsection

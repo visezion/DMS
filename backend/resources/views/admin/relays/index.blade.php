@@ -17,7 +17,7 @@
         @endif
         @if (is_array($token))
             <section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" data-relay-token>
-                <p class="font-semibold"><span>One-time enrolment token for relay</span>: <span translate="no">{{ $token['relay_id'] }}</span></p>
+                <p class="font-semibold"><span>One-time enrollment token for relay</span>: <span translate="no">{{ $token['relay_id'] }}</span></p>
                 <p id="relay-token-value" class="mt-1 break-all font-mono text-base">{{ $token['token'] }}</p>
                 <button type="button" class="pr-btn pr-btn-secondary pr-btn-sm mt-2" data-copy-target="relay-token-value" ><span data-copy-text>Copy</span><span hidden data-copied-text>Copied</span></button>
                 <script>
@@ -37,15 +37,32 @@
             </section>
         @endif
 
+        @php
+            $relayList = collect($relays);
+            $relayOnline = $relayList->filter(fn ($r) => $r->status === 'active' && $r->isOnline())->count();
+            $relayPending = $relayList->where('status', 'pending')->count();
+            $relayQueue = (int) $relayList->sum(fn ($r) => (int) $r->queue_pending);
+            $relayRefused = (int) $relayList->sum(fn ($r) => (int) $r->queue_rejected);
+        @endphp
+        @if ($relayList->isNotEmpty())
+            <section class="ds-stats" aria-label="Relay summary" data-relays-summary>
+                <x-ui.stat label="Relays" :value="$relayList->count()" icon="router" hint="Registered" />
+                <x-ui.stat label="Online now" :value="$relayOnline" icon="circle-check" hint="Heartbeat received" :tone="$relayOnline < $relayList->where('status', 'active')->count() ? 'warning' : null" />
+                <x-ui.stat label="Waiting to enroll" :value="$relayPending" icon="clock" hint="Pending enrollment" />
+                <x-ui.stat label="Queue waiting" :value="$relayQueue" icon="list-checks" hint="Items held at branches" />
+                <x-ui.stat label="Refused by server" :value="$relayRefused" icon="circle-x" hint="Needs a look" :tone="$relayRefused > 0 ? 'danger' : null" />
+            </section>
+        @endif
+
         @forelse ($relays as $relay)
             @php
                 $online = $relay->isOnline();
                 $oldest = $relay->oldest_pending_received_at;
                 $staleQueue = $oldest !== null && $oldest > 0 && (now()->timestamp - $oldest) > $staleQueueSeconds && (int) $relay->queue_pending > 0;
                 $tone = match ($relay->status) { 'active' => $online ? 'emerald' : 'amber', 'pending' => 'slate', 'disabled' => 'amber', default => 'rose' };
-                $label = match ($relay->status) { 'active' => $online ? 'Online' : 'No heartbeat', 'pending' => 'Waiting for enrolment', 'disabled' => 'Disabled', default => 'Revoked' };
+                $label = match ($relay->status) { 'active' => $online ? 'Online' : 'No heartbeat', 'pending' => 'Waiting for enrollment', 'disabled' => 'Disabled', default => 'Revoked' };
             @endphp
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-relay-row data-relay-id="{{ $relay->relay_id }}" data-relay-state="{{ $relay->status }}">
+            <section class="ds-card" style="padding:1.25rem" data-relay-row data-relay-id="{{ $relay->relay_id }}" data-relay-state="{{ $relay->status }}">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="text-lg font-semibold text-slate-900"><span translate="no">{{ $relay->name }}</span> <span class="font-mono text-sm font-normal text-slate-500" translate="no">{{ $relay->relay_id }}</span></h3>
@@ -74,7 +91,7 @@
                 @if ($can['manage'])
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         @if ($relay->status !== 'revoked')
-                            <form method="post" action="{{ route('admin.relays.token', ['relayId' => $relay->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">{{ $relay->status === 'pending' ? 'New enrolment token' : 'Enrol again (new key)' }}</button></form>
+                            <form method="post" action="{{ route('admin.relays.token', ['relayId' => $relay->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">{{ $relay->status === 'pending' ? 'New enrollment token' : 'Enrol again (new key)' }}</button></form>
                             @if ($openTokens->has($relay->id))
                                 <form method="post" action="{{ route('admin.relays.token.revoke', ['relayId' => $relay->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Revoke open token</button></form>
                             @endif
@@ -116,12 +133,12 @@
                 @endif
             </section>
         @empty
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm" data-relays-empty>No relays registered yet.</section>
+            <x-ui.card data-relays-empty><x-ui.empty icon="router" title="No relays registered yet." text="A relay keeps a branch office working when the link to the server is down. Register one below to get its one-time token." /></x-ui.card>
         @endforelse
 
         @if ($can['manage'])
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-new-relay>
-                <h3 class="text-lg font-semibold text-slate-900">Register a relay</h3>
+            <section class="ds-card" style="padding:1.25rem" data-new-relay>
+                <h3 class="ds-card__title"><x-icon name="plus" :size="16" /><span>Register a relay</span></h3>
                 <p class="text-sm text-slate-600">The relay id must be the one set in the relay's <code>Identity:RelayId</code>. A one-time token is created with the relay.</p>
                 <form method="post" action="{{ route('admin.relays.store') }}" class="mt-3 grid gap-2 sm:grid-cols-2">@csrf<input type="hidden" name="_form" value="new">
                     <label class="text-xs">Relay id<input name="relay_id" required maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="branch-north" value="{{ $o('relay_id') }}" title="Letters, digits, dots, dashes and underscores. Start with a letter or digit." class="mt-1 w-full rounded border-slate-300 text-sm"></label>

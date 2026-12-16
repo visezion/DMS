@@ -103,27 +103,22 @@
 @endphp
 
 @if ($currentGuide)
-    <section class="ei-smart-nav rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div class="ei-smart-nav__head">
-            <div>
-                <p class="ei-smart-nav__eyebrow">Endpoint Intelligence Workflow</p>
-                <p class="ei-smart-nav__title font-semibold text-slate-900">Use the sidebar for navigation. Use this panel for guidance.</p>
-            </div>
-            <span class="ei-chip ei-chip-primary px-3 py-1 text-xs font-medium">Current stage: {{ $currentGuide['stage'] }}</span>
-        </div>
-
-        <div class="ei-smart-nav__guide">
-            <div>
-                <p class="ei-smart-nav__guide-label">What this page is for</p>
-                <p class="ei-smart-nav__guide-text">{{ $currentGuide['message'] }}</p>
+    <x-ui.card title="Endpoint Intelligence Workflow" description="Use the sidebar for navigation. Use this panel for guidance." icon="map" class="ei-smart-nav">
+        <x-slot:actions>
+            <span class="ds-chip" data-tone="info"><x-icon name="flag" :size="14" /><span>Current stage: {{ $currentGuide['stage'] }}</span></span>
+        </x-slot:actions>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+                <p class="ds-section__text" style="margin-top:0">What this page is for</p>
+                <p class="text-sm">{{ $currentGuide['message'] }}</p>
             </div>
             @if ($nextActions->isNotEmpty())
-                <div class="ei-smart-nav__guide-actions">
+                <div class="flex flex-wrap gap-2">
                     @foreach ($nextActions as $action)
-                        <a href="{{ $action['route'] }}" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700">{{ $action['label'] }}</a>
+                        <x-ui.button variant="secondary" size="sm" :href="$action['route']">{{ $action['label'] }}</x-ui.button>
                     @endforeach
                 </div>
             @endif
         </div>
-    </section>
+    </x-ui.card>
 @endif

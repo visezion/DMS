@@ -1,7 +1,24 @@
 # Admin dashboard design system
 
-Calm, simple, professional: neutral greys, one accent colour (the brand primary from Settings > Branding), no gradients or
-glows, no emoji, status always shown as icon + words. No external services: system font stack, inline Lucide icons.
+Clear and friendly, still professional: neutral greys for surfaces and text, the brand primary from Settings > Branding as the
+accent, and color used with meaning (the 2026-12 refresh, asked for by the owner: "make it look better"). Status is always shown
+as icon + words, never color only. No emoji. No external services: system font stack, inline Lucide icons.
+
+How a page is built (reference pages: Getting started, Power schedules):
+
+1. Page header (one h1, a short line, the "?" help).
+2. A summary at the top when the page has key numbers or progress: `<x-ui.hero>` (tone strip, the body with progress, chips and
+   the main action, an optional aside with a progress ring or key facts), or a row of `<x-ui.stat>` tiles. The hero has no
+   heading block (icon, title, text): that repeated the page header and the stat tiles, so the title only names the section
+   for screen readers, and a hero with no body renders nothing. Lists of records start with stat tiles
+   or go straight to the table; they do not need a hero.
+3. Content in cards with icon titles; long forms as numbered steps (`<ol class="ds-steps">` with `<x-ui.step>`); important
+   either/or choices as `<x-ui.choice>` cards; histories as `<ol class="ds-timeline">` with `<x-ui.timeline-item>`.
+4. Empty states say what is missing and offer the action (`<x-ui.empty>` with a button).
+5. Dangerous actions at the end, in their own red-bordered card.
+
+Gradients are allowed only as thin tone strips (hero top edge, progress fills). Depth comes from the layered `--ds-shadow`.
+Dense pages (tables, logs) stay dense: improve the summary, toolbar, table and empty state, not the density.
 
 ## Navigation
 
@@ -104,6 +121,13 @@ notice in `THIRD-PARTY-NOTICES.md`. Unknown names fall back to `circle-dashed`.
 | `<x-ui.alert tone>` | notices |
 | `<x-ui.field label for help error>` with `.ds-input` | form fields |
 | `.ds-table-wrap > table.ds-table`, `.ds-list`, `.ds-grid-2` | tables and lists |
+| `<x-ui.hero tone title>` + `<x-slot:aside>` | page summary: key numbers, progress, main action (tone: accent, success, warning, danger, neutral); no visible heading, title is the screen-reader name |
+| `<x-ui.progress value max label tone>` / `<x-ui.progress ring sub size>` | progress bar or ring with the percentage |
+| `<ol class="ds-steps">` + `<x-ui.step number state title icon>` | numbered path or long form (state: done, current, todo, skipped) |
+| `<x-ui.choice type name value checked title text icon>` | a radio or checkbox drawn as a large card |
+| `<x-ui.section title text icon>` + actions in the slot | heading between cards |
+| `<ol class="ds-timeline">` + `<x-ui.timeline-item tone icon>` | history entries |
+| `.ds-chip` (`data-tone`), `a.ds-chip` | small labels and links (targets, missing items) |
 
 ## Tokens and critical CSS
 

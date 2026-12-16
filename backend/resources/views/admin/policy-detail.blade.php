@@ -16,11 +16,7 @@
 </style>
 <x-ui.page-header :title="$policy->name" description="Policy settings and versions" help="Edit this policy's settings and manage its versions below." icon="scroll-text">
         <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
-        <form method="POST" action="{{ route('admin.policies.delete', $policy->id) }}" onsubmit="return confirm('Delete this policy? Versions must be deleted first.')">
-            @csrf
-            @method('DELETE')
-            <x-ui.button variant="danger" icon="trash-2" type="submit">Delete Policy</x-ui.button>
-        </form>
+        <x-ui.button variant="primary" icon="plus" href="#publish-version">Publish New Version</x-ui.button>
     </x-ui.page-header>
 
     @include('admin.group-policy.partials.policy-conflicts', ['policy' => $policy])
@@ -28,14 +24,13 @@
 
     <section class="ds-stats" aria-label="Policy summary">
         <x-ui.stat label="Category" :value="\App\Support\Admin\PolicyCategoryLabel::label($policy->category)" icon="layers" :no-translate="! \App\Support\Admin\PolicyCategoryLabel::isShipped($policy->category)" />
-        <x-ui.stat label="Status" :value="$policy->status" icon="circle-check" />
-        <x-ui.stat label="Versions" :value="$versions->count()" icon="clock" />
+        <x-ui.stat label="Status" :value="$policy->status" :icon="$policy->status === 'active' ? 'circle-check' : ($policy->status === 'retired' ? 'ban' : 'pencil')" :tone="$policy->status === 'retired' ? 'warning' : null" />
+        <x-ui.stat label="Versions" :value="$versions->count()" icon="history" />
         <x-ui.stat label="Priority" :value="(int) ($policy->priority ?? 50)" icon="sliders-horizontal" />
     </section>
 
     <div class="grid gap-4 lg:grid-cols-5">
-        <div class="rounded-2xl bg-white border border-slate-200 p-4 policy-shell lg:col-span-3">
-            <h2 class="font-semibold mb-3">Policy Settings</h2>
+        <x-ui.card title="Policy Settings" icon="settings" class="policy-shell lg:col-span-3">
             <form method="POST" action="{{ route('admin.policies.update', $policy->id) }}" class="grid gap-2">
                 @csrf
                 @method('PATCH')
@@ -66,13 +61,11 @@
                     <option value="retired" @selected($policy->status === 'retired')>retired</option>
                 </select>
                 <p class="text-xs text-slate-500">The policy stays a draft until you change its status here. Each version below has its own status; publishing a version makes that version active.</p>
-                <button class="rounded bg-ink text-white px-3 py-2 text-sm">Save Policy Changes</button>
+                <div class="mt-2 flex justify-end"><x-ui.button variant="primary" type="submit" icon="save">Save Policy Changes</x-ui.button></div>
             </form>
-        </div>
+        </x-ui.card>
 
-        <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-2 policy-shell lg:col-span-2">
-            <h2 class="font-semibold">One Click Policy Catalog</h2>
-            <p class="text-xs text-slate-600">Preset library used by publish/edit forms.</p>
+        <x-ui.card title="One Click Policy Catalog" description="Preset library used by publish/edit forms." icon="library" class="policy-shell lg:col-span-2 self-start">
             <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-2 max-h-64 overflow-auto">
                 @foreach($rulePresetJson as $presetType => $presetConfig)
                     <div class="policy-subtle rounded-lg p-2">
@@ -81,14 +74,10 @@
                     </div>
                 @endforeach
             </div>
-        </div>
+        </x-ui.card>
     </div>
 
-    <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-3 mt-4 policy-shell">
-        <div class="flex items-center justify-between gap-2">
-            <p class="text-sm font-semibold">Publish New Version</p>
-            <p class="text-xs text-slate-500">Auto mode fills apply + remove details. Enable custom only when needed.</p>
-        </div>
+    <x-ui.card id="publish-version" title="Publish New Version" description="Auto mode fills apply + remove details. Enable custom only when needed." icon="upload" class="mt-4 policy-shell">
         <form method="POST" action="{{ route('admin.policies.versions.create', $policy->id) }}" class="grid gap-2 md:grid-cols-2 policy-rule-form">
             @csrf
             <input type="hidden" name="_form" value="publish">
@@ -578,11 +567,12 @@ C:\ProgramData\DMS\Uwf</textarea>
             <textarea name="remove_rule_json" translate="no" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}' class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 remove-json-field hidden">{{ old('remove_rule_json') }}</textarea>
             <label class="md:col-span-2 text-xs text-slate-500 remove-command-label hidden">Remove Command</label>
             <textarea name="remove_command" placeholder="{{ \App\Support\Admin\UiText::t('Remove command (example: reg delete HKLM\... /v NoDrives /f)') }}" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 remove-command-field hidden">{{ old('remove_command') }}</textarea>
-            <button class="rounded bg-skyline text-white px-3 py-2 text-sm md:col-span-2">Publish Version</button>
+            <div class="md:col-span-2"><x-ui.button variant="primary" type="submit" icon="upload">Publish Version</x-ui.button></div>
         </form>
-    </div>
+    </x-ui.card>
 
-    <div class="space-y-4 mt-4">
+    <x-ui.section class="mt-6" title="Versions" text="Each version holds the rules and its assignments." icon="history" />
+    <div class="space-y-4 mt-3">
         @forelse($versions as $version)
             @php
                 $rule = ($rulesByVersion[$version->id] ?? collect())->first();
@@ -644,23 +634,24 @@ C:\ProgramData\DMS\Uwf</textarea>
                     ? max(64, min(1048576, (int) $uwfConfigDefault['overlay_critical_threshold_mb']))
                     : null;
             @endphp
-            <div class="rounded-xl bg-white border border-slate-200 p-3 policy-shell">
+            <div class="ds-card policy-shell" data-policy-version="{{ $version->version_number }}">
+              <div class="ds-card__body">
                 <details class="group" @if($loop->first) open @endif>
                     <summary class="list-none cursor-pointer flex items-center justify-between gap-3">
                         <div class="flex flex-wrap items-center gap-2">
-                            <p class="font-semibold text-sm">v{{ $version->version_number }}</p>
-                            <span class="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700">{{ $version->status }}</span>
-                            <span class="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700">{{ $assignments->count() }} {{ $assignments->count() === 1 ? 'assignment' : 'assignments' }}</span>
+                            <p class="font-semibold text-sm"><x-icon name="history" :size="16" class="inline-block align-text-bottom" /> <span translate="no">v{{ $version->version_number }}</span></p>
+                            <x-ui.badge :tone="$version->status === 'active' ? 'success' : ($version->status === 'retired' ? 'warning' : 'neutral')" :icon="$version->status === 'active' ? 'circle-check' : ($version->status === 'retired' ? 'ban' : 'pencil')" :label="$version->status" />
+                            <span class="ds-chip">{{ $assignments->count() }} {{ $assignments->count() === 1 ? 'assignment' : 'assignments' }}</span>
                             @php
                                 $priv = $privilegedByVersion[$version->id] ?? ['class' => 'standard'];
                                 $privIsPrivileged = ! empty($priv['privileged']);
                                 $privIsVetted = ($priv['class'] ?? '') === 'vetted';
                             @endphp
                             @if($privIsPrivileged)
-                                <span class="rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">Privileged (runs as SYSTEM)</span>
-                                <span class="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700"><span>Approval:</span> <span>{{ \App\Services\Policies\PrivilegedExecutionService::statusLabel($priv['status']) }}</span></span>
+                                <x-ui.badge tone="warning" icon="shield-alert" label="Privileged (runs as SYSTEM)" />
+                                <span class="ds-chip"><span>Approval:</span> <span>{{ \App\Services\Policies\PrivilegedExecutionService::statusLabel($priv['status']) }}</span></span>
                             @elseif($privIsVetted)
-                                <span class="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-900">Vetted preset</span>
+                                <x-ui.badge tone="success" icon="shield-check" label="Vetted preset" />
                             @endif
                         </div>
                         <span class="text-xs text-slate-500 group-open:hidden">Expand</span>
@@ -1149,7 +1140,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                 </form>
 
                 <div class="rounded-lg border border-slate-100 bg-slate-50 p-3 space-y-2">
-                    <p class="text-xs font-semibold">Assignments</p>
+                    <p class="text-sm font-semibold flex items-center gap-1.5"><x-icon name="users" :size="16" /><span>Assignments</span></p>
                     @forelse($assignments as $assignment)
                         @php
                             $targetName = $assignment->target_type === 'device'
@@ -1228,11 +1219,22 @@ C:\ProgramData\DMS\Uwf</textarea>
                 </div>
                     </div>
                 </details>
+              </div>
             </div>
         @empty
-            <div class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-slate-500">No versions yet.</div>
+            <x-ui.empty icon="history" title="No versions yet." text="Publish the first version above to give this policy rules.">
+                <x-ui.button variant="primary" icon="upload" href="#publish-version">Publish New Version</x-ui.button>
+            </x-ui.empty>
         @endforelse
     </div>
+
+    <x-ui.card class="mt-6" style="border-color: var(--ds-danger-bd)" title="Danger zone" description="Deleting a policy cannot be undone. Delete its versions first." icon="triangle-alert">
+        <form method="POST" action="{{ route('admin.policies.delete', $policy->id) }}" onsubmit="return confirm('Delete this policy? Versions must be deleted first.')">
+            @csrf
+            @method('DELETE')
+            <x-ui.button variant="danger" icon="trash-2" type="submit">Delete Policy</x-ui.button>
+        </form>
+    </x-ui.card>
 
     <datalist id="time-zone-options">
         <option value="Afghanistan Standard Time"></option>
@@ -2633,6 +2635,19 @@ C:\ProgramData\DMS\Uwf</textarea>
                 if (catalogSelect) {
                     catalogSelect.addEventListener('change', updateCatalogHint);
                     updateCatalogHint();
+                }
+                // Opened right after "create from a preset" (?preset=key): pick that preset in the first version form and fill its rule in.
+                const presetKey = new URLSearchParams(window.location.search).get('preset');
+                if (presetKey && catalogSelect && applyCatalogButton && !form.dataset.presetApplied && document.querySelector('.policy-rule-form') === form) {
+                    const match = Array.from(catalogSelect.options).find(function (option) {
+                        try { return JSON.parse(option.value || '{}').key === presetKey; } catch (e) { return false; }
+                    });
+                    if (match) {
+                        catalogSelect.value = match.value;
+                        form.dataset.presetApplied = '1';
+                        applyCatalog();
+                        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
                 }
 
                 const syncModes = function () {

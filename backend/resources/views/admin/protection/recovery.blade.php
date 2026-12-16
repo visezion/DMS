@@ -13,7 +13,7 @@
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="approvals">
-        <h3 class="font-semibold text-slate-900">Approvals waiting for a decision</h3>
+        <x-ui.section title="Approvals waiting for a decision" icon="clock" />
         <p class="mt-1 text-xs text-slate-500">Requests made by the automated assistant wait here until one admin confirms them with their own password. Until then no job exists. Approvals expire after 24 hours.</p>
         @if (empty($approvals))
             <x-protection.empty title="Nothing is waiting for approval" class="mt-4" />
@@ -61,7 +61,7 @@
     @if ($can['recovery'])
         <section class="grid gap-5 xl:grid-cols-2">
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 class="font-semibold text-slate-900">Give someone a recovery code</h3>
+                <x-ui.section title="Give someone a recovery code" icon="key-round" />
                 <p class="mt-1 text-sm text-slate-600">The person at the device reads the 9-digit challenge from its screen. Enter it here with the purpose and a reason; you get the 10-digit response.</p>
                 <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">An emergency recovery code needs your own password below; the code is shown at once and the confirmation is audited. The response is shown once, on the next page, and is not stored anywhere. Do not refresh that page. Each request is audited with the reason and the last three digits of the challenge only.</p>
                 <form method="POST" action="{{ route('admin.protection.recovery.respond') }}" class="mt-4 space-y-3" autocomplete="off" onsubmit="return confirm('Get a recovery response for 1 device? The 10-digit response is shown once and cannot be shown again.');">
@@ -99,7 +99,7 @@
             </article>
 
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 class="font-semibold text-slate-900">Uninstall the protection engine</h3>
+                <x-ui.section title="Uninstall the protection engine" icon="triangle-alert" />
                 <p class="mt-1 text-sm text-slate-600">Removes the engine from the devices you choose. You confirm it with your own password on the next page and the jobs are created at once. A device refuses while a volume is protected in the current or next session: thaw it first.</p>
                 <form method="POST" action="{{ route('admin.protection.actions.start') }}" class="mt-4 space-y-3">
                     @csrf
@@ -114,7 +114,7 @@
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h3 class="font-semibold text-slate-900">Issued and requested codes</h3>
+                    <x-ui.section title="Issued and requested codes" icon="history" />
                     <p class="text-xs text-slate-500">Audit view. Only the last three digits of a challenge are kept; codes and secrets are never stored.</p>
                 </div>
                 <form method="GET" action="{{ route('admin.protection.recovery') }}" class="flex flex-wrap items-end gap-2">

@@ -476,10 +476,18 @@ public sealed partial class FreezeEngine
                 return;
             }
 
+            var failed = new List<string>();
+            string? failure = null;
             foreach (string path in existing)
             {
                 string drive = path[..2].ToUpperInvariant();
                 if (provider.FindVolume(drive)?.ProtectedCurrent != true || ExclusionMatcher.IsCovered(path, provider.Exclusions.FilesCurrent))
+                {
+                    continue;
+                }
+
+                // A provider that keeps this directory durable without a commit (the vhdx provider: a junction into the host volume) needs none; and it could not do one.
+                if (selection.Active.CanPersistEngineData(path))
                 {
                     continue;
                 }
@@ -495,12 +503,20 @@ public sealed partial class FreezeEngine
                 }
                 else
                 {
-                    EmitThrottled("state_commit_failed", EventSeverity.Warning, TimeSpan.FromMinutes(10), new Dictionary<string, object?>
-                    {
-                        ["path"] = path,
-                        ["error"] = result.Message,
-                    });
+                    failed.Add(path);
+                    failure ??= result.Message;
                 }
+            }
+
+            // One event per pass for all files, not one per file.
+            if (failed.Count > 0)
+            {
+                EmitThrottled("state_commit_failed", EventSeverity.Warning, TimeSpan.FromMinutes(10), new Dictionary<string, object?>
+                {
+                    ["path"] = failed[0],
+                    ["paths"] = failed,
+                    ["error"] = failure,
+                });
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

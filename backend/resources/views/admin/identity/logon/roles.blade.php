@@ -17,12 +17,23 @@
     <div class="space-y-5" data-role-rules>
         @include('admin.identity.logon.partials.subnav', ['title' => 'Role rules', 'description' => 'OU and security groups per role in Samba AD', 'icon' => 'users'])
 
+        @php
+            $ruleCounts = ['active' => 0, 'waiting' => 0];
+            foreach ($rules as $r) { $stt = $states[$r->id]['status'] ?? 'off'; if ($stt === 'active') { $ruleCounts['active']++; } elseif (in_array($stt, ['pending', 'needs_request'], true)) { $ruleCounts['waiting']++; } }
+        @endphp
+        <div class="grid gap-3 md:grid-cols-4" data-role-summary>
+            <x-ui.stat label="Rules" :value="count($rules)" icon="list-checks" />
+            <x-ui.stat label="In effect" :value="$ruleCounts['active']" icon="circle-check" />
+            <x-ui.stat label="Waiting for approval" :value="$ruleCounts['waiting']" icon="clock" :tone="$ruleCounts['waiting'] > 0 ? 'warning' : null" />
+            <x-ui.stat label="DMS security groups" :value="count($groups)" icon="users" />
+        </div>
+
         <x-ui.alert tone="info">
-            <p>Rules decide, from OpenLDAP data, which OU inside the managed OU and which DMS security groups a person's Samba AD account gets. Link user Group Policy to those OUs or filter it by those groups, so students, lecturers and staff get different settings on the same PC.</p>
+            <p>Rules decide, from OpenLDAP data, which OU inside the managed OU and which DMS security groups a person's Samba AD account gets. Link user Group Policy to those OUs or filter it by those groups, so participants, hosts and staff get different settings on the same PC.</p>
             <p>The account lifecycle applies the rules: run a preview there first. Rules that give administrator rights take effect after you confirm them with your password; every later edit needs a new confirmation.</p>
         </x-ui.alert>
 
-        <x-ui.card title="Rules" description="Lowest priority number first. The first matching rule with a target OU decides the OU; the groups of all matching rules are combined." flush data-role-rule-list>
+        <x-ui.card title="Rules" icon="list-checks" description="Lowest priority number first. The first matching rule with a target OU decides the OU; the groups of all matching rules are combined." flush data-role-rule-list>
             <div class="ds-table-wrap">
                 <table class="ds-table">
                     <thead><tr><th>Priority</th><th>Rule</th><th>When</th><th>Gives</th><th>Status</th>@if ($canManage || $canApprove)<th></th>@endif</tr></thead>
@@ -73,14 +84,14 @@
                                 @endif
                             </tr>
                         @empty
-                            <tr><td colspan="6">No rules yet. Without rules every account stays in the managed OU and gets no DMS groups.</td></tr>
+                            <tr><td colspan="6"><x-ui.empty icon="users" title="No rules yet." text="Without rules every account stays in the managed OU and gets no DMS groups." /></td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
         </x-ui.card>
 
-        <x-ui.card title="Test a person" description="What the rules in effect give one person (approved rules only). Nothing is changed.">
+        <x-ui.card title="Test a person" icon="search" description="What the rules in effect give one person (approved rules only). Nothing is changed.">
             <form method="GET" action="{{ route('admin.identity.logon.roles') }}" class="flex flex-wrap items-end gap-2">
                 <x-ui.field label="User name"><input class="ds-input" name="test" value="{{ $testName }}" maxlength="190" required></x-ui.field>
                 <x-ui.button type="submit" icon="search">Test</x-ui.button>
@@ -99,16 +110,20 @@
         </x-ui.card>
 
         @if ($canManage)
-            <x-ui.card :title="$form ? 'Edit rule' : 'New rule'" data-role-rule-form>
+            <x-ui.card :title="$form ? 'Edit rule' : 'New rule'" icon="plus" data-role-rule-form>
                 <form method="POST" action="{{ $form ? route('admin.identity.logon.roles.update', $form) : route('admin.identity.logon.roles.store') }}" class="space-y-4">
                     @csrf
+                    <ol class="ds-steps">
+                    <x-ui.step number="1" state="current" title="Name the rule"><div class="space-y-3">
                     <div class="grid gap-3 md:grid-cols-3">
                         <x-ui.field label="Name"><input class="ds-input" name="name" required maxlength="120" value="{{ old('name', $form?->name) }}"></x-ui.field>
                         <x-ui.field label="Priority" help="Lower runs first."><input class="ds-input" type="number" name="priority" min="1" max="100000" value="{{ old('priority', $form?->priority ?? 100) }}"></x-ui.field>
                         <label class="flex items-center gap-2 text-sm mt-6"><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $form?->enabled ?? true))> <span>Turned on</span></label>
                     </div>
                     <x-ui.field label="Description (optional)"><input class="ds-input" name="description" maxlength="1000" value="{{ old('description', $form?->description) }}"></x-ui.field>
+                    </div></x-ui.step>
 
+                    <x-ui.step number="2" state="current" title="Choose who it applies to"><div class="space-y-3">
                     <div>
                         <div class="flex flex-wrap items-center gap-2 text-sm mb-2">
                             <strong>When</strong>
@@ -138,18 +153,27 @@
                         @endforeach
                     </div>
 
+                    </div></x-ui.step>
+
+                    <x-ui.step number="3" state="current" title="Choose what they get"><div class="space-y-3">
                     <div class="grid gap-3 md:grid-cols-2">
-                        <x-ui.field label="Target OU inside the managed OU" help="Levels separated by /, for example Students/Year 1. DMS creates the OUs. Empty: the rule does not move anybody."><input class="ds-input" name="target_ou" maxlength="500" value="{{ old('target_ou', $form?->target_ou) }}"></x-ui.field>
+                        <x-ui.field label="Target OU inside the managed OU" help="Levels separated by /, for example Participants/Team 1. DMS creates the OUs. Empty: the rule does not move anybody."><input class="ds-input" name="target_ou" maxlength="500" value="{{ old('target_ou', $form?->target_ou) }}"></x-ui.field>
                         <x-ui.field label="DMS security groups" help="Comma-separated. Created in OU=DMS Groups. Built-in AD groups are refused."><input class="ds-input" name="ad_groups" maxlength="1000" list="role-ad-groups" value="{{ old('ad_groups', implode(', ', $form?->ad_groups ?? [])) }}"></x-ui.field>
                     </div>
                     <label class="flex items-start gap-2 text-sm"><input type="hidden" name="privileged" value="0"><input type="checkbox" name="privileged" value="1" @checked(old('privileged', $form?->privileged)) class="mt-1">
                         <span>This rule gives administrator rights (for example its group is made a local administrator through Group Policy)<br><span class="ds-help">You confirm it with your password (again after every edit), and it must require a named directory group or list the people. Groups whose name contains admin, operator, owner, root or sudo are always treated this way.</span></span></label>
 
+                    </div></x-ui.step>
+
+                    <x-ui.step number="4" state="current" title="Confirm"><div class="space-y-3">
                     <x-ui.field label="Confirm with your password" help="Needed when the rule gives administrator rights, and again after every edit of such a rule."><input class="ds-input" type="password" name="confirm_password" autocomplete="current-password"></x-ui.field>
                     @error('confirm_password')<p class="text-xs text-red-700">{{ $message }}</p>@enderror
 
+                    </div></x-ui.step>
+                    </ol>
+
                     <div class="flex gap-2">
-                        <x-ui.button variant="primary" type="submit">Save rule</x-ui.button>
+                        <x-ui.button variant="primary" type="submit" icon="check">Save rule</x-ui.button>
                         @if ($form)<x-ui.button variant="ghost" :href="route('admin.identity.logon.roles')">Cancel</x-ui.button>@endif
                     </div>
                     <datalist id="role-attributes">@foreach ($attributeNames as $a)<option value="{{ $a }}">@endforeach</datalist>
@@ -158,7 +182,7 @@
             </x-ui.card>
         @endif
 
-        <x-ui.card title="DMS security groups" description="Groups DMS created in OU=DMS Groups for the rules. DMS removes only the members it added; members someone added by hand stay. Groups are never deleted." flush data-role-groups>
+        <x-ui.card title="DMS security groups" icon="users" description="Groups DMS created in OU=DMS Groups for the rules. DMS removes only the members it added; members someone added by hand stay. Groups are never deleted." flush data-role-groups>
             <div class="ds-table-wrap">
                 <table class="ds-table">
                     <thead><tr><th>Group</th><th>Members DMS added</th><th>Administrator rights</th><th>Last used</th></tr></thead>

@@ -119,12 +119,19 @@ class ProtectionIngestionService
         $restartRequired = (bool) $state->restart_required;
         $state->has_critical_error = $this->hasCriticalError($state->errors);
         $state->protection_capable = $this->isCapable($state, $effective);
+        $bootFacts = is_array($state->boot) ? $state->boot : null;
+        $state->engine_problem_since = \App\Support\Protection\NativeEngineHealth::problemSince(
+            $state->engine_installed, $state->engine_reachable, $state->active_provider, $bootFacts, $state->engine_problem_since, now()
+        );
         $state->display_status = ProtectionStatus::deriveDisplayStatus(
             offline: false,
             everReported: true,
             effectiveState: $effective,
             restartRequired: $restartRequired,
             hasCriticalError: (bool) $state->has_critical_error,
+            engineUnhealthy: \App\Support\Protection\NativeEngineHealth::unhealthy(
+                $state->engine_installed, $state->engine_reachable, $state->active_provider, $bootFacts, $state->engine_problem_since
+            ),
         );
         $state->reported_at = ProtectionTime::now();
         $state->last_report_channel = $channel;
@@ -147,6 +154,10 @@ class ProtectionIngestionService
             if (array_key_exists($key, $fields)) {
                 $columns[$key] = $fields[$key];
             }
+        }
+
+        if (isset($columns['errors']) && is_array($columns['errors'])) {
+            $columns['errors'] = self::legacyErrorCodes($columns['errors']);
         }
 
         // The boot object belongs to the vhdx provider only: a report from another active provider that omits it clears the stored one.
@@ -221,6 +232,25 @@ class ProtectionIngestionService
         }
 
         return false;
+    }
+
+    /**
+     * Agents before 1.15.5 sent the "recovery key withheld" warning as internal_error, which the dashboard explained as an engine failure.
+     * It is the agent's own safety choice (the DMS address is not https), so it is stored under its own code.
+     *
+     * @param  array<int|string,mixed>  $errors
+     * @return array<int|string,mixed>
+     */
+    public static function legacyErrorCodes(array $errors): array
+    {
+        foreach ($errors as $i => $error) {
+            if (is_array($error) && ($error['code'] ?? null) === 'internal_error'
+                && is_string($error['message'] ?? null) && str_starts_with($error['message'], 'The recovery key was withheld because')) {
+                $errors[$i]['code'] = 'recovery_key_withheld';
+            }
+        }
+
+        return $errors;
     }
 
     private function hasCriticalError(mixed $errors): bool
@@ -485,7 +515,7 @@ class ProtectionIngestionService
             $fatal ? 'warning' : 'info',
             $fatal
                 ? 'Protection report rejected; the last good state was kept.'
-                : 'Protection report accepted with sanitised fields.',
+                : 'Protection report accepted with sanitized fields.',
             [
                 'fatal' => $fatal,
                 'channel' => $channel,

@@ -3,6 +3,15 @@
         $L = \App\Support\AutomationLabels::class;
         $runName = ! empty($run->definition['name']) ? $run->definition['name'] : 'Workflow';
         $titleHtml = ! empty($run->definition['name']) ? new \Illuminate\Support\HtmlString('<span translate="no">'.e($run->definition['name']).'</span>'.($run->dry_run ? ' (dry run)' : '')) : ('Workflow'.($run->dry_run ? ' (dry run)' : ''));
+        $stepTone = static function (?string $status): string {
+            return match (strtolower((string) $status)) {
+                'succeeded', 'completed', 'success' => 'success',
+                'failed', 'timed_out', 'rejected' => 'danger',
+                'awaiting_approval' => 'warning',
+                'running', 'pending', 'waiting' => 'info',
+                default => 'neutral',
+            };
+        };
     @endphp
     <x-ui.page-header :title="$titleHtml" :description="'Workflow run · '.$L::status($run->status)" help="Shows every step of this run and what became of it. Dry runs never change anything." icon="history">
         <x-ui.button :href="route('admin.automation.runs')">All runs</x-ui.button>
@@ -13,37 +22,47 @@
     @if ($run->error)<x-ui.alert tone="warning" data-run-error>{{ $run->error }}</x-ui.alert>@endif
 
     @if ($run->status === 'awaiting_approval' && $approval)
-        <div class="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4" data-approval>
-            <p class="font-semibold">Approval needed</p>
-            <p class="mt-1 text-sm">{{ $approval->reason }}</p>
-            <p class="mt-1 text-xs text-slate-600"><span>Approval expires</span> <span translate="no">{{ optional($approval->expires_at)->diffForHumans() }}</span>. <span translate="no">{{ $run->device_count }}</span> <span>device(s) in this run.</span> <span>Confirm with your password to approve it.</span></p>
+        <x-ui.hero tone="warning" icon="user-check" title="Approval needed" :text="$approval->reason" data-approval>
+            <p class="text-xs" style="color:var(--ds-text-2)"><span>Approval expires</span> <span translate="no">{{ optional($approval->expires_at)->diffForHumans() }}</span>. <span translate="no">{{ $run->device_count }}</span> <span>device(s) in this run.</span> <span>Confirm with your password to approve it.</span></p>
             @if ($can['run'])
-                <form method="post" class="mt-2 flex flex-wrap items-center gap-2">@csrf
-                    <input name="note" maxlength="300" placeholder="Note (optional)" class="rounded border border-slate-300 px-2 py-1 text-sm">
+                <form method="post" class="mt-3 flex flex-wrap items-center gap-2">@csrf
+                    <input name="note" maxlength="300" placeholder="Note (optional)" class="ds-input" style="max-width:20rem">
                     <x-ui.confirm-password />
                     <button formaction="{{ route('admin.automation.runs.decide', [$run->id, 'approve']) }}" class="ds-btn ds-btn--primary ds-btn--sm" data-approve>Approve</button>
                     <button formaction="{{ route('admin.automation.runs.decide', [$run->id, 'reject']) }}" class="ds-btn ds-btn--danger ds-btn--sm" data-reject formnovalidate>Reject</button>
                 </form>
             @endif
-        </div>
+        </x-ui.hero>
     @endif
+
+    <section class="ds-stats">
+        <x-ui.stat label="Status" :value="$L::status($run->status)" icon="activity" :tone="$stepTone($run->status) === 'danger' ? 'danger' : ($stepTone($run->status) === 'success' ? 'success' : ($stepTone($run->status) === 'warning' ? 'warning' : null))" />
+        <x-ui.stat label="Steps" :value="$steps->count()" icon="list-checks" :no-translate="true" />
+        <x-ui.stat label="Devices" :value="$run->device_count" icon="laptop" :no-translate="true" />
+    </section>
+
+    <x-ui.card title="Steps" icon="list-checks" data-steps>
+        @if ($steps->isEmpty())
+            <x-ui.empty title="No step has run yet." text="Steps appear here as the run reaches them." icon="list-checks" />
+        @else
+            <ol class="ds-timeline">
+                @foreach ($steps as $s)
+                    <x-ui.timeline-item :tone="$stepTone($s->status)" data-step-row>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                            <span><code>{{ $s->step_id }}</code> <code style="color:var(--ds-muted)">{{ $s->action }}</code>@if ($s->simulated) <x-ui.badge tone="info" icon="flask-conical" label="Simulated" />@endif</span>
+                            <span class="flex flex-wrap items-center gap-2"><x-intelligence.level :value="$s->status" :label="$L::status($s->status)" />@if ($s->attempt > 1)<span class="ds-chip"><span>attempt</span> <span translate="no">{{ $s->attempt }}</span></span>@endif</span>
+                        </div>
+                        @if ($s->message)<p class="mt-0.5 text-xs" style="color:var(--ds-muted)">{{ $s->message }}</p>@endif
+                    </x-ui.timeline-item>
+                @endforeach
+            </ol>
+        @endif
+    </x-ui.card>
 
     @if ($can['run'] && ! $run->isFinished())
-        <form method="post" action="{{ route('admin.automation.runs.cancel', $run->id) }}" class="mb-4">@csrf<x-ui.button type="submit" variant="danger">Cancel this run</x-ui.button></form>
+        <section class="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm dark:border-rose-400/30">
+            <h3 class="flex items-center gap-2 font-semibold"><x-icon name="triangle-alert" :size="16" /><span>Cancel this run</span></h3>
+            <form method="post" action="{{ route('admin.automation.runs.cancel', $run->id) }}" class="mt-3">@csrf<x-ui.button type="submit" variant="danger">Cancel this run</x-ui.button></form>
+        </section>
     @endif
-
-    <div class="rounded-2xl border border-slate-200 bg-white p-4" data-steps>
-        <h3 class="mb-2 font-semibold">Steps</h3>
-        @forelse ($steps as $s)
-            <div class="border-t border-slate-100 py-2 text-sm first:border-t-0" data-step-row>
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span><code>{{ $s->step_id }}</code> <code class="text-slate-600">{{ $s->action }}</code>@if ($s->simulated) <span class="rounded bg-sky-100 px-1 text-xs text-sky-800">Simulated</span>@endif</span>
-                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs"><span>{{ $L::status($s->status) }}</span>@if ($s->attempt > 1), <span>attempt</span> <span translate="no">{{ $s->attempt }}</span>@endif</span>
-                </div>
-                @if ($s->message)<p class="mt-0.5 text-xs text-slate-600">{{ $s->message }}</p>@endif
-            </div>
-        @empty
-            <p class="text-sm text-slate-600">No step has run yet.</p>
-        @endforelse
-    </div>
 </x-admin-layout>

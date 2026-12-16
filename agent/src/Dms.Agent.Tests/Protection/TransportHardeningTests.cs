@@ -99,7 +99,7 @@ public class RecoveryKeyGuardTests
         Assert.DoesNotContain(Secret, result.GetRawText());
         Assert.Equal(JsonValueKind.Null, result.GetProperty("recovery_key").ValueKind);
         JsonElement warning = Assert.Single(result.GetProperty("errors").EnumerateArray());
-        Assert.Equal("internal_error", warning.GetProperty("code").GetString());
+        Assert.Equal("recovery_key_withheld", warning.GetProperty("code").GetString());
         Assert.Equal("warning", warning.GetProperty("severity").GetString());
         Assert.Equal(RecoveryKeyGuard.WithheldMessage, warning.GetProperty("message").GetString());
         Assert.Contains("DMS_ALLOW_INSECURE_RECOVERY_KEY", warning.GetProperty("message").GetString());

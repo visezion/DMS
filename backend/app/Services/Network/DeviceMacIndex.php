@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * MAC address to enrolled device, built from the network inventory the agents report. Cached briefly: the map is rebuilt from the devices table
- * (chunked), which is fine for a school or office fleet and keeps ingestion of discovery results cheap.
+ * (chunked), which is fine for an office or lab fleet and keeps ingestion of discovery results cheap.
  */
 class DeviceMacIndex
 {

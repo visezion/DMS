@@ -10,6 +10,321 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-16
+
+### Added
+
+- **Wake-on-LAN readiness for power schedules.** Scheduled wake-ups now work without anyone touching the PC. The new **Wake-up readiness**
+  table on a power schedule (and a panel on the PC page) shows, per PC, whether the network card may wake it, whether Fast Startup is off, what the
+  BIOS says, and the last wake DMS really saw. **Check** only reads; **Prepare** and **Undo** (password) set the network card and Fast Startup and,
+  if you tick the box, switch Wake-on-LAN on in the BIOS of Dell, HP and Lenovo business PCs through the vendor's own interface (only Wake-on-LAN and
+  the one power-saving switch that blocks it). Every other PC needs Wake-on-LAN switched on in the BIOS once by hand; the table shows which PCs those
+  are. An optional **BIOS administrator password** is stored encrypted, never shown again, and sent to each PC sealed to that PC's own key
+  (`dms-bios-v1`); it never appears in job records after the result, audit records or logs. Needs agent 1.15.0.
+- **One wake relay per network.** When a shutdown would turn off every online PC of a network, one PC (a PC marked **Wake relay for its network**
+  first, else the most recently seen) stays on to send the wake-up signal. Option **Keep one PC on per network as the wake relay** (on by default)
+  per schedule; the schedule page shows the relay of each network or says plainly that there is none.
+- **Proof of wake.** After every scheduled wake the tick records per PC **Woke up** (it checked in) or **Did not wake up** after 30 minutes, with a
+  plain hint. Wake-on-LAN counts as verified only after a real wake.
+- **Diagnose this PC.** A new panel on the device page answers "why is this PC not working?" in one click. The PC checks
+  itself (disk space, pending restart, the DMS and Windows services it needs, whether it can reach the DMS server, the most
+  frequent errors in its System and Application event logs, the agent's own recent warnings) and DMS adds what the server
+  knows (last seen, failed jobs, protection and application control state, printing). The result is a list of findings,
+  worst first, each with a plain next step: for example a program that fails with a side-by-side error is missing its
+  Visual C++ runtime. Nothing on the PC is changed. Every text is stripped of passwords, tokens and keys before it leaves
+  the PC. Needs agent 1.14.0; an offline PC or an older agent gets the server's part at once with the reason. The last 10
+  diagnoses per PC are kept. New permission `devices.diagnose`; requests are audited.
+- **Health check: a self-test after every upgrade.** Settings, Health check tests the server (database, pending
+  migrations, scheduler and queue, storage, command signing, the agent release file, the engine release, backups, disk
+  space) and one test PC you choose (online, answers a diagnosis within five minutes, no critical findings). It runs by
+  itself once after every upgrade and every day, and with Run now. Overview shows a warning when a check failed and a quiet
+  "Health check passed" line otherwise. Getting started has an optional step for it. Command `dms:health-check`.
+- **Software usage (license metering).** Agents 1.14.0 and newer note once a minute which programs run in signed-in
+  sessions and report minutes and launches per program and day once an hour (no user names, command lines or window
+  titles). On the new Software usage page you list the programs you pay for (file name such as `stats.exe`, seats, cost
+  per seat) and see for 30, 90 or 365 days how many PCs used each one, the hours, the busiest day, the PCs where it is
+  installed but unused, the suggested number of seats and the possible saving. An All programs tab, a program page, a CSV
+  export and a panel on the PC page. DMS never uninstalls anything by itself. Usage is kept 400 days. New permissions
+  `software_usage.view` and `software_usage.manage`.
+- **Power schedules.** Wake lab PCs before the first class and shut them down after the last one, per room (group) or PC,
+  on chosen weekdays, with holidays and a time zone. A PC with someone signed in is left on by default; a PC that is in a
+  running class, maintenance window, update run, image deployment or blackout period is left alone. Wake-up uses Wake-on-LAN through another
+  online PC on the same network and says so when there is none. Each run keeps the result per PC, and the list shows an
+  estimate of the energy saved from the watts per PC you enter (an estimate, never presented as measured). Creating,
+  enabling, Run shutdown now and Wake now ask for your password and are audited. New permissions `power.view` and
+  `power.manage`. The "Recurring power schedule" policy preset stays, but power schedules are the better choice.
+- **Room calendar.** Classrooms has a Calendar tab: the week of every room or one room, with exam classes marked and the
+  running class highlighted, and per room "Now: ... until ..." or "Free until ...". Book an exam or a class in under a
+  minute (click an empty hour); the booking is a one-time timetable class, so exam mode starts and stops by itself. A
+  booking over another class in the same room is refused unless you tick Book anyway; a maintenance window over the
+  room's PCs gives a warning. If there is no exam profile, one click creates a standard one. A room's week can be
+  downloaded as an `.ics` calendar file.
+- **Agent 1.14.0** has the `collect_diagnostics` job and the program usage meter (state in `ProgramData\DMS\usage`,
+  readable by SYSTEM and Administrators only, never able to stop the service). An agent built without an explicit version
+  now reports 1.14.0 instead of 1.0.0, the upload form needs a version number the agent can report, and
+  `dms:agent:release build` refuses numbers below 1.14.0.
+- **Getting started: a setup checklist with a production sign-off.** A new page under Overview lists every step to do
+  before DMS is used for real, in the order that works, in four parts: secure the server (HTTPS, two-step sign-in, a
+  second administrator, recent backups, background services), connect your organization (name, user directory, Windows
+  domain, email), prepare the PCs (agent, first PC, groups) and deliver software and settings (packages, policies,
+  protection engine, printing). Every step is checked against the real state each time, never ticked by hand, and has a
+  button to the page that does it; a bar on that page leads back. Steps can be skipped and brought back. Once every
+  required step is done an admin ticks "This system is ready for production" (audited); if a required step breaks later
+  the page and the Overview banner say so. A banner on Overview leads to the checklist until the system is confirmed
+  ready; "Skip setup for now" hides it for that admin and the page stays in the menu. Server steps are the operator's in
+  multi-tenant mode. The old `/admin/getting-started` address, which only opened the docs, is now this page.
+- **The Engine updates page sets itself up.** The DMS server now builds the Workstation Protection engine itself from
+  the engine source it ships with, signs its programs with the server's own code-signing certificate, registers it as a
+  release and makes it active: within a few minutes after an install or `dmsctl upgrade`, without anyone opening the
+  page. An engine package uploaded by hand stays active; a newer server build then waits as a draft with a "Use the new
+  engine" button. The page leads with one card: building, ready (with Install on PCs), or what went wrong with Try
+  again and the technical details. Filters, the kernel driver notice and registering a package by hand are folded away.
+  A failed automatic build is not retried for six hours (the button retries at once). A server build has no kernel
+  driver. Building or activating installs nothing on a PC.
+- **Agent code signing.** The DMS server creates its own code-signing certificate (RSA 3072, valid 10 years, private key
+  encrypted like the agent trust root and never sent anywhere) and signs the DMS programs of every agent it builds: on
+  Ubuntu servers with osslsigncode 2.16 (built from its pinned source in the server image), on Windows servers with
+  PowerShell. Runtime files keep Microsoft's own signature. Agent delivery shows "Signed by" with the thumbprint, or
+  "Unsigned", for each build. Agent 1.14.0 trusts the certificate on the PC for code signing only (Trusted Publishers and
+  Trusted Root, public part only). The PC accepts only the certificate the server names: self-signed, not a certificate
+  authority, code signing only, at most 11 years. Only the server itself can send that job: the Jobs API, re-runs,
+  remediation and autonomous response are refused. After a certificate replacement a PC removes the old certificate once
+  it runs an agent signed with the new one, and uninstalling the agent removes it. Settings, Certificates and trust has an
+  Agent code signing card: thumbprint, valid until, PCs that trust it, Replace (password confirmation, audited) and an
+  optional HTTPS timestamp server. Your own certificate gives a verified publisher on your PCs and tamper evidence; it does
+  **not** improve SmartScreen or antivirus reputation, which needs a bought public certificate. GitHub release zips stay
+  unsigned, and no signing key ever goes to GitHub. An independent security review was done before release and its
+  findings are fixed.
+- **The Docs page is fully Turkish.** The Operations Runbook, Architecture, Functions Guide and Docs Maintenance Policy have
+  Turkish copies (`*.tr.md`), shown in Turkish mode without the "English reference" note. Commands, file names and code
+  stay as written. A test fails when an English guide changes without its Turkish copy, and the server image ships both.
+- **Shared printers with a space in the share name** (for example `\\server\Front Desk`) can be listed and added from a
+  print server. Needs agent 1.13.1 or newer (1.14.0 in this release); a PC with an older agent skips only that printer,
+  says why on its page, and keeps its other printers.
+- The backend tests run in parallel (`php artisan test --parallel`): a full run takes about 7 minutes instead of 22. The
+  test runner (paratest) is a development tool and is not installed on servers.
+
+### Changed
+
+- **Devices as cards or a list.** Two buttons next to Search on Devices switch between the device cards and a compact list (hostname, OS,
+  status, agent version, last check-in, Details and a menu for Re-enroll, Delete and Force Delete). The choice is kept in the browser.
+- **Network tile shows the working adapter.** On a device page the Network tile shows how many adapters are connected and the name and
+  address of the one that is up with a real IPv4 address. Before, it showed the first two addresses of any adapter, often the 169.254 or
+  fe80 address of an unplugged one.
+- **Windows logo on the device page.** The overview at the top of a device page shows the Windows logo on its left, as the device cards do.
+- **DMS Native Protection (experimental) is clearer to install and to watch.** A Windows Pro or Education PC that has the protection engine
+  but not Windows UWF now reads **Ready for DMS Native Protection** (check it, then install) instead of "This PC cannot be protected yet"; it
+  still counts under Needs attention because it is not protected. While an install runs, the PC page shows the percent, the phase in plain
+  words, when the PC last reported and how long the install has been running, with a note after 15 minutes without a report. The install
+  card states the disk rule (about 1.7 times the space Windows uses now) and warns when the adapter that carries the DMS traffic looks like a
+  VPN, because such a PC stays offline in DMS after each protected restart until someone signs in.
+- **A protected PC whose engine is not working is no longer shown as plainly Protected.** It shows as Error with a red warning, and counts
+  under Needs attention, when the protection engine has not been running for 10 minutes, when the clean disk for the next restart has not been
+  ready for 10 minutes (both are normal for a moment after every restart), or when the last restart did not reset the PC (it started in a disk
+  an earlier session had used). The PC page also says when the agent restarted a stopped
+  engine, or could not.
+- **The agent restarts a stopped protection engine.** When the DMS Freeze service is installed with an automatic start but has been stopped
+  for 90 seconds, the agent starts it (at most once every 10 minutes and 3 times per agent run) and reports the outcome. It never stops or
+  reconfigures the engine, and it waits while DMS itself installs, upgrades or removes the engine. Agent 1.15.4, engine 0.7.3-preview.
+- **Native Protection pre-check.** The convert time estimate is calibrated to a measured run (1.6 minutes per GB used plus 10, about 90
+  minutes for 50 GB). The space rule no longer counts the page, hibernation and swap files, which are not captured. Windows Home is a
+  warning ("not verified on Home yet") instead of a blocker, because Microsoft's native-boot documentation excludes no edition. ARM64 is
+  documented as not supported.
+- **Re-enroll says what it does.** The confirmation now says plainly that DMS stops managing the PC and that the agent install command must
+  be run again on it, as administrator, before it reappears.
+- The dashboard and docs now read as general-purpose for any organization, not only schools. Classrooms are Rooms,
+  classes are sessions, lecturers are hosts, students are users or participants, the timetable is bookings and exam
+  mode is strict mode. Routes, permissions, tables and agent fields are unchanged.
+- All English text in the dashboard uses American spelling (organization, license, color, behavior, enrollment,
+  canceled). A test keeps the British forms from coming back. Stored values and names are unchanged.
+- The agent build form now requires agent version 1.14.0 or newer.
+- **The package page is easier to use.** It shows totals (successful, failed and waiting installs), and each version in
+  plain words: the installer, its switches, what DMS checks to know it is installed, and how it is removed. "Install on
+  PCs" asks one question (one PC, a group or every PC) with a search box; the rest is under "More options". "Add a
+  version" starts from the newest version, has one field per setting (silent switches with ready-made choices for the
+  common installers, MSI options, product code, winget ID, ZIP folder, uninstall command) instead of JSON, lets you drop
+  the file on the page, checks its size before sending, shows a progress bar and shows each mistake next to its field.
+  The JSON boxes are still there under "Advanced"; a plain field wins over the same JSON key. "Install history" shows
+  where each install went and how many PCs succeeded or failed, with a link to the details. Turkish throughout.
+- **Cleaner pages.** The large summary box at the top of most pages is gone; the few facts only it showed moved into the
+  page (for example the certificate mode, the AI status, the warning share on Security hardening). **Policies** is one
+  searchable list with status filters and shows which groups and PCs each policy reaches; creating a policy starts from a
+  searchable preset gallery. **Power schedules** shows the energy estimate with its settings on top, four colored totals
+  (schedules, PCs, scheduled days, next action) and one table of schedules with an actions menu; the hourly "Today" strip
+  was dropped. The **Docs** page uses the full width. **Getting started** leaves the sidebar once every step is done and
+  comes back if a step breaks. Long Turkish button text wraps on phones. Enroll devices keeps its earlier layout.
+
+### Fixed
+
+- **Security: Symfony 7.4.27.** The Symfony components are updated from 7.4.26 to 7.4.27 for CVE-2026-149621 (a redirect could
+  take its host from the kept query string), published on 2026-12-16.
+- **Building the agent or the engine on a small server could make it stop answering.** MSBuild and the C# compiler kept server
+  processes running after a build (about 750 MB); the next build on a 4 GB test server then swapped until the server stopped
+  answering for about 30 minutes. Every build now switches those servers off.
+- **The protection engine could stay stopped for a whole session after a restart.** Found on a real Windows 11 Pro PC after it was powered
+  off by hand: the DMS Freeze service did its slow start-up work (attaching its state, switching its state junctions) before it connected to
+  the Windows service manager, timed out (events 7009 and 7000) and stayed stopped, so the clean disk for the next restart was never
+  prepared. The service now reports started at once and does that work afterwards. The agent waits (at most 2 minutes) for the engine's
+  ready signal before it opens its own state files, and reports `engine_not_ready_at_agent_start` if the engine never became ready.
+- **A restart after a missed session did not reset the PC.** When the engine missed a session, the next restart started the same disk again,
+  so changes from that session survived one more restart. The engine now detects it (it counts the starts in that disk's own System event
+  log, and remembers which disk each session used), reports `boot.child_reused` and raises a `frozen_child_reused` warning; the dashboard shows
+  "Last restart did not reset this PC" until a clean restart.
+- **The reused-disk check stayed unknown on a real PC.** Found on TESTPC after a refreeze: `boot.child_reused` was missing from the report.
+  The event-log read ran before the rotation with a 20 second limit inside a 20 second budget, so a slow read on a just-started disk was
+  dropped as "unknown". The engine now reads the log after the rotation (45 second limit, tried again at the next upkeeps), and counting
+  starts one minute before the disk was prepared, so a disk started a few seconds after it was prepared is counted correctly. Every frozen
+  engine start logs one `Session stamp:` line with the disk, its preparation time, the start count (or why it could not be read, with the
+  `wevtutil` exit code and the start of its error), the boot id and the result. Engine 0.7.4-preview.
+- **About 25 `state_commit_failed` warnings after every start of a protected PC.** The engine tried to commit its state files on the VHDX
+  provider, whose state folders are links into the host volume and already kept. It no longer commits those; if files really cannot be
+  committed, one warning per pass names them all.
+- **"The engine reported an unexpected failure" on every protected PC of an http server.** Found on TESTPC: the agent's own warning that it
+  kept the recovery key on the PC (the DMS address is not https) was sent as `internal_error`, so the PC page explained it as an engine
+  failure. Agent 1.15.5 sends it as `recovery_key_withheld`, and the server reads the warning of older agents the same way; the PC page now
+  says it is not a failure and what to do (move DMS to https).
+- **A policy made from a preset had no rule.** Found while testing on TESTPC: the preset gallery on Policies filled in only the name, the
+  slug and the category, so "Disable Control Panel" was created with no version and did nothing until the same preset was picked again on
+  the policy page. Creating from a preset now opens the new policy with the preset's rule filled in, ready to choose where it goes and
+  publish. Start blank still returns to the list.
+- **A job sent together with an agent update failed with "The operation was canceled."** Found on the CIU laptop: an agent update and a
+  DMS Freeze engine install arrived at the same check-in, the update restarted the agent in the middle of the install, and the install was
+  reported as failed (sent again on its own, it worked). Agent 1.15.7 does not start the other jobs of that check-in once an update is
+  staged: they stay waiting and are delivered again to the new agent. A job that the agent's own stop cuts off is reported as interrupted
+  with a plain message, or sent again automatically when it never started.
+- **Maintenance still failed on DMS Native Protection with "'C:\ProgramData\DMS\Agent\state' is a link".** Found on TESTPC: the engine
+  makes the agent state folder a junction into the host volume so that it survives the frozen restarts, and the agent refused to keep its
+  maintenance state behind it. Agent 1.15.9 accepts that one link only when the engine reports the folder as kept across restarts, the link
+  points to a local fixed disk, an administrator owns it, and only administrators can change the link and its target. Any other link on
+  the path is still refused. When the agent refuses a link, the job result names the condition that failed. (1.15.7 still refused it on
+  TESTPC because .NET reads that junction’s target as "Volume{guid}\..." without a prefix; 1.15.8 then showed that the link itself had
+  inherited the C:\ProgramData rule that lets standard users write to it.)
+- **Recovery boot (once) did not say that the way back needs someone at the PC.** Found on TESTPC: the original Windows (recovery
+  system) has the DMS agent and engine services disabled on purpose, so DMS cannot reach the PC there and cannot send the restart that
+  returns it to the protected disk. The review page and the runbook now say so: someone has to restart the PC locally (at the PC or
+  through Remote Desktop). A PC that goes silent within 30 minutes after a recovery boot now reads "Offline: probably running the recovery
+  system" on its protection page, with that advice, instead of "Switch the PC on". The Docs page, page help and runbook also list freeze and
+  maintenance as tested on hardware.
+- **Security: standard users could re-aim the agent state junction on DMS Native Protection.** Found on TESTPC: the junction the engine
+  makes inherits the C:\ProgramData rule that lets Users write data and attributes to a folder, which is what Windows checks to re-aim or
+  remove a junction. Agent 1.15.9 locks the junction’s own permissions to SYSTEM and Administrators (Users keep read access) before it
+  reads where the junction points, so the folder it checks is the folder it writes to. The folder it points to is not changed. The agent
+  also requires the folders that hold the junction (C:\ProgramData\DMS and C:\ProgramData\DMS\Agent) to be owned by administrators
+  with no one else able to swap their entries, and the junction to point to the engine’s agent\state folder.
+- **Protection commands could run twice on DMS Native Protection.** Found on TESTPC: for the same reason the agent could not write its
+  command journal, so a repeated restart, notification, Wake-on-LAN or engine install command was not recognized as a repeat. Agent 1.15.9
+  writes the journal there again.
+- **Maintenance could never start on a PC protected by DMS Native Protection (or the DMS driver provider).** Found on TESTPC: the agent
+  refused with "the agent state directory is not excluded from the write filter", a check that only fits Windows UWF. These providers keep
+  the agent and engine state through links into the host volume instead, so engine 0.7.5-preview reports those folders
+  (`exclusions.durable_paths_current`, additive; the server ignores it) and agent 1.15.6 accepts its maintenance state when it is inside one.
+  Older engines do not send the list, so maintenance stays refused there until the engine is updated.
+- **"Remove application control from this PC" did not stay removed.** Found on TESTPC: the removal was sent, but the policy was still
+  assigned to the PC, so DMS deployed it again, and the message said to unassign the policy without saying where (the application control
+  pages have no unassign). Remove now also takes the policy assigned to this PC off it. A policy that reaches the PC through a group stays
+  (other PCs of the group need it) and the message names that group and what to do.
+- **Deleting a policy from its own page showed "404 Not Found".** The policy was deleted, but the page went back to the deleted policy. It now
+  returns to Policies with "Policy deleted." Found while testing on the test server.
+- **A failed agent install said "completed" and closed its window.** Found on the CIU laptop: the agent was downloaded four times but never
+  enrolled, and nothing showed why. The install script now checks that the agent files are still there after unpacking (an antivirus can
+  remove them), treats a failed service install as a failure, keeps the window open with the reason, and writes a log of every run to
+  `C:\ProgramData\DMS\Diagnostics\agent-install-*.log`. When Microsoft Defender blocked agent files it lists the detection and the files; it
+  only reads Defender's history and never changes Defender. When Windows App Control refuses to start the agent (the CIU laptop's
+  case: An Application Control policy has blocked this file), it names the blocking policy from the Code Integrity log and the Smart App
+  Control state, and says what to do for an old DMS lockdown, Smart App Control or an organization policy; it changes no policy itself.
+  The output of the service install is now kept in the log too. Verified on the CIU laptop: it named Smart App Control (policy
+  VerifiedAndReputableDesktop, state On) as the blocker. The agent itself is not yet installed there. With Smart App Control on, the
+  installer now stops before it writes a setting, downloads the agent or stops an installed agent, and says how to switch it off; in
+  evaluation it installs but warns that Windows may switch it on later (the agent would then stop at the next restart).
+- **A PC reinstalled against another DMS server never appeared.** Found on BIM-VICTOR: the agent kept the device id of an old install (in
+  `device-id.txt` and the machine variable `DMS_DEVICE_ID`), the new server answered 401 `unknown_device`, and the agent only enrolled again on
+  404. Agent 1.15.2 enrolls again on either answer, but only when a fresh enrollment token is on the PC, so a server mistake can never erase a
+  working identity. The `device-id.txt` file now wins over the variable (a Windows service keeps the variable it got at boot, so it could bring an
+  old identity back after a restart), and dropping an identity also clears the machine variable. Not yet verified on a real PC.
+- **Wake-up readiness said "No wired card found" on every PC.** Found on TESTPC: agent 1.15.0 asked Windows for two adapter
+  properties that only exist as PowerShell display names (MacAddress, MediaConnectionState), so listing the network cards failed
+  and Check and Prepare could not see or set the card. Agent 1.15.1 reads PermanentAddress and MediaConnectState, and a property
+  that a Windows version lacks no longer fails the whole list. Not yet verified on TESTPC.
+- **A schedule never shut down a PC that was alone in its network.** Found on TESTPC: as the schedule's only PC in 172.16.43.0/24 it was kept
+  on as "wake relay" at every shutdown, although there was no other PC for it to wake, so the schedule did nothing. A relay is now kept only
+  when the schedule has another PC in that network (also one that is already off). A lone PC is shut down, and the schedule page says in red
+  that nothing is left on to wake it.
+- **A shutdown that kept a PC on as wake relay showed only "0 sent".** The run summary on Power schedules and on the schedule page
+  now also says how many PCs were kept on as wake relay.
+- **A wake-up right after a confirmed shutdown said "The PC is already on".** Found on TESTPC: the wake ran 7 minutes after a confirmed shutdown,
+  but the PC's last check-in was still inside the offline threshold. A PC whose confirmed shutdown is at or after its last check-in is now treated as
+  off and gets the Wake-on-LAN signal.
+- **Times on servers whose organization time zone is not UTC.** DMS reads stored times in the organization's time zone,
+  but several parts wrote UTC times: on a server set to Europe/Athens a timetable class was stored two hours off, so the
+  room calendar drew it at the wrong time and the classroom scheduler never started it; maintenance windows and power
+  schedules had the same risk. Every time is now converted to the organization's time zone when it is stored or used in
+  a query. Found on the test server with a real booking. Classes saved before this fix on such a server keep their wrong
+  time: open the Timetable and save them again.
+- **A class whose lab profile could not be sent looked as if it was running.** When building one PC's profile job failed,
+  the class still showed as running, nothing reached the PCs and no error was recorded. Each PC of the room now shows
+  "failed" with the reason, and the other PCs still get their profile.
+- **The live room console still showed "profile active" or "locked" after a class ended.** PCs report their state only
+  during a class, so the revert and unlock at the end were never shown. A successful apply, revert, lock or unlock now
+  updates the console at once.
+- **Diagnose: the 55 second job limit is now exact.** When a slow section and the job limit ended at the same moment, the
+  sections after it could still run past the limit.
+- `dms:agent:release push --device=<host name>` failed on PostgreSQL ("invalid input syntax for type uuid"); a host name
+  and a device id both work now.
+- **"413 Request Entity Too Large" when uploading a package file over 100 MB.** DMS accepts package files up to 1 GB, but
+  the web server (nginx, and Caddy on Windows) and PHP stopped at 100 MB. Only the package upload addresses (a new package
+  version, the PaperCut client) now accept up to 1 GB; every other address keeps the 100 MB limit. Existing plain nginx
+  setups (deploy/nginx/dms.conf) need the new upload block and PHP `upload_max_filesize = 1024M`, `post_max_size = 1100M`.
+- **Errors after every upgrade.** A new server container started without its configuration cache, so every request in the
+  first minute (an open browser tab, the health check) failed with "No application encryption key" or "database.sqlite
+  does not exist". The container now builds the cache before it takes requests, also after a restore or a restart.
+- **Paper tray stayed empty for printers that report their trays as job input bins** (for example Xerox). Print profiles
+  now list those trays under Paper tray. No agent update needed.
+- An invalid rule of a dynamic group is shown under the rule field. Note messages name the field ("The note title field is
+  required."). The autonomy forms have labels tied to their fields.
+- A winget install whose MSI fails (0x8A150049, for example error 1603) now says so on the job page: the installer's exit
+  code and log path are in the output, with the usual causes. Before, it only said "The output below shows its reason".
+
+### Tested
+
+- On the Ubuntu test server (Docker, PostgreSQL): before the upgrade fix, recreating the app container gave 187 failed
+  requests in 40 seconds; after it, none. Backup and restore round trip: a value written after the backup was gone after
+  the restore and every count matched. Two real agent builds on the server were signed, and 7 of 7 DMS programs in each
+  verified against the server's certificate. Paper tray listed the trays read from the real Xerox printer. All 56 sidebar
+  pages opened without an error in English and Turkish.
+- 3014 automated backend tests and 1688 agent tests pass.
+- On TESTPC (Windows 11 Pro 26100, protected with DMS Native Protection): the 0.7.3 start fix works (the service starts at once, is ready in
+  about 11 seconds and its pipe answers in about 21 seconds). Thaw, the engine 0.7.3 install while thawed, the agent 1.15.4 update and the
+  refreeze into a fresh disk all worked; the PC then read Protected with the next disk ready. Diagnose this PC passed. In the frozen session
+  a winget install (Everything), a registry policy (Disable Control Panel, compliant), the wake-up readiness check and Sync printers worked;
+  removing the policy's assignment removed the registry value. Patch scan, network discovery, Notify users (delivered to 1 of 1
+  session) and an App Control audit policy (deployed with CiTool, no restart) worked in the frozen session. **Freeze works on hardware:** after a Restart from the protection page the PC
+  started from the other clean disk (child B, next disk ready, `child_reused` false) and the program installed in the frozen session was gone
+  from its software list, while the 25 programs installed before the freeze were still there.
+  Engine 0.7.4 and agent 1.15.5 were then put on the same PC through thaw, engine install, agent update and refreeze: the engine logged
+  its `Session stamp:` line (one start since preparation, not reused), the frozen session logged no `state_commit_failed` (one is still
+  logged in the short transition session of a refreeze), and the PC page shows the withheld recovery key as "Not a failure".
+- **Maintenance works on hardware** (TESTPC, engine 0.7.5, agent 1.15.9): a maintenance window with one task (install Everything) restarted
+  into the thawed session, installed the program (installer hash verified), returned the PC to frozen and verified protection again, in
+  about 10 minutes. Everything was still installed after the first frozen start (child A) and after one more restart (child B, not reused).
+  Agents 1.15.7 and 1.15.8 were refused on the way (see Fixed); each refusal now names its reason. The engine's restart loop guard (at most
+  4 automatic restarts an hour) held back a thaw restart after many test restarts, and the protection page's Restart action restarted the
+  PC anyway. An agent update pushed while the PC was frozen applied, then was gone after the next restart, as a frozen session should be.
+- **Recovery boot (once) works on hardware** (TESTPC): the PC started the original Windows once. DMS could not reach it there, because the
+  DMS agent is disabled in the original Windows on purpose (see Fixed). After a local restart it came back on the protected disk: frozen,
+  a fresh disk (not reused), next disk ready, Protected.
+
+### Not tested yet
+
+- Agent 1.14.0 installing the certificate on a real PC, and Windows showing the signed agent as valid there.
+- A shared printer with a space in its name on a real PC.
+- Choosing a tray under Paper tray and applying it on the printer (the menu itself is tested).
+- Restoring a backup onto a different server.
+- From 0.13.0: the default printer for a standard user, printer settings after a restart, removing every profile, and a
+  live PaperCut server.
+- DMS Native Protection on real PCs: the restart of a stopped engine by the agent and the reused-disk detection (engine 0.7.4) are tested
+  only with automated tests. Uninstall, Install from image, and Windows Education or Home are not tested on hardware yet.
+  The locked state junction was tested on TESTPC only; the native (driver) provider’s junction is tested only with automated tests.
+
 ## [0.13.0] - 2026-12-14
 
 ### Added

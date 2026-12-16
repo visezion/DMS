@@ -75,7 +75,7 @@ class ImagingUploadController extends Controller
             return $request->expectsJson() ? $this->error($e) : back()->withErrors(['imaging' => $e->getMessage()]);
         }
 
-        return $request->expectsJson() ? response()->json(['deleted' => true]) : back()->with('status', 'Upload cancelled and deleted.');
+        return $request->expectsJson() ? response()->json(['deleted' => true]) : back()->with('status', 'Upload canceled and deleted.');
     }
 
     public function register(Request $request, ChunkedUploadService $uploads): RedirectResponse

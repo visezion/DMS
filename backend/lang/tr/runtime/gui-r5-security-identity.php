@@ -19,7 +19,7 @@ return [
     'Add a group (nested)' => 'Grup ekle (iç içe)',
 
     // Configuration validator (R4-17)
-    'Normalised copy (trimmed, upper-case drive letters, de-duplicated exclusions):' => 'Normalleştirilmiş kopya (kırpılmış, büyük harfli sürücü harfleri, yinelenenleri ayıklanmış dışlamalar):',
+    'Normalized copy (trimmed, upper-case drive letters, de-duplicated exclusions):' => 'Normalleştirilmiş kopya (kırpılmış, büyük harfli sürücü harfleri, yinelenenleri ayıklanmış dışlamalar):',
 
     // Engine release form errors (R4-18): the message follows the field name ("Sürüm: ...")
     'Must look like # (optionally with a -prerelease or +build suffix).' => '# gibi görünmelidir (isteğe bağlı olarak -prerelease veya +build sonekiyle).',

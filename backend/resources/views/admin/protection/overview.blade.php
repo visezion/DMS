@@ -28,7 +28,7 @@
     $versionMax = max(1, collect($versions['versions'])->max('count') ?? 1);
     $trendMax = max(1, collect($trend)->max(fn ($day) => $day['info'] + $day['warning'] + $day['critical']));
 @endphp
-<x-protection.page title="Overview" description="Is the lab protected?" help="Is the lab protected? Counts come from what each PC last reported; a PC that has not checked in recently is shown as Offline, never as Protected.">
+<x-protection.page title="Overview" description="Are your computers protected?" help="Are your computers protected? Counts come from what each PC last reported; a PC that has not checked in recently is shown as Offline, never as Protected.">
     @php
         $groupCounts = PlainStatus::groupCounts($byStatus);
         $groupLinks = [
@@ -47,8 +47,12 @@
     @endphp
 
     @if ($total === 0)
-        <x-protection.empty title="No computers are enrolled yet">Enroll a PC first. Once its agent sends a protection report it shows up here with a status.</x-protection.empty>
+        <x-protection.empty title="No computers are enrolled yet" icon="monitor">
+            Enroll a PC first. Once its agent sends a protection report it shows up here with a status.
+            @if (auth()->user()?->hasPermission('devices.write'))<p class="mt-3"><a href="{{ route('admin.enroll-devices') }}"class="ds-btn ds-btn--primary">Enroll devices</a></p>@endif
+        </x-protection.empty>
     @else
+
         <section aria-label="How many computers are in each state">
             <p class="mb-2 text-sm text-slate-600">{{ number_format($total) }} {{ \Illuminate\Support\Str::plural('computer', $total) }} in total. Select a box to see which ones.</p>
             <div class="grid gap-3 grid-cols-2 xl:grid-cols-4">
@@ -61,7 +65,7 @@
 
     @if ($tasks !== [])
         <section aria-labelledby="tasks-heading">
-            <h3 id="tasks-heading" class="mb-2 text-base font-semibold text-slate-900">What do you want to do?</h3>
+            <div class="mb-3"><x-ui.section title="What do you want to do?" icon="play" id="tasks-heading" /></div>
             <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-overview-tasks>
                 @foreach ($tasks as $task)
                     <a href="{{ $task['href'] }}" class="pr-big-btn">
@@ -83,13 +87,13 @@
     @if ($total > 0)
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-needs-attention>
             <div class="flex flex-wrap items-start justify-between gap-3">
-                <h3 class="text-base font-semibold text-slate-900">Needs attention</h3>
+                <x-ui.section title="Needs attention" icon="triangle-alert" text="Fix these first. Each one has a button for the next step." />
                 @if ($groupCounts[PlainStatus::GROUP_ATTENTION] > count($attention))
                     <a href="{{ $groupLinks[PlainStatus::GROUP_ATTENTION] }}" class="pr-btn pr-btn-secondary pr-btn-sm">See all {{ number_format($groupCounts[PlainStatus::GROUP_ATTENTION]) }}</a>
                 @endif
             </div>
             @if ($attention === [])
-                <p class="mt-3 text-sm text-slate-600"><span>Nothing needs attention right now.</span>@if ($groupCounts[PlainStatus::GROUP_OFFLINE] > 0) @if ($groupCounts[PlainStatus::GROUP_OFFLINE] === 1)<span>1 PC is offline, so its protection cannot be confirmed.</span>@else<span>{{ number_format($groupCounts[PlainStatus::GROUP_OFFLINE]) }} PCs are offline, so their protection cannot be confirmed.</span>@endif @endif</p>
+                <p class="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600"><x-ui.badge tone="success" icon="circle-check" label="All clear" /><span>Nothing needs attention right now.</span>@if ($groupCounts[PlainStatus::GROUP_OFFLINE] > 0) @if ($groupCounts[PlainStatus::GROUP_OFFLINE] === 1)<span>1 PC is offline, so its protection cannot be confirmed.</span>@else<span>{{ number_format($groupCounts[PlainStatus::GROUP_OFFLINE]) }} PCs are offline, so their protection cannot be confirmed.</span>@endif @endif</p>
             @else
                 <ul class="mt-3 divide-y divide-slate-200">
                     @foreach ($attention as $row)
@@ -97,7 +101,10 @@
                         <li class="flex flex-wrap items-center justify-between gap-3 py-3" data-attention-row="{{ $row['device_id'] }}">
                             <div class="min-w-0">
                                 <a href="{{ route('admin.protection.devices.show', ['deviceId' => $row['device_id']]) }}" class="font-semibold text-slate-900 hover:underline">{{ $row['hostname'] }}</a>
-                                <p class="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-slate-600"><x-protection.status :status="$rowStatus" /> <span>{{ PlainStatus::headline($rowStatus) }}</span></p>
+                                <p class="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-slate-600"><x-protection.status :status="$rowStatus" /> <span>{{ PlainStatus::headline($rowStatus, null, ! empty($row['native_ready']), $row['engine_health']['code'] ?? null) }}</span></p>
+                                @if (! empty($row['engine_health']) && $rowStatus === 'error')
+                                    <p class="mt-1 text-xs font-medium text-rose-800" data-attention-engine="{{ $row['engine_health']['code'] }}">{{ $row['engine_health']['message'] }} {{ $row['engine_health']['fix'] }}</p>
+                                @endif
                                 @if (isset($waiting[$row['device_id']]))
                                     <p class="mt-1 text-xs text-amber-800" data-attention-waiting="{{ $waiting[$row['device_id']]['reason'] }}"><x-protection.badge tone="amber">{{ $waiting[$row['device_id']]['title'] }}</x-protection.badge> {{ $waiting[$row['device_id']]['text'] }}</p>
                                 @endif

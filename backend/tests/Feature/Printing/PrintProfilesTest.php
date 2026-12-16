@@ -269,7 +269,7 @@ class PrintProfilesTest extends TestCase
 
         $state = PrintDeviceState::query()->where('device_id', $device->id)->first();
         $this->assertSame('partial', $state->settings_status);
-        $this->assertStringContainsString('Not offered by this printer: colour, vendor options.', (string) $state->settings_message);
+        $this->assertStringContainsString('Not offered by this printer: color, vendor options.', (string) $state->settings_message);
         $this->assertSame('set', PrintDeviceSync::query()->where('device_id', $device->id)->value('default_printer_status'));
     }
 

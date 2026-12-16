@@ -592,7 +592,7 @@ class DeviceDecommissionService
             return 'The DMS agent on this PC is too old for this step. Update the agent (Agent delivery), then retry the step.';
         }
         if (in_array($run->status, ['cancelled', 'expired'], true)) {
-            return $run->status === 'expired' ? 'The job for this step expired before the PC ran it. Retry the step.' : 'The job for this step was cancelled before the PC ran it. Retry the step.';
+            return $run->status === 'expired' ? 'The job for this step expired before the PC ran it. Retry the step.' : 'The job for this step was canceled before the PC ran it. Retry the step.';
         }
         $text = (string) ($result['message'] ?? $result['error'] ?? $run->last_error ?? 'The PC reported a failure.');
 

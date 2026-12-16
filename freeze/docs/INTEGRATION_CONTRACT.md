@@ -157,6 +157,10 @@ Field rules:
   Phases: `preflight`, `thaw_requested`, `thawed_verified`, `executing`, `refreeze_requested`,
   `verifying`, `completed`, `failed`, `cancelled`, `timed_out`.
 - `overlay.status`: `normal`, `warning`, `critical`, `exhausted`, `unknown`.
+- `exclusions.files_current`, `exclusions.registry_current` *(additive)*: the exclusions in force in the current session. `exclusions.durable_paths_current` *(additive, engine 0.7.5)*:
+  the directories the active provider keeps durable across a restart without a write-filter exclusion (the `vhdx` and `native` providers redirect the engine and agent state directories
+  into the host volume or the state space), only those the provider verified in force now; an empty array when there are none (`uwf`), omitted when the provider state could not be read
+  and by engines before 0.7.5. A consumer treats an absent field as "not known to be durable". The agent (1.15.6) accepts its maintenance state directory when it is equal to or under an entry.
 - `persistent_spaces[]`: `{ "id", "label", "drive_letter", "size_mb", "hidden", "status" }`,
   status `attached|detached|missing|error`.
 - `recovery_key`: `{ "key_id": "string", "secret_b64": "base64 32 bytes" }` — present **only** until the
@@ -400,7 +404,7 @@ session writes to the overlay is discarded at the next restart.
 `verification_failed`, `timeout`, `unauthorized`, `recovery_code_invalid`, `recovery_locked_out`,
 `artifact_hash_mismatch`, `download_failed`, `install_failed`, `internal_error`.
 
-Report-only error codes (in `errors[]`, never returned by an operation): `state_not_durable` (§3, amended C-2/C-5) and *(amended, native provider)* `driver_filter_without_driver` (critical: a volume device lists the DMS Freeze filter while its driver is not installed; the engine removes its own entry and records `driver_filter_removed`).
+Report-only error codes (in `errors[]`, never returned by an operation): `state_not_durable` (§3, amended C-2/C-5) and *(amended, native provider)* `driver_filter_without_driver` (critical: a volume device lists the DMS Freeze filter while its driver is not installed; the engine removes its own entry and records `driver_filter_removed`). *(amended, agent 1.15.5)* `recovery_key_withheld` (warning, added by the agent, not the engine: the report's `recovery_key` was removed because the DMS address is not https and `DMS_ALLOW_INSECURE_RECOVERY_KEY` is not set; older agents sent this warning as `internal_error` with the same message, and the server reads it as `recovery_key_withheld`).
 
 *Amended at integration:*
 - `E_WRONG_DEVICE` is an agent job-pipeline code, not an engine code. A validly signed command addressed to

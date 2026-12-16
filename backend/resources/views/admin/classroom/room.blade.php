@@ -1,46 +1,60 @@
 <x-classroom.page :title="$room->name" description="Live view of this room" help="Live view of this room. Locking, messaging and sign-out apply to the PCs you tick, or to all of them when none is ticked. This console never shows screen content.">
     @php $s = $state; @endphp
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-room-header>
+    @php
+        $devs = collect($s['devices']);
+        $onlineN = $devs->where('online', true)->count();
+        $lockedN = $devs->where('locked', true)->count();
+        $signedN = $devs->filter(fn ($d) => count($d['users']) > 0)->count();
+    @endphp
+    <x-ui.hero :tone="$run ? ($run->exam_mode ? 'warning' : 'success') : 'neutral'" :icon="$run ? ($run->exam_mode ? 'shield-check' : 'play') : 'graduation-cap'" data-room-header>
         @if ($run)
-            <p class="text-sm text-slate-700"><strong translate="no">{{ $run->title }}</strong> <span>until</span> {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}
-                @if ($run->exam_mode)<x-protection.badge tone="amber">exam mode</x-protection.badge>@endif</p>
+            <p class="ds-hero__title" style="margin:0"><strong translate="no">{{ $run->title }}</strong> <span>until</span> {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}
+                @if ($run->exam_mode)<x-protection.badge tone="amber">strict mode</x-protection.badge>@endif</p>
         @else
-            <p class="text-sm text-slate-600">No class is running in this room.</p>
+            <p class="ds-hero__title" style="margin:0">No session is running in this room.</p>
         @endif
+    </x-ui.hero>
+    <section class="ds-stats" data-room-summary>
+        <x-ui.stat label="PCs online" :value="$onlineN.' / '.$devs->count()" icon="monitor" no-translate />
+        <x-ui.stat label="Screens locked" :value="$lockedN" icon="lock" no-translate />
+        <x-ui.stat label="Users signed in" :value="$signedN" icon="users" no-translate />
     </section>
 
     <form method="post" action="#" id="room-form" data-room-form>
         @csrf
         @if ($controls)
-            <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-room-actions>
+            <section class="ds-card" data-room-actions><div class="ds-card__body">
                 <div class="flex flex-wrap items-end gap-2">
                     <label class="min-w-[14rem] flex-1 text-xs text-slate-600">Message (shown on the screen, or sent as a pop-up)
-                        <input class="pr-field w-full" name="message" maxlength="500" placeholder="Eyes on the front, please" data-room-message>
+                        <input class="pr-field w-full" style="min-height:3rem;font-size:1rem" name="message" maxlength="500" placeholder="Eyes on the front, please" data-room-message>
                     </label>
-                    <button type="submit" class="pr-btn pr-btn-primary" formaction="{{ route('admin.classroom.room.lock', ['roomId' => $room->id]) }}" data-action="lock">Lock screens</button>
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.unlock', ['roomId' => $room->id]) }}" data-action="unlock">Unlock</button>
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.message', ['roomId' => $room->id]) }}" data-action="message">Send message</button>
+                    <button type="submit" class="pr-btn pr-btn-primary" style="min-height:3rem;padding-inline:1.25rem;font-size:1rem" formaction="{{ route('admin.classroom.room.lock', ['roomId' => $room->id]) }}" data-action="lock">Lock screens</button>
+                    <button type="submit" class="pr-btn pr-btn-secondary" style="min-height:3rem;padding-inline:1.25rem;font-size:1rem" formaction="{{ route('admin.classroom.room.unlock', ['roomId' => $room->id]) }}" data-action="unlock">Unlock</button>
+                    <button type="submit" class="pr-btn pr-btn-secondary" style="min-height:3rem;padding-inline:1.25rem;font-size:1rem" formaction="{{ route('admin.classroom.room.message', ['roomId' => $room->id]) }}" data-action="message">Send message</button>
                 </div>
-                <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.logoff', ['roomId' => $room->id]) }}" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Sign out the selected PCs? Unsaved work is lost.', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Sign out all PCs of this room? Unsaved work is lost.', app()->getLocale())['text'] }}" data-action="logoff">Sign users out</button>
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="restart" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Restart the selected PCs?', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Restart all PCs of this room?', app()->getLocale())['text'] }}" data-action="restart">Restart</button>
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="shutdown" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Shut down the selected PCs?', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Shut down all PCs of this room?', app()->getLocale())['text'] }}" data-action="shutdown">Shut down</button>
+                <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3" style="gap:.75rem">
+                    <button type="submit" class="pr-btn pr-btn-secondary" style="min-height:3rem;padding-inline:1.25rem;font-size:1rem" formaction="{{ route('admin.classroom.room.logoff', ['roomId' => $room->id]) }}" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Sign out the selected PCs? Unsaved work is lost.', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Sign out all PCs of this room? Unsaved work is lost.', app()->getLocale())['text'] }}" data-action="logoff">Sign users out</button>
+                    <button type="submit" class="pr-btn pr-btn-secondary" style="min-height:3rem;padding-inline:1.25rem;font-size:1rem" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="restart" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Restart the selected PCs?', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Restart all PCs of this room?', app()->getLocale())['text'] }}" data-action="restart">Restart</button>
+                    <button type="submit" class="pr-btn pr-btn-secondary" style="min-height:3rem;padding-inline:1.25rem;font-size:1rem" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="shutdown" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Shut down the selected PCs?', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Shut down all PCs of this room?', app()->getLocale())['text'] }}" data-action="shutdown">Shut down</button>
                     @if ($run)
-                        <button type="submit" class="pr-btn pr-btn-danger" formaction="{{ route('admin.classroom.room.end', ['roomId' => $room->id]) }}" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('End the class? Restrictions are removed, users are signed out and the PCs are reset.', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('End the class? Restrictions are removed, users are signed out and the PCs are reset.', app()->getLocale())['text'] }}" data-action="end">End class</button>
+                        <button type="submit" class="pr-btn pr-btn-danger" style="min-height:3rem;padding-inline:1.25rem;font-size:1rem" formaction="{{ route('admin.classroom.room.end', ['roomId' => $room->id]) }}" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('End the session? Restrictions are removed, users are signed out and the PCs are reset.', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('End the session? Restrictions are removed, users are signed out and the PCs are reset.', app()->getLocale())['text'] }}" data-action="end">End session</button>
                     @endif
                 </div>
                 {{-- With nothing ticked the buttons act on every PC of the room; that was not said anywhere (GUI test). --}}
                 <p class="mt-2 text-xs text-slate-500">The buttons act on the ticked PCs, or on every PC of the room when none is ticked.</p>
-            </section>
+            </div></section>
         @else
-            <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600" data-readonly-note>You can look at this room but not control it.</section>
+            <x-ui.alert tone="neutral" data-readonly-note>You can look at this room but not control it.</x-ui.alert>
         @endif
 
         <section class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-device-grid>
+            @if ($devs->isEmpty())
+                <div class="sm:col-span-2 lg:col-span-3 xl:col-span-4"><x-ui.empty icon="monitor" title="No PCs in this room"><span>Add PCs to this room under Rooms and PCs.</span><div class="mt-3"><x-ui.button variant="secondary" icon="plus" :href="route('admin.classroom.rooms')">Rooms and PCs</x-ui.button></div></x-ui.empty></div>
+            @endif
             @foreach ($s['devices'] as $d)
-                <label class="block rounded-2xl border border-slate-200 bg-white p-3 shadow-sm" data-device-card data-device-id="{{ $d['id'] }}">
+                <label class="ds-card block p-4" style="padding:1rem;cursor:pointer" data-device-card data-device-id="{{ $d['id'] }}">
                     <span class="flex items-start justify-between gap-2">
-                        <span class="text-sm font-semibold text-slate-900">@if ($controls)<input type="checkbox" name="device_ids[]" value="{{ $d['id'] }}" class="mr-2 h-5 w-5 align-middle">@endif<span translate="no">{{ $d['seat'] ? $d['seat'].' · ' : '' }}{{ $d['hostname'] }}</span></span>
+                        <span class="text-sm font-semibold text-slate-900">@if ($controls)<input type="checkbox" name="device_ids[]" value="{{ $d['id'] }}" class="mr-2 h-6 w-6 align-middle">@endif<span translate="no">{{ $d['seat'] ? $d['seat'].' · ' : '' }}{{ $d['hostname'] }}</span></span>
                         <span data-field="online" class="text-xs {{ $d['online'] ? 'text-emerald-700' : 'text-rose-700' }}">{{ $d['online'] ? 'online' : 'offline' }}</span>
                     </span>
                     <span class="mt-1 block text-sm text-slate-700" data-field="users">@if (count($d['users']))<span>Signed in:</span> <span translate="no">{{ implode(', ', $d['users']) }}</span>@else Nobody signed in @endif</span>

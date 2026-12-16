@@ -42,7 +42,7 @@
                 </div>
 
                 @if ($count > 0)
-                    <div class="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-slate-200" role="img" aria-label="Status of the {{ $count }} devices in {{ $group['name'] }}">
+                    <div class="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-slate-200" role="img" aria-label="{{ $group['name'] }}: {{ \App\Support\Admin\UiText::t('status of '.$count.' devices') }}">
                         @foreach (ProtectionStatus::DISPLAY_STATUSES as $statusKey)
                             @if (($group['by_status'][$statusKey] ?? 0) > 0)
                                 <div style="width: {{ $group['by_status'][$statusKey] / $count * 100 }}%; background: {{ $statusColors[$statusKey] }}" title="{{ ProtectionFormat::statusLabel($statusKey) }}: {{ $group['by_status'][$statusKey] }}"></div>

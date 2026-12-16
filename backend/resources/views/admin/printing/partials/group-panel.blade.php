@@ -3,7 +3,7 @@
     $info = $info ?? ($canView ? app(\App\Services\Printing\PrintingOverview::class)->forGroup($group) : null);
 @endphp
 @if ($info)
-<section id="printing" role="tabpanel" aria-labelledby="tab-printing" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-group-printing>
+<section id="printing" role="tabpanel" aria-labelledby="tab-printing" class="ds-card p-5" data-group-printing>
     <h2 class="text-base font-semibold text-slate-900">Printing</h2>
     @if (! $info['enabled'])<p class="mt-1 text-sm text-slate-500">Printing is turned off for this organization.</p>@endif
 
@@ -32,7 +32,7 @@
                 @endif
             </div>
         @empty
-            <p class="px-3 py-3 text-sm text-slate-500">No print profile is given to this group. A print profile sets which printers the PCs get and how they print (colour, two-sided, paper, default printer).</p>
+            <p class="px-3 py-3 text-sm text-slate-500">No print profile is given to this group. A print profile sets which printers the PCs get and how they print (color, two-sided, paper, default printer).</p>
         @endforelse
         </div>
         @if (auth()->user()?->hasPermission('printing.deploy') && $info['other_profiles']->isNotEmpty())

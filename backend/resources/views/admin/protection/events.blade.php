@@ -4,7 +4,18 @@
     $trendMax = max(1, collect($trend)->max(fn ($day) => $day['info'] + $day['warning'] + $day['critical']));
     $activeSeverity = $filters['severity'] ?? [];
 @endphp
-<x-protection.page title="History" description="What happened on the lab PCs" help="What happened on the lab PCs, newest first: restarts, maintenance, warnings and problems. Times use the application time zone.">
+@php
+    $sumInfo = (int) collect($trend)->sum('info');
+    $sumWarning = (int) collect($trend)->sum('warning');
+    $sumCritical = (int) collect($trend)->sum('critical');
+@endphp
+<x-protection.page title="History" description="What happened on your PCs" help="What happened on your PCs, newest first: restarts, maintenance, warnings and problems. Times use the application time zone.">
+    <section class="ds-stats" aria-label="Events in the last 14 days" data-events-summary>
+        <x-ui.stat label="Critical" :value="number_format($sumCritical)" icon="circle-x" :tone="$sumCritical > 0 ? 'danger' : null" hint="Last 14 days" />
+        <x-ui.stat label="Warnings" :value="number_format($sumWarning)" icon="triangle-alert" :tone="$sumWarning > 0 ? 'warning' : null" hint="Last 14 days" />
+        <x-ui.stat label="Information" :value="number_format($sumInfo)" icon="info" hint="Last 14 days" />
+    </section>
+
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Last 14 days</p>
         <div class="mt-3 overflow-x-auto pb-1">
@@ -69,11 +80,11 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">Events</h3>
+            <h3 class="flex items-center gap-2 font-semibold text-slate-900"><x-icon name="history" :size="16" /><span>Events</span></h3>
             <p class="text-xs text-slate-500">@if ($events->total() > 0)Showing {{ $events->firstItem() }}-{{ $events->lastItem() }} of {{ number_format($events->total()) }}@else No events to show @endif</p>
         </div>
         @if ($events->total() === 0)
-            <x-protection.empty title="{{ array_diff_key($filters, ['order' => 1]) === [] && $fromInput === '' && $toInput === '' ? 'No protection event has been recorded yet' : 'No event matches these filters' }}">
+            <x-protection.empty icon="history" title="{{ array_diff_key($filters, ['order' => 1]) === [] && $fromInput === '' && $toInput === '' ? 'No protection event has been recorded yet' : 'No event matches these filters' }}">
                 Events arrive with device reports and when the server sees a status change. Old events are pruned after the retention period set in Protection Settings.
             </x-protection.empty>
         @else

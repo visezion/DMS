@@ -4,6 +4,7 @@ using Dms.Freeze.Core.Engine;
 using Dms.Freeze.Core.Models;
 using Dms.Freeze.Core.Providers;
 using Dms.Freeze.Core.Providers.Native;
+using Dms.Freeze.Core.Reporting;
 using Dms.Freeze.Tests.Support;
 using Xunit;
 
@@ -132,6 +133,37 @@ public class Phase6ContractTests
 
         StateDurabilityResult all = StateDurability.Evaluate(FrozenSystem(directories), directories);
         Assert.True(all.Durable);
+    }
+
+    private static ProtectionReport ReportFor(ProviderState state) => ReportBuilder.Build(new ReportInputs
+    {
+        Now = DateTimeOffset.UnixEpoch,
+        Source = ReportSource.Engine,
+        Engine = new EngineInfo(),
+        ProviderState = state,
+    });
+
+    [Fact]
+    public void The_report_carries_the_durable_paths_of_a_state_space_provider_sorted_and_serialised_as_durable_paths_current()
+    {
+        ProtectionReport report = ReportFor(FrozenSystem([@"C:\ProgramData\DMS\Freeze\state", @"C:\ProgramData\DMS\Agent\state"]));
+
+        Assert.Equal([@"C:\ProgramData\DMS\Agent\state", @"C:\ProgramData\DMS\Freeze\state"], report.Exclusions.DurablePathsCurrent);
+        Assert.Empty(report.Exclusions.FilesCurrent!);
+        string json = FreezeJson.Serialize(report.Exclusions).Replace(" ", string.Empty);
+        Assert.Contains("\"durable_paths_current\":[\"C:\\\\ProgramData\\\\DMS\\\\Agent\\\\state\"", json);
+    }
+
+    [Fact]
+    public void The_durable_paths_are_an_empty_list_when_there_are_none_and_omitted_when_the_provider_state_could_not_be_read()
+    {
+        ProtectionReport none = ReportFor(FrozenSystem([]));
+        Assert.Empty(none.Exclusions.DurablePathsCurrent!);
+        Assert.Contains("\"durable_paths_current\":[]", FreezeJson.Serialize(none.Exclusions).Replace(" ", string.Empty));
+
+        ProtectionReport failed = ReportFor(new ProviderState { ProviderId = "native", Outcome = ProbeOutcome.Failed, DurablePathsCurrent = [@"C:\x"] });
+        Assert.Null(failed.Exclusions.DurablePathsCurrent);
+        Assert.DoesNotContain("durable_paths_current", FreezeJson.Serialize(failed.Exclusions));
     }
 
     [Fact]

@@ -53,7 +53,7 @@ return [
     'A command job runs as SYSTEM. Writing one needs the Run privileged policy actions permission, and you confirm with your own password; it is then queued at once.' => 'Bir komut görevi SYSTEM olarak çalışır. Yazmak için "Yetkili ilke eylemlerini çalıştır" izni gerekir ve kendi parolanızla onaylarsınız; görev hemen kuyruğa alınır.',
     'Quick Templates fill in a payload for a chosen job type, such as Run command, Create snapshot, Restore snapshot, Update agent, Uninstall agent, Install custom package, Uninstall EXE or Reconcile software inventory.' => 'Hızlı Şablonlar, Komut çalıştır, Anlık görüntü oluştur, Anlık görüntüyü geri yükle, Ajanı güncelle, Ajanı kaldır, Özel paket kur, EXE kaldır veya Yazılım envanterini eşitle gibi seçilen bir görev türü için yükü doldurur.',
     'Archive and clear completed saves a snapshot and clears completed jobs. Archive and clear all does the same for all jobs.' => '"Tamamlananları arşivle ve temizle" bir anlık görüntü kaydeder ve tamamlanan görevleri temizler. "Tümünü arşivle ve temizle" aynı işlemi tüm görevler için yapar.',
-    'Statuses: pending, acked, running, completed, failed, not compliant, cancelled, expired.' => 'Durumlar: bekliyor, alındı, çalışıyor, tamamlandı, başarısız, uyumsuz, iptal edildi, süresi doldu.',
+    'Statuses: pending, acked, running, completed, failed, not compliant, canceled, expired.' => 'Durumlar: bekliyor, alındı, çalışıyor, tamamlandı, başarısız, uyumsuz, iptal edildi, süresi doldu.',
     'Archive and clear all cannot be undone in the interface.' => '"Tümünü arşivle ve temizle" işlemi arayüzde geri alınamaz.',
     'Leaving the domain cannot be re-run here.' => 'Etki alanından ayrılma buradan yeniden çalıştırılamaz.',
 
@@ -80,7 +80,7 @@ return [
     'Remove command' => 'Kaldırma komutu',
     'Apply command (example: reg add HKLM\\...)' => 'Uygulama komutu (örnek: reg add HKLM\\...)',
     'Remove command (example: reg delete HKLM\\... /v NoDrives /f)' => 'Kaldırma komutu (örnek: reg delete HKLM\\... /v NoDrives /f)',
-    'A dynamic group needs at least one condition, for example OU of the computer is in or below /Campus/Lab 1.' => 'Dinamik bir grubun en az bir koşulu olmalıdır; örneğin bilgisayarın OU\'su /Campus/Lab 1 içinde veya altında.',
+    'A dynamic group needs at least one condition, for example OU of the computer is in or below /Site/Lab 1.' => 'Dinamik bir grubun en az bir koşulu olmalıdır; örneğin bilgisayarın OU’su /Site/Lab 1 içinde veya altında.',
 
     // Package detection types as words.
     'MSI product code' => 'MSI ürün kodu',

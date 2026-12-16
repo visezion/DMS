@@ -64,12 +64,12 @@ return [
             'The chip row links jump down the page to each telemetry section, Collector Metadata (when present) and Raw Snapshot.',
         ],
         'sees' => [
-            'Snapshot line: the time of the stored snapshot, or the time of a live preview, and the number of recent behaviour events.',
+            'Snapshot line: the time of the stored snapshot, or the time of a live preview, and the number of recent behavior events.',
             'Notice at the top: if no stored snapshot exists yet, the page shows a live preview built from the latest check-in instead.',
             'Collector chip: appears when the Windows telemetry collector reported an error.',
             'Identity: hostname, serial number, manufacturer, model, Windows edition and build, BIOS version, physical location. Missing values read Not provided.',
             'Derived Metrics: CPU, memory, free disk, failed logins in 24 hours, patch gap, external connections, process count and installed software count. N/A means not reported.',
-            'Agent Payload and Windows Telemetry sections: the stored data as plain JSON text (runtime diagnostics, UWF status, inventory, behaviour summary, event logs, security posture, network and so on).',
+            'Agent Payload and Windows Telemetry sections: the stored data as plain JSON text (runtime diagnostics, UWF status, inventory, behavior summary, event logs, security posture, network and so on).',
             'Raw Snapshot: the complete stored payload.',
         ],
         'know' => [
@@ -249,7 +249,7 @@ return [
         'sees' => [
             'Summary cards: Plans Total, Pending Approval, Executing, Rollbacks Available.',
             'Plan card: plan ID, status badge, risk level, number of actions and targets, age, and a Next Step hint.',
-            'Status colours: amber is pending approval, blue is queued or running, green is approved or validated, red is failed or rejected.',
+            'Status colors: amber is pending approval, blue is queued or running, green is approved or validated, red is failed or rejected.',
             'Main Actions: the first action types of the plan; the full list is under View full action list.',
             'Recent Results: action ID, result status, job ID and age, with an output log when one exists.',
         ],
@@ -496,7 +496,7 @@ return [
         'sees' => [
             'AI line: shows whether an AI model is connected. Without one everything still works with fixed rules.',
             'Waiting for an approval: runs stopped at an approval step.',
-            'Workflows: name, trigger and version, tags such as drafted by AI or pre-approved, and a status (published green, draft amber, archived grey).',
+            'Workflows: name, trigger and version, tags such as drafted by AI or pre-approved, and a status (published green, draft amber, archived gray).',
             'Templates: ready-made starting points with a short summary.',
             'Recent runs: workflow name, a dry run tag, and status.',
         ],
@@ -577,7 +577,7 @@ return [
         ],
         'sees' => [
             'Each row: workflow name, start time, how it was triggered, number of devices, and a dry run tag when it was a simulation.',
-            'Status on the right: for example running, awaiting approval, succeeded, failed or cancelled.',
+            'Status on the right: for example running, awaiting approval, succeeded, failed or canceled.',
         ],
         'know' => [
             'Needs the View automations permission. Read-only.',
@@ -613,9 +613,9 @@ return [
     ],
 
     'admin.automation.ai' => [
-        'purpose' => 'Optional AI helpers that summarise, explain and draft. They only propose; they cannot run, approve or publish anything, and they never see passwords or keys.',
+        'purpose' => 'Optional AI helpers that summarize, explain and draft. They only propose; they cannot run, approve or publish anything, and they never see passwords or keys.',
         'actions' => [
-            'Summarise: writes a summary of a chosen device.',
+            'Summarize: writes a summary of a chosen device.',
             'Explain (patch run): explains a chosen patch run.',
             'Explain (workflow run): explains a chosen automation run.',
             'Draft reply: drafts a reply for a chosen help desk ticket. It is saved as an internal draft comment only a person can publish.',
@@ -624,13 +624,13 @@ return [
         ],
         'sees' => [
             'Status line: whether an AI model is connected. Without one the helpers answer from fixed rules and templates.',
-            'Licence note: when a model is connected, a green, amber, red or unknown level with guidance about its licence.',
+            'License note: when a model is connected, a green, amber, red or unknown level with guidance about its license.',
             'Result box: the answer, marked AI proposal (not applied) or Rule-based answer, with the model name.',
         ],
         'know' => [
             'Needs the Use AI helpers permission. Each helper call is limited to 20 per minute.',
-            'With a model connected, prompts contain only your organisation data, trimmed and scrubbed of secrets, and every call is audited.',
-            'DMS ships no model weights. You download the model and accept its licence; the licence note is guidance, not legal advice.',
+            'With a model connected, prompts contain only your organization data, trimmed and scrubbed of secrets, and every call is audited.',
+            'DMS ships no model weights. You download the model and accept its license; the license note is guidance, not legal advice.',
             'AI answers can be wrong. Check them before acting.',
         ],
         'related' => [

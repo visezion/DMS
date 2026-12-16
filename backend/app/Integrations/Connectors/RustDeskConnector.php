@@ -22,7 +22,7 @@ final class RustDeskConnector implements Connector, RemoteProvider
         return new Manifest(
             id: 'rustdesk',
             name: 'RustDesk (your own server)',
-            description: 'For schools that already run their own RustDesk server. DMS only remembers the server and key, links each computer to its RustDesk ID and shows technicians what to enter. DMS does not include or install RustDesk, and nothing here connects to RustDesk\'s public servers.',
+            description: 'For organizations that already run their own RustDesk server. DMS only remembers the server and key, links each computer to its RustDesk ID and shows technicians what to enter. DMS does not include or install RustDesk, and nothing here connects to RustDesk\'s public servers.',
             category: 'remote',
             capabilities: ['remote_provider'],
             schema: [

@@ -3,7 +3,7 @@
 namespace App\Services\Classroom;
 
 /**
- * Lists typed into a lab profile end up in the hosts file and in browser policy on the PCs, so they are strictly checked here and again by the agent.
+ * Lists typed into a room profile end up in the hosts file and in browser policy on the PCs, so they are strictly checked here and again by the agent.
  * Bare domain names only: no schemes, paths, ports, IP addresses, wildcards other than a leading "*.", or control characters.
  */
 final class ClassroomValidation

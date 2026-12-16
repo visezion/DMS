@@ -4,7 +4,7 @@ return [
     'admin.assets' => [
         'purpose' => 'A summary of the devices that report inventory to DMS and the software installed on them. It is the starting page of Asset management.',
         'actions' => [
-            'The tabs at the top open Hardware inventory, Software inventory and Client management. Users with the View assets permission also see Asset register, Software licences, Replacement planning and Reports.',
+            'The tabs at the top open Hardware inventory, Software inventory and Client management. Users with the View assets permission also see Asset register, Software licenses, Replacement planning and Reports.',
             'Open Client Management, Open Hardware Inventory, Open Software Inventory and Review Install Counts jump to those pages.',
             'Open Health and Open Risk (Endpoint Intelligence box) show the health and risk pages. The box is only shown when endpoint intelligence is enabled.',
             'Software Packages, Jobs & Deployment Queue and Devices open the matching pages so you can assign software or deploy updates.',
@@ -17,7 +17,7 @@ return [
         ],
         'know' => [
             'This page needs the View devices permission. It only reads data; nothing here changes a device.',
-            'Install counts are a basis for comparing with purchased licences by hand. Licence comparison itself is on the Software licences tab.',
+            'Install counts are a basis for comparing with purchased licenses by hand. License comparison itself is on the Software licenses tab.',
         ],
         'related' => [['Hardware inventory', 'admin.assets.hardware'], ['Software inventory', 'admin.assets.software'], ['Client management', 'admin.assets.clients'], ['Asset register', 'admin.assets.register']],
     ],
@@ -30,7 +30,7 @@ return [
             'The tabs at the top switch to the other asset pages.',
         ],
         'sees' => [
-            'Client column: host name, operating system, serial number and a status badge (green online, amber pending, grey anything else).',
+            'Client column: host name, operating system, serial number and a status badge (green online, amber pending, gray anything else).',
             'CPU: model and core count, or "Not reported" when the device sent nothing.',
             'Memory: total physical memory. Storage: number of disks and total capacity.',
             'Snapshot: when the last hardware inventory arrived, or "No hardware snapshot" if none. It also shows when the device was last seen.',
@@ -57,10 +57,10 @@ return [
         ],
         'know' => [
             'Unmanaged means only "not in the DMS package catalog". It does not mean the software is forbidden or unlicensed.',
-            'Install counts are for manual licence comparison. Use the Software licences tab for seat and expiry tracking.',
+            'Install counts are for manual license comparison. Use the Software licenses tab for seat and expiry tracking.',
             'Needs the View devices permission. The page is read-only.',
         ],
-        'related' => [['Asset overview', 'admin.assets'], ['Hardware inventory', 'admin.assets.hardware'], ['Software licences', 'admin.assets.licences'], ['Packages', 'admin.packages']],
+        'related' => [['Asset overview', 'admin.assets'], ['Hardware inventory', 'admin.assets.hardware'], ['Software licenses', 'admin.assets.licences'], ['Packages', 'admin.packages']],
     ],
 
     'admin.assets.clients' => [
@@ -97,13 +97,13 @@ return [
         'sees' => [
             'Columns: Tag, Name, Kind, Model, Serial, Status, Assigned to, Location, Warranty ends.',
             'A sky "managed" badge next to the name means the asset is linked to an enrolled device.',
-            'Status badge: green Deployed, amber In repair, grey Retired or Disposed, blue In stock.',
+            'Status badge: green Deployed, amber In repair, gray Retired or Disposed, blue In stock.',
         ],
         'know' => [
             'Viewing, export and labels need the View assets permission. Adding, editing, import and sync need the Manage assets permission.',
             'Warranty dates are typed in or imported. DMS does not look them up from manufacturers.',
         ],
-        'related' => [['Software licences', 'admin.assets.licences'], ['Replacement planning', 'admin.assets.planning'], ['Asset reports', 'admin.assets.reports'], ['Asset overview', 'admin.assets']],
+        'related' => [['Software licenses', 'admin.assets.licences'], ['Replacement planning', 'admin.assets.planning'], ['Asset reports', 'admin.assets.reports'], ['Asset overview', 'admin.assets']],
     ],
 
     'admin.assets.register.create' => [
@@ -179,7 +179,7 @@ return [
             'Details: status and condition, kind, make and model, serial, assigned person, location, purchase and warranty.',
             'Managed device box: the linked device, and CPU, RAM, disk, OS, BIOS and MAC addresses that the agent reported, with the time of the last inventory.',
             'Tickets: helpdesk tickets linked to this asset and their status.',
-            'History: dated entries with a coloured type badge (created, inventory, assigned, moved, status, repair, maintenance, retired, disposed) and who did it.',
+            'History: dated entries with a colored type badge (created, inventory, assigned, moved, status, repair, maintenance, retired, disposed) and who did it.',
         ],
         'know' => [
             'History is append-only: entries cannot be edited or deleted.',
@@ -189,20 +189,20 @@ return [
     ],
 
     'admin.assets.licences' => [
-        'purpose' => 'Compares how many devices have a piece of software installed with the licence seats you own, and tracks licence expiry.',
+        'purpose' => 'Compares how many devices have a piece of software installed with the license seats you own, and tracks license expiry.',
         'actions' => [
-            'Add a licence (Manage assets permission): name, publisher, a text that the installed title must contain, seats, expiry, supplier, key, cost and invoice reference.',
-            'Edit (per row): change the licence, enter a new key, or tick Remove the stored key. An empty key field keeps the stored key.',
-            'Delete (per row): removes the licence record.',
+            'Add a license (Manage assets permission): name, publisher, a text that the installed title must contain, seats, expiry, supplier, key, cost and invoice reference.',
+            'Edit (per row): change the license, enter a new key, or tick Remove the stored key. An empty key field keeps the stored key.',
+            'Delete (per row): removes the license record.',
         ],
         'sees' => [
-            'Licence compliance table: Software, the match text, Installed (devices), Seats, Expires, Key (only the last four characters) and State.',
+            'License compliance table: Software, the match text, Installed (devices), Seats, Expires, Key (only the last four characters) and State.',
             'State badges: compliant (green), more installs than seats (red, with the excess), expired (red), expiring soon (amber).',
             'Installed software: the most installed titles with publisher, device count and versions, taken from agent inventory.',
         ],
         'know' => [
-            'Installs are counted once per device. A licence matches any installed title that contains its match text.',
-            'Licence keys are stored encrypted and are never shown in full again.',
+            'Installs are counted once per device. A license matches any installed title that contains its match text.',
+            'License keys are stored encrypted and are never shown in full again.',
             'Viewing needs the View assets permission. Adding, editing and deleting need the Manage assets permission.',
         ],
         'related' => [['Software inventory', 'admin.assets.software'], ['Asset reports', 'admin.assets.reports'], ['Asset register', 'admin.assets.register']],
@@ -211,7 +211,7 @@ return [
     'admin.assets.planning' => [
         'purpose' => 'Lists computers that meet replacement thresholds you set, such as age, warranty end, low RAM or low disk.',
         'actions' => [
-            'Set thresholds: Older than (years), Warranty ends within (days), Less RAM than (GB), Less disk than (GB), Licence expiry warning (days), and Flag warranties that already ended.',
+            'Set thresholds: Older than (years), Warranty ends within (days), Less RAM than (GB), Less disk than (GB), License expiry warning (days), and Flag warranties that already ended.',
             'Save thresholds stores the rules. Without the Manage assets permission the form is replaced by a note.',
             'Click an asset tag in the candidates table to open its record.',
         ],
@@ -225,26 +225,26 @@ return [
             'Assets without the needed data are listed as unknown. DMS does not guess values.',
             'Viewing needs the View assets permission. Changing thresholds needs the Manage assets permission.',
         ],
-        'related' => [['Asset register', 'admin.assets.register'], ['Asset reports', 'admin.assets.reports'], ['Software licences', 'admin.assets.licences']],
+        'related' => [['Asset register', 'admin.assets.register'], ['Asset reports', 'admin.assets.reports'], ['Software licenses', 'admin.assets.licences']],
     ],
 
     'admin.assets.reports' => [
         'purpose' => 'Counts calculated from the asset register and agent inventory, for audits and budgeting.',
         'actions' => [
-            'Open licences: jumps to the Software licences page.',
+            'Open licenses: jumps to the Software licenses page.',
             'There are no filters or forms. The page only reads data.',
         ],
         'sees' => [
             'Top tiles: total assets with managed and unmanaged counts, then one tile per status.',
             'By kind: number of assets of each kind.',
             'By age (in service) and Warranty (in service): valid, expired and no end date recorded. Assets that are retired or disposed are not counted here.',
-            'Software licence compliance: how many licences are compliant, over, expiring and expired.',
+            'Software license compliance: how many licenses are compliant, over, expiring and expired.',
         ],
         'know' => [
             'Needs the View assets permission.',
             'Age and warranty figures depend on purchase and warranty dates being entered. Assets with no date show under "no end date recorded".',
         ],
-        'related' => [['Asset register', 'admin.assets.register'], ['Software licences', 'admin.assets.licences'], ['Replacement planning', 'admin.assets.planning']],
+        'related' => [['Asset register', 'admin.assets.register'], ['Software licenses', 'admin.assets.licences'], ['Replacement planning', 'admin.assets.planning']],
     ],
 
     'admin.helpdesk.index' => [
@@ -258,7 +258,7 @@ return [
         'sees' => [
             'Columns: Ticket, Subject, Type, Priority, Status, Assigned, Resolve by.',
             'A small "x3" after a subject means the same event happened that many times and was added to one ticket.',
-            'Priority badge colours: red Critical, orange High, blue Medium, grey Low.',
+            'Priority badge colors: red Critical, orange High, blue Medium, gray Low.',
             'Resolve by: the due time, a red "breached" badge if it has passed, or "no target" if no SLA target is set for that priority.',
         ],
         'know' => [
@@ -301,13 +301,13 @@ return [
         'sees' => [
             'Badges: priority, status, response SLA breached, resolution SLA breached and "happened N times".',
             'Requester, assigned person and team, and First response due and Resolution due times (marked breached when late).',
-            'Conversation: internal notes in amber, public replies in grey, AI drafts labelled "AI draft, not sent".',
+            'Conversation: internal notes in amber, public replies in gray, AI drafts labelled "AI draft, not sent".',
             'History: every step with time and who did it. Device box: host name, status, last seen, OS, agent, protection and health score.',
         ],
         'know' => [
-            'Statuses are New, Open, Waiting for requester, Resolved, Closed and Cancelled. Only certain moves are allowed, so the list shows only valid targets.',
-            'A change ticket cannot be started or resolved until its approval is approved, and the requester cannot approve it. A rejected change is cancelled.',
-            'An AI assistant can only write drafts. Resolving, closing, cancelling and approving always need a person.',
+            'Statuses are New, Open, Waiting for requester, Resolved, Closed and Canceled. Only certain moves are allowed, so the list shows only valid targets.',
+            'A change ticket cannot be started or resolved until its approval is approved, and the requester cannot approve it. A rejected change is canceled.',
+            'An AI assistant can only write drafts. Resolving, closing, canceling and approving always need a person.',
             'Attachments: PNG, JPEG, GIF, WebP, PDF or plain text, up to 5 MB. Viewing needs the View help desk permission; changes need the Work on tickets permission.',
         ],
         'related' => [['Tickets', 'admin.helpdesk.index'], ['Knowledge base', 'admin.helpdesk.kb'], ['Helpdesk settings', 'admin.helpdesk.settings']],
@@ -422,123 +422,123 @@ return [
     ],
 
     'admin.classroom.index' => [
-        'purpose' => 'Shows every lab and classroom, who is teaching in it and how many PCs are online.',
+        'purpose' => 'Shows every room, which session is running in it and how many PCs are online.',
         'actions' => [
-            'Open room: opens the live room console. A lecturer can open a room only while one of their own classes is running in it.',
-            'My classes: your own classes. Open room is active only while the class is running.',
-            'The tabs open Timetable, Rooms and PCs, Lab profiles and Usage (these need the View classrooms or Manage classrooms permission).',
+            'Open room: opens the live room console. A host can open a room only while one of their own sessions is running in it.',
+            'My sessions: your own sessions. Open room is active only while the session is running.',
+            'The tabs open Bookings, Rooms and PCs, Room profiles and Usage (these need the View rooms or Manage rooms permission).',
         ],
         'sees' => [
-            'One card per room with building, site and seats.',
-            'Badge: green "class running" or "exam running", grey "free".',
-            'PCs online out of PCs in the room, the running class with its end time, or the next class.',
+            'One card per room with building, site and seats. A session is anything you run in a room: a training, meeting, workshop, class or exam.',
+            'Badge: green "session running" or "strict session running", gray "free".',
+            'PCs online out of PCs in the room, the running session with its end time, or the next session.',
             'Suggestions (amber box, if any): hints only. Nothing is done automatically.',
         ],
         'know' => [
-            'Permissions: View classrooms to look, Teach in a classroom to operate a room during your own class, Manage classrooms for everything.',
-            'There is no student page. Only a signed-in person can lock, message, sign out or end a class.',
+            'Permissions: View rooms to look, Host sessions in a room to operate a room during your own session, Manage rooms for everything.',
+            'There is no participant page. Only a signed-in person can lock, message, sign out or end a session.',
         ],
-        'related' => [['Timetable', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Lab profiles', 'admin.classroom.profiles'], ['Usage', 'admin.classroom.usage']],
+        'related' => [['Bookings', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Room profiles', 'admin.classroom.profiles'], ['Usage', 'admin.classroom.usage']],
     ],
 
     'admin.classroom.room' => [
-        'purpose' => 'Live view of one room with controls for the PCs in it during a class.',
+        'purpose' => 'Live view of one room with controls for the PCs in it during a session.',
         'actions' => [
             'Tick the PCs to act on. If none is ticked, the action applies to all PCs in the room.',
             'Lock screens, Unlock and Send message (type the text in the Message box).',
             'Sign users out and Restart or Shut down the selected PCs. Each asks you to confirm.',
-            'End class (only while a class is running): removes restrictions, signs users out and resets the PCs, after confirmation.',
+            'End session (only while a session is running): removes restrictions, signs users out and resets the PCs, after confirmation.',
         ],
         'sees' => [
-            'Header: the running class with its end time and an amber "exam mode" badge, or "No class is running".',
-            'One card per PC: seat and host name, green online or red offline, who is signed in, Screen locked or Screen open, and the lab profile.',
+            'Header: the running session with its end time and an amber "strict mode" badge, or "No session is running".',
+            'One card per PC: seat and host name, green online or red offline, who is signed in, Screen locked or Screen open, and the room profile.',
             'The cards refresh by themselves every 10 seconds while the page is visible.',
         ],
         'know' => [
-            'Users without control rights see "You can look at this room but not control it". Lecturers can control only while their own class runs; the Manage classrooms permission can control any room at any time.',
+            'Users without control rights see "You can look at this room but not control it". Hosts can control only while their own session runs; the Manage rooms permission can control any room at any time.',
             'Signing out loses unsaved work, so use it with care.',
             'This console never shows screen content.',
         ],
-        'related' => [['Rooms now', 'admin.classroom.index'], ['Lab profiles', 'admin.classroom.profiles'], ['Timetable', 'admin.classroom.timetable']],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Room profiles', 'admin.classroom.profiles'], ['Bookings', 'admin.classroom.timetable']],
     ],
 
     'admin.classroom.rooms' => [
         'purpose' => 'Define rooms and which PCs belong to each one.',
         'actions' => [
-            'Edit a room (Manage classrooms permission): name, building, site, seats, notes, and Save room.',
+            'Edit a room (Manage rooms permission): name, building, site, seats, notes, and Save room.',
             'Add all PCs of a device group: fills the room from an existing group, for example the Protection group of that lab.',
             'Tick individual PCs and give each an optional seat label.',
             'Delete this room, and Add a room at the bottom.',
         ],
         'sees' => [
             'One section per room with a badge showing how many PCs it has.',
-            'PCs already in another room appear greyed out and cannot be ticked.',
-            'Without the Manage classrooms permission you only see the PC count and the building and site.',
+            'PCs already in another room appear grayed out and cannot be ticked.',
+            'Without the Manage rooms permission you only see the PC count and the building and site.',
         ],
         'know' => [
             'A PC belongs to one room only.',
-            'Changing rooms needs the Manage classrooms permission. Viewing needs the View classrooms or Manage classrooms permission.',
+            'Changing rooms needs the Manage rooms permission. Viewing needs the View rooms or Manage rooms permission.',
         ],
-        'related' => [['Rooms now', 'admin.classroom.index'], ['Timetable', 'admin.classroom.timetable'], ['Lab profiles', 'admin.classroom.profiles']],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Bookings', 'admin.classroom.timetable'], ['Room profiles', 'admin.classroom.profiles']],
     ],
 
     'admin.classroom.profiles' => [
-        'purpose' => 'Define lab profiles: the limits applied to a room\'s PCs when a class starts and taken off when it ends.',
+        'purpose' => 'Define room profiles: the limits applied to a room\'s PCs when a session starts and taken off when it ends.',
         'actions' => [
-            'Edit a profile (Manage classrooms permission): name, description, website limit, program limit, end-of-class action, check interval and options. Save profile stores it.',
+            'Edit a profile (Manage rooms permission): name, description, website limit, program limit, end-of-session action, check interval and options. Save profile stores it.',
             'Websites: no limits, block the listed sites, or only the listed sites open. Enter one site per line.',
             'Programs: no limits, close the listed programs, or close visible programs that are not listed. Enter file names, one per line.',
-            'When the class ends: sign users out, restart, or do nothing. Options: block USB storage, close messaging apps, exam mode.',
-            'Delete this profile, and Add a lab profile at the bottom.',
+            'When the session ends: sign users out, restart, or do nothing. Options: block USB storage, close messaging apps, strict mode.',
+            'Delete this profile, and Add a room profile at the bottom.',
         ],
         'sees' => [
-            'Badges per profile: exam mode, web mode, program mode, USB blocked.',
+            'Badges per profile: strict mode, web mode, program mode, USB blocked.',
             'An amber note listing what these controls can and cannot do.',
         ],
         'know' => [
             'Website lists use browser policy for Microsoft Edge and Google Chrome only, plus a hosts-file block. Other browsers, sites reached by IP address and other DNS-over-HTTPS programs are not covered.',
-            'Program lists close programs every few seconds. They are a deterrent, not a security boundary. A local administrator can bypass them, so students should use standard accounts. Use Application control (Lockdown) for real blocking.',
-            'Exam mode blocks USB storage, closes messaging apps, and turns off browser developer tools, private browsing, printing and clipboard history. Add a website allow list for the exam site.',
+            'Program lists close programs every few seconds. They are a deterrent, not a security boundary. A local administrator can bypass them, so users should use standard accounts. Use Application control (Lockdown) for real blocking.',
+            'Strict mode (for example for exams, assessments or certification tests) blocks USB storage, closes messaging apps, and turns off browser developer tools, private browsing, printing and clipboard history. Add a website allow list for the sites people need.',
         ],
-        'related' => [['Timetable', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Rooms now', 'admin.classroom.index']],
+        'related' => [['Bookings', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Rooms now', 'admin.classroom.index']],
     ],
 
     'admin.classroom.timetable' => [
-        'purpose' => 'Schedule classes by room and time. A class applies its lab profile when it starts and removes it when it ends.',
+        'purpose' => 'Schedule sessions by room and time. A session applies its room profile when it starts and removes it when it ends.',
         'actions' => [
-            'Add a class (Manage classrooms permission): title, course code, room, lab profile, lecturer, student group, start time, length (5 to 720 minutes) and repeat (once, every day, every week, with an end date).',
-            'Cancel this one (or End now for a running class) on a single occurrence under Coming up.',
-            'Cancel series on a scheduled class removes the whole series.',
+            'Add a session (Manage rooms permission): title, session code, room, room profile, host, participant group, start time, length (5 to 720 minutes) and repeat (once, every day, every week, with an end date).',
+            'Cancel this one (or End now for a running session) on a single occurrence under Coming up.',
+            'Cancel series on a scheduled session removes the whole series.',
         ],
         'sees' => [
-            'Coming up: each occurrence with room, time and a state badge (green when active) and an amber "exam" badge for exam profiles.',
-            'Scheduled classes: the series with course code, room, first start, length and repeat rule.',
-            'Times are shown in the organisation time zone (Settings, Organisation). When none is set, your browser\'s time zone is used for the times you type and the times shown, and the zone is named on the page. Classes are stored in UTC.',
+            'Coming up: each occurrence with room, time and a state badge (green when active) and an amber "strict" badge for strict profiles.',
+            'Scheduled sessions: the series with session code, room, first start, length and repeat rule.',
+            'Times are shown in the organization time zone (Settings, Organization). When none is set, your browser\'s time zone is used for the times you type and the times shown, and the zone is named on the page. Sessions are stored in UTC.',
         ],
         'know' => [
-            'The lecturer is a directory person who must be linked to a console account to teach from the room console.',
-            'Choosing "None" for the lab profile means no restrictions are applied during that class.',
-            'Adding, cancelling and ending classes needs the Manage classrooms permission. Viewing needs the View classrooms permission.',
+            'The host is a directory person who must be linked to a console account to host from the room console.',
+            'Choosing "None" for the room profile means no restrictions are applied during that session.',
+            'Adding, canceling and ending sessions needs the Manage rooms permission. Viewing needs the View rooms permission.',
         ],
-        'related' => [['Rooms now', 'admin.classroom.index'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Lab profiles', 'admin.classroom.profiles'], ['Usage', 'admin.classroom.usage']],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Room profiles', 'admin.classroom.profiles'], ['Usage', 'admin.classroom.usage']],
     ],
 
     'admin.classroom.usage' => [
-        'purpose' => 'Shows how busy each room was, based on the sign-ins that PCs reported while classes were running.',
+        'purpose' => 'Shows how busy each room was, based on the sign-ins that PCs reported while sessions were running.',
         'actions' => [
             'Days: choose 7, 14, 30 or 90 days. The page reloads when you change it.',
             'There are no other controls. The page only reads data.',
         ],
         'sees' => [
             'Table by room: number of PCs, sign-ins and, for each hour from 6 to 22, how many PCs were in use.',
-            'Cell colours: grey zero, blue some use, green when 70 percent or more of the PCs were in use.',
-            'Recent classes: date, title, room, and how many users on how many PCs.',
+            'Cell colors: gray zero, blue some use, green when 70 percent or more of the PCs were in use.',
+            'Recent sessions: date, title, room, and how many users on how many PCs.',
         ],
         'know' => [
             'Sign-in records name users and are deleted after the retention period shown in the page description.',
-            'Figures only reflect what PCs reported during classes, not all use of a room.',
-            'Needs the View classrooms or Manage classrooms permission.',
+            'Figures only reflect what PCs reported during sessions, not all use of a room.',
+            'Needs the View rooms or Manage rooms permission.',
         ],
-        'related' => [['Rooms now', 'admin.classroom.index'], ['Timetable', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms']],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Bookings', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms']],
     ],
 ];

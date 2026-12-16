@@ -153,44 +153,50 @@
         <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.devices')">Back to Devices</x-ui.button>
     </x-ui.page-header>
     <div class="device-detail-shell space-y-4">
-<div class="device-detail-panel device-detail-panel--hero rounded-2xl border bg-gradient-to-br from-slate-50 via-white to-slate-100 p-5 win-panel">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div class="flex items-start gap-4">
-                <div class="h-24 w-24 rounded-2xl border border-sky-100 bg-sky-50 text-sky-700 flex items-center justify-center">
-                    <svg class="h-16 w-16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M3 4.1L11 3v8H3V4.1zm9 6.9V2.8l10-1.3V11H12zm0 2h10v9.5L12 21v-8zm-1 8L3 19.9V13h8v8z"/>
-                    </svg>
-                </div>
-                <div>
-                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Windows Device Overview</p>
-                    <h2 class="text-2xl font-semibold text-slate-900" translate="no">{{ $device->hostname }}</h2>
-                    <p id="agent-version-line" class="text-sm text-slate-600"><span translate="no">{{ $device->os_name }} {{ $device->os_version }}</span> | <span>Agent</span> <span translate="no">{{ $device->agent_version }}</span></p>
-                    <p id="agent-build" class="text-xs text-slate-500 font-mono mt-1"><span>Build:</span> <span @if($agentBuild !== 'unknown') translate="no" @endif>{{ $agentBuild }}</span></p>
-                </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <span id="device-status" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($device->presence()) }}</span></span>
-                <span id="last-checkin" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Last check-in:</span> <span>{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span></span>
+    @php
+        $heroPresence = $device->presence();
+        $heroTone = ['online' => 'success', 'quarantined' => 'danger', 'pending' => 'warning'][$heroPresence] ?? 'neutral';
+        $heroIcon = ['online' => 'circle-check', 'quarantined' => 'shield-alert', 'pending' => 'clock'][$heroPresence] ?? 'monitor';
+    @endphp
+    <x-ui.hero :tone="$heroTone" :icon="$heroIcon" eyebrow="Windows Device Overview" :title="$device->hostname" :data-title="true" data-device-hero>
+        <style>
+            .dd-hero-top { display: flex; align-items: center; gap: 1.1rem; }
+            .dd-os-tile { flex: none; display: grid; place-items: center; width: 5.25rem; height: 5.25rem; border-radius: 1.1rem; border: 1px solid var(--ds-border); background: var(--ds-surface); }
+            .dd-os-tile svg { width: 3.4rem; height: 3.4rem; fill: #0078d4; }
+            html[data-theme="dark"] .dd-os-tile svg { fill: #4cc2ff; }
+            @media (max-width: 640px) { .dd-os-tile { width: 3.75rem; height: 3.75rem; } .dd-os-tile svg { width: 2.4rem; height: 2.4rem; } }
+        </style>
+        <div class="dd-hero-top">
+            <span class="dd-os-tile" data-device-os-icon title="Windows"><svg viewBox="0 0 1917 1932" aria-hidden="true" focusable="false"><path d="M0 272 783 165v756L0 925z"/><path d="M877 151 1917 0v911l-1040 8z"/><path d="M0 975l783 5v812L0 1681z"/><path d="m876 986 1041 5v941l-1040-129z"/></svg></span>
+            <div class="min-w-0">
+        <p id="agent-version-line" class="ds-hero__text" style="margin-top:0"><span translate="no">{{ $device->os_name }} {{ $device->os_version }}</span> | <span>Agent</span> <span translate="no">{{ $device->agent_version }}</span></p>
+        <p id="agent-build" class="ds-help font-mono"><span>Build:</span> <span @if($agentBuild !== 'unknown') translate="no" @endif>{{ $agentBuild }}</span></p>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+            <span id="device-status" class="ds-chip" data-tone="{{ ['online' => 'success', 'quarantined' => 'danger', 'pending' => 'warning'][$heroPresence] ?? 'neutral' }}"><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($heroPresence) }}</span></span>
+            <span id="last-checkin" class="ds-chip"><span>Last check-in:</span> <span>{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span></span>
+        </div>
             </div>
         </div>
-        <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div class="device-detail-subpanel rounded-xl border border-slate-200 bg-white px-3 py-2">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Device ID</p>
-                <p class="font-mono text-xs text-slate-700 break-all">{{ $device->id }}</p>
+        <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="device-detail-subpanel rounded-xl border px-3 py-2" style="border-color:var(--ds-border);background:var(--ds-surface)">
+                <dt class="ds-help">Device ID</dt>
+                <dd class="font-mono text-xs break-all" translate="no">{{ $device->id }}</dd>
             </div>
-            <div class="device-detail-subpanel rounded-xl border border-slate-200 bg-white px-3 py-2">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Operating System</p>
-                <p class="text-sm font-medium text-slate-800">{{ $device->os_name ?: 'Unknown' }}</p>
+            <div class="device-detail-subpanel rounded-xl border px-3 py-2" style="border-color:var(--ds-border);background:var(--ds-surface)">
+                <dt class="ds-help">Operating System</dt>
+                <dd class="text-sm font-medium">{{ $device->os_name ?: 'Unknown' }}</dd>
             </div>
-            <div class="device-detail-subpanel rounded-xl border border-slate-200 bg-white px-3 py-2">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">OS Version</p>
-                <p class="text-sm font-medium text-slate-800">{{ $device->os_version ?: 'Unknown' }}</p>
+            <div class="device-detail-subpanel rounded-xl border px-3 py-2" style="border-color:var(--ds-border);background:var(--ds-surface)">
+                <dt class="ds-help">OS Version</dt>
+                <dd class="text-sm font-medium">{{ $device->os_version ?: 'Unknown' }}</dd>
             </div>
-            <div class="device-detail-subpanel rounded-xl border border-slate-200 bg-white px-3 py-2">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Agent Version</p>
-                <p class="text-sm font-medium text-slate-800">{{ $device->agent_version ?: 'Unknown' }}</p>
+            <div class="device-detail-subpanel rounded-xl border px-3 py-2" style="border-color:var(--ds-border);background:var(--ds-surface)">
+                <dt class="ds-help">Agent Version</dt>
+                <dd class="text-sm font-medium">{{ $device->agent_version ?: 'Unknown' }}</dd>
             </div>
-        </div>
+        </dl>
+    </x-ui.hero>
+<div class="device-detail-panel rounded-2xl border p-5 win-panel">
         @include('admin.lockdown.partials.device-card', ['device' => $device])
         @include('admin.remote.partials.device-card', ['device' => $device])
         @if(!empty($protection_card))
@@ -581,6 +587,9 @@
 
         @include('admin.partials.agent-security-panel', ['device' => $device])
         @include('admin.printing.partials.device-panel', ['device' => $device])
+        @include('admin.diagnostics.partials.device-panel', ['device' => $device])
+        @include('admin.software-usage.partials.device-panel', ['device' => $device])
+        @include('admin.power.partials.device-panel', ['device' => $device])
     </div>
 
     <div id="job-toast-container" class="fixed top-5 right-5 z-50 space-y-2 pointer-events-none"></div>
@@ -612,13 +621,13 @@
         // The live panels below are built in JavaScript, which the page translator does not reach: their labels come from here
         // (GUI test: the device page stayed English in Turkish).
         $jsLocalizer = app(\App\Support\UiTextLocalizer::class);
-        $jsPhrases = ['Agent', 'Job succeeded', 'Job failed', 'Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined', 'Last check-in:', 'Build:', 'never', 'n/a', 'Attempt:', 'Next Retry:', 'Last Error:', 'success', 'failed', 'acked', 'running', 'completed', 'non_compliant', 'cancelled', 'expired', 'Active', 'Disconnected', 'Idle', 'console'];
+        $jsPhrases = ['Agent', 'Job succeeded', 'Job failed', 'Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'connected', 'No connected adapter', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined', 'Last check-in:', 'Build:', 'never', 'n/a', 'Attempt:', 'Next Retry:', 'Last Error:', 'success', 'failed', 'acked', 'running', 'completed', 'non_compliant', 'cancelled', 'expired', 'Active', 'Disconnected', 'Idle', 'console'];
         $jsDict = collect($jsPhrases)->mapWithKeys(fn (string $p) => [$p => $jsLocalizer->translatePlain($p, app()->getLocale())['text']])->all();
-        // Statuses the live script prints (a device status, a job run status) read as capitalised words, like the rest of the page.
+        // Statuses the live script prints (a device status, a job run status) read as capitalized words, like the rest of the page.
         foreach (['pending', 'queued', 'acked', 'running', 'completed', 'success', 'failed', 'cancelled', 'expired', 'non_compliant', 'awaiting_approval', 'online', 'offline', 'quarantined', 'unknown'] as $rawStatus) {
             $jsDict[$rawStatus] = $jsLocalizer->translatePlain(\App\Support\Admin\JobTypeLabel::statusLabel($rawStatus), app()->getLocale())['text'];
         }
-        // Build and agent version values read as a lowercase "unknown" value, not the capitalised status word.
+        // Build and agent version values read as a lowercase "unknown" value, not the capitalized status word.
         $jsDict['trust_hint'] = $jsLocalizer->translatePlain(\App\Support\Admin\AgentTrustHint::TEXT, app()->getLocale())['text'];
         $jsDict['unknown_value'] = $jsLocalizer->translatePlain('unknown', app()->getLocale())['text'];
     @endphp
@@ -795,6 +804,31 @@
                 const disks = Array.isArray(inv.disks) ? inv.disks : [];
                 const net = inv.network || {};
                 const adapters = Array.isArray(net.adapters) ? net.adapters : [];
+                // The adapter that actually carries traffic: Up, with a real IPv4 address (not 169.254.x.x / 127.x), and not a virtual one.
+                // Link-local addresses (fe80::, 169.254.x.x) only mean an adapter got no network, so they are never shown.
+                const isRealIp = (ip) => {
+                    const v = String(ip || '').trim().toLowerCase();
+                    if (v === '' || v.startsWith('fe80:') || v.startsWith('169.254.') || v.startsWith('127.') || v === '::1') return false;
+                    return true;
+                };
+                const isIpv4 = (ip) => /^\d{1,3}(\.\d{1,3}){3}$/.test(String(ip || '').trim());
+                const adapterRank = (a) => {
+                    const ips = Array.isArray(a.ips) ? a.ips : [];
+                    const label = `${a.name || ''} ${a.description || ''}`.toLowerCase();
+                    const up = String(a.status || '').toLowerCase() === 'up';
+                    const hasV4 = ips.some((ip) => isIpv4(ip) && isRealIp(ip));
+                    const virtual = /virtual|vmware|hyper-v|vethernet|loopback|bluetooth|vpn|\btap\b|\btun\b|miniport|npcap|vbox|wi-fi direct/.test(label);
+                    return (up ? 0 : 8) + (hasV4 ? 0 : 4) + (virtual ? 2 : 0);
+                };
+                const connectedAdapters = adapters.filter((a) => a && String(a.status || '').toLowerCase() === 'up'
+                    && (Array.isArray(a.ips) ? a.ips : []).some(isRealIp));
+                const activeAdapter = connectedAdapters.slice().sort((x, y) => adapterRank(x) - adapterRank(y))[0] || null;
+                const activeIps = activeAdapter
+                    ? (activeAdapter.ips || []).filter(isRealIp).sort((x, y) => (isIpv4(y) ? 1 : 0) - (isIpv4(x) ? 1 : 0))
+                    : (net.ip_addresses || []).filter(isRealIp);
+                const networkLine = activeAdapter
+                    ? `${activeAdapter.name || ''}: ${activeIps.slice(0, 2).join(', ')}`
+                    : (activeIps.length > 0 ? activeIps.slice(0, 2).join(', ') : tr('No connected adapter'));
                 const sessions = Array.isArray(inv.logged_in_sessions) ? inv.logged_in_sessions : [];
                 const software = Array.isArray(inv.installed_software) ? inv.installed_software : [];
                 const processes = Array.isArray(inv.running_processes) ? inv.running_processes : [];
@@ -839,8 +873,8 @@
                         </div>
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
                             <p class="text-[11px] text-slate-500 flex items-center gap-1"><span class="inline-flex text-emerald-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 0 0-9 9h2a7 7 0 0 1 14 0h2a9 9 0 0 0-9-9zm0 4a5 5 0 0 0-5 5h2a3 3 0 0 1 6 0h2a5 5 0 0 0-5-5zm-1 6v4h2v-4h-2zm0 6v2h2v-2h-2z"/></svg></span>${tr('Network')}</p>
-                            <p class="text-sm font-semibold">${adapters.length} ${tr('adapters')}</p>
-                            <p class="text-xs text-slate-600">${escapeHtml((net.ip_addresses || []).slice(0, 2).join(', ') || '-')}</p>
+                            <p class="text-sm font-semibold">${adapters.length} ${tr('adapters')}${adapters.length > 0 ? ` <span class="font-normal text-slate-600">(${connectedAdapters.length} ${tr('connected')})</span>` : ''}</p>
+                            <p class="text-xs text-slate-600" data-network-active title="${escapeHtml(activeAdapter ? (activeAdapter.description || '') : '')}">${escapeHtml(networkLine)}</p>
                         </div>
                     </div>
                     <div class="grid gap-3 lg:grid-cols-2">

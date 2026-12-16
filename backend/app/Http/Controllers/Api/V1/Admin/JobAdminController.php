@@ -44,6 +44,10 @@ class JobAdminController extends Controller
             abort_unless(\App\Models\DeviceGroup::query()->whereKey($payload['target_id'])->exists(), 404, 'Device group not found.');
         }
 
+        // Trusting a code-signing certificate on the PCs is done only by the server's own sync (CodeSigningTrustDispatcher).
+        if (\App\Services\Trust\CodeSigningJobGuard::isCodeSigningJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule(\App\Services\Trust\CodeSigningJobGuard::CODE_RESERVED, 'Code-signing trust jobs are created only by the DMS server itself.', 403);
+        }
         // Workstation Protection jobs carry their own permissions, approvals and idempotency (command_id): they are
         // created only through /api/v1/protection/commands, never through the generic job endpoint.
         if (ProtectionActionCatalog::isProtectionJobType((string) $payload['job_type'])) {
@@ -55,9 +59,9 @@ class JobAdminController extends Controller
             throw ProtectionException::rule('patch_job_type_reserved', 'Update installation jobs are created from the Updates pages by a person.', 403);
         }
 
-        // Classroom jobs (profiles, screen lock) are created by the Classroom pages and the timetable, for a person.
+        // Room jobs (profiles, screen lock) are created by the Room pages and the bookings, for a person.
         if (\App\Services\Classroom\ClassroomRules::isClassroomJobType((string) $payload['job_type'])) {
-            throw ProtectionException::rule('classroom_job_type_reserved', 'Classroom jobs are created from the Classroom pages by a person.', 403);
+            throw ProtectionException::rule('classroom_job_type_reserved', 'Room jobs are created from the Room pages by a person.', 403);
         }
 
         // Network discovery and SNMP polls carry credentials and probe the network: the Network pages create them, for a person.
@@ -76,6 +80,10 @@ class JobAdminController extends Controller
         // Endpoint file backup jobs carry sealed repository credentials and are created only by the backup service (policy, permission, audit).
         if (\App\Services\Backup\EndpointBackupService::isBackupJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('backup_job_type_reserved', 'Endpoint backup jobs are created from the Backups page by a person.', 403);
+        }
+        // Wake-on-LAN preparation may carry the sealed BIOS password: created only from the power schedule pages (permission, password, audit).
+        if (\App\Services\Power\PowerWake::isPrepareJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('power_job_type_reserved', 'Wake-on-LAN preparation jobs are created from the Power schedules pages by a person.', 403);
         }
         // Group Policy refresh and report jobs are created from the Group Policy pages (module on, domain-joined PC, recent agent).
         if (\App\Services\GroupPolicy\GpoJobs::isGpoJobType((string) $payload['job_type'])) {

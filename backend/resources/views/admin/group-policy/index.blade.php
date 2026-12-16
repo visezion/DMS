@@ -7,7 +7,7 @@
             <x-ui.stat label="Group Policy objects" :value="count($gpos)" icon="scroll-text" />
             <x-ui.stat label="Linked" :value="count(array_filter($gpos, fn ($g) => ($linkCounts[$g->guid] ?? 0) > 0))" icon="network" />
             <x-ui.stat label="PCs reporting" :value="\App\Models\GroupPolicy\GpoDeviceReport::query()->count()" icon="monitor" />
-            <x-ui.stat label="Conflicts with DMS policies" :value="array_sum($conflicts)" :tone="array_sum($conflicts) > 0 ? 'warning' : null" icon="triangle-alert" />
+            <x-ui.stat label="Conflicts with DMS policies" :value="array_sum($conflicts)" :tone="array_sum($conflicts) > 0 ? 'warning' : 'success'" :icon="array_sum($conflicts) > 0 ? 'triangle-alert' : 'circle-check'" />
         </div>
 
         <x-ui.card title="Group Policy objects" description="Every GPO in the domain. Open one to see and change its settings, links and the PCs that applied it." flush>
@@ -48,7 +48,7 @@
         @if ($canWrite)
             <x-ui.card title="Create a Group Policy object" icon="plus" description="It starts empty and linked nowhere, so it affects no PC until you link it to an OU.">
                 <form method="POST" action="{{ route('admin.gpo.store') }}" class="flex flex-wrap items-end gap-3" data-gpo-create>@csrf
-                    <x-ui.field label="Name" for="gpo-name"><input id="gpo-name" class="ds-input" name="name" required maxlength="200" value="{{ old('name') }}" placeholder="Students - Lab lockdown"></x-ui.field>
+                    <x-ui.field label="Name" for="gpo-name"><input id="gpo-name" class="ds-input" name="name" required maxlength="200" value="{{ old('name') }}" placeholder="Users - Lab lockdown"></x-ui.field>
                     <x-ui.button type="submit" variant="primary" icon="plus">Create</x-ui.button>
                 </form>
             </x-ui.card>

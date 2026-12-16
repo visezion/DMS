@@ -332,14 +332,14 @@ class ProtectionCommandService
      * Cancels a command that has not been picked up by the device yet. Once the device acknowledged
      * the job it cannot be recalled (use the maintenance_cancel action for a running maintenance).
      */
-    public function cancel(ProtectionCommand $command, ?int $userId, string $reason = 'Cancelled by operator.', string $errorCode = 'cancelled'): ProtectionCommand
+    public function cancel(ProtectionCommand $command, ?int $userId, string $reason = 'Canceled by operator.', string $errorCode = 'cancelled'): ProtectionCommand
     {
         $cancellable = [ProtectionCommand::STATUS_PENDING_APPROVAL, ProtectionCommand::STATUS_QUEUED, ProtectionCommand::STATUS_SENT];
         if (! in_array($command->status, $cancellable, true)) {
             throw ProtectionException::conflict(
                 'command_not_cancellable',
                 $command->isOpen()
-                    ? 'The device has already started this command and it can no longer be cancelled.'
+                    ? 'The device has already started this command and it can no longer be canceled.'
                     : 'The command has already finished.',
                 ['status' => $command->status]
             );
@@ -512,7 +512,8 @@ class ProtectionCommandService
                 $target,
                 (int) ($command->params['port'] ?? WakeOnLanPlanner::DEFAULT_PORT),
                 isset($command->params['broadcast']) ? (string) $command->params['broadcast'] : null,
-                $relayCache
+                $relayCache,
+                ! empty($command->params['known_off'])
             );
             if (! $plan['ok']) {
                 $this->failCommand($command, $plan['code'], $plan['reason']);
@@ -856,6 +857,7 @@ class ProtectionCommandService
         }
 
         if ($action === ProtectionActionCatalog::WAKE_ON_LAN
+            && empty($params['known_off'])
             && ! ProtectionStatus::isOffline($device->last_seen_at, $this->settings->offlineAfterMinutes())) {
             return ['target_online', 'The device checked in recently and is already online.'];
         }

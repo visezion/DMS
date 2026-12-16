@@ -31,6 +31,10 @@ class SettingsService
         'session.secure_cookie' => ['type' => 'bool', 'default' => false],
         'security.break_glass_until' => ['type' => 'datetime', 'default' => null],
         'trust.root_offer_until' => ['type' => 'datetime', 'default' => null],
+        // Agent code signing (docs/strategy/SETUP_AND_PKI.md): optional RFC 3161 timestamp server (empty = none), and the
+        // retired certificate thumbprints (public values, comma separated) the agents remove after they run a build signed with the new one.
+        'code_signing.timestamp_url' => ['type' => 'string', 'default' => null],
+        'code_signing.retired_thumbprints' => ['type' => 'string', 'default' => null],
         // First-run setup wizard and internal PKI (docs/strategy/SETUP_AND_PKI.md). org.name / org.timezone are defined below.
         'setup.completed_at' => ['type' => 'datetime', 'default' => null],
         'setup.token_hash' => ['type' => 'string', 'default' => null, 'secret' => true],

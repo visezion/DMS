@@ -10,8 +10,9 @@ Windows edition yet**; the tested matrix in section 7 says so cell by cell.
 - **Windows Pro Education is not listed anywhere in Microsoft's UWF documentation.** It is therefore treated as
   **unsupported** until it is tested on a real installation. The engine uses an exact `EditionID` allowlist, so
   "Pro Education" is rejected. The older agent code accepted it by substring match (finding U-5 in `IMPLEMENTATION_STATUS.md`).
-- Windows Pro, including the Windows 10 Pro development host, can only be protected by the native provider, which is not
-  implemented (`DRIVER_DESIGN.md`).
+- Windows Pro, including the Windows 10 Pro development host, cannot use UWF. It is protected by the **VHDX provider**
+  ("DMS Native Protection", reboot to restore from a differencing VHDX, section 6a), which exists and has had its first
+  hardware run (section 7). The block-level native filter driver (section 6) is still design only (`DRIVER_DESIGN.md`).
 - Fast Startup and hibernation must be off on protected machines.
 - Domain-joined machines need explicit handling of the machine-account password.
 
@@ -122,9 +123,52 @@ Policy for DMS Freeze: `disable_fast_startup` defaults to true. The report carri
 preserve the overlay (a decision for the engine; flagged in `KNOWN_LIMITATIONS.md`). `powercfg /h off` is not recommended as a
 substitute for the registry value because no Microsoft page was found saying it disables Fast Startup.
 
+## 6a. VHDX provider (DMS Native Protection)
+
+The VHDX provider converts the physical Windows install into a baseline VHDX and boots a differencing child of it. Every restart
+discards the child and creates a fresh one. It needs no UWF and no custom driver, so it is the route for editions UWF does not
+cover. The engine's `edition` readiness check and the convert preflight (`vhdx preflight`) apply the rules below.
+
+### Editions for native VHDX boot
+
+Microsoft's native-boot pages name no excluded edition:
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/deploy-windows-on-a-vhd--native-boot and
+https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/boot-to-vhd--native-boot--add-a-virtual-hard-disk-to-the-boot-menu .
+What DMS has actually run is much narrower, so the preflight separates "tested" from "not excluded".
+
+| Edition (`EditionID`) | Microsoft excludes it? | Preflight | Tested by DMS |
+|---|---|---|---|
+| Pro (`Professional`), Pro for Workstations, Pro Education | No | Pass | Pro 26100: convert and protected boot only (section 7) |
+| Education, Enterprise, Enterprise LTSC, IoT Enterprise (+LTSC), Server | No | Pass | Not tested |
+| Home (`Core`, `CoreSingleLanguage`, `CoreN`) | No | **Warn**: "not verified on Home yet" (before 0.7.3 it was a hard fail with the claim that Home cannot boot from a VHDX; the Microsoft pages do not say that) | Not tested |
+| Any other `EditionID` | No | Warn: not one of the verified editions | Not tested |
+| ARM64 (any edition) | Not addressed | **Not supported**: no ARM64 builds exist and there is no ARM test hardware | Not tested |
+
+### Limitations Microsoft documents for native VHDX boot
+
+| Limitation | DMS behaviour |
+|---|---|
+| BitLocker on the host volume is not supported | Preflight fails when BitLocker is on for the system or the host volume. DMS never turns it off. |
+| Hibernation is not supported from a VHDX | Preflight reports Fast Startup and hibernation; the convert turns them off in the baseline. |
+| Dynamic disks are not supported for the volume that holds the VHDX | Preflight fails on a dynamic system volume. |
+| The VHDX must not be on an SMB share | The host volume must be a fixed local NTFS volume (preflight `host_volume`). |
+| Files that carry a `Zone.Identifier` stream can misbehave in a VHDX boot after the November 2022 Windows updates | Known issue, not worked around by DMS. Test downloaded installers on a protected PC before relying on them. |
+
+### Known harmless artifact
+
+Every boot of the protected child logs EventLog 6008 and Kernel-Power 41 ("the previous shutdown was unexpected"). The baseline was captured
+from a running Windows, so its registry says it was not shut down cleanly. This does not indicate a crash. DMS does not suppress it.
+
+### Expected duration and space
+
+Measured on one PC (about 50 GB used): about 90 minutes (snapshot 20, capture 34, create VHDX under 1, apply 33, rest about 1).
+The preflight estimates 1.6 minutes per GB used plus 10 minutes. The image-install estimate (15 minutes) is unmeasured.
+The space rule counts the used space of the system volume **without** `pagefile.sys`, `hiberfil.sys` and `swapfile.sys` (the capture
+excludes them), times 1.7, plus the host-space reserve and the page file (recreated outside the VHDX).
+
 ## 6. Native provider targets (design stage)
 
-The native provider does not exist yet. These are design targets, not claims.
+The block-level native filter driver does not exist yet. These are design targets, not claims.
 
 | Item | Target |
 |---|---|
@@ -154,6 +198,13 @@ signing certificate. The only machine used so far is the Windows 10 Pro developm
 | Domain-joined with a password change while protected | Not tested | Not applicable | none |
 | BitLocker on, Secure Boot on, memory integrity on | Not tested | Not tested | none |
 | Windows feature update while protected | Not tested | Not tested | none |
+
+### VHDX provider (DMS Native Protection)
+
+| OS and edition | Result | Evidence |
+|---|---|---|
+| Windows 11 Pro 26100, physical PC (TESTPC), engine 0.7.2-preview, agent 1.15.3 | **convert:** install OK. **Boots protected:** OK (child B, session frozen). **Found:** the engine service start timed out at a later boot (Service Control Manager 7009 and 7000; the service stayed stopped, so the agent reported `engine_unavailable` and `next_child_ready=false`). Fixed in 0.7.3-preview (the service now reports started at once and does the slow start-up work afterwards) - **verified on this PC with 0.7.3-preview: the service started at once, initialised after about 11 s, the pipe was listening after about 21 s, the rotation took 171 ms and `next_child_ready` was true; thaw, engine install, agent update and refreeze (freeze_now) worked**. **Freeze verified (0.7.3-preview):** a program installed with winget in the frozen session was gone after a restart; the PC started from child B with `next_child_ready` true and `child_reused` false. 0.7.4-preview fixes the diagnostics of `child_reused` and the state commit warnings - **verified on this PC: after a refreeze the engine logged `Session stamp: child a, ... OS starts since then 1, ... -> reused=false`, and the frozen session logged no `state_commit_failed`** (one is still logged in the short transition session of a refreeze, before the provider has observed its state links). A boot without the engine reuses the same child once more (see `child_reused` in the boot report, 0.7.3-preview). **Maintenance sessions, recovery boot and uninstall: NOT tested.** | TESTPC session logs and the System event log, 2026-12. |
+| Any other edition, Windows 10, Home, ARM64 | Not tested | none |
 
 When a cell is filled in, record the build number, the edition `EditionID`, the date, who ran it, and a link to the evidence
 (log, screenshot, WinDbg output). A cell without evidence stays "Not tested".

@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 /** Deletes Windows sign-in events older than each organisation's retention setting (default 90 days); usernames are personal data. */
 class IdentityLogonPruneCommand extends Command
 {
-    protected $signature = 'dms:identity:logon-prune {--days= : Keep this many days instead of the organisation retention setting}';
+    protected $signature = 'dms:identity:logon-prune {--days= : Keep this many days instead of the organization retention setting}';
 
     protected $description = 'Delete Windows sign-in events beyond the retention period';
 

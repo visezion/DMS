@@ -219,6 +219,10 @@ Remove-OldArtifacts -RootPath $OutputRoot -Pattern "dms-agent-*.zip" -Days $Rete
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
 $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = "1"
 $env:DOTNET_NOLOGO = "1"
+# No MSBuild or compiler server left running after the build: on a small server they kept about 750 MB of memory.
+$env:MSBUILDDISABLENODEREUSE = "1"
+$env:DOTNET_CLI_USE_MSBUILD_SERVER = "0"
+$env:UseSharedCompilation = "false"
 $env:DOTNET_CLI_HOME = $dotnetHome
 $env:MSBuildEnableWorkloadResolver = "false"
 $env:NUGET_XMLDOC_MODE = "skip"

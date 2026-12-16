@@ -102,6 +102,8 @@ Schedule::command('dms:intelligence:prune')->dailyAt('03:20')->withoutOverlappin
 Schedule::command('dms:patch:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:automation:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:classroom:tick')->everyMinute()->withoutOverlapping(10);
+// Power schedules: wake PCs before the working day and shut them down after it (each action once, at most 10 minutes late).
+Schedule::command('dms:power:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:network:tick')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('dms:gpo:tick')->hourly()->withoutOverlapping(10);
 Schedule::command('dms:printing:tick')->everyFiveMinutes()->withoutOverlapping(10);
@@ -121,6 +123,10 @@ Schedule::command('dms:imaging:tick')->everyFiveMinutes()->withoutOverlapping(10
 // it within the hour; it downloads at most about once a day.
 Schedule::command('dms:packages:winget-index --if-stale')->hourly()->withoutOverlapping(30);
 
+// Workstation Protection: this server builds and registers the engine itself (Engine updates page). Every minute it only checks
+// whether a build was asked for or an organisation lacks the engine version in the source; the build itself runs in the background.
+Schedule::command('dms:protection:engine-build --if-needed')->everyMinute()->withoutOverlapping(60)->runInBackground();
+
 // Agent hardening: tamper-detection counterpart of the service ACL (missed check-ins) and event retention.
 Schedule::command('dms:agent-security:maintain --skip-prune')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('dms:agent-security:maintain --skip-missed')->dailyAt('03:40');
@@ -132,3 +138,9 @@ Schedule::command('dms:integrations:deliver --prune')->dailyAt('03:50');
 
 // Internal PKI: renew the server certificate inside its renewal window (docs/strategy/SETUP_AND_PKI.md).
 Schedule::command('dms:pki renew')->dailyAt('03:25')->withoutOverlapping(30);
+
+// Health check: finish waiting diagnoses and runs, run once after an upgrade; a full self-test every day.
+Schedule::command('dms:health:tick')->everyMinute()->withoutOverlapping(10);
+Schedule::command('dms:health-check --trigger=daily')->dailyAt('04:10')->withoutOverlapping(30);
+// Software usage: keep 400 days of per-program usage.
+Schedule::command('dms:software-usage:prune')->dailyAt('03:55')->withoutOverlapping(30);

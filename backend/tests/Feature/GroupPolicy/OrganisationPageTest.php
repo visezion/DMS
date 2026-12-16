@@ -44,7 +44,7 @@ class OrganisationPageTest extends TestCase
             ->assertSeeInOrder(['dmslab.example', 'Domain Controllers', 'Faculty', 'Robotics Lab', 'Lab'])
             ->assertSee('data-gpo-container="'.self::BASE.'"', false)
             ->assertSee('Computers in no OU')
-            ->assertSee('Organisation');
+            ->assertSee('Organization');
     }
 
     public function test_an_ou_shows_its_pcs_with_their_dms_state_and_the_gpos_that_reach_it_in_precedence_order(): void

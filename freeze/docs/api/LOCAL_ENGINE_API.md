@@ -170,7 +170,7 @@ command carries a `command_id` (a command from the DMS server).
 ### 5.2 `get_status`
 Args: `include_events` (default true), `max_events` (default 100, ≤100), `include_recovery_key` (default false), `refresh` (default false; bypasses the 5 s provider cache).
 Result: the protection report `dms.protection-report.v1` (INTEGRATION_CONTRACT §2) with these **additive** keys:
-`overlay.next_type`, `overlay.next_max_size_mb` (only when the next session differs), `exclusions.files_current`, `exclusions.registry_current`
+`overlay.next_type`, `overlay.next_max_size_mb` (only when the next session differs), `exclusions.files_current`, `exclusions.registry_current`, `exclusions.durable_paths_current` (engine 0.7.5: directories the vhdx and native providers keep durable without a write-filter exclusion; an empty list when none, absent from older engines and when the provider state is unreadable)
 (what is in force now; `files`/`registry` are the configured next-session lists), report error `state_not_durable` (6.3), and
 `providers[].details.first_enable_side_effects` (7.4). Unknown values are `null`, never a default that looks like a confirmed state.
 `recovery_key` appears only when asked for and only until `ack_recovery_key`.

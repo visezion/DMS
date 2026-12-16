@@ -69,7 +69,7 @@ class ProtectionDeviceQuery
             ->select([
                 'devices.id', 'devices.hostname', 'devices.os_name', 'devices.os_version', 'devices.agent_version',
                 'devices.status', 'devices.last_seen_at', 'devices.tenant_id',
-                'dps.engine_installed', 'dps.engine_reachable', 'dps.engine_version', 'dps.active_provider',
+                'dps.engine_installed', 'dps.engine_reachable', 'dps.engine_problem_since', 'dps.engine_version', 'dps.active_provider',
                 'dps.protection_capable', 'dps.requested_mode', 'dps.effective_state', 'dps.display_status',
                 'dps.restart_required', 'dps.thaw_restarts_remaining', 'dps.overlay_status', 'dps.overlay_used_mb',
                 'dps.overlay_max_mb', 'dps.maintenance_phase', 'dps.recovery_key_id', 'dps.providers', 'dps.volumes', 'dps.boot', 'dps.desired_config', 'dps.reported_at', 'dps.collected_at',
@@ -136,6 +136,34 @@ class ProtectionDeviceQuery
     }
 
     /**
+     * When the PC went silent within 30 minutes after a successful "Recovery boot (once)", the time that command finished (ISO 8601):
+     * the PC is then most likely running the original Windows, where the DMS agent and engine services are disabled on purpose, so DMS
+     * cannot reach it and cannot send the restart back. Null otherwise.
+     */
+    private function recoveryBootBeforeSilence(Device $device): ?string
+    {
+        if ($device->last_seen_at === null) {
+            return null;
+        }
+        $finished = ProtectionCommand::query()
+            ->where('device_id', $device->id)
+            ->where('action', \App\Services\Protection\ProtectionActionCatalog::NATIVE_BOOT_ONCE)
+            ->where('status', ProtectionCommand::STATUS_SUCCEEDED)
+            ->whereNotNull('finished_at')
+            ->orderByDesc('finished_at')
+            ->value('finished_at');
+        if ($finished === null) {
+            return null;
+        }
+        $finishedAt = \Illuminate\Support\Carbon::parse($finished);
+        $lastSeen = \Illuminate\Support\Carbon::parse($device->last_seen_at);
+
+        return $lastSeen->greaterThanOrEqualTo($finishedAt->copy()->subMinute()) && $lastSeen->lessThanOrEqualTo($finishedAt->copy()->addMinutes(30))
+            ? $finishedAt->toIso8601String()
+            : null;
+    }
+
+    /**
      * Complete detail of one device: identity, state, groups, recent events, commands and maintenance.
      *
      * @return array<string,mixed>|null
@@ -155,6 +183,7 @@ class ProtectionDeviceQuery
             $state?->effective_state,
             (bool) $state?->restart_required,
             (bool) $state?->has_critical_error,
+            $state !== null && \App\Support\Protection\NativeEngineHealth::unhealthy($state->engine_installed, $state->engine_reachable, $state->active_provider, is_array($state->boot) ? $state->boot : null, $state->engine_problem_since),
         );
 
         $groups = DeviceGroup::query()
@@ -196,6 +225,7 @@ class ProtectionDeviceQuery
 
         return [
             'device' => ProtectionPresenter::deviceIdentity($device) + ['online' => ! $offline],
+            'recovery_boot_at' => $offline ? $this->recoveryBootBeforeSilence($device) : null,
             'protection' => ProtectionPresenter::state($state, $effective),
             'groups' => $groups,
             'events' => $events,

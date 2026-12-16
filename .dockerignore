@@ -6,6 +6,10 @@ docs
 !docs/DOCS_MAINTENANCE_POLICY.md
 !docs/runbooks/operations.md
 !docs/architecture/architecture.md
+!docs/FUNCTIONS_GUIDE.tr.md
+!docs/DOCS_MAINTENANCE_POLICY.tr.md
+!docs/runbooks/operations.tr.md
+!docs/architecture/architecture.tr.md
 **/.env
 **/.env.*
 !**/.env.example

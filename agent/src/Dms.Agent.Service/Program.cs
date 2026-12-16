@@ -47,10 +47,17 @@ builder.Services.AddSingleton<AutonomousRemediationLoop>();
 // Continuous enforcement: applied DMS policies are checked again on an interval and safe settings repaired (DMS_POLICY_DRIFT_*).
 builder.Services.AddSingleton(sp => Dms.Agent.Core.Policies.PolicyDriftMonitor.ForAgent(sp.GetRequiredService<ApiClient>()));
 builder.Services.AddSingleton(sp => new Dms.Agent.Core.Policies.SignedInUsersReporter(sp.GetRequiredService<ApiClient>()));
+builder.Services.AddSingleton(sp =>
+{
+    ILogger usageLogger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Dms.Agent.Usage");
+    return Dms.Agent.Core.Usage.UsageRuntime.CreateDefault(sp.GetRequiredService<ApiClient>(), (message, ex) => usageLogger.LogWarning(ex, "{Message}", message));
+});
 builder.Services.AddSingleton<StartupRestoreApplier>();
 builder.Services.AddSingleton<AgentTamperProtection>();
 builder.Services.AddSingleton<BehaviorTelemetryCollector>();
-builder.Services.AddHostedService<Worker>();
+// The worker (and, through it, every service that touches the agent's state directory) is built only after the DMS Freeze engine is ready; see GatedWorker.
+builder.Services.AddSingleton<Worker>();
+builder.Services.AddHostedService<GatedWorker>();
 
 IHost host = builder.Build();
 host.Run();

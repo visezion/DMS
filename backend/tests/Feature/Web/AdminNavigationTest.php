@@ -56,7 +56,7 @@ class AdminNavigationTest extends TestCase
         $this->assertNotContains('Workstation Protection', $labels);
 
         $all = AdminNavigation::visible(fn ($p) => true, ['super' => true, 'saas' => true, 'intel' => true], fn (string ...$p) => false);
-        foreach (['Devices', 'Workstation Protection', 'Software and updates', 'Security', 'Automation', 'People and support', 'Classrooms and network', 'Records and help', 'Settings', 'Platform'] as $label) {
+        foreach (['Devices', 'Workstation Protection', 'Software and updates', 'Security', 'Automation', 'People and support', 'Rooms and network', 'Records and help', 'Settings', 'Platform'] as $label) {
             $this->assertContains($label, $this->groupLabels($all));
         }
     }

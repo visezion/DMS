@@ -75,6 +75,11 @@ public sealed class FakeProvider : IProtectionProvider, IProviderDiscardThaw
     public bool IgnoreExclusionWrites { get; set; }
     public Func<string, ProviderOpResult?>? Intercept { get; set; }
 
+    /// <summary>Answers <see cref="CanPersistEngineData"/>: which paths the provider keeps durable without a commit (default: none, like UWF).</summary>
+    public Func<string, bool>? PersistsEngineData { get; set; }
+
+    public bool CanPersistEngineData(string path) => PersistsEngineData?.Invoke(path) == true;
+
     /// <summary>Makes every state read take this long (cooperatively: it honours cancellation).</summary>
     public TimeSpan ReadDelay { get; set; } = TimeSpan.Zero;
 

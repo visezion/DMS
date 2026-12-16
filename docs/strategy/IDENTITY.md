@@ -16,7 +16,7 @@ Admin pages live under **Directory** (one nav link, `routes/directory.php`). Pla
 
 ## 1. Directory model
 
-- **Organisational units** form a tree (path such as `/Campus/Lab 1`, depth 10). **People** (end users, separate from console administrators; optional link `console_user_id`), **groups**, **computers** (optionally linked to `devices` by device id; "link by host name" helper).
+- **Organisational units** form a tree (path such as `/Site/Lab 1`, depth 10). **People** (end users, separate from console administrators; optional link `console_user_id`), **groups**, **computers** (optionally linked to `devices` by device id; "link by host name" helper).
 - **People** carry department, title, location, employee id, email and free "name = value" attributes. **Lifecycle:** active, suspended, disabled, deleted, each with a timestamp (`state_changed_at`, `suspended_at`, `disabled_at`, `deleted_at`); deleted people stay as records and their user name can be reused.
 - **Groups** are static (members: people, computers, other groups) or dynamic (rule: all/any of attribute equals / not equals / contains / starts with / in; attributes department, title, location, employee_id, email, state, ou, source, `attr.<name>`). Nesting is cycle-safe (add is refused, reads guard against cycles that an external directory might contain). Dynamic membership is stored (source `dynamic`) and recomputed whenever a person changes, and after each sync.
 - **Source tracking:** `source` is `local` or `ldap:<connector instance id>`, plus `external_id`. Objects with a source are **read-only in the console** (service layer enforced, the UI shows why); only the link to a console account may change. Sync never overwrites a local object with the same name: it is reported as a conflict.

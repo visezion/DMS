@@ -46,9 +46,19 @@ class LockdownDeviceController extends LockdownController
         $request->validate(['confirm' => ['required', 'in:REMOVE'], 'reason' => ['nullable', 'string', 'max:300']], ['confirm.in' => 'Type REMOVE to confirm.', 'confirm.required' => 'Type REMOVE to confirm.']);
 
         return $this->attempt($request, function () use ($service, $device, $user, $request): string {
+            $result = $service->unassignFromDevice($device, $user);
             $service->removeFromDevice($device, $user, $this->actorType($request), (string) $request->input('reason', ''));
 
-            return 'Removal sent to '.$device->hostname.'. Note: if the policy is still assigned, DMS will deploy it again; unassign the policy first.';
+            // Names in quotes: the Turkish dictionary holds these sentences with "#" for each name.
+            $message = 'Removal sent to "'.$device->hostname.'".';
+            if ($result['unassigned'] !== []) {
+                $message .= ' The policy "'.implode(', ', $result['unassigned']).'" is no longer assigned to this PC.';
+            }
+            if ($result['groups'] !== []) {
+                $message .= ' It still reaches this PC through the group "'.implode(', ', $result['groups']).'", so DMS will deploy it again: take the PC out of that group, or remove the assignment of that group on the Policies page.';
+            }
+
+            return $message;
         }, 'Removal sent.');
     }
 

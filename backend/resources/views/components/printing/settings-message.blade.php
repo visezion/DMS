@@ -1,6 +1,6 @@
 @props(['message' => null])
 @php
-    // "<agent message> Not offered by this printer: colour, paper tray." is split so each part translates on its own.
+    // "<agent message> Not offered by this printer: color, paper tray." is split so each part translates on its own.
     $message = trim((string) $message);
     $marker = 'Not offered by this printer: ';
     $at = $message === '' ? false : mb_strpos($message, $marker);

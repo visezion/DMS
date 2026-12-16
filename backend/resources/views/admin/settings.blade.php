@@ -8,20 +8,19 @@
         $httpsEnabled = str_starts_with(strtolower((string) ($httpsPolicy['app_url'] ?? '')), 'https://');
         $killSwitchEnabled = (bool) ($ops['kill_switch'] ?? false);
         $killSwitchStatus = $killSwitchEnabled ? 'Dispatch Halted' : 'Dispatch Active';
-        $killSwitchTone = $killSwitchEnabled
-            ? 'border-rose-200 bg-rose-50 text-rose-700'
-            : 'border-emerald-200 bg-emerald-50 text-emerald-700';
         $killSwitchModalTitle = $killSwitchEnabled ? 'Restore Command Dispatch' : 'Engage Emergency Kill Switch';
         $killSwitchModalDescription = $killSwitchEnabled
             ? 'Release the kill switch and allow new command dispatch to continue from the control plane.'
             : 'Immediately stop all new command dispatch from the control plane until an administrator explicitly restores it.';
         $killSwitchConfirmLabel = $killSwitchEnabled ? 'Restore Dispatch' : 'Engage Kill Switch';
         $killSwitchConfirmPhrase = $killSwitchEnabled ? 'RESTORE DISPATCH' : 'PAUSE DISPATCH';
+        $postureWarnings = (int) $signatureBypassEnabled + (int) ! $httpsEnabled + (int) ! $debugDisabled + (int) ! $secureCookies + (int) $killSwitchEnabled;
     @endphp
 
     <x-ui.page-header title="Settings" description="Security and runtime controls" help="Structured controls for security, environment posture, enrollment and runtime operations." icon="settings">
         <x-ui.button variant="primary" icon="palette" :href="route('admin.settings.branding')">Open Branding</x-ui.button>
     </x-ui.page-header>
+
 
     <section class="ds-stats">
         <x-ui.stat label="Signature Bypass" :value="$signatureBypassEnabled ? 'Enabled' : 'Disabled'" icon="shield-alert" :tone="$signatureBypassEnabled ? 'warning' : null" />
@@ -32,11 +31,8 @@
     </section>
 
     <section class="mt-4 grid gap-4 xl:grid-cols-2">
-        <article class="rounded-2xl border border-slate-200 bg-white p-4">
-            <h3 class="text-base font-semibold text-slate-900">Security Controls</h3>
-            <p class="mt-1 text-xs text-slate-500">Restrict dangerous behaviors and keep production-safe defaults.</p>
-
-            <div class="mt-4 space-y-4">
+        <x-ui.card id="settings-security" title="Security Controls" icon="shield-check" description="Restrict dangerous behaviors and keep production-safe defaults.">
+            <div class="space-y-4">
                 <form method="POST" action="{{ route('admin.settings.endpoint-intelligence') }}" class="rounded-xl border border-slate-200 bg-slate-50/40 p-3">
                     @csrf
                     <div class="flex items-start justify-between gap-3">
@@ -52,7 +48,7 @@
                     </div>
                     <p class="mt-3 text-xs text-slate-500">When disabled, Endpoint Intelligence navigation is hidden and direct intelligence routes redirect back to the admin overview.</p>
                     <div class="mt-3 flex justify-end">
-                        <button class="rounded bg-ink px-3 py-2 text-xs text-white">Save Endpoint Intelligence</button>
+                        <x-ui.button variant="secondary" type="submit" icon="save">Save Endpoint Intelligence</x-ui.button>
                     </div>
                 </form>
 
@@ -72,33 +68,30 @@
                     </label>
                     <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                            <label class="text-xs uppercase text-slate-500">Max Login Attempts</label>
-                            <input name="max_login_attempts" type="number" min="1" max="20" value="{{ (int) ($authPolicy['max_login_attempts'] ?? 5) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <label class="ds-label">Max Login Attempts</label>
+                            <input name="max_login_attempts" type="number" min="1" max="20" value="{{ (int) ($authPolicy['max_login_attempts'] ?? 5) }}" class="ds-input mt-1 w-full" />
                         </div>
                         <div>
-                            <label class="text-xs uppercase text-slate-500">Lockout Minutes</label>
-                            <input name="lockout_minutes" type="number" min="1" max="1440" value="{{ (int) ($authPolicy['lockout_minutes'] ?? 15) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <label class="ds-label">Lockout Minutes</label>
+                            <input name="lockout_minutes" type="number" min="1" max="1440" value="{{ (int) ($authPolicy['lockout_minutes'] ?? 15) }}" class="ds-input mt-1 w-full" />
                         </div>
                     </div>
                     <div class="mt-3 flex justify-end">
-                        <button class="rounded bg-ink px-3 py-2 text-xs text-white">Save Lockout Policy</button>
+                        <x-ui.button variant="secondary" type="submit" icon="save">Save Lockout Policy</x-ui.button>
                     </div>
                 </form>
             </div>
-        </article>
+        </x-ui.card>
 
-        <article class="rounded-2xl border border-slate-200 bg-white p-4">
-            <h3 class="text-base font-semibold text-slate-900">Environment & Transport</h3>
-            <p class="mt-1 text-xs text-slate-500">Control TLS URL policy, deployment mode, debug posture, and secure cookie behavior.</p>
-
-            <div class="mt-4 space-y-4">
+        <x-ui.card id="settings-environment" title="Environment & Transport" icon="server" description="Control TLS URL policy, deployment mode, debug posture, and secure cookie behavior.">
+            <div class="space-y-4">
                 <form method="POST" action="{{ route('admin.settings.https-app-url') }}" class="rounded-xl border border-slate-200 bg-slate-50/40 p-3">
                     @csrf
                     <p class="text-sm font-medium text-slate-900">Enforce HTTPS App URL</p>
                     <p class="mt-1 text-xs text-slate-600">Set <span class="font-mono">APP_URL</span> to HTTPS and optionally enforce secure cookie mode.</p>
                     <div class="mt-3">
-                        <label class="text-xs uppercase text-slate-500">Application address (HTTPS)</label>
-                        <input name="app_url" type="url" required value="{{ old('app_url', (string) ($httpsPolicy['app_url'] ?? '')) }}" placeholder="https://your-domain.example" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+                        <label class="ds-label">Application address (HTTPS)</label>
+                        <input name="app_url" type="url" required value="{{ old('app_url', (string) ($httpsPolicy['app_url'] ?? '')) }}" placeholder="https://your-domain.example" class="ds-input mt-1 w-full" />
                     </div>
                     <label class="mt-3 inline-flex items-center gap-2 text-sm">
                         <input type="checkbox" name="enforce_secure_cookie" value="1" {{ old('enforce_secure_cookie', (bool) ($httpsPolicy['session_secure_cookie'] ?? false)) ? 'checked' : '' }} class="rounded border-slate-300">
@@ -108,7 +101,7 @@
                         <p class="mt-2 text-xs font-medium text-red-700" role="alert" data-https-error>{{ $message }}</p>
                     @enderror
                     <div class="mt-3 flex justify-end">
-                        <button class="rounded bg-ink px-3 py-2 text-xs text-white">Save HTTPS Policy</button>
+                        <x-ui.button variant="secondary" type="submit" icon="save">Save HTTPS Policy</x-ui.button>
                     </div>
                 </form>
 
@@ -117,8 +110,8 @@
                     <p class="text-sm font-medium text-slate-900">Environment Posture</p>
                     <p class="mt-1 text-xs text-slate-600">Keep production-safe runtime profile with secure diagnostics and session controls.</p>
                     <div class="mt-3">
-                        <label class="text-xs uppercase text-slate-500">Environment</label>
-                        <select name="app_env" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                        <label class="ds-label">Environment</label>
+                        <select name="app_env" class="ds-input mt-1 w-full">
                             <option value="production" @selected($currentEnv === 'production')>Production</option>
                             <option value="staging" @selected($currentEnv === 'staging')>Staging</option>
                             <option value="local" @selected($currentEnv === 'local')>Local</option>
@@ -138,53 +131,28 @@
                         </label>
                     </div>
                     <div class="mt-3 flex justify-end">
-                        <button class="rounded bg-ink px-3 py-2 text-xs text-white">Save Environment Posture</button>
+                        <x-ui.button variant="secondary" type="submit" icon="save">Save Environment Posture</x-ui.button>
                     </div>
                 </form>
             </div>
-        </article>
+        </x-ui.card>
     </section>
 
     <section class="mt-4 grid gap-4 xl:grid-cols-3">
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 xl:col-span-2">
-            <h3 class="text-base font-semibold text-slate-900">Operations Controls</h3>
-            <p class="mt-1 text-xs text-slate-500">Tune dispatch safety, retries, script allowlist, and package URL mode.</p>
-
-            <div class="mt-4 rounded-xl border {{ $killSwitchTone }} p-3">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <p class="text-xs uppercase tracking-wide">Emergency Kill Switch</p>
-                        <p class="mt-1 text-sm font-semibold">{{ $killSwitchStatus }}</p>
-                        <p class="mt-1 text-xs">Use this control to immediately halt or restore new command dispatch with password + phrase confirmation.</p>
-                    </div>
-                    <button
-                        type="button"
-                        class="rounded-lg border border-current/30 bg-white/70 px-3 py-2 text-xs font-medium"
-                        data-kill-switch-trigger="1"
-                        data-kill-switch-enabled="{{ $killSwitchEnabled ? '0' : '1' }}"
-                        data-kill-switch-title="{{ $killSwitchModalTitle }}"
-                        data-kill-switch-description="{{ $killSwitchModalDescription }}"
-                        data-kill-switch-confirm="{{ $killSwitchConfirmLabel }}"
-                        data-kill-switch-phrase="{{ $killSwitchConfirmPhrase }}"
-                    >
-                        {{ $killSwitchEnabled ? 'Restore Dispatch' : 'Engage Kill Switch' }}
-                    </button>
-                </div>
-            </div>
-
-            <form method="POST" action="{{ route('admin.ops.update') }}" class="mt-4 grid gap-3 md:grid-cols-2">
+        <x-ui.card id="settings-operations" class="xl:col-span-2" title="Operations Controls" icon="sliders-horizontal" description="Tune dispatch safety, retries, script allowlist, and package URL mode.">
+            <form method="POST" action="{{ route('admin.ops.update') }}" class="grid gap-3 md:grid-cols-2">
                 @csrf
                 <div>
-                    <label class="text-xs uppercase text-slate-500">Max Retries</label>
-                    <input name="max_retries" type="number" min="0" max="10" value="{{ $ops['max_retries'] ?? 3 }}" class="mt-1 w-full rounded border border-slate-300 px-2 py-2" />
+                    <label class="ds-label">Max Retries</label>
+                    <input name="max_retries" type="number" min="0" max="10" value="{{ $ops['max_retries'] ?? 3 }}" class="ds-input mt-1 w-full" />
                 </div>
                 <div>
-                    <label class="text-xs uppercase text-slate-500">Base Backoff (Seconds)</label>
-                    <input name="base_backoff_seconds" type="number" min="5" max="1800" value="{{ $ops['base_backoff_seconds'] ?? 30 }}" class="mt-1 w-full rounded border border-slate-300 px-2 py-2" />
+                    <label class="ds-label">Base Backoff (Seconds)</label>
+                    <input name="base_backoff_seconds" type="number" min="5" max="1800" value="{{ $ops['base_backoff_seconds'] ?? 30 }}" class="ds-input mt-1 w-full" />
                 </div>
                 <div class="md:col-span-2">
-                    <label class="text-xs uppercase text-slate-500">Allowed Script SHA256 (One Per Line)</label>
-                    <textarea name="allowed_script_hashes" class="mt-1 min-h-28 w-full rounded border border-slate-300 px-2 py-2 font-mono text-xs">{{ old('allowed_script_hashes', implode("\n", $ops['allowed_script_hashes'] ?? [])) }}</textarea>
+                    <label class="ds-label">Allowed Script SHA256 (One Per Line)</label>
+                    <textarea name="allowed_script_hashes" class="ds-input mt-1 min-h-28 w-full font-mono text-xs">{{ old('allowed_script_hashes', implode("\n", $ops['allowed_script_hashes'] ?? [])) }}</textarea>
                 </div>
                 <label class="flex items-center gap-2 text-sm text-slate-700 md:col-span-2">
                     <input type="checkbox" name="auto_allow_run_command_hashes" value="1" @checked(($ops['auto_allow_run_command_hashes'] ?? false))>
@@ -195,32 +163,48 @@
                     On device delete: remove assigned policies and uninstall packages before uninstalling agent
                 </label>
                 <div class="md:col-span-2">
-                    <label class="text-xs uppercase text-slate-500">Package Download URL Mode</label>
-                    <select name="package_download_url_mode" class="mt-1 w-full rounded border border-slate-300 px-2 py-2 text-sm">
+                    <label class="ds-label">Package Download URL Mode</label>
+                    <select name="package_download_url_mode" class="ds-input mt-1 w-full">
                         <option value="public" @selected(($ops['package_download_url_mode'] ?? 'public') === 'public')>Public (stable URL for uploaded files)</option>
                         <option value="signed" @selected(($ops['package_download_url_mode'] ?? 'public') === 'signed')>Signed (expires by deploy window)</option>
                     </select>
                     <p class="mt-1 text-xs text-slate-500">External source URLs always use their original URL.</p>
                 </div>
                 <div class="md:col-span-2 flex justify-end">
-                    <button class="rounded bg-skyline px-4 py-2 text-sm text-white">Save Ops Settings</button>
+                    <x-ui.button variant="primary" type="submit" icon="save">Save Ops Settings</x-ui.button>
                 </div>
             </form>
-        </article>
+        </x-ui.card>
 
-        <article class="rounded-2xl border border-slate-200 bg-white p-4">
-            <h3 class="text-base font-semibold text-slate-900">Enrollment</h3>
-            <p class="mt-1 text-xs text-slate-500">Generate enrollment tokens for onboarding devices.</p>
-            <form method="POST" action="{{ route('admin.devices.enrollment-token') }}" class="mt-4 space-y-3">
+        <x-ui.card id="settings-enrollment" title="Enrollment" icon="laptop" description="Generate enrollment tokens for onboarding devices.">
+            <form method="POST" action="{{ route('admin.devices.enrollment-token') }}" class="space-y-3">
                 @csrf
                 <div>
-                    <label class="text-xs uppercase text-slate-500">Expires (hours)</label>
-                    <input name="expires_hours" type="number" min="1" max="720" value="24" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+                    <label class="ds-label">Expires (hours)</label>
+                    <input name="expires_hours" type="number" min="1" max="720" value="24" class="ds-input mt-1 w-full" />
                 </div>
-                <button class="w-full rounded-lg bg-skyline px-4 py-2 text-sm text-white">Generate Token</button>
+                <x-ui.button variant="primary" type="submit" icon="key-round" class="w-full justify-center">Generate Token</x-ui.button>
             </form>
-        </article>
+        </x-ui.card>
     </section>
+
+    <x-ui.card id="settings-emergency" class="mt-4 !border-red-300" title="Emergency Kill Switch" icon="siren" description="Use this control to immediately halt or restore new command dispatch with password + phrase confirmation.">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <x-ui.badge :tone="$killSwitchEnabled ? 'danger' : 'success'" :icon="$killSwitchEnabled ? 'ban' : 'circle-check'" :label="$killSwitchStatus" />
+            <button
+                type="button"
+                class="ds-btn {{ $killSwitchEnabled ? 'ds-btn--secondary' : 'ds-btn--danger' }}"
+                data-kill-switch-trigger="1"
+                data-kill-switch-enabled="{{ $killSwitchEnabled ? '0' : '1' }}"
+                data-kill-switch-title="{{ $killSwitchModalTitle }}"
+                data-kill-switch-description="{{ $killSwitchModalDescription }}"
+                data-kill-switch-confirm="{{ $killSwitchConfirmLabel }}"
+                data-kill-switch-phrase="{{ $killSwitchConfirmPhrase }}"
+            >
+                <x-icon name="siren" :size="16" /><span>{{ $killSwitchEnabled ? 'Restore Dispatch' : 'Engage Kill Switch' }}</span>
+            </button>
+        </div>
+    </x-ui.card>
 
     <datalist id="policy-category-options">
         @foreach(($policyCategories ?? []) as $cat)

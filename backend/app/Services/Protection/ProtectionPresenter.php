@@ -12,6 +12,8 @@ use App\Models\ProtectionCommand;
 use App\Models\ProtectionEngineRelease;
 use App\Models\ProtectionEvent;
 use App\Models\ProtectionRecoveryOperation;
+use App\Support\Protection\NativeEngineHealth;
+use App\Support\Protection\PlainStatus;
 use App\Support\Protection\ProtectionProviders;
 
 /**
@@ -89,6 +91,20 @@ final class ProtectionPresenter
                 'max_mb' => $maxMb,
                 'used_percent' => $maxMb !== null && $maxMb > 0 && $usedMb !== null ? round($usedMb / $maxMb * 100, 1) : null,
             ],
+            // Overview wording: "Ready for DMS Native Protection" for an unsupported PC that can install it, and a note for a protected PC whose engine is down.
+            'native_ready' => ($row->effective_display_status ?? null) === 'unsupported' && PlainStatus::nativeReady(
+                isset($row->engine_installed) ? (bool) $row->engine_installed : null,
+                self::decodeJson($row->providers ?? null),
+                $row->active_provider ?? null,
+                self::decodeJson($row->boot ?? null),
+            ),
+            'engine_health' => NativeEngineHealth::problem(
+                isset($row->engine_installed) ? (bool) $row->engine_installed : null,
+                isset($row->engine_reachable) ? (bool) $row->engine_reachable : null,
+                $row->active_provider ?? null,
+                self::decodeJson($row->boot ?? null),
+                $row->engine_problem_since ?? null,
+            ),
             'native_driver' => self::nativeRow($row),
             'provider_summary' => self::providerRow($row),
             'maintenance_phase' => $row->maintenance_phase ?? null,
@@ -96,6 +112,11 @@ final class ProtectionPresenter
             'reported_at' => ProtectionTime::iso($row->reported_at ?? null),
             'collected_at' => ProtectionTime::iso($row->collected_at ?? null),
         ];
+    }
+
+    private static function decodeJson(mixed $value): ?array
+    {
+        return is_array($value) ? $value : (is_string($value) && $value !== '' ? (json_decode($value, true) ?: null) : null);
     }
 
     /**
@@ -205,6 +226,9 @@ final class ProtectionPresenter
             'provider_stability' => ProtectionProviders::stability($state->active_provider),
             'vhdx' => VhdxProviderFacts::summarize($state->active_provider, $state->providers, $state->boot, $state->errors, $state->desired_config),
             'boot' => $state->boot,
+            // Non-null when the PC says it is protected but its engine is not running (DMS Native Protection only).
+            'engine_service_start' => NativeEngineHealth::serviceStart(is_array($state->errors) ? $state->errors : null),
+            'engine_health' => NativeEngineHealth::problem($state->engine_installed, $state->engine_reachable, $state->active_provider, is_array($state->boot) ? $state->boot : null, $state->engine_problem_since),
             'overlay' => $state->overlay,
             'exclusions' => $state->exclusions ?? ['files' => [], 'registry' => []],
             'persistent_spaces' => $state->persistent_spaces ?? [],

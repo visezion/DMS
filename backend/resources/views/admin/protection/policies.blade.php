@@ -39,17 +39,17 @@
     </x-slot:actions>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 class="font-semibold text-slate-900">How a protection policy reaches a device</h3>
+        <x-ui.section title="How a protection policy reaches a device" icon="list-checks" />
         <ol class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-3 xl:grid-cols-5">
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">1. Create.</span> Use the catalog preset <span class="font-medium">DMS Native Protection: freeze C:</span> <span class="text-[11px] text-slate-400" translate="no">workstation_protection_vhdx</span>, or <span class="font-medium">Microsoft UWF: Freeze C:</span> <span class="text-[11px] text-slate-400" translate="no">workstation_protection_baseline</span> on editions that include UWF, or add a protection rule <span class="text-[11px] text-slate-400" translate="no">workstation_protection</span> to a policy version. Exclusions that would let system changes persist are rejected.</li>
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">2. Assign.</span> Assign the version to groups or devices on the Policies page; the existing policy system delivers it.</li>
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">3. Push now (optional).</span> Send the same configuration straight away as a protection command, with a review step and a command history.</li>
         </ol>
-        <p class="mt-3 text-xs text-slate-500">A policy carries configuration only. It never forces a freeze or thaw on a device whose engine is already initialised, so applying it again cannot undo an operator's thaw or a running maintenance session.</p>
+        <p class="mt-3 text-xs text-slate-500">A policy carries configuration only. It never forces a freeze or thaw on a device whose engine is already initialized, so applying it again cannot undo an operator's thaw or a running maintenance session.</p>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-provider-guide>
-        <h3 class="font-semibold text-slate-900">Which provider should a policy use?</h3>
+        <x-ui.section title="Which provider should a policy use?" icon="shield-check" />
         <p class="mt-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-provider-product><span class="font-semibold">Choose one of two providers.</span> On Windows Pro (most lab and office PCs) use DMS Native Protection <span class="text-[11px] text-slate-400" translate="no">vhdx</span>: it needs no driver certificate and no Microsoft UWF, but it is <span class="font-semibold">experimental, not production-ready and pending validation</span>, and BitLocker is not available with it. Microsoft UWF <span class="text-[11px] text-slate-400" translate="no">uwf</span> is the choice for Enterprise, Education and IoT editions, which include it.</p>
         <div class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-2">
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950" data-provider-vhdx><p class="font-semibold">DMS Native Protection (experimental) <span class="text-[11px] text-slate-400" translate="no">"provider": "vhdx"</span></p>
@@ -135,7 +135,7 @@
 
     @if ($can['manage'])
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">Check a configuration</h3>
+            <x-ui.section title="Check a configuration" icon="circle-check" />
             <p class="mt-1 text-sm text-slate-600">Paste a protection configuration (JSON) to validate it, including the exclusion deny-list, without saving anything.</p>
             <form method="POST" action="{{ route('admin.protection.policies.validate') }}" class="mt-3 space-y-3">
                 @csrf
@@ -156,7 +156,7 @@
                 <div class="mt-4 rounded-xl border p-3 text-sm {{ $validation['valid'] ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900' }}" data-validation-result="{{ $validation['valid'] ? 'valid' : 'invalid' }}">
                     @if ($validation['valid'])
                         <p class="font-semibold">The configuration is valid.</p>
-                        <p class="mt-1 text-xs">Normalised copy (trimmed, upper-case drive letters, de-duplicated exclusions):</p>
+                        <p class="mt-1 text-xs">Normalized copy (trimmed, upper-case drive letters, de-duplicated exclusions):</p>
                         <pre class="pr-code mt-2">{{ $validation['normalized'] }}</pre>
                     @else
                         <p class="font-semibold">The configuration is not valid.</p>

@@ -3,7 +3,7 @@
     $lockdownStatus = session('status');
 @endphp
 @if (is_array($lockdownError) && ! empty($lockdownError['message']))
-    <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-lockdown-error data-error-code="{{ $lockdownError['code'] ?? '' }}">
+    <x-ui.alert tone="danger" data-lockdown-error data-error-code="{{ $lockdownError['code'] ?? '' }}">
         <p class="font-semibold">{{ $lockdownError['message'] }}</p>
         @if (! empty($lockdownError['devices']))
             <ul class="mt-2 list-disc space-y-0.5 pl-5 text-xs">
@@ -14,13 +14,13 @@
                 @endforeach
             </ul>
         @endif
-    </section>
+    </x-ui.alert>
 @endif
 @if (is_string($lockdownStatus) && $lockdownStatus !== '')
-    <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-lockdown-status>{{ $lockdownStatus }}</section>
+    <x-ui.alert tone="success" data-lockdown-status>{{ $lockdownStatus }}</x-ui.alert>
 @endif
 @if ($errors->any())
-    <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">
-        @foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach
-    </section>
+    <x-ui.alert tone="danger">
+        <div>@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</div>
+    </x-ui.alert>
 @endif

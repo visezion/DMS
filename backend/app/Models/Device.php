@@ -26,6 +26,7 @@ class Device extends Model
             'tags' => 'array',
             'last_seen_at' => 'datetime',
             'last_seen_via_relay_at' => 'datetime',
+            'wake_relay' => 'boolean',
         ];
     }
 

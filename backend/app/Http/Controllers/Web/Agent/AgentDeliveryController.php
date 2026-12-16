@@ -108,6 +108,112 @@ if (-not (Test-DmsAdmin)) {
 }
 
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
+$StartedAt = Get-Date
+$InnerText = ""
+# A log of every run (no secrets are printed), so a failure can be read after the window closed.
+$LogDir = Join-Path $WorkDir "Diagnostics"
+New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+$LogFile = Join-Path $LogDir ("agent-install-" + $StartedAt.ToString("yyyyMMdd-HHmmss") + ".log")
+try { Start-Transcript -Path $LogFile -Force | Out-Null } catch { }
+
+# What Microsoft Defender blocked during this install (or in DMS files during the last day). Read-only: nothing is changed or excluded.
+function Show-DmsDefenderBlocks {
+    try { $detections = @(Get-MpThreatDetection -ErrorAction Stop) } catch { return $false }
+    $hits = @($detections | Where-Object {
+        $files = ($_.Resources -join ";")
+        ($_.InitialDetectionTime -ge $StartedAt.AddMinutes(-2)) -or (($_.InitialDetectionTime -ge $StartedAt.AddDays(-1)) -and ($files -match "(?i)\\DMS|Dms\.Agent|dms-agent|install-dms-agent"))
+    })
+    if ($hits.Count -eq 0) { return $false }
+    Write-Host ""
+    Write-Host " Microsoft Defender blocked part of the DMS agent:" -ForegroundColor Red
+    foreach ($hit in $hits) {
+        $threat = $null
+        try { $threat = (Get-MpThreat -ThreatID $hit.ThreatID -ErrorAction Stop | Select-Object -First 1).ThreatName } catch { }
+        if (-not $threat) { $threat = "Threat " + $hit.ThreatID }
+        Write-Host ("   " + $threat + "  (" + $hit.InitialDetectionTime + ")") -ForegroundColor Red
+        foreach ($resource in @($hit.Resources)) { Write-Host ("     " + $resource) -ForegroundColor Red }
+    }
+    Write-Host " Send these lines to your DMS administrator. Do not switch Defender off." -ForegroundColor Red
+    return $true
+}
+
+# Smart App Control state: "On", "Evaluation", "Off", or $null when Windows does not have it. Read-only.
+function Get-DmsSmartAppControlState {
+    $value = $null
+    try { $value = [string](Get-MpComputerStatus -ErrorAction Stop).SmartAppControlState } catch { }
+    if (-not $value) {
+        try {
+            $state = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy" -ErrorAction Stop).VerifiedAndReputablePolicyState
+            $value = @{ 0 = "Off"; 1 = "On"; 2 = "Evaluation" }[[int]$state]
+        } catch { }
+    }
+    if ($value -match "(?i)^eval") { return "Evaluation" }
+    if ($value -match "(?i)^on$") { return "On" }
+    if ($value -match "(?i)^off$") { return "Off" }
+    return $null
+}
+
+# Which Windows App Control policy refused to start the agent, from the Code Integrity log and the Smart App Control state.
+# Read-only: no policy is changed or removed here; the lines say what an administrator can do.
+function Show-DmsAppControlBlock {
+    $sac = Get-DmsSmartAppControlState
+    $policyName = $null
+    $policyId = $null
+    try {
+        $events = @(Get-WinEvent -LogName "Microsoft-Windows-CodeIntegrity/Operational" -MaxEvents 300 -ErrorAction Stop |
+            Where-Object { $_.Id -in 3077, 3033 -and $_.TimeCreated -ge $StartedAt.AddMinutes(-2) -and $_.Message -match "(?i)Dms\.Agent" })
+        foreach ($event in $events) {
+            $fields = @{}
+            foreach ($data in ([xml]$event.ToXml()).Event.EventData.Data) { $fields[[string]$data.Name] = [string]$data.'#text' }
+            $nameKey = @($fields.Keys | Where-Object { $_ -match "(?i)^Policy.?Name(Buffer)?$" }) | Select-Object -First 1
+            $idKey = @($fields.Keys | Where-Object { $_ -match "(?i)^Policy.?(ID|GUID)(Buffer)?$" }) | Select-Object -First 1
+            if ($nameKey -and $fields[$nameKey]) { $policyName = $fields[$nameKey] }
+            if ($idKey -and $fields[$idKey]) { $policyId = $fields[$idKey] }
+            if (-not $policyId -and $event.Message -match "\{([0-9A-Fa-f\-]{36})\}") { $policyId = $Matches[1] }
+            if ($policyName -or $policyId) { break }
+        }
+    } catch { }
+
+    Write-Host ""
+    Write-Host " Windows App Control refused to start the DMS agent." -ForegroundColor Red
+    if ($policyName -or $policyId) { Write-Host (" Blocking policy: " + $policyName + " " + $policyId) -ForegroundColor Red }
+    if ($sac) { Write-Host (" Smart App Control: " + $sac) -ForegroundColor Red }
+    if (($policyName -match "(?i)^DMS App Control") -or ($policyId -match "(?i)6f1e2b8c-3a4d-4c5e-9b7a-d15c0a11ac0[12]")) {
+        Write-Host " This is a DMS App Control (lockdown) policy, probably left by an earlier DMS server." -ForegroundColor Red
+        Write-Host " Switch App Control off for this PC in the DMS that set it, or an administrator removes it:" -ForegroundColor Red
+        Write-Host ("   CiTool --remove-policy `"{" + ($policyId -replace "[{}]", "") + "}`"   then restart Windows and run this installer again.") -ForegroundColor Red
+    }
+    elseif (($policyName -match "(?i)VerifiedAndReputable") -or ($sac -eq "On")) {
+        Write-Host " This is Smart App Control: it starts only programs signed by a publicly trusted publisher, and the DMS agent is" -ForegroundColor Red
+        Write-Host " not signed that way. Windows offers no exception for single programs. On a managed PC Smart App Control is" -ForegroundColor Red
+        Write-Host " normally off; switching it off (Windows Security, App and browser control) is a decision for the PC's owner." -ForegroundColor Red
+    }
+    else {
+        Write-Host " This policy belongs to the organization or another tool. Ask whoever manages it to allow the folder" -ForegroundColor Red
+        Write-Host "   C:\Program Files\DMS Agent\" -ForegroundColor Red
+        Write-Host " (for example with a supplemental policy), then run this installer again." -ForegroundColor Red
+    }
+}
+
+try {
+    # Smart App Control starts only publicly signed or reputable programs and has no exception for single programs: with it on, the
+    # unsigned DMS agent cannot run. Stop before anything on this PC is changed (an installed agent is not stopped or removed).
+    $SmartAppControl = Get-DmsSmartAppControlState
+    if ($SmartAppControl -eq "On") {
+        throw ("Smart App Control is on, and it blocks the DMS agent (Windows offers no exception for single programs). Nothing was installed and no running agent was stopped; only this log was written. " +
+            "To install: Windows Security, App and browser control, Smart App Control settings, Off (Windows cannot switch it on again without a reinstall; " +
+            "a managed PC uses the organization's App Control policy instead). Then run this installer again.")
+    }
+    if ($SmartAppControl -eq "Evaluation") {
+        Write-Host ""
+        Write-Host "============================================================" -ForegroundColor Yellow
+        Write-Host " Smart App Control is in evaluation on this PC." -ForegroundColor Yellow
+        Write-Host " Windows may switch it on later by itself; from the next restart it would then block the" -ForegroundColor Yellow
+        Write-Host " DMS agent and the PC would stop reporting. To avoid that, switch it off now:" -ForegroundColor Yellow
+        Write-Host " Windows Security, App and browser control, Smart App Control settings, Off." -ForegroundColor Yellow
+        Write-Host "============================================================" -ForegroundColor Yellow
+        Write-Host ""
+    }
 if ($PlainHttpRemote -and $LabAllowHttp) {
     Write-Host ""
     Write-Host "============================================================" -ForegroundColor Yellow
@@ -163,9 +269,22 @@ elseif ($ext -eq ".exe") {
 elseif ($ext -eq ".zip") {
     New-Item -ItemType Directory -Force -Path $ExtractPath | Out-Null
     Expand-Archive -Path $InstallerPath -DestinationPath $ExtractPath -Force
+    # An antivirus can remove files right after they are unpacked: check before installing.
+    if (-not (Get-ChildItem -Path $ExtractPath -Recurse -Filter "Dms.Agent.Service.exe" -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+        throw "The agent files are incomplete after unpacking (Dms.Agent.Service.exe is missing)."
+    }
     $installScript = Join-Path $ExtractPath "installer\\windows-service-install.ps1"
     if (Test-Path $installScript) {
-        powershell -ExecutionPolicy Bypass -File $installScript
+        # The output of the service install goes to the screen and into the log, and is kept to explain a failure.
+        $previousPreference = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        $innerLines = @(powershell -NoProfile -ExecutionPolicy Bypass -File $installScript 2>&1 | ForEach-Object { $line = [string]$_; Write-Host $line; $line })
+        $innerExit = $LASTEXITCODE
+        $ErrorActionPreference = $previousPreference
+        if ($innerExit -ne 0) {
+            $InnerText = $innerLines -join " "
+            throw "The agent service installation failed (exit code $innerExit). The lines above say why."
+        }
     }
     else {
         throw "Installer zip does not contain installer\\windows-service-install.ps1"
@@ -176,6 +295,30 @@ else {
 }
 
 Write-Host "DMS agent installer completed."
+try { Stop-Transcript | Out-Null } catch { }
+}
+catch {
+    Write-Host ""
+    Write-Host "============================================================" -ForegroundColor Red
+    Write-Host " DMS AGENT NOT INSTALLED" -ForegroundColor Red
+    Write-Host (" " + $_.Exception.Message) -ForegroundColor Red
+    $blocked = Show-DmsDefenderBlocks
+    if (($_.Exception.Message + " " + $InnerText) -match "(?i)Application Control|0x800711C7|Device Guard") {
+        Show-DmsAppControlBlock
+        $blocked = $true
+    }
+    if (-not $blocked -and ($_.Exception.Message -match "(?i)virus|unwanted software|0x800700E1|missing")) {
+        Write-Host " An antivirus may have blocked the agent files. Check its protection history." -ForegroundColor Red
+    }
+    Write-Host (" Log: " + $LogFile) -ForegroundColor Red
+    Write-Host "============================================================" -ForegroundColor Red
+    try { Stop-Transcript | Out-Null } catch { }
+    # Keep the elevated window open so the reason can be read; never wait in an unattended run.
+    if ([Environment]::UserInteractive -and -not ([Environment]::GetCommandLineArgs() -match "(?i)^-NonInteractive$")) {
+        Read-Host " Press Enter to close" | Out-Null
+    }
+    exit 1
+}
 PS1;
 
         $script = str_replace(

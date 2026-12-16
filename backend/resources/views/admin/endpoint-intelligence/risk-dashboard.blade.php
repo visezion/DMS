@@ -14,22 +14,34 @@
             ['class' => 'ei-chip', 'label' => 'Stale threshold: '.$staleThresholdMinutes.' min'],
         ];
         $heroActions = [
+            ['href' => route('admin.intelligence.remediation'), 'label' => 'Open Remediation'],
             ['href' => route('admin.intelligence.health'), 'label' => 'Open Health'],
             ['href' => route('admin.intelligence.incidents'), 'label' => 'Open Incidents'],
             ['href' => route('admin.intelligence.approvals'), 'label' => 'Open Approvals'],
-            ['href' => route('admin.intelligence.remediation'), 'class' => 'ei-button-primary rounded-xl px-4 py-3 text-sm font-medium text-white', 'label' => 'Open Remediation'],
         ];
+        if ($highOrCriticalCount > 0) {
+            $heroTone = 'danger';
+            $heroState = ['tone' => 'danger', 'label' => 'High-priority findings are open'];
+        } elseif ($openFindingsCount > 0) {
+            $heroTone = 'warning';
+            $heroState = ['tone' => 'warning', 'label' => 'Open findings to review'];
+        } else {
+            $heroTone = 'success';
+            $heroState = ['tone' => 'success', 'label' => 'No open findings'];
+        }
         $summaryCards = [
-            ['label' => 'Open Findings', 'value' => $openFindingsCount, 'description' => 'All active risk findings currently in queue.'],
-            ['class' => 'rounded-2xl border border-rose-200 bg-rose-50 p-4 shadow-sm', 'label_class' => 'text-xs uppercase tracking-[0.18em] text-rose-700', 'value_class' => 'mt-2 text-3xl font-semibold text-rose-900', 'description_class' => 'mt-1 text-sm text-rose-800', 'label' => 'High Priority', 'value' => $highOrCriticalCount, 'description' => 'High and critical findings that should be reviewed first.'],
-            ['class' => 'rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm', 'label_class' => 'text-xs uppercase tracking-[0.18em] text-amber-700', 'value_class' => 'mt-2 text-3xl font-semibold text-amber-900', 'description_class' => 'mt-1 text-sm text-amber-800', 'label' => 'Devices At Risk', 'value' => $devicesAtRiskCount, 'description' => 'Devices with elevated risk scores.'],
-            ['label' => 'Data Gaps', 'value' => $staleRiskDevices + $missingRiskScores, 'description' => 'Stale or missing risk scores that can reduce confidence.'],
+            ['label' => 'Open Findings', 'value' => $openFindingsCount, 'icon' => 'clipboard-list', 'description' => 'All active risk findings currently in queue.'],
+            ['label' => 'High Priority', 'value' => $highOrCriticalCount, 'icon' => 'siren', 'tone' => $highOrCriticalCount > 0 ? 'danger' : null, 'description' => 'High and critical findings that should be reviewed first.'],
+            ['label' => 'Devices At Risk', 'value' => $devicesAtRiskCount, 'icon' => 'shield-alert', 'tone' => $devicesAtRiskCount > 0 ? 'warning' : null, 'description' => 'Devices with elevated risk scores.'],
+            ['label' => 'Data Gaps', 'value' => $staleRiskDevices + $missingRiskScores, 'icon' => 'database', 'tone' => ($staleRiskDevices + $missingRiskScores) > 0 ? 'warning' : null, 'description' => 'Stale or missing risk scores that can reduce confidence.'],
         ];
     @endphp
 
     <div class="endpoint-intelligence-shell space-y-5">
         @include('admin.endpoint-intelligence.partials.overview-hero', [
             'heroIcon' => 'shield-alert',
+            'heroTone' => $heroTone,
+            'heroState' => $heroState,
             'eyebrow' => 'Risk Dashboard',
             'title' => 'See what is risky, why it matters, and what to review first',
             'short' => 'What is risky and why',
@@ -44,176 +56,135 @@
         ])
 
         <section class="grid gap-5 xl:grid-cols-[0.9fr,1.1fr]">
-            <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div class="flex items-center justify-between gap-3">
-                    <div>
-                        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">What To Check</p>
-                        <h3 class="mt-1 text-lg font-semibold text-slate-900">Risk review checklist</h3>
-                    </div>
-                </div>
-                <div class="mt-4 space-y-3">
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-sm font-semibold text-slate-900">1. Confirm the signal is current</p>
-                        <p class="mt-1 text-xs text-slate-600"><span>Latest risk update:</span> <span>{{ $latestRiskUpdate }}</span></p>
-                    </div>
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-sm font-semibold text-slate-900">2. Start with high and critical findings</p>
-                        <p class="mt-1 text-xs text-slate-600">{{ $highOrCriticalCount }} findings are already in the priority queue.</p>
-                    </div>
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-sm font-semibold text-slate-900">3. Open the affected device</p>
-                        <p class="mt-1 text-xs text-slate-600">Use device detail for operational investigation and executive summary for security context.</p>
-                    </div>
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-sm font-semibold text-slate-900">4. Move into approvals or remediation</p>
-                        <p class="mt-1 text-xs text-slate-600">Use those pages when a response action needs review, approval, execution, or rollback.</p>
-                    </div>
-                </div>
-            </article>
+            <x-ui.card title="Risk review checklist" description="What To Check" icon="list-checks">
+                <ol class="ds-steps">
+                    <x-ui.step number="1" state="current" title="Confirm the signal is current">
+                        <span>Latest risk update:</span> <span>{{ $latestRiskUpdate }}</span>
+                    </x-ui.step>
+                    <x-ui.step number="2" title="Start with high and critical findings">
+                        {{ $highOrCriticalCount }} findings are already in the priority queue.
+                    </x-ui.step>
+                    <x-ui.step number="3" title="Open the affected device">
+                        Use device detail for operational investigation and executive summary for security context.
+                    </x-ui.step>
+                    <x-ui.step number="4" title="Move into approvals or remediation">
+                        Use those pages when a response action needs review, approval, execution, or rollback.
+                    </x-ui.step>
+                </ol>
+            </x-ui.card>
 
-            <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div class="flex items-center justify-between gap-3">
-                    <div>
-                        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Risk Freshness</p>
-                        <h3 class="mt-1 text-lg font-semibold text-slate-900">How current the scoring is</h3>
+            <x-ui.card title="How current the scoring is" description="Risk Freshness" icon="clock">
+                <div class="grid gap-3 md:grid-cols-3">
+                    <div class="ds-stat">
+                        <p class="ds-stat__label"><span>Latest Risk Update</span></p>
+                        <p class="ds-stat__value" style="font-size:1.05rem">{{ $latestRiskUpdate }}</p>
+                        <p class="ds-stat__hint">Most recent risk scoring signal received.</p>
+                    </div>
+                    <div class="ds-stat" @if ($staleRiskDevices > 0) data-tone="warning" @endif>
+                        <p class="ds-stat__label"><span>Stale Risk Devices</span></p>
+                        <p class="ds-stat__value" translate="no">{{ $staleRiskDevices }}</p>
+                        <p class="ds-stat__hint">Devices whose scores may be too old to trust fully.</p>
+                    </div>
+                    <div class="ds-stat" @if ($missingRiskScores > 0) data-tone="warning" @endif>
+                        <p class="ds-stat__label"><span>Missing Risk Scores</span></p>
+                        <p class="ds-stat__value" translate="no">{{ $missingRiskScores }}</p>
+                        <p class="ds-stat__hint">Devices without current risk scoring data.</p>
                     </div>
                 </div>
-                <div class="mt-4 grid gap-3 md:grid-cols-3">
-                    <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-xs uppercase tracking-[0.15em] text-slate-500">Latest Risk Update</p>
-                        <p class="mt-2 text-base font-semibold text-slate-900">{{ $latestRiskUpdate }}</p>
-                        <p class="mt-1 text-xs text-slate-500">Most recent risk scoring signal received.</p>
-                    </article>
-                    <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-xs uppercase tracking-[0.15em] text-slate-500">Stale Risk Devices</p>
-                        <p class="mt-2 text-base font-semibold text-slate-900">{{ $staleRiskDevices }}</p>
-                        <p class="mt-1 text-xs text-slate-500">Devices whose scores may be too old to trust fully.</p>
-                    </article>
-                    <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-xs uppercase tracking-[0.15em] text-slate-500">Missing Risk Scores</p>
-                        <p class="mt-2 text-base font-semibold text-slate-900">{{ $missingRiskScores }}</p>
-                        <p class="mt-1 text-xs text-slate-500">Devices without current risk scoring data.</p>
-                    </article>
-                </div>
-            </article>
+            </x-ui.card>
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Review First</p>
-                    <h3 class="mt-1 text-lg font-semibold text-slate-900">Highest risk devices</h3>
-                    <p class="mt-1 text-sm text-slate-500">These are the best starting points when you need to triage current risk quickly.</p>
-                </div>
-            </div>
-            <div class="mt-4 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-                @forelse ($topDevices as $score)
-                    @php
-                        $deviceId = (string) ($score->device_id ?? '');
-                        $deviceName = $deviceNames->get($deviceId);
-                    @endphp
-                    <article class="rounded-xl border {{ $deviceName ? 'border-slate-200 bg-slate-50' : 'border-amber-200 bg-amber-50' }} p-4">
-                        <div class="flex items-start justify-between gap-3">
-                            <div>
-                                <p class="text-sm font-semibold {{ $deviceName ? 'text-slate-900' : 'text-amber-900' }}">
-                                    {{ $deviceName ?: 'Unknown device record' }}
-                                </p>
-                                <p class="mt-1 text-xs {{ $deviceName ? 'text-slate-500' : 'text-amber-800' }}">
-                                    ID: {{ $deviceId !== '' ? $deviceId : 'missing' }}
-                                </p>
+        <x-ui.card title="Highest risk devices" description="These are the best starting points when you need to triage current risk quickly." icon="shield-alert">
+            @if ($topDevices->isEmpty())
+                <x-ui.empty title="No risk scores are available yet." text="Scores appear after devices report telemetry. Open the health page to check data freshness." icon="shield-alert">
+                    <x-ui.button variant="secondary" :href="route('admin.intelligence.health')">Open Health</x-ui.button>
+                </x-ui.empty>
+            @else
+                <div class="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+                    @foreach ($topDevices as $score)
+                        @php
+                            $deviceId = (string) ($score->device_id ?? '');
+                            $deviceName = $deviceNames->get($deviceId);
+                        @endphp
+                        <div class="ds-stat" @if (! $deviceName) data-tone="warning" @endif>
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="font-semibold" @if ($deviceName) translate="no" @endif>{{ $deviceName ?: 'Unknown device record' }}</p>
+                                    <p class="ds-stat__hint">ID: <span translate="no">{{ $deviceId !== '' ? $deviceId : 'missing' }}</span></p>
+                                </div>
+                                <x-ui.badge :tone="$deviceName ? 'danger' : 'warning'" :icon="$deviceName ? 'shield-alert' : 'triangle-alert'">Risk {{ $score->score }}</x-ui.badge>
                             </div>
-                            <span class="rounded-full {{ $deviceName ? 'border border-rose-300 bg-rose-50 text-rose-700' : 'bg-amber-100 text-amber-800' }} px-2 py-1 text-xs font-medium">
-                                Risk {{ $score->score }}
-                            </span>
+                            <p class="ds-stat__hint mt-2">Updated {{ optional($score->scored_at)->diffForHumans() }}</p>
+                            @if ($deviceName)
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    <x-ui.button variant="secondary" size="sm" :href="route('admin.intelligence.health.device', $deviceId)">Open device</x-ui.button>
+                                    <x-ui.button variant="ghost" size="sm" :href="route('admin.intelligence.executive', $deviceId)">Executive summary</x-ui.button>
+                                </div>
+                            @endif
                         </div>
-                        <p class="mt-3 text-xs {{ $deviceName ? 'text-slate-500' : 'text-amber-800' }}">
-                            Updated {{ optional($score->scored_at)->diffForHumans() }}
-                        </p>
-                        @if ($deviceName)
-                            <div class="mt-3 flex flex-wrap gap-2">
-                                <a href="{{ route('admin.intelligence.health.device', $deviceId) }}" class="ei-link text-sm font-medium">Open device</a>
-                                <a href="{{ route('admin.intelligence.executive', $deviceId) }}" class="ei-link text-sm font-medium">Executive summary</a>
-                            </div>
-                        @endif
-                    </article>
-                @empty
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500 lg:col-span-2 xl:col-span-3">
-                        No risk scores are available yet.
-                    </div>
-                @endforelse
-            </div>
-        </section>
-
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Active Findings</p>
-                    <h3 class="mt-1 text-lg font-semibold text-slate-900">Current risk queue</h3>
-                    <p class="mt-1 text-sm text-slate-500">Read these as the reasons a device or the fleet is being scored as risky.</p>
+                    @endforeach
                 </div>
-                <a href="{{ route('admin.intelligence.incidents') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700">
-                    Open Incidents
-                </a>
-            </div>
-            <div class="mt-4 overflow-x-auto">
-                <table class="min-w-full text-sm">
-                    <thead class="text-left text-xs uppercase tracking-wide text-slate-500">
-                        <tr>
-                            <th class="pb-2">Finding</th>
-                            <th class="pb-2">Priority</th>
-                            <th class="pb-2">Status</th>
-                            <th class="pb-2">Device</th>
-                            <th class="pb-2">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse ($findings as $finding)
-                            @php
-                                $deviceId = (string) ($finding->device_id ?? '');
-                                $deviceName = $deviceNames->get($deviceId);
-                                $severity = strtolower((string) $finding->severity);
-                            @endphp
+            @endif
+        </x-ui.card>
+
+        <x-ui.card title="Current risk queue" description="Read these as the reasons a device or the fleet is being scored as risky." icon="clipboard-list" flush>
+            <x-slot:actions>
+                <x-ui.button variant="secondary" size="sm" :href="route('admin.intelligence.incidents')">Open Incidents</x-ui.button>
+            </x-slot:actions>
+            @if ($findings->isEmpty())
+                <x-ui.empty title="No findings in the current queue." text="Findings appear here when a device reports a risky signal." icon="circle-check" />
+            @else
+                <div class="ds-table-wrap">
+                    <table class="ds-table">
+                        <thead>
                             <tr>
-                                <td class="py-2 pr-3">
-                                    <p class="font-medium text-slate-900">{{ data_get($finding->evidence ?? [], 'summary', $finding->finding_type) }}</p>
-                                    <p class="text-[11px] text-slate-500 capitalize">{{ str_replace('_', ' ', (string) $finding->finding_type) }}</p>
-                                </td>
-                                <td class="py-2 pr-3">
-                                    <span class="rounded-full border px-2 py-0.5 text-xs capitalize {{ $severity === 'critical' ? 'border-rose-300 bg-rose-50 text-rose-700' : ($severity === 'high' ? 'border-orange-300 bg-orange-50 text-orange-700' : 'border-amber-300 bg-amber-50 text-amber-700') }}">
-                                        {{ $finding->severity }}
-                                    </span>
-                                </td>
-                                <td class="py-2 pr-3 capitalize text-slate-700">{{ $finding->status }}</td>
-                                <td class="py-2 pr-3">
-                                    @if ($deviceName)
-                                        <p class="font-medium text-slate-900">{{ $deviceName }}</p>
-                                        <p class="text-[11px] text-slate-500">ID: {{ $deviceId }}</p>
-                                    @elseif ($deviceId === '')
-                                        <p class="text-xs text-amber-700">No device attached</p>
-                                    @else
-                                        <p class="text-xs text-amber-700">Device record unavailable</p>
-                                        <p class="font-mono text-[11px] text-slate-500">ID: {{ $deviceId }}</p>
-                                    @endif
-                                </td>
-                                <td class="py-2">
-                                    @if ($deviceName)
-                                        <div class="flex flex-wrap gap-2">
-                                            <a class="ei-link text-sm font-medium" href="{{ route('admin.intelligence.health.device', $deviceId) }}">Open device</a>
-                                            <a class="ei-link text-sm font-medium" href="{{ route('admin.intelligence.executive', $deviceId) }}">Summary</a>
-                                        </div>
-                                    @else
-                                        <span class="text-xs text-slate-400">No linked action</span>
-                                    @endif
-                                </td>
+                                <th>Finding</th>
+                                <th>Priority</th>
+                                <th>Status</th>
+                                <th>Device</th>
+                                <th>Action</th>
                             </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5" class="py-6 text-sm text-slate-500">No findings in the current queue.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </section>
+                        </thead>
+                        <tbody>
+                            @foreach ($findings as $finding)
+                                @php
+                                    $deviceId = (string) ($finding->device_id ?? '');
+                                    $deviceName = $deviceNames->get($deviceId);
+                                @endphp
+                                <tr>
+                                    <td>
+                                        <p class="font-medium">{{ data_get($finding->evidence ?? [], 'summary', $finding->finding_type) }}</p>
+                                        <p class="text-xs capitalize" style="color:var(--ds-muted)">{{ str_replace('_', ' ', (string) $finding->finding_type) }}</p>
+                                    </td>
+                                    <td><x-intelligence.level :value="$finding->severity" /></td>
+                                    <td><x-intelligence.level :value="$finding->status" /></td>
+                                    <td>
+                                        @if ($deviceName)
+                                            <p class="font-medium" translate="no">{{ $deviceName }}</p>
+                                            <p class="text-xs" style="color:var(--ds-muted)">ID: <span translate="no">{{ $deviceId }}</span></p>
+                                        @elseif ($deviceId === '')
+                                            <x-ui.badge tone="neutral">No device attached</x-ui.badge>
+                                        @else
+                                            <x-ui.badge tone="warning">Device record unavailable</x-ui.badge>
+                                            <p class="font-mono text-xs" style="color:var(--ds-muted)">ID: <span translate="no">{{ $deviceId }}</span></p>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if ($deviceName)
+                                            <div class="flex flex-wrap gap-2">
+                                                <x-ui.button variant="ghost" size="sm" :href="route('admin.intelligence.health.device', $deviceId)">Open device</x-ui.button>
+                                                <x-ui.button variant="ghost" size="sm" :href="route('admin.intelligence.executive', $deviceId)">Summary</x-ui.button>
+                                            </div>
+                                        @else
+                                            <span class="text-xs" style="color:var(--ds-muted)">No linked action</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </x-ui.card>
     </div>
 </x-admin-layout>
