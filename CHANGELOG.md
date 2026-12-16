@@ -307,6 +307,9 @@ The release workflow copies the section of a version into its GitHub release, so
   Agents 1.15.7 and 1.15.8 were refused on the way (see Fixed); each refusal now names its reason. The engine's restart loop guard (at most
   4 automatic restarts an hour) held back a thaw restart after many test restarts, and the protection page's Restart action restarted the
   PC anyway. An agent update pushed while the PC was frozen applied, then was gone after the next restart, as a frozen session should be.
+- **Recovery boot (once) works on hardware** (TESTPC): the PC started the original Windows once. DMS could not reach it there, because the
+  DMS agent is disabled in the original Windows on purpose (see Fixed). After a local restart it came back on the protected disk: frozen,
+  a fresh disk (not reused), next disk ready, Protected.
 
 ### Not tested yet
 
@@ -317,7 +320,7 @@ The release workflow copies the section of a version into its GitHub release, so
 - From 0.13.0: the default printer for a standard user, printer settings after a restart, removing every profile, and a
   live PaperCut server.
 - DMS Native Protection on real PCs: the restart of a stopped engine by the agent and the reused-disk detection (engine 0.7.4) are tested
-  only with automated tests. Recovery boot, uninstall, Install from image, and Windows Education or Home are not tested on hardware yet.
+  only with automated tests. Uninstall, Install from image, and Windows Education or Home are not tested on hardware yet.
   The locked state junction was tested on TESTPC only; the native (driver) provider’s junction is tested only with automated tests.
 
 ## [0.13.0] - 2026-12-14
