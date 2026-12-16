@@ -564,13 +564,18 @@ public sealed class UsageTests : IDisposable
     [Fact]
     public async Task The_runtime_never_throws_out_of_its_loops_and_stops_with_the_token()
     {
-        var logged = new List<string>();
+        var logged = new System.Collections.Concurrent.ConcurrentQueue<string>();
         var meter = new UsageMeter(NewStore(), new ThrowingProcesses(), new FakeInfo(), new UsageExclusions([]), () => _now);
-        var runtime = new UsageRuntime(meter, new UsageReporter(NewStore(), new FakeApi(200), () => _now), (m, _) => logged.Add(m));
+        var runtime = new UsageRuntime(meter, new UsageReporter(NewStore(), new FakeApi(200), () => _now), (m, _) => logged.Enqueue(m));
         using var cts = new CancellationTokenSource();
         runtime.Start(cts.Token);
         runtime.Start(cts.Token); // a second start does nothing
-        await Task.Delay(300);
+        // Wait for the first failed sample instead of a fixed delay: a slow CI runner may need more than a few hundred milliseconds.
+        for (int i = 0; i < 100 && !logged.Any(m => m.Contains("sample failed")); i++)
+        {
+            await Task.Delay(100);
+        }
+
         cts.Cancel();
         Assert.Contains(logged, m => m.Contains("sample failed"));
     }
