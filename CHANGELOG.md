@@ -10,6 +10,8 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-16
+
 ### Added
 
 - **Wake-on-LAN readiness for power schedules.** Scheduled wake-ups now work without anyone touching the PC. The new **Wake-up readiness**

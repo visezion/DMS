@@ -25,7 +25,7 @@ Updated with every release. "Tested" means run on a real server or PC, not only 
 
 | Item (changelog "Not tested yet") | Status | How it was tested / what it needs |
 |---|---|---|
-| Ubuntu install and upgrade (Docker, PostgreSQL) | Tested | Fresh install on a wiped Ubuntu 24.04 server (0.10.2), then every release with `dmsctl upgrade` (last: 0.13.0 on 2026-12-14). |
+| Ubuntu install and upgrade (Docker, PostgreSQL) | Tested | Fresh install on a wiped Ubuntu 24.04 server (0.10.2), then every release with `dmsctl upgrade` (last: the 0.14.0 code on 2026-12-16). |
 | Ubuntu backup and restore | Tested 2026-12-14 | `dmsctl backup` (encrypted, mode 600, no secret readable) then `dmsctl restore --verify` and `--yes` on the same server: a value written after the backup was gone, all counts matched, the dashboard came back. Restoring onto a different server is not tested yet. |
 | Production mode (HTTPS only) on Ubuntu | Tested | `dmsctl mode production` on the test server (0.10.2). |
 | A Windows PC enrolled to an Ubuntu server, running jobs | Tested | Windows 11 PC, December 2026: policies, packages, printing, PaperCut client install. |
@@ -35,7 +35,8 @@ Updated with every release. "Tested" means run on a real server or PC, not only 
 | Offline sign-in grace | Not tested | Needs a domain PC that signed in once, then a sign-in without the server. |
 | Several domain controllers | Not tested | Needs a second domain controller in the lab. |
 | Command jobs approved by two people | Not tested | Needs two real administrators (never one person with two accounts). |
-| Native Protection (experimental) and re-imaging on physical PCs | Not tested | Destructive: needs a spare physical PC and the owner's explicit go-ahead. |
+| Native Protection (experimental) on physical PCs | Partly tested 2026-12-16 | One Windows 11 Pro PC (TESTPC): convert, freeze, maintenance and recovery boot work. Uninstall, Install from image, Windows Education/Home and weeks of use are not tested. |
+| Re-imaging on physical PCs | Not tested | Destructive: needs a spare physical PC and the owner's explicit go-ahead. |
 | Load of a large site on the Linux server | Not tested | Needs a load test that simulates many PCs checking in. |
 
 ## What protects `main` and a release
