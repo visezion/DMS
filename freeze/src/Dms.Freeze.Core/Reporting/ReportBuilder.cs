@@ -270,6 +270,7 @@ public static class ReportBuilder
             Registry = (e.RegistryNext ?? e.RegistryCurrent ?? Array.Empty<string>()).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList(),
             FilesCurrent = e.FilesCurrent?.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList(),
             RegistryCurrent = e.RegistryCurrent?.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList(),
+            DurablePathsCurrent = provider.DurablePathsCurrent.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList(),
         };
     }
 

@@ -185,6 +185,11 @@ The release workflow copies the section of a version into its GitHub release, so
   slug and the category, so "Disable Control Panel" was created with no version and did nothing until the same preset was picked again on
   the policy page. Creating from a preset now opens the new policy with the preset's rule filled in, ready to choose where it goes and
   publish. Start blank still returns to the list.
+- **Maintenance could never start on a PC protected by DMS Native Protection (or the DMS driver provider).** Found on TESTPC: the agent
+  refused with "the agent state directory is not excluded from the write filter", a check that only fits Windows UWF. These providers keep
+  the agent and engine state through links into the host volume instead, so engine 0.7.5-preview reports those folders
+  (`exclusions.durable_paths_current`, additive; the server ignores it) and agent 1.15.6 accepts its maintenance state when it is inside one.
+  Older engines do not send the list, so maintenance stays refused there until the engine is updated.
 - **"Remove application control from this PC" did not stay removed.** Found on TESTPC: the removal was sent, but the policy was still
   assigned to the PC, so DMS deployed it again, and the message said to unassign the policy without saying where (the application control
   pages have no unassign). Remove now also takes the policy assigned to this PC off it. A policy that reaches the PC through a group stays

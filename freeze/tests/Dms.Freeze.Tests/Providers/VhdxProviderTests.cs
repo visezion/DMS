@@ -4,6 +4,7 @@ using Dms.Freeze.Core.Models;
 using Dms.Freeze.Core.Providers;
 using Dms.Freeze.Core.Providers.Native;
 using Dms.Freeze.Core.Providers.Vhdx;
+using Dms.Freeze.Core.Reporting;
 using Dms.Freeze.Tests.Support;
 using Xunit;
 
@@ -946,6 +947,34 @@ public sealed class VhdxProviderTests
         Assert.Equal(5, state.DurablePathsCurrent.Count);
         Assert.True(rig.Provider.CanPersistEngineData(@"C:\ProgramData\DMS\Freeze\state"));
         Assert.False(rig.Provider.CanPersistEngineData(@"C:\Windows"));
+    }
+
+    [Fact]
+    public async Task The_report_names_the_state_directories_the_provider_keeps_durable_including_the_agent_state()
+    {
+        var rig = new VhdxRig(durableState: false);
+        rig.Registry.Set(VhdxOptions.RegistryKey, VhdxOptions.ExpandOnMountValue, 0);
+        await rig.BootAsync();
+        Assert.True((await rig.ConfigureAsync(VhdxRig.ThawRequest())).Success);
+        await rig.BootAsync(); // T
+        Assert.True((await rig.ConfigureAsync(VhdxRig.FrozenRequest())).Success);
+        ProviderState state = await rig.ReadAsync();
+        ProviderCapability capability = await rig.Provider.DetectAsync(CancellationToken.None);
+
+        ProtectionReport report = ReportBuilder.Build(new ReportInputs
+        {
+            Now = DateTimeOffset.UnixEpoch,
+            Source = ReportSource.Engine,
+            Engine = new EngineInfo(),
+            Capabilities = [capability],
+            ActiveCapability = capability,
+            ProviderState = state,
+        });
+
+        Assert.Empty(report.Exclusions.FilesCurrent!);
+        Assert.Equal(5, report.Exclusions.DurablePathsCurrent!.Count);
+        Assert.Contains(report.Exclusions.DurablePathsCurrent, p => string.Equals(p, @"C:\ProgramData\DMS\Agent\state", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("\"durable_paths_current\":[", FreezeJson.Serialize(report.Exclusions).Replace(" ", string.Empty));
     }
 
     [Fact]

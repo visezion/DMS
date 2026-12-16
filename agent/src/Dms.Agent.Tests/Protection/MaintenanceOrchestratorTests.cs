@@ -885,6 +885,73 @@ public class MaintenanceOrchestratorTests
     }
 
     [Fact]
+    public async Task Preflight_ADurablePathOfTheProvider_CoversTheStateDirectory()
+    {
+        // The vhdx and native providers keep the state through junctions: no write-filter exclusion, but a durable path.
+        using var h = new MaintenanceHarness(e =>
+        {
+            e.Engine.FilesCurrentExclusions = [];
+            e.Engine.DurablePathsCurrent = [e.Paths.AgentStateDirectory];
+        });
+
+        var start = await h.StartAsync(MaintenanceHarness.Payload(Envelopes.NewId()));
+
+        Assert.Equal(JobStatuses.Deferred, start.Status);
+    }
+
+    [Fact]
+    public async Task Preflight_AParentDurablePath_Counts_ButASiblingDoesNot()
+    {
+        using var parent = new MaintenanceHarness(e =>
+        {
+            e.Engine.FilesCurrentExclusions = [];
+            e.Engine.DurablePathsCurrent = [Path.GetDirectoryName(e.Paths.AgentStateDirectory)!];
+        });
+        Assert.Equal(JobStatuses.Deferred, (await parent.StartAsync(MaintenanceHarness.Payload(Envelopes.NewId()))).Status);
+
+        using var sibling = new MaintenanceHarness(e =>
+        {
+            e.Engine.FilesCurrentExclusions = [];
+            e.Engine.DurablePathsCurrent = [e.Paths.AgentStateDirectory + "x"]; // a longer name is not a parent
+        });
+        await AssertRejectedAsync(sibling, MaintenanceHarness.Payload(Envelopes.NewId()), "state_conflict");
+    }
+
+    [Fact]
+    public async Task Preflight_DurablePathsThatDoNotCoverTheStateDirectory_StillRefuse_AndTheMessageNamesTheProvider()
+    {
+        using var h = new MaintenanceHarness(e =>
+        {
+            e.Engine.FilesCurrentExclusions = [];
+            e.Engine.DurablePathsCurrent = [Path.Combine(e.Paths.ProgramData, "DMS", "Freeze", "state")];
+        });
+
+        JsonElement result = await AssertRejectedAsync(h, MaintenanceHarness.Payload(Envelopes.NewId()), "state_conflict");
+
+        Assert.Contains(h.Env.Paths.AgentStateDirectory, Str(result, "message"));
+        Assert.Contains("provider", Str(result, "message"));
+        Assert.DoesNotContain("#", Str(result, "message"));
+        Assert.Equal(0, h.Engine.CountCalls("begin_maintenance"));
+    }
+
+    [Fact]
+    public async Task Preflight_AnAbsentDurablePathsList_IsNeverTreatedAsCovered()
+    {
+        using var h = new MaintenanceHarness(e => e.Engine.FilesCurrentExclusions = []);
+        h.Env.ReportSource = new ScriptedReportSource
+        {
+            Handler = _ =>
+            {
+                ProtectionReport report = h.Engine.BuildReport();
+                report.Exclusions.DurablePathsCurrent = null; // an engine before 0.7.5
+                return report;
+            },
+        };
+
+        await AssertRejectedAsync(h, MaintenanceHarness.Payload(Envelopes.NewId()), "state_conflict");
+    }
+
+    [Fact]
     public async Task Preflight_RefusesWhenThereIsNotEnoughDiskSpace_AndToleratesAnUnknownAmount()
     {
         using var low = new MaintenanceHarness(options: new MaintenanceOptions { AutoRun = false, FreeDiskBytes = () => 100L * 1024 * 1024 });

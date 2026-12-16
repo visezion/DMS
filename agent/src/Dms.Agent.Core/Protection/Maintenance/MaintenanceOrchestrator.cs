@@ -1360,10 +1360,10 @@ public sealed class MaintenanceOrchestrator
         }
 
         ProtectionSnapshot snapshot = ProtectionSnapshot.From(report, _rt.Clock());
-        if (snapshot.ProtectedInCurrentSession && !StateDirectoryExcluded(report))
+        if (snapshot.ProtectedInCurrentSession && !StateDirectoryExcluded(report) && !StateDirectoryDurable(report))
         {
             return (FreezeErrors.StateConflict,
-                $"The agent state directory '{_rt.Paths.AgentStateDirectory}' is not excluded from the write filter in this session, so the maintenance state would be erased by the restart it depends on. Apply a protection configuration with the dms_agent_state preset and restart the device first.");
+                $"The agent state directory '{_rt.Paths.AgentStateDirectory}' is neither excluded from the write filter nor reported durable by the protection provider in this session, so the maintenance state would be erased by the restart it depends on. Apply a protection configuration with the dms_agent_state preset (or update the engine) and restart the device first.");
         }
 
         long? free = _options.FreeDiskBytes();
@@ -1376,19 +1376,26 @@ public sealed class MaintenanceOrchestrator
     }
 
     /// <summary>True when an exclusion in force NOW covers the state directory (UWF exclusions only apply after the next boot).</summary>
-    internal bool StateDirectoryExcluded(ProtectionReport report)
+    internal bool StateDirectoryExcluded(ProtectionReport report) => IsCovered(report.Exclusions.FilesCurrent);
+
+    /// <summary>
+    /// True when the active provider reports a directory that covers the state directory as durable now (the vhdx and native providers keep it
+    /// through junctions instead of a write-filter exclusion). An absent list (an older engine) is never treated as covered.
+    /// </summary>
+    internal bool StateDirectoryDurable(ProtectionReport report) => IsCovered(report.Exclusions.DurablePathsCurrent);
+
+    private bool IsCovered(List<string>? entries)
     {
-        List<string>? current = report.Exclusions.FilesCurrent;
-        if (current is null)
+        if (entries is null)
         {
             return false; // unknown is never treated as covered
         }
 
         string target = Normalize(_rt.Paths.MaintenanceStateDirectory);
-        return current.Any(entry =>
+        return entries.Any(entry =>
         {
-            string excluded = Normalize(entry);
-            return excluded.Length > 0 && (target.Equals(excluded, StringComparison.OrdinalIgnoreCase) || target.StartsWith(excluded + "\\", StringComparison.OrdinalIgnoreCase));
+            string covered = Normalize(entry);
+            return covered.Length > 0 && (target.Equals(covered, StringComparison.OrdinalIgnoreCase) || target.StartsWith(covered + "\\", StringComparison.OrdinalIgnoreCase));
         });
     }
 

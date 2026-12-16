@@ -5,6 +5,6 @@
       -p:Version=..., which wins over this default (a global property cannot be reassigned here). It must equal
       AgentVersionGuard::SOURCE_FEATURE_LEVEL in the backend; AgentVersionDefaultTests checks that so the two cannot drift.
     -->
-    <Version Condition="'$(Version)' == ''">1.15.5</Version>
+    <Version Condition="'$(Version)' == ''">1.15.6</Version>
   </PropertyGroup>
 </Project>

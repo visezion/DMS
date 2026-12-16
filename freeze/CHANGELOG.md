@@ -5,6 +5,13 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.7.5-preview] - Unreleased
+
+Found on TESTPC (Windows 11 Pro 26100, vhdx provider, engine 0.7.4-preview, agent 1.15.5): starting maintenance was refused by the agent because its state directory was "not excluded from the write filter", although the vhdx provider keeps that directory durable.
+
+- **The report names the directories the provider keeps durable (`exclusions.durable_paths_current`).** The vhdx and native providers do not use write-filter exclusions (`exclusions.files_current` is empty); they keep the engine and agent state durable through junctions into the host volume or the state space, which the engine knew (`DurablePathsCurrent`) but never reported. The additive list holds only paths the provider verified in force now, is empty when there are none (UWF) and is omitted when the provider state could not be read. Tests: `ReportTests`.
+- Version 0.7.5-preview.
+
 ## [0.7.4-preview] - Unreleased
 
 Found on TESTPC with 0.7.3-preview (Windows 11 Pro 26100: thaw, engine install, agent update and refreeze all worked, and the service now starts at once: log "Application started" 12:53:54, initialised 12:54:05, pipe listening 12:54:15, rotation 171 ms, `next_child_ready=true`).
