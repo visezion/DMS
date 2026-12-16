@@ -56,6 +56,36 @@ class DevicesListViewTest extends TestCase
         $this->assertLessThan(strpos($html, 'id="agent-version-line"'), $logo, 'the logo comes before (left of) the overview text');
     }
 
+    public function test_the_network_tile_shows_the_connected_adapter_not_the_first_address_of_any_adapter(): void
+    {
+        $this->actingAs($this->grantSuperAdmin(User::factory()->create()));
+        $device = Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'NET-PC-01', 'os_name' => 'Windows 11', 'agent_version' => '1.15.2', 'status' => 'online', 'last_seen_at' => now()]);
+
+        $html = $this->get(route('admin.devices.show', $device->id))->assertOk()->getContent();
+
+        // The tile no longer prints the first two entries of the flat address list (a link-local address of an unplugged adapter).
+        $this->assertStringNotContainsString("(net.ip_addresses || []).slice(0, 2)", $html);
+        $this->assertStringContainsString('data-network-active', $html);
+        $this->assertStringContainsString("String(a.status || '').toLowerCase() === 'up'", $html);
+        $this->assertStringContainsString("v.startsWith('169.254.')", $html);
+        $this->assertStringContainsString("v.startsWith('fe80:')", $html);
+    }
+
+    public function test_the_network_tile_words_are_turkish_in_turkish(): void
+    {
+        $this->actingAs($this->grantSuperAdmin(User::factory()->create()));
+        $device = Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'NET-PC-02', 'os_name' => 'Windows 11', 'agent_version' => '1.15.2', 'status' => 'online', 'last_seen_at' => now()]);
+
+        $html = $this->withSession(['locale' => 'tr'])->get(route('admin.devices.show', $device->id))->assertOk()->getContent();
+
+        $this->assertSame(1, preg_match('/window\.dmsDeviceI18n = (\{.*?\});/s', $html, $m));
+        $dict = json_decode($m[1], true);
+        $this->assertIsArray($dict);
+        // The page translator may also rewrite the keys, so look at the values the script can print.
+        $this->assertContains('Bağlı bağdaştırıcı yok', $dict);
+        $this->assertContains('bağlı', $dict);
+    }
+
     public function test_without_devices_there_is_no_list_and_the_empty_message_shows(): void
     {
         $this->actingAs($this->grantSuperAdmin(User::factory()->create()));

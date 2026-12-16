@@ -106,6 +106,9 @@ The release workflow copies the section of a version into its GitHub release, so
 
 - **Devices as cards or a list.** Two buttons next to Search on Devices switch between the device cards and a compact list (hostname, OS,
   status, agent version, last check-in, Details and a menu for Re-enroll, Delete and Force Delete). The choice is kept in the browser.
+- **Network tile shows the working adapter.** On a device page the Network tile shows how many adapters are connected and the name and
+  address of the one that is up with a real IPv4 address. Before, it showed the first two addresses of any adapter, often the 169.254 or
+  fe80 address of an unplugged one.
 - **Windows logo on the device page.** The overview at the top of a device page shows the Windows logo on its left, as the device cards do.
 - The dashboard and docs now read as general-purpose for any organization, not only schools. Classrooms are Rooms,
   classes are sessions, lecturers are hosts, students are users or participants, the timetable is bookings and exam

@@ -160,13 +160,14 @@
     @endphp
     <x-ui.hero :tone="$heroTone" :icon="$heroIcon" eyebrow="Windows Device Overview" :title="$device->hostname" :data-title="true" data-device-hero>
         <style>
-            .dd-hero-top { display: flex; align-items: flex-start; gap: .9rem; }
-            .dd-os-tile { flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: .9rem; border: 1px solid var(--ds-border); background: var(--ds-surface); }
-            .dd-os-tile svg { width: 1.9rem; height: 1.9rem; fill: #9f1239; }
-            html[data-theme="dark"] .dd-os-tile svg { fill: #fb7185; }
+            .dd-hero-top { display: flex; align-items: center; gap: 1.1rem; }
+            .dd-os-tile { flex: none; display: grid; place-items: center; width: 5.25rem; height: 5.25rem; border-radius: 1.1rem; border: 1px solid var(--ds-border); background: var(--ds-surface); }
+            .dd-os-tile svg { width: 3.4rem; height: 3.4rem; fill: #0078d4; }
+            html[data-theme="dark"] .dd-os-tile svg { fill: #4cc2ff; }
+            @media (max-width: 640px) { .dd-os-tile { width: 3.75rem; height: 3.75rem; } .dd-os-tile svg { width: 2.4rem; height: 2.4rem; } }
         </style>
         <div class="dd-hero-top">
-            <span class="dd-os-tile" data-device-os-icon title="Windows"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1" y="1" width="6.5" height="6.5" rx="0.6"/><rect x="8.5" y="1" width="6.5" height="6.5" rx="0.6"/><rect x="1" y="8.5" width="6.5" height="6.5" rx="0.6"/><rect x="8.5" y="8.5" width="6.5" height="6.5" rx="0.6"/></svg></span>
+            <span class="dd-os-tile" data-device-os-icon title="Windows"><svg viewBox="0 0 1917 1932" aria-hidden="true" focusable="false"><path d="M0 272 783 165v756L0 925z"/><path d="M877 151 1917 0v911l-1040 8z"/><path d="M0 975l783 5v812L0 1681z"/><path d="m876 986 1041 5v941l-1040-129z"/></svg></span>
             <div class="min-w-0">
         <p id="agent-version-line" class="ds-hero__text" style="margin-top:0"><span translate="no">{{ $device->os_name }} {{ $device->os_version }}</span> | <span>Agent</span> <span translate="no">{{ $device->agent_version }}</span></p>
         <p id="agent-build" class="ds-help font-mono"><span>Build:</span> <span @if($agentBuild !== 'unknown') translate="no" @endif>{{ $agentBuild }}</span></p>
@@ -620,7 +621,7 @@
         // The live panels below are built in JavaScript, which the page translator does not reach: their labels come from here
         // (GUI test: the device page stayed English in Turkish).
         $jsLocalizer = app(\App\Support\UiTextLocalizer::class);
-        $jsPhrases = ['Agent', 'Job succeeded', 'Job failed', 'Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined', 'Last check-in:', 'Build:', 'never', 'n/a', 'Attempt:', 'Next Retry:', 'Last Error:', 'success', 'failed', 'acked', 'running', 'completed', 'non_compliant', 'cancelled', 'expired', 'Active', 'Disconnected', 'Idle', 'console'];
+        $jsPhrases = ['Agent', 'Job succeeded', 'Job failed', 'Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'connected', 'No connected adapter', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined', 'Last check-in:', 'Build:', 'never', 'n/a', 'Attempt:', 'Next Retry:', 'Last Error:', 'success', 'failed', 'acked', 'running', 'completed', 'non_compliant', 'cancelled', 'expired', 'Active', 'Disconnected', 'Idle', 'console'];
         $jsDict = collect($jsPhrases)->mapWithKeys(fn (string $p) => [$p => $jsLocalizer->translatePlain($p, app()->getLocale())['text']])->all();
         // Statuses the live script prints (a device status, a job run status) read as capitalized words, like the rest of the page.
         foreach (['pending', 'queued', 'acked', 'running', 'completed', 'success', 'failed', 'cancelled', 'expired', 'non_compliant', 'awaiting_approval', 'online', 'offline', 'quarantined', 'unknown'] as $rawStatus) {
@@ -803,6 +804,31 @@
                 const disks = Array.isArray(inv.disks) ? inv.disks : [];
                 const net = inv.network || {};
                 const adapters = Array.isArray(net.adapters) ? net.adapters : [];
+                // The adapter that actually carries traffic: Up, with a real IPv4 address (not 169.254.x.x / 127.x), and not a virtual one.
+                // Link-local addresses (fe80::, 169.254.x.x) only mean an adapter got no network, so they are never shown.
+                const isRealIp = (ip) => {
+                    const v = String(ip || '').trim().toLowerCase();
+                    if (v === '' || v.startsWith('fe80:') || v.startsWith('169.254.') || v.startsWith('127.') || v === '::1') return false;
+                    return true;
+                };
+                const isIpv4 = (ip) => /^\d{1,3}(\.\d{1,3}){3}$/.test(String(ip || '').trim());
+                const adapterRank = (a) => {
+                    const ips = Array.isArray(a.ips) ? a.ips : [];
+                    const label = `${a.name || ''} ${a.description || ''}`.toLowerCase();
+                    const up = String(a.status || '').toLowerCase() === 'up';
+                    const hasV4 = ips.some((ip) => isIpv4(ip) && isRealIp(ip));
+                    const virtual = /virtual|vmware|hyper-v|vethernet|loopback|bluetooth|vpn|\btap\b|\btun\b|miniport|npcap|vbox|wi-fi direct/.test(label);
+                    return (up ? 0 : 8) + (hasV4 ? 0 : 4) + (virtual ? 2 : 0);
+                };
+                const connectedAdapters = adapters.filter((a) => a && String(a.status || '').toLowerCase() === 'up'
+                    && (Array.isArray(a.ips) ? a.ips : []).some(isRealIp));
+                const activeAdapter = connectedAdapters.slice().sort((x, y) => adapterRank(x) - adapterRank(y))[0] || null;
+                const activeIps = activeAdapter
+                    ? (activeAdapter.ips || []).filter(isRealIp).sort((x, y) => (isIpv4(y) ? 1 : 0) - (isIpv4(x) ? 1 : 0))
+                    : (net.ip_addresses || []).filter(isRealIp);
+                const networkLine = activeAdapter
+                    ? `${activeAdapter.name || ''}: ${activeIps.slice(0, 2).join(', ')}`
+                    : (activeIps.length > 0 ? activeIps.slice(0, 2).join(', ') : tr('No connected adapter'));
                 const sessions = Array.isArray(inv.logged_in_sessions) ? inv.logged_in_sessions : [];
                 const software = Array.isArray(inv.installed_software) ? inv.installed_software : [];
                 const processes = Array.isArray(inv.running_processes) ? inv.running_processes : [];
@@ -847,8 +873,8 @@
                         </div>
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
                             <p class="text-[11px] text-slate-500 flex items-center gap-1"><span class="inline-flex text-emerald-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 0 0-9 9h2a7 7 0 0 1 14 0h2a9 9 0 0 0-9-9zm0 4a5 5 0 0 0-5 5h2a3 3 0 0 1 6 0h2a5 5 0 0 0-5-5zm-1 6v4h2v-4h-2zm0 6v2h2v-2h-2z"/></svg></span>${tr('Network')}</p>
-                            <p class="text-sm font-semibold">${adapters.length} ${tr('adapters')}</p>
-                            <p class="text-xs text-slate-600">${escapeHtml((net.ip_addresses || []).slice(0, 2).join(', ') || '-')}</p>
+                            <p class="text-sm font-semibold">${adapters.length} ${tr('adapters')}${adapters.length > 0 ? ` <span class="font-normal text-slate-600">(${connectedAdapters.length} ${tr('connected')})</span>` : ''}</p>
+                            <p class="text-xs text-slate-600" data-network-active title="${escapeHtml(activeAdapter ? (activeAdapter.description || '') : '')}">${escapeHtml(networkLine)}</p>
                         </div>
                     </div>
                     <div class="grid gap-3 lg:grid-cols-2">
