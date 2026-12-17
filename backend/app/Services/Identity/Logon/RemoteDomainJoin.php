@@ -96,7 +96,7 @@ class RemoteDomainJoin
                 $payload['ou'] = trim($ouDn);
             }
             $job = DmsJob::query()->create([
-                'id' => (string) Str::uuid(), 'job_type' => ImageDeploymentService::JOB_DOMAIN_JOIN, 'status' => 'queued', 'priority' => 70,
+                'id' => (string) Str::uuid(), 'tenant_id' => $device->tenant_id, 'job_type' => ImageDeploymentService::JOB_DOMAIN_JOIN, 'status' => 'queued', 'priority' => 70,
                 'payload' => $payload, 'target_type' => 'device', 'target_id' => $device->id, 'created_by' => $actor, 'expires_at' => now()->addDays(2),
             ]);
             JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $job->id, 'device_id' => $device->id, 'status' => 'pending']);
