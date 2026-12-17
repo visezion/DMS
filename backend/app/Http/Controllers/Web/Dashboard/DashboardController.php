@@ -72,6 +72,35 @@ class DashboardController extends Controller
         }, 'dms-overview-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    /**
+     * Command Center (preview): the Overview's live numbers in a full-screen dark layout, plus what the server itself has in use.
+     * It reads the same data as the Overview (same code, same permissions) and changes nothing.
+     */
+    public function commandCenter(Request $request): View
+    {
+        $data = $this->dashboard($request)->getData();
+        $user = $request->user();
+        $data['serverResources'] = $user?->hasPermission('settings.manage') ? app(\App\Services\Dashboard\ServerResources::class)->read() : null;
+        $data['recentActivity'] = $user?->hasPermission('audit.read') ? app(OverviewPanels::class)->recentActivity(7) : null;
+        $data['latestRuns'] = app(OverviewPanels::class)->latestRuns(9);
+        // Fleet map: one square per device (the first 400 by name), coloured with the same online rule as the Devices page.
+        $threshold = now()->subMinutes(Device::onlineWindowMinutes());
+        $data['fleetDots'] = $user?->hasPermission('devices.read')
+            ? Device::query()->orderBy('hostname')->limit(400)->get(['id', 'hostname', 'status', 'last_seen_at'])->map(fn (Device $d) => [
+                'id' => (string) $d->id,
+                'name' => (string) $d->hostname,
+                'state' => match (true) {
+                    $d->status === 'pending' => 'pending',
+                    $d->status === 'quarantined' => 'quarantined',
+                    $d->last_seen_at !== null && $d->last_seen_at->gt($threshold) => 'on',
+                    default => 'off',
+                },
+            ])->all()
+            : null;
+
+        return view('admin.command-center', $data);
+    }
+
     public function dashboard(Request $request): View
     {
         $panels = app(OverviewPanels::class);

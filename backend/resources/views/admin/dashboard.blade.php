@@ -352,6 +352,7 @@
         <x-ui.page-header title="Overview" description="Fleet status at a glance" help="Fleet status at a glance: what is online, what needs attention and where to go next. Every number on this page is live." icon="layout-dashboard">
             <div class="ov-head-actions">
                 <span class="ov-date"><x-icon name="calendar" :size="16" /> <span translate="no">{{ now()->locale(app()->getLocale())->isoFormat('ll') }}</span></span>
+                <x-ui.button variant="secondary" icon="layout-grid" :href="route('admin.command-center')" data-overview-command-center>Command Center</x-ui.button>
                 <x-ui.button variant="secondary" icon="refresh-cw" :href="route('admin.dashboard', request()->query())" data-overview-refresh>Refresh</x-ui.button>
                 <x-ui.button variant="primary" icon="download" :href="route('admin.dashboard.export')" data-overview-export>Export report</x-ui.button>
             </div>

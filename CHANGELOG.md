@@ -10,6 +10,18 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+### Added
+
+- **Command Center (test version).** A **Command Center** button on the Overview opens `/admin/command-center`: the Overview's live
+  numbers in a dark full-screen layout with a night landscape drawn in the page (no image files, fonts or scripts from outside).
+  It has a greeting with the state of DMS; a control graph with DMS in the middle and one node per area (devices online, job success
+  over 7 days, policy compliance, security score, power schedules, server health), each with its state and a link; a fleet map with
+  one square per device (online, offline, waiting to enroll, quarantined) that opens the device; a console with the latest job runs,
+  the last health check and a fleet summary; the activity stream; what the server itself has in use (processor load and memory on
+  Linux servers, disk everywhere; "not available" otherwise); what needs attention; and a search bar for devices, people, groups and
+  software. It reads the same data with the same permissions as the Overview, refreshes every minute, changes nothing, and works on
+  narrow screens and in Turkish. Classic view goes back to the Overview, which is unchanged.
+
 ## [0.15.0] - 2026-12-17
 
 ### Added

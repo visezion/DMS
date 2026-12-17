@@ -11,6 +11,7 @@ return [
             'In Fleet health and compliance, pick a group in the scope list to see only its devices. The rows of the legend open the matching device list.',
             'Job run activity has a link to the Jobs page.',
             'Recent activity, System health and Scheduled power open the audit log, the health check and the power schedules.',
+            'Command Center opens a test version of this page in a dark full-screen layout: the same live numbers as a control graph, a fleet map with one square per device, a console with the latest job runs and health checks, the activity stream, what the server has in use and a search bar. Classic view comes back here.',
         ],
         'sees' => [
             'Header: today’s date, Refresh and Export report. The CSV file holds counts and fixed labels only (devices, fleet health, jobs, compliance, security, job runs per day, system health), never names typed by people. Under it a strip says how many items need attention and names each one, or says that nothing does.',

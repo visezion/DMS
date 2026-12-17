@@ -1,0 +1,664 @@
+@php
+    // Command Center (preview). Every number below is live: it comes from the same controller code as the Overview
+    // (App\Http\Controllers\Web\Dashboard\DashboardController::dashboard) and App\Services\Dashboard\ServerResources. Nothing is invented.
+    $user = auth()->user();
+    $can = fn (string $slug): bool => (bool) $user?->hasPermission($slug);
+    $brand = $branding ?? ['name' => 'DMS', 'logo_url' => ''];
+    $m = $metrics;
+    $total = (int) $m['devices_total'];
+    $online = (int) $m['devices_online'];
+    $offline = (int) $m['devices_offline'];
+    $pending = (int) $m['devices_pending'];
+    $quarantined = (int) $m['devices_quarantined'];
+    $running = (int) $m['jobs_running'];
+    $activeJobs = (int) $m['jobs_active'];
+    $failed7 = (int) $m['jobs_failed_7d'];
+    $nonCompliant = (int) $m['compliance_non_compliant'];
+    $complianceRate = $m['compliance_rate'];
+    $score = (int) ($securityScore ?? 0);
+    $trend = collect($charts['job_trend'] ?? []);
+    $trendOk = (int) $trend->sum('success');
+    $trendFailed = (int) $trend->sum('failed');
+    $successRate = ($trendOk + $trendFailed) > 0 ? (int) round($trendOk / ($trendOk + $trendFailed) * 100) : null;
+    $killSwitch = (bool) ($ops['kill_switch'] ?? false);
+    $health = $healthCheck ?? null;
+    $healthRows = collect($systemHealth['rows'] ?? []);
+    $healthPass = $healthRows->where('status', 'pass')->count();
+    $healthCounted = $healthRows->whereIn('status', ['pass', 'warn', 'fail'])->count();
+    $healthFail = $healthRows->where('status', 'fail')->count();
+    $healthWarn = $healthRows->where('status', 'warn')->count();
+    $pct = fn (?int $v): string => $v === null ? '–' : (app()->getLocale() === 'tr' ? '%'.$v : $v.'%');
+    $share = fn (int $part, int $whole): ?int => $whole > 0 ? (int) round($part / $whole * 100) : null;
+    $bytes = function (int $b): string {
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $i = 0;
+        $v = (float) $b;
+        while ($v >= 1024 && $i < 4) {
+            $v /= 1024;
+            $i++;
+        }
+
+        return number_format($v, $i >= 3 ? 1 : 0).' '.$units[$i];
+    };
+    $time = fn ($d) => $d ? (\Illuminate\Support\Carbon::parse($d)->isToday() ? \Illuminate\Support\Carbon::parse($d)->isoFormat('HH:mm') : \Illuminate\Support\Carbon::parse($d)->locale(app()->getLocale())->isoFormat('MMM D')) : '';
+    $day = fn ($d) => $d ? \Illuminate\Support\Carbon::parse($d)->locale(app()->getLocale())->isoFormat('MMM D') : '';
+
+    // What needs attention: the same items as the Overview's attention strip. A link only for people who may open its page.
+    $attention = [];
+    if ($killSwitch) { $attention[] = ['The job kill switch is on: no new jobs are sent.', $can('settings.manage') ? route('admin.settings') : null]; }
+    if ($failed7 > 0) { $attention[] = [$failed7.' job run(s) failed in the last 7 days.', $can('jobs.read') ? route('admin.jobs') : null]; }
+    if ($nonCompliant > 0) { $attention[] = [$nonCompliant.' policy result(s) are not compliant.', $can('policies.read') ? route('admin.policies') : null]; }
+    if (($protectionErrors ?? 0) > 0) { $attention[] = [$protectionErrors.' PC(s) report a protection error.', $can('protection.view') ? route('admin.protection.devices') : null]; }
+    if ($quarantined > 0) { $attention[] = [$quarantined.' device(s) are quarantined.', $can('devices.read') ? route('admin.devices', ['status' => 'quarantined']) : null]; }
+    if ($healthFail > 0) { $attention[] = [$healthFail.' health check(s) failed.', $can('settings.manage') ? route('admin.health-check') : null]; }
+    $hour = (int) now()->format('G');
+    $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
+    $firstName = trim(explode(' ', trim((string) ($user?->name ?? '')))[0] ?? '');
+
+    // The control graph: DMS in the middle, one node per area, each with a real number.
+    $nodes = [
+        ['key' => 'devices', 'icon' => 'monitor', 'title' => 'Devices', 'url' => $can('devices.read') ? route('admin.devices') : null,
+            'percent' => $share($online, $total), 'line' => $total > 0 ? $online.' of '.$total.' online' : 'No devices enrolled yet',
+            'tone' => $total === 0 ? 'idle' : ($quarantined > 0 ? 'warn' : 'ok')],
+        ['key' => 'jobs', 'icon' => 'zap', 'title' => 'Jobs', 'url' => $can('jobs.read') ? route('admin.jobs') : null,
+            'percent' => $successRate, 'line' => $running.' running, '.$activeJobs.' active',
+            'tone' => $killSwitch ? 'bad' : ($failed7 > 0 ? 'warn' : ($activeJobs > 0 ? 'ok' : 'idle'))],
+        ['key' => 'policies', 'icon' => 'shield-check', 'title' => 'Policies', 'url' => $can('policies.read') ? route('admin.policies') : null,
+            'percent' => $complianceRate === null ? null : (int) round($complianceRate), 'line' => (int) $m['compliance_total'] === 0 ? 'No compliance results yet' : (int) $m['compliance_compliant'].' of '.(int) $m['compliance_total'].' results compliant',
+            'tone' => (int) $m['compliance_total'] === 0 ? 'idle' : ($nonCompliant > 0 ? 'warn' : 'ok')],
+        ['key' => 'security', 'icon' => 'lock-keyhole', 'title' => 'Security', 'url' => $can('settings.manage') ? route('admin.settings') : null,
+            'percent' => $score, 'line' => 'Security score', 'tone' => $score >= 85 ? 'ok' : ($score >= 65 ? 'warn' : 'bad')],
+        ['key' => 'power', 'icon' => 'power', 'title' => 'Power', 'url' => $power !== null ? route('admin.power.index') : null,
+            'percent' => $power !== null ? $share((int) $power['pcs'], $total) : null,
+            'line' => $power === null ? 'Not available for your role' : ((int) $power['active'] > 0 ? (int) $power['active'].' schedule(s) on, '.(int) $power['pcs'].' PC(s)' : 'No schedule is on'),
+            'tone' => $power !== null && (int) $power['active'] > 0 ? 'ok' : 'idle'],
+        ['key' => 'health', 'icon' => 'heart-pulse', 'title' => 'Server health', 'url' => $can('settings.manage') ? route('admin.health-check') : null,
+            'percent' => $share($healthPass, $healthCounted),
+            'line' => $systemHealth === null ? 'Not available for your role' : ($healthCounted === 0 ? 'No health check yet' : $healthPass.' of '.$healthCounted.' checks passed'),
+            'tone' => $healthCounted === 0 ? 'idle' : ($healthFail > 0 ? 'bad' : ($healthWarn > 0 ? 'warn' : 'ok'))],
+    ];
+    $toneWord = ['ok' => 'Healthy', 'warn' => 'Attention', 'bad' => 'Problem', 'idle' => 'Idle'];
+    $statusWord = ['success' => 'done', 'failed' => 'failed', 'pending' => 'waiting', 'acked' => 'received', 'running' => 'running', 'cancelled' => 'cancelled'];
+    $rail = array_values(array_filter([
+        ['layout-dashboard', 'Classic overview', route('admin.dashboard'), true],
+        ['monitor', 'Devices', route('admin.devices'), $can('devices.read')],
+        ['zap', 'Jobs', route('admin.jobs'), $can('jobs.read')],
+        ['shield-check', 'Policies', route('admin.policies'), $can('policies.read')],
+        ['package', 'Software', route('admin.packages'), $can('packages.read')],
+        ['lock-keyhole', 'Protection', route('admin.protection.overview'), $can('protection.view')],
+        ['power', 'Power', route('admin.power.index'), $can('power.view')],
+        ['settings', 'Settings', route('admin.settings'), $can('settings.manage')],
+        ['book-open', 'Docs', route('admin.docs'), true],
+    ], fn ($r) => $r[3]));
+    $dots = $fleetDots ?? [];
+    // The console panel is one block of fixed-width text, which the page translator cannot match: its words are translated here.
+    $tr = fn (string $s): string => app(\App\Support\UiTextLocalizer::class)->translatePlain($s, app()->getLocale())['text'];
+    $pad = fn (string $s, int $n): string => $s.str_repeat(' ', max(1, $n - mb_strlen($s)));
+    $cut = fn (string $s, int $n): string => mb_strlen($s) > $n ? mb_substr($s, 0, $n - 1).'…' : $s;
+@endphp
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <meta name="color-scheme" content="dark" />
+    <title>{{ \App\Support\Branding::title('Command Center') }}</title>
+    <style>
+        :root {
+            --cc-bg: #050b18; --cc-panel: rgba(10, 20, 40, .42); --cc-panel-strong: rgba(9, 18, 36, .66); --cc-line: rgba(125, 211, 252, .16);
+            --cc-line-strong: rgba(125, 211, 252, .38); --cc-text: #e6f1ff; --cc-dim: #9fb3cf; --cc-faint: #6f84a3; --cc-cyan: #38d3f5;
+            --cc-cyan-soft: rgba(56, 211, 245, .14); --cc-ok: #34d399; --cc-warn: #fbbf24; --cc-bad: #fb7185; --cc-idle: #8aa0bf; --cc-r: 16px;
+            --cc-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --cc-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; min-height: 100%; background: var(--cc-bg); color: var(--cc-text); font-family: var(--cc-font); font-size: 14px; }
+        a { color: inherit; text-decoration: none; }
+        .cc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        :focus-visible { outline: 2px solid var(--cc-cyan); outline-offset: 2px; border-radius: 8px; }
+
+        /* Scenery: night sky, mountains and a lake, drawn in SVG (no image files). */
+        .cc-scene { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+        .cc-scene svg { width: 100%; height: 100%; display: block; }
+        .cc-scene::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 30%, rgba(5, 11, 24, .05), rgba(5, 11, 24, .55) 75%); }
+        .cc-star { animation: cc-twinkle 5s ease-in-out infinite; }
+        @keyframes cc-twinkle { 50% { opacity: .25; } }
+
+        .cc-app { position: relative; z-index: 1; display: grid; grid-template-columns: 64px 1fr; grid-template-rows: auto 1fr auto; min-height: 100vh; gap: 14px; padding: 12px 16px 14px; }
+        .cc-glass { background: var(--cc-panel); border: 1px solid var(--cc-line); border-radius: var(--cc-r); backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); box-shadow: 0 10px 40px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .05); }
+
+        /* Top bar */
+        .cc-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 10px 18px; }
+        .cc-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .08em; font-size: 17px; }
+        .cc-brand img { height: 28px; width: auto; }
+        .cc-brand svg { color: var(--cc-cyan); filter: drop-shadow(0 0 8px rgba(56, 211, 245, .6)); }
+        .cc-tagline { color: var(--cc-dim); font-size: 13px; padding-left: 16px; border-left: 1px solid var(--cc-line); }
+        .cc-pill { margin: 0 auto; display: inline-flex; align-items: center; gap: 10px; padding: 7px 18px; border-radius: 999px; border: 1px solid var(--cc-line-strong); background: rgba(56, 211, 245, .06); font-weight: 600; }
+        .cc-pill small { font-weight: 600; font-size: 11px; color: var(--cc-cyan); border: 1px solid var(--cc-line-strong); border-radius: 999px; padding: 1px 8px; text-transform: uppercase; letter-spacing: .06em; }
+        .cc-top-right { display: flex; align-items: center; gap: 16px; color: var(--cc-dim); }
+        .cc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cc-ok); box-shadow: 0 0 10px var(--cc-ok); display: inline-block; flex: none; }
+        .cc-dot--warn { background: var(--cc-warn); box-shadow: 0 0 10px var(--cc-warn); }
+        .cc-dot--bad { background: var(--cc-bad); box-shadow: 0 0 10px var(--cc-bad); }
+        .cc-dot--idle { background: var(--cc-idle); box-shadow: none; }
+        .cc-clock { color: var(--cc-text); font-variant-numeric: tabular-nums; }
+        .cc-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--cc-line); background: rgba(255, 255, 255, .03); color: var(--cc-text); font: inherit; cursor: pointer; }
+        .cc-btn:hover { border-color: var(--cc-line-strong); background: var(--cc-cyan-soft); }
+
+        /* Icon rail */
+        .cc-rail { grid-row: 2 / 4; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; }
+        .cc-rail a { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--cc-dim); border: 1px solid transparent; }
+        .cc-rail a:hover, .cc-rail a[aria-current="page"] { color: var(--cc-cyan); border-color: var(--cc-line-strong); background: var(--cc-cyan-soft); box-shadow: 0 0 18px rgba(56, 211, 245, .18); }
+
+        /* Main grid */
+        .cc-main { display: grid; grid-template-columns: 280px minmax(0, 1fr) 470px; grid-template-rows: auto 1fr auto; gap: 14px; min-width: 0; }
+        .cc-side { grid-row: 1 / 4; display: flex; flex-direction: column; gap: 14px; }
+        .cc-center { display: grid; gap: 14px; grid-column: 2; grid-row: 2 / 4; min-width: 0; align-content: start; }
+        .cc-panel { padding: 16px 18px; min-width: 0; }
+        .cc-h { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+        .cc-h svg { color: var(--cc-cyan); }
+        .cc-h .cc-live { margin-left: auto; }
+        .cc-sub { color: var(--cc-dim); font-size: 12.5px; margin: -8px 0 12px; }
+        .cc-live { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--cc-text); padding: 4px 11px; border-radius: 999px; border: 1px solid var(--cc-line); background: rgba(52, 211, 153, .06); }
+
+        .cc-nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+        .cc-nav a, .cc-nav span.cc-nav-row { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; color: var(--cc-text); border: 1px solid transparent; }
+        .cc-nav a:hover { background: var(--cc-cyan-soft); border-color: var(--cc-line); }
+        .cc-nav svg { color: var(--cc-dim); }
+        .cc-nav .cc-count { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--cc-dim); font-size: 12.5px; }
+        .cc-sep { height: 1px; background: var(--cc-line); margin: 12px 0; }
+
+        .cc-meter { margin: 0 0 14px; }
+        .cc-meter-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; margin-bottom: 7px; }
+        .cc-meter-top .cc-na { font-size: 12px; }
+        .cc-meter-top span:last-child { color: var(--cc-dim); font-variant-numeric: tabular-nums; }
+        .cc-bar { height: 5px; border-radius: 99px; background: rgba(148, 163, 184, .16); overflow: hidden; }
+        .cc-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #22d3ee, #38bdf8); box-shadow: 0 0 10px rgba(56, 211, 245, .55); }
+        .cc-bar--warn i { background: linear-gradient(90deg, #f59e0b, #fbbf24); box-shadow: 0 0 10px rgba(251, 191, 36, .5); }
+        .cc-bar--bad i { background: linear-gradient(90deg, #e11d48, #fb7185); box-shadow: 0 0 10px rgba(251, 113, 133, .5); }
+        .cc-na { color: var(--cc-faint); font-size: 12.5px; }
+
+        /* Greeting */
+        .cc-hero { grid-column: 2 / 4; display: flex; align-items: center; gap: 22px; padding: 16px 22px; }
+        .cc-hero-icon { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; color: var(--cc-cyan); border: 1px solid var(--cc-line-strong); background: var(--cc-cyan-soft); box-shadow: 0 0 24px rgba(56, 211, 245, .25); flex: none; }
+        .cc-hero h1 { margin: 0; font-size: 23px; font-weight: 600; }
+        .cc-hero p { margin: 4px 0 0; color: var(--cc-dim); }
+        .cc-hero-stats { margin-left: auto; display: flex; gap: 0; }
+        .cc-stat { display: flex; align-items: center; gap: 12px; padding: 4px 22px; border-left: 1px solid var(--cc-line); }
+        .cc-stat svg { color: var(--cc-cyan); }
+        .cc-stat b { display: block; font-weight: 600; }
+        .cc-stat span { color: var(--cc-dim); font-size: 12.5px; }
+
+        /* Control graph */
+        .cc-graph-wrap { position: relative; min-height: 430px; }
+        .cc-graph { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto auto auto; gap: 26px 40px; align-items: center; padding: 6px 4px; }
+        .cc-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+        .cc-wires path { fill: none; stroke: rgba(56, 211, 245, .35); stroke-width: 1.4; }
+        .cc-wires path.cc-flow { stroke: rgba(56, 211, 245, .9); stroke-dasharray: 4 14; animation: cc-flow 2.4s linear infinite; }
+        @keyframes cc-flow { to { stroke-dashoffset: -36; } }
+        .cc-node { position: relative; z-index: 1; display: block; padding: 13px 15px; border-radius: 14px; background: var(--cc-panel-strong); border: 1px solid var(--cc-line); transition: border-color .2s, box-shadow .2s; }
+        a.cc-node:hover { border-color: var(--cc-line-strong); box-shadow: 0 0 26px rgba(56, 211, 245, .18); }
+        .cc-node-top { display: flex; align-items: center; gap: 12px; }
+        .cc-node-top svg { color: var(--cc-text); }
+        .cc-node-title { font-weight: 600; }
+        .cc-node-state { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--cc-dim); margin-top: 2px; }
+        .cc-node-line { margin: 10px 0 8px; color: var(--cc-dim); font-size: 12.5px; }
+        .cc-node-bar { display: flex; align-items: center; gap: 12px; }
+        .cc-node-bar .cc-bar { flex: 1; }
+        .cc-node-bar b { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
+        .cc-core { grid-column: 2; grid-row: 2; justify-self: center; position: relative; z-index: 1; width: 178px; height: 178px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+            background: radial-gradient(circle at 50% 40%, rgba(56, 211, 245, .22), rgba(8, 16, 32, .92) 70%); border: 2px solid rgba(56, 211, 245, .75);
+            box-shadow: 0 0 30px rgba(56, 211, 245, .55), 0 0 80px rgba(56, 211, 245, .25), inset 0 0 30px rgba(56, 211, 245, .25); }
+        .cc-core::before { content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 1px solid rgba(56, 211, 245, .25); animation: cc-pulse 3.2s ease-out infinite; }
+        @keyframes cc-pulse { from { transform: scale(.92); opacity: 1; } to { transform: scale(1.18); opacity: 0; } }
+        .cc-core svg { color: var(--cc-cyan); filter: drop-shadow(0 0 8px rgba(56, 211, 245, .8)); }
+        .cc-core b { display: block; font-size: 18px; margin-top: 6px; }
+        .cc-core span { color: var(--cc-dim); font-size: 12.5px; }
+        .cc-core em { display: inline-flex; align-items: center; gap: 6px; font-style: normal; font-size: 12.5px; margin-top: 6px; }
+        .cc-n-devices { grid-column: 1; grid-row: 1; } .cc-n-jobs { grid-column: 3; grid-row: 1; }
+        .cc-n-policies { grid-column: 1; grid-row: 2; } .cc-n-security { grid-column: 3; grid-row: 2; }
+        .cc-n-power { grid-column: 1; grid-row: 3; } .cc-n-health { grid-column: 3; grid-row: 3; }
+
+        /* Fleet map */
+        .cc-fleet { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; }
+        .cc-dots { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; min-height: 120px; padding: 12px; border-radius: 12px; background: rgba(2, 8, 20, .45); border: 1px solid var(--cc-line); }
+        .cc-dots a { width: 14px; height: 14px; border-radius: 4px; background: var(--cc-idle); opacity: .55; }
+        .cc-dots a.on { background: var(--cc-cyan); opacity: 1; box-shadow: 0 0 8px rgba(56, 211, 245, .7); }
+        .cc-dots a.pending { background: var(--cc-warn); opacity: .85; }
+        .cc-dots a.quarantined { background: var(--cc-bad); opacity: 1; }
+        .cc-dots a:hover { transform: scale(1.35); }
+        .cc-kv { list-style: none; margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(2, 8, 20, .45); border: 1px solid var(--cc-line); display: grid; gap: 9px; }
+        .cc-kv li { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+        .cc-kv li b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .cc-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; color: var(--cc-dim); font-size: 12px; }
+        .cc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+        .cc-sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+        /* Terminal */
+        .cc-right { grid-column: 3; grid-row: 2 / 4; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+        .cc-tabs { display: flex; gap: 4px; margin: -4px 0 12px; border-bottom: 1px solid var(--cc-line); }
+        .cc-tabs button { font: inherit; color: var(--cc-dim); background: none; border: 1px solid transparent; border-bottom: none; border-radius: 10px 10px 0 0; padding: 8px 14px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+        .cc-tabs button[aria-selected="true"] { color: var(--cc-text); border-color: var(--cc-line-strong); background: var(--cc-cyan-soft); }
+        .cc-term { font-family: var(--cc-mono); font-size: 12.3px; line-height: 1.55; background: rgba(1, 6, 15, .72); border: 1px solid var(--cc-line); border-radius: 12px; padding: 12px 14px; min-height: 250px; overflow-x: auto; white-space: pre; color: #cfe3ff; }
+        .cc-term .p { color: #7dd3fc; } .cc-term .ok { color: #34d399; } .cc-term .bad { color: #fb7185; } .cc-term .warn { color: #fbbf24; } .cc-term .dim { color: #7088a8; }
+        .cc-caret { display: inline-block; width: 8px; height: 15px; background: #cfe3ff; vertical-align: -3px; animation: cc-blink 1.1s steps(1) infinite; }
+        @keyframes cc-blink { 50% { opacity: 0; } }
+
+        .cc-stream { list-style: none; margin: 0; padding: 0; }
+        .cc-stream li { display: grid; grid-template-columns: 52px 22px 1fr; gap: 8px; align-items: start; padding: 9px 2px; border-bottom: 1px solid rgba(125, 211, 252, .08); }
+        .cc-stream li:last-child { border-bottom: none; }
+        .cc-stream time { color: var(--cc-dim); font-variant-numeric: tabular-nums; font-size: 12.5px; padding-top: 1px; }
+        .cc-stream svg { color: var(--cc-cyan); margin-top: 1px; }
+        .cc-stream b { font-weight: 600; }
+        .cc-stream .cc-who { color: var(--cc-dim); }
+        .cc-empty { color: var(--cc-dim); padding: 10px 2px; }
+        .cc-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--cc-cyan); font-size: 13px; }
+
+        /* Attention */
+        .cc-attn { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+        .cc-attn a { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, .25); background: rgba(251, 191, 36, .06); }
+        .cc-attn a:hover { border-color: rgba(251, 191, 36, .55); }
+        .cc-attn svg { color: var(--cc-warn); flex: none; }
+
+        /* Command bar */
+        .cc-bottom { grid-column: 2; display: flex; align-items: center; gap: 14px; padding: 10px 14px; }
+        .cc-search { position: relative; flex: 1; display: flex; align-items: center; gap: 12px; padding: 4px 6px 4px 16px; border-radius: 999px; border: 1px solid var(--cc-line-strong); background: rgba(2, 8, 20, .55); }
+        .cc-search svg { color: var(--cc-cyan); flex: none; }
+        .cc-search input { flex: 1; background: none; border: 0; color: var(--cc-text); font: inherit; font-size: 15px; padding: 10px 0; outline: none; }
+        .cc-search input::placeholder { color: var(--cc-faint); }
+        .cc-go { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--cc-line-strong); background: rgba(56, 211, 245, .2); color: var(--cc-cyan); display: grid; place-items: center; cursor: pointer; }
+        .cc-results { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); list-style: none; margin: 0; padding: 6px; border-radius: 14px; background: rgba(8, 16, 32, .96); border: 1px solid var(--cc-line-strong); box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); max-height: 340px; overflow: auto; }
+        .cc-results a { display: flex; gap: 10px; padding: 9px 12px; border-radius: 10px; }
+        .cc-results a:hover, .cc-results a:focus { background: var(--cc-cyan-soft); outline: none; }
+        .cc-results small { color: var(--cc-dim); margin-left: auto; }
+        .cc-chips { display: flex; gap: 10px; }
+        .cc-chip { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--cc-line); background: rgba(2, 8, 20, .45); white-space: nowrap; color: var(--cc-dim); }
+        .cc-chip b { color: var(--cc-text); font-weight: 600; }
+
+        @media (max-width: 1500px) { .cc-main { grid-template-columns: 250px minmax(0, 1fr) 400px; } .cc-hero-stats .cc-stat:nth-child(3) { display: none; } }
+        @media (max-width: 1240px) {
+            .cc-main { grid-template-columns: 1fr; } .cc-side, .cc-right, .cc-hero, .cc-bottom, .cc-center { grid-column: 1; grid-row: auto; }
+            .cc-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+            .cc-hero { flex-wrap: wrap; } .cc-hero-stats { margin-left: 0; flex-wrap: wrap; } .cc-tagline { display: none; }
+        }
+        @media (max-width: 760px) {
+            .cc-app { grid-template-columns: 1fr; } .cc-rail { grid-row: auto; flex-direction: row; overflow-x: auto; } .cc-bottom { grid-column: 1; flex-wrap: wrap; }
+            .cc-graph { grid-template-columns: 1fr; } .cc-graph > * { grid-column: 1 !important; grid-row: auto !important; } .cc-wires { display: none; }
+            .cc-fleet { grid-template-columns: 1fr; } .cc-pill { display: none; } .cc-chips { flex-wrap: wrap; }
+        }
+        @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+    </style>
+</head>
+<body>
+<div class="cc-scene" aria-hidden="true">
+    <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+        <defs>
+            <linearGradient id="ccSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#040915" /><stop offset=".38" stop-color="#16244a" /><stop offset=".55" stop-color="#4a3263" /><stop offset=".64" stop-color="#b8645a" />
+                <stop offset=".7" stop-color="#e59a6a" /><stop offset=".72" stop-color="#1b2440" /><stop offset="1" stop-color="#050b18" />
+            </linearGradient>
+            <linearGradient id="ccM1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d6f96" /><stop offset="1" stop-color="#1a2141" /></linearGradient>
+            <linearGradient id="ccM2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e3a63" /><stop offset="1" stop-color="#0d1530" /></linearGradient>
+            <linearGradient id="ccM3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121c38" /><stop offset="1" stop-color="#070d1e" /></linearGradient>
+            <linearGradient id="ccLake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d2f52" stop-opacity=".9" /><stop offset=".35" stop-color="#16203d" /><stop offset="1" stop-color="#040812" /></linearGradient>
+            <radialGradient id="ccGlow" cx=".5" cy=".7" r=".5"><stop offset="0" stop-color="#ffb07a" stop-opacity=".45" /><stop offset="1" stop-color="#ffb07a" stop-opacity="0" /></radialGradient>
+        </defs>
+        <rect width="1600" height="1000" fill="url(#ccSky)" />
+        <ellipse cx="820" cy="700" rx="900" ry="200" fill="url(#ccGlow)" />
+        <g fill="#fff">
+            @foreach ([[80, 60, 1.2], [210, 140, .8], [330, 40, 1], [470, 110, 1.4], [590, 70, .7], [720, 150, 1], [860, 50, 1.2], [990, 120, .8], [1110, 30, 1], [1240, 100, 1.3], [1380, 60, .9], [1510, 140, 1.1], [150, 220, .7], [400, 240, .9], [650, 210, .6], [940, 230, .8], [1180, 200, .7], [1450, 250, .9], [40, 300, .6], [1560, 40, .8], [770, 290, .6], [1300, 300, .5]] as $i => [$sx, $sy, $sr])
+                <circle class="cc-star" cx="{{ $sx }}" cy="{{ $sy }}" r="{{ $sr }}" opacity=".8" style="animation-delay: {{ ($i % 7) * .7 }}s" />
+            @endforeach
+        </g>
+        <path d="M0 640 L120 520 L190 560 L300 420 L380 500 L470 380 L560 470 L640 360 L720 450 L800 330 L880 430 L960 350 L1050 460 L1140 370 L1230 470 L1320 400 L1420 500 L1520 430 L1600 520 L1600 720 L0 720 Z" fill="url(#ccM1)" opacity=".9" />
+        <path d="M300 420 L330 452 L312 448 L300 470 L286 446 L270 456 Z M640 360 L672 398 L652 392 L640 414 L626 390 L608 402 Z M800 330 L834 372 L812 364 L800 392 L786 362 L766 376 Z M960 350 L990 386 L970 380 L958 400 L946 380 L930 390 Z M1140 370 L1168 404 L1150 398 L1140 420 L1128 398 L1112 408 Z" fill="#dfe6f5" opacity=".55" />
+        <path d="M0 690 L90 610 L200 660 L320 560 L430 640 L540 580 L650 650 L760 590 L880 660 L1000 600 L1120 670 L1240 590 L1360 660 L1480 610 L1600 670 L1600 730 L0 730 Z" fill="url(#ccM2)" />
+        <path d="M0 720 L140 680 L260 705 L420 670 L560 712 L720 684 L860 716 L1020 688 L1180 714 L1340 686 L1480 710 L1600 692 L1600 740 L0 740 Z" fill="url(#ccM3)" />
+        <rect y="720" width="1600" height="280" fill="url(#ccLake)" />
+        <g opacity=".22" transform="translate(0 1440) scale(1 -1)"><path d="M0 720 L140 680 L260 705 L420 670 L560 712 L720 684 L860 716 L1020 688 L1180 714 L1340 686 L1480 710 L1600 692 L1600 740 L0 740 Z" fill="#0a1226" /></g>
+        <g fill="#ffcf8a" opacity=".85">
+            @foreach ([[1080, 722], [1092, 724], [1104, 721], [1118, 725], [1300, 719], [1312, 722], [380, 724], [392, 726], [400, 722]] as [$lx, $ly])
+                <circle cx="{{ $lx }}" cy="{{ $ly }}" r="1.6" />
+                <rect x="{{ $lx - .6 }}" y="{{ $ly + 4 }}" width="1.2" height="26" opacity=".35" />
+            @endforeach
+        </g>
+        <rect y="760" width="1600" height="1" fill="#9fb8e8" opacity=".08" /><rect y="820" width="1600" height="1" fill="#9fb8e8" opacity=".06" />
+    </svg>
+</div>
+
+<div class="cc-app">
+    <header class="cc-top cc-glass">
+        <a class="cc-brand" href="{{ route('admin.command-center') }}">
+            @if (($brand['logo_url'] ?? '') !== '')<img src="{{ $brand['logo_url'] }}" alt="" />@else<x-icon name="shield" :size="28" />@endif
+            <span translate="no">{{ strtoupper((string) $brand['name']) }}</span>
+        </a>
+        <span class="cc-tagline">Device management command center</span>
+        <span class="cc-pill"><x-icon name="layout-grid" :size="18" /> <span>Command Center</span> <small>Test version</small></span>
+        <div class="cc-top-right">
+            <span class="flex" style="display:inline-flex;align-items:center;gap:8px"><span class="cc-dot {{ $total > 0 && $online === 0 ? 'cc-dot--warn' : '' }}"></span> <span>Connected</span></span>
+            <span class="cc-clock" data-cc-clock translate="no">{{ now()->locale(app()->getLocale())->isoFormat('ddd, MMM D, YYYY  HH:mm') }}</span>
+            <a class="cc-btn" href="{{ route('admin.dashboard') }}"><x-icon name="layout-dashboard" :size="16" /> <span>Classic view</span></a>
+            <form method="POST" action="{{ route('admin.logout') }}" style="margin:0">@csrf<button type="submit" class="cc-btn" title="Sign out"><x-icon name="log-out" :size="16" /><span class="cc-sr">Sign out</span></button></form>
+        </div>
+    </header>
+
+    <nav class="cc-rail cc-glass" aria-label="Sections">
+        <a href="{{ route('admin.command-center') }}" aria-current="page" title="Command Center"><x-icon name="layout-grid" :size="20" /><span class="cc-sr">Command Center</span></a>
+        @foreach ($rail as [$icon, $label, $url])
+            <a href="{{ $url }}" title="{{ $label }}"><x-icon :name="$icon" :size="20" /><span class="cc-sr">{{ $label }}</span></a>
+        @endforeach
+    </nav>
+
+    <main class="cc-main" data-cc-refresh>
+        <aside class="cc-side">
+            <section class="cc-panel cc-glass" aria-labelledby="cc-areas">
+                <h2 class="cc-h" id="cc-areas"><x-icon name="layers" :size="18" /> <span>Areas</span></h2>
+                <ul class="cc-nav">
+                    @if ($can('devices.read'))<li><a href="{{ route('admin.devices') }}"><x-icon name="monitor" :size="18" /> <span>Devices</span> <span class="cc-count" translate="no">{{ $total }}</span></a></li>@endif
+                    @if ($can('groups.read') || $can('devices.read'))<li><a href="{{ route('admin.groups') }}"><x-icon name="boxes" :size="18" /> <span>Groups</span> <span class="cc-count" translate="no">{{ count($groupOptions ?? []) }}</span></a></li>@endif
+                    @if ($can('jobs.read'))<li><a href="{{ route('admin.jobs') }}"><x-icon name="zap" :size="18" /> <span>Jobs</span> <span class="cc-count" translate="no">{{ $activeJobs }}</span></a></li>@endif
+                    @if ($can('policies.read'))<li><a href="{{ route('admin.policies') }}"><x-icon name="shield-check" :size="18" /> <span>Policies</span> <span class="cc-count" translate="no">{{ (int) $m['policies_total'] }}</span></a></li>@endif
+                    @if ($can('packages.read'))<li><a href="{{ route('admin.packages') }}"><x-icon name="package" :size="18" /> <span>Software</span> <span class="cc-count" translate="no">{{ (int) $m['packages_total'] }}</span></a></li>@endif
+                    @if ($power !== null)<li><a href="{{ route('admin.power.index') }}"><x-icon name="power" :size="18" /> <span>Power schedules</span> <span class="cc-count" translate="no">{{ (int) $power['total'] }}</span></a></li>@endif
+                </ul>
+            </section>
+
+            <section class="cc-panel cc-glass" aria-labelledby="cc-server">
+                <h2 class="cc-h" id="cc-server"><x-icon name="activity" :size="18" /> <span>Server resources</span></h2>
+                @if ($serverResources === null)
+                    <p class="cc-na">Shown to people who manage settings.</p>
+                @else
+                    @foreach ([['cpu', 'Processor load'], ['memory', 'Memory'], ['disk', 'Disk']] as [$key, $label])
+                        @php $r = $serverResources[$key]; $tone = $r === null ? '' : ($r['percent'] >= 90 ? 'cc-bar--bad' : ($r['percent'] >= 75 ? 'cc-bar--warn' : '')); @endphp
+                        <div class="cc-meter" data-cc-resource="{{ $key }}">
+                            <div class="cc-meter-top"><span>{{ $label }}</span>
+                                @if ($r === null)<span class="cc-na">Not available on this server</span>
+                                @elseif ($key === 'cpu')<span translate="no">{{ $pct($r['percent']) }}</span>
+                                @else<span translate="no">{{ $bytes($r['used']) }} / {{ $bytes($r['total']) }}</span>@endif
+                            </div>
+                            <div class="cc-bar {{ $tone }}"><i style="width: {{ $r['percent'] ?? 0 }}%"></i></div>
+                        </div>
+                    @endforeach
+                @endif
+            </section>
+
+            @if ($attention !== [])
+                <section class="cc-panel cc-glass" aria-labelledby="cc-attn">
+                    <h2 class="cc-h" id="cc-attn"><x-icon name="triangle-alert" :size="18" /> <span>Needs attention</span></h2>
+                    <ul class="cc-attn">
+                        @foreach ($attention as [$text, $url])
+                            <li>@if ($url)<a href="{{ $url }}"><x-icon name="arrow-right" :size="16" /> <span>{{ $text }}</span></a>@else<a><x-icon name="triangle-alert" :size="16" /> <span>{{ $text }}</span></a>@endif</li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+        </aside>
+
+        <section class="cc-hero cc-glass" aria-label="Status">
+            <span class="cc-hero-icon"><x-icon name="shield" :size="28" /></span>
+            <div>
+                <h1><span>{{ $greeting }}</span>@if ($firstName !== '')<span>,</span> <span translate="no">{{ $firstName }}</span>@endif</h1>
+                <p>@if ($attention === [])DMS is operational and ready.@else{{ count($attention) }} item(s) need attention.@endif</p>
+            </div>
+            <div class="cc-hero-stats">
+                <div class="cc-stat"><span class="cc-dot {{ $attention === [] ? '' : 'cc-dot--warn' }}"></span><div><b>{{ $attention === [] ? 'Operational' : 'Needs attention' }}</b><span>{{ $healthCounted > 0 ? $healthPass.' of '.$healthCounted.' checks passed' : 'No health check yet' }}</span></div></div>
+                <div class="cc-stat"><x-icon name="monitor-check" :size="22" /><div><b>{{ $online }} online</b><span>{{ $total }} managed devices</span></div></div>
+                <div class="cc-stat"><x-icon name="zap" :size="22" /><div><b>{{ $activeJobs }} active jobs</b><span>{{ $running }} running right now</span></div></div>
+            </div>
+        </section>
+
+        <div class="cc-center">
+            <section class="cc-panel cc-glass" aria-labelledby="cc-graph-h">
+                <h2 class="cc-h" id="cc-graph-h"><x-icon name="network" :size="18" /> <span>Control graph</span> <span class="cc-live"><span class="cc-dot"></span> <span>Live</span></span></h2>
+                <p class="cc-sub">Every area DMS runs, with its live state. Select an area to open it.</p>
+                <div class="cc-graph-wrap">
+                    <svg class="cc-wires" data-cc-wires aria-hidden="true"></svg>
+                    <div class="cc-graph" data-cc-graph>
+                        @foreach ($nodes as $node)
+                            @php $tag = $node['url'] ? 'a' : 'div'; $barTone = ['warn' => 'cc-bar--warn', 'bad' => 'cc-bar--bad'][$node['tone']] ?? ''; @endphp
+                            <{{ $tag }} class="cc-node cc-n-{{ $node['key'] }}" data-cc-node @if ($node['url']) href="{{ $node['url'] }}" @endif>
+                                <div class="cc-node-top">
+                                    <x-icon :name="$node['icon']" :size="24" />
+                                    <div><div class="cc-node-title">{{ $node['title'] }}</div>
+                                        <div class="cc-node-state"><span class="cc-dot cc-dot--{{ $node['tone'] }}"></span> <span>{{ $toneWord[$node['tone']] }}</span></div></div>
+                                </div>
+                                <p class="cc-node-line">{{ $node['line'] }}</p>
+                                <div class="cc-node-bar"><div class="cc-bar {{ $barTone }}"><i style="width: {{ $node['percent'] ?? 0 }}%"></i></div> <b translate="no">{{ $pct($node['percent']) }}</b></div>
+                            </{{ $tag }}>
+                        @endforeach
+                        <div class="cc-core" data-cc-core>
+                            <div>
+                                <x-icon name="shield" :size="34" />
+                                <b translate="no">{{ $brand['name'] }}</b>
+                                <span>Core</span><br />
+                                <em><span class="cc-dot {{ $attention === [] ? '' : 'cc-dot--warn' }}"></span> <span>{{ $attention === [] ? 'Active' : 'Attention' }}</span></em>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="cc-panel cc-glass" aria-labelledby="cc-fleet-h">
+                <h2 class="cc-h" id="cc-fleet-h"><x-icon name="layout-grid" :size="18" /> <span>Fleet map</span></h2>
+                <p class="cc-sub">One square per device. Select a square to open the device.</p>
+                <div class="cc-fleet">
+                    <div>
+                        <div class="cc-dots" role="list" aria-label="Devices">
+                            @if ($fleetDots === null)
+                                <span class="cc-empty">Shown to people who may read devices.</span>
+                            @endif
+                            @forelse ($dots as $dot)
+                                <a role="listitem" class="{{ $dot['state'] }}" href="{{ route('admin.devices.show', ['deviceId' => $dot['id']]) }}" title="{{ $dot['name'] }}" translate="no"><span class="cc-sr">{{ $dot['name'] }}</span></a>
+                            @empty
+                                @if ($fleetDots !== null)<span class="cc-empty">No devices enrolled yet.</span>@endif
+                            @endforelse
+                        </div>
+                        <div class="cc-legend">
+                            <span><i class="cc-sw" style="background:var(--cc-cyan)"></i> <span>Online</span></span>
+                            <span><i class="cc-sw" style="background:var(--cc-idle);opacity:.6"></i> <span>Offline</span></span>
+                            <span><i class="cc-sw" style="background:var(--cc-warn)"></i> <span>Waiting to enroll</span></span>
+                            <span><i class="cc-sw" style="background:var(--cc-bad)"></i> <span>Quarantined</span></span>
+                            @if ($total > count($dots))<span>{{ count($dots) }} of {{ $total }} devices shown</span>@endif
+                        </div>
+                    </div>
+                    <ul class="cc-kv">
+                        <li><span class="cc-dot"></span> <span>Fleet</span> <b>{{ $total === 0 ? 'Empty' : ($quarantined > 0 ? 'Attention' : 'Healthy') }}</b></li>
+                        <li><x-icon name="monitor-check" :size="16" /> <span>Online</span> <b translate="no">{{ $online }}</b></li>
+                        <li><x-icon name="monitor" :size="16" /> <span>Offline</span> <b translate="no">{{ $offline }}</b></li>
+                        <li><x-icon name="clock" :size="16" /> <span>Waiting to enroll</span> <b translate="no">{{ $pending }}</b></li>
+                        <li><x-icon name="zap" :size="16" /> <span>Job success, 7 days</span> <b translate="no">{{ $pct($successRate) }}</b></li>
+                        <li><x-icon name="refresh-cw" :size="16" /> <span>Check-in window</span> <b>{{ (int) $m['online_window_minutes'] }} min</b></li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+
+        <div class="cc-right">
+            <section class="cc-panel cc-glass" aria-label="Console">
+                <div class="cc-tabs" role="tablist">
+                    <button type="button" role="tab" aria-selected="true" aria-controls="cc-t-jobs" id="cc-tab-jobs" data-cc-tab><x-icon name="zap" :size="16" /> <span>Jobs</span></button>
+                    <button type="button" role="tab" aria-selected="false" aria-controls="cc-t-health" id="cc-tab-health" data-cc-tab tabindex="-1"><x-icon name="heart-pulse" :size="16" /> <span>Health</span></button>
+                    <button type="button" role="tab" aria-selected="false" aria-controls="cc-t-fleet" id="cc-tab-fleet" data-cc-tab tabindex="-1"><x-icon name="monitor" :size="16" /> <span>Fleet</span></button>
+                </div>
+                <div class="cc-term" role="tabpanel" id="cc-t-jobs" aria-labelledby="cc-tab-jobs" translate="no"><span class="p">dms$</span> jobs --latest
+<span class="dim">{{ $pad($tr('TIME'), 7) }}{{ $pad($tr('STATUS'), 11) }}{{ $pad($tr('JOB'), 27) }}{{ $tr('PC') }}</span>
+@forelse ($latestRuns as $run)
+@php $cls = ['success' => 'ok', 'failed' => 'bad', 'running' => 'p', 'pending' => 'warn', 'acked' => 'warn'][$run['status']] ?? 'dim'; $job = $cut(trim($tr($run['title']).($run['detail'] ? ': '.$run['detail'] : '')), 26); @endphp
+{{ $pad($time($run['at']), 7) }}<span class="{{ $cls }}">{{ $pad($tr($statusWord[$run['status']] ?? $run['status']), 11) }}</span>{{ $pad($job, 27) }}{{ $cut((string) ($run['device'] ?? '–'), 18) }}
+@empty
+<span class="dim">{{ $tr('no job runs yet') }}</span>
+@endforelse
+<span class="p">dms$</span> <span class="cc-caret"></span></div>
+                <div class="cc-term" role="tabpanel" id="cc-t-health" aria-labelledby="cc-tab-health" hidden translate="no"><span class="p">dms$</span> health --last
+@if ($systemHealth === null)
+<span class="dim">{{ $tr('shown to people who manage settings') }}</span>
+@elseif ($healthRows->isEmpty())
+<span class="dim">{{ $tr('no health check has run yet') }}</span>
+@else
+@foreach ($healthRows as $row)
+@php $cls = ['pass' => 'ok', 'warn' => 'warn', 'fail' => 'bad'][$row['status']] ?? 'dim'; @endphp
+<span class="{{ $cls }}">{{ $pad($tr(strtoupper($row['status'])), 7) }}</span>{{ $cut($tr($row['label']), 46) }}
+@endforeach
+<span class="dim">{{ $tr('checked') }} {{ $systemHealth['at'] ? $day($systemHealth['at']).' '.$time($systemHealth['at']) : '' }}</span>
+@endif
+<span class="p">dms$</span> <span class="cc-caret"></span></div>
+                <div class="cc-term" role="tabpanel" id="cc-t-fleet" aria-labelledby="cc-tab-fleet" hidden translate="no"><span class="p">dms$</span> fleet --summary
+{{ $pad($tr('managed'), 15) }}{{ $total }}
+{{ $pad($tr('online'), 15) }}<span class="ok">{{ $online }}</span>
+{{ $pad($tr('offline'), 15) }}<span class="dim">{{ $offline }}</span>
+{{ $pad($tr('enrolling'), 15) }}<span class="warn">{{ $pending }}</span>
+{{ $pad($tr('quarantined'), 15) }}<span class="{{ $quarantined > 0 ? 'bad' : 'dim' }}">{{ $quarantined }}</span>
+{{ $pad($tr('compliance'), 15) }}{{ $complianceRate === null ? '–' : round($complianceRate).'%' }}
+{{ $pad($tr('security'), 15) }}{{ $score }}%
+{{ $pad($tr('policies'), 15) }}{{ (int) $m['policies_total'] }}
+{{ $pad($tr('packages'), 15) }}{{ (int) $m['packages_total'] }}
+<span class="p">dms$</span> <span class="cc-caret"></span></div>
+                @if ($can('jobs.read'))<a class="cc-more" href="{{ route('admin.jobs') }}"><span>Open jobs</span> <x-icon name="arrow-right" :size="14" /></a>@endif
+            </section>
+
+            <section class="cc-panel cc-glass" aria-labelledby="cc-stream-h">
+                <h2 class="cc-h" id="cc-stream-h"><x-icon name="activity" :size="18" /> <span>Activity stream</span> <span class="cc-live"><span class="cc-dot"></span> <span>Live</span></span></h2>
+                @if ($recentActivity === null)
+                    <p class="cc-empty">Shown to people who may read the audit log.</p>
+                @elseif ($recentActivity === [])
+                    <p class="cc-empty">No activity yet. Changes made in DMS are recorded here.</p>
+                @else
+                    <ul class="cc-stream">
+                        @foreach ($recentActivity as $ev)
+                            <li>
+                                <time translate="no" datetime="{{ $ev['at']?->toIso8601String() }}">{{ $time($ev['at']) }}</time>
+                                <x-icon :name="$ev['icon']" :size="16" />
+                                <span>
+                                    @if ($ev['label'] !== null)<b>{{ $ev['label'] }}</b>@else<b class="font-mono" translate="no">{{ $ev['action'] }}</b>@endif
+                                    @if (($ev['count'] ?? 1) > 1)<span class="cc-who" translate="no"> ×{{ $ev['count'] }}</span>@endif
+                                    @if ($ev['actor'] !== null)<br /><span class="cc-who" translate="no">{{ $ev['actor'] }}</span>@endif
+                                </span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <a class="cc-more" href="{{ route('admin.audit') }}"><span>View activity history</span> <x-icon name="arrow-right" :size="14" /></a>
+                @endif
+            </section>
+        </div>
+    </main>
+
+    <div class="cc-bottom cc-glass">
+        <form class="cc-search" role="search" @if ($can('devices.read')) action="{{ route('admin.devices') }}" @endif method="GET" data-cc-search data-cc-search-url="{{ route('admin.search') }}" autocomplete="off">
+            <x-icon name="sparkles" :size="20" />
+            <label for="cc-q" class="cc-sr">Search devices, people, groups and software</label>
+            <input id="cc-q" name="q" type="search" placeholder="Search devices, people, groups and software…" maxlength="100" data-cc-q aria-controls="cc-results" aria-autocomplete="list" />
+            <button type="submit" class="cc-go" title="Search"><x-icon name="arrow-right" :size="18" /><span class="cc-sr">Search</span></button>
+            <ul class="cc-results" id="cc-results" role="listbox" hidden data-cc-results></ul>
+        </form>
+        <div class="cc-chips">
+            <span class="cc-chip"><x-icon name="monitor-check" :size="16" /> <b translate="no">{{ $online }}</b> <span>online</span></span>
+            <span class="cc-chip"><x-icon name="zap" :size="16" /> <b translate="no">{{ $running }}</b> <span>running</span></span>
+            @if (($serverResources['disk'] ?? null) !== null)<span class="cc-chip"><x-icon name="hard-drive" :size="16" /> <b translate="no">{{ $bytes($serverResources['disk']['total'] - $serverResources['disk']['used']) }}</b> <span>free</span></span>@endif
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    // Clock in the top bar (the page language's date format).
+    const clock = document.querySelector('[data-cc-clock]');
+    const lang = document.documentElement.lang || 'en';
+    const tick = () => { if (clock) clock.textContent = new Date().toLocaleString(lang, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+    tick(); setInterval(tick, 15000);
+
+    // Wires of the control graph: a curve from the core to each node, drawn after layout and again on resize.
+    const drawWires = () => {
+        const svg = document.querySelector('[data-cc-wires]');
+        const core = document.querySelector('[data-cc-core]');
+        if (!svg || !core) return;
+        const box = svg.getBoundingClientRect();
+        const c = core.getBoundingClientRect();
+        const cx = c.left + c.width / 2 - box.left, cy = c.top + c.height / 2 - box.top;
+        let out = '';
+        document.querySelectorAll('[data-cc-node]').forEach((n, i) => {
+            const r = n.getBoundingClientRect();
+            const left = r.left + r.width / 2 < c.left + c.width / 2;
+            const x = (left ? r.right : r.left) - box.left, y = r.top + r.height / 2 - box.top;
+            const mx = (x + cx) / 2;
+            const d = `M${cx.toFixed(1)} ${cy.toFixed(1)} C${mx.toFixed(1)} ${cy.toFixed(1)} ${mx.toFixed(1)} ${y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+            out += `<path d="${d}"/><path class="cc-flow" d="${d}" style="animation-delay:${(i * .35).toFixed(2)}s"/>`;
+        });
+        svg.innerHTML = out;
+    };
+    window.addEventListener('resize', drawWires);
+    drawWires();
+
+    // Console tabs (arrow keys move between them).
+    const tabs = [...document.querySelectorAll('[data-cc-tab]')];
+    const select = (tab) => tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    tabs.forEach((t, i) => {
+        t.addEventListener('click', () => select(t));
+        t.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+            select(next); next.focus();
+        });
+    });
+
+    // Search: the same search as the top bar of the classic view (devices, people, groups, software, tickets).
+    const form = document.querySelector('[data-cc-search]');
+    const q = document.querySelector('[data-cc-q]');
+    const list = document.querySelector('[data-cc-results]');
+    let timer = null, seq = 0;
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    q?.addEventListener('input', () => {
+        clearTimeout(timer);
+        const term = q.value.trim();
+        if (term.length < 2) { list.hidden = true; list.innerHTML = ''; return; }
+        timer = setTimeout(async () => {
+            const mine = ++seq;
+            try {
+                const res = await fetch(form.dataset.ccSearchUrl + '?q=' + encodeURIComponent(term), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                if (!res.ok || mine !== seq) return;
+                const rows = (await res.json()).results || [];
+                list.innerHTML = rows.length
+                    ? rows.map((r) => `<li role="option"><a href="${esc(r.url)}" translate="no"><span>${esc(r.label)}</span><small>${esc(r.hint)}</small></a></li>`).join('')
+                    : `<li class="cc-empty" style="padding:9px 12px">${esc(@json(app(\App\Support\UiTextLocalizer::class)->translatePlain('Nothing found.', app()->getLocale())['text']))}</li>`;
+                list.hidden = false;
+            } catch (e) { /* offline: keep the box as it is */ }
+        }, 220);
+    });
+    q?.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { list.hidden = true; }
+        if (e.key === 'ArrowDown') { const first = list.querySelector('a'); if (first) { e.preventDefault(); first.focus(); } }
+    });
+    document.addEventListener('click', (e) => { if (form && !form.contains(e.target)) list.hidden = true; });
+    form?.addEventListener('submit', (e) => {
+        const first = list.querySelector('a');
+        if (first && !list.hidden) { e.preventDefault(); location.href = first.href; }
+        else if (!form.getAttribute('action')) { e.preventDefault(); }
+    });
+
+    // Live: read the page again every 60 seconds and swap the panels (only while the tab is visible and nobody is typing).
+    setInterval(async () => {
+        if (document.hidden || document.activeElement === q) return;
+        try {
+            const res = await fetch(location.href, { headers: { Accept: 'text/html' }, credentials: 'same-origin' });
+            if (!res.ok || res.redirected) return;
+            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+            const fresh = doc.querySelector('[data-cc-refresh]');
+            const current = document.querySelector('[data-cc-refresh]');
+            if (!fresh || !current) return;
+            const selected = document.querySelector('[data-cc-tab][aria-selected="true"]')?.id;
+            current.replaceWith(fresh);
+            document.querySelectorAll('[data-cc-tab]').forEach((t) => t.addEventListener('click', () => {
+                document.querySelectorAll('[data-cc-tab]').forEach((o) => { const on = o === t; o.setAttribute('aria-selected', on ? 'true' : 'false'); o.tabIndex = on ? 0 : -1; document.getElementById(o.getAttribute('aria-controls')).hidden = !on; });
+            }));
+            if (selected) document.getElementById(selected)?.click();
+            drawWires();
+        } catch (e) { /* offline: keep the last numbers */ }
+    }, 60000);
+})();
+</script>
+</body>
+</html>

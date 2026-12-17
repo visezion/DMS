@@ -4,11 +4,12 @@
             [
                 'title' => 'Overview Dashboard',
                 'summary' => 'Use the dashboard as the first stop for fleet health, rollout risk, and security posture.',
-                'paths' => ['/admin'],
+                'paths' => ['/admin', '/admin/command-center'],
                 'works' => [
                     'The dashboard aggregates device state, job outcomes, security posture, and operational controls into one admin landing page.',
                     'It is meant to answer what changed, what is broken, and where you should drill in next.',
                     'The value of the dashboard is navigation: it should send you to Devices, Jobs, Policies, or Security Hardening to take action.',
+                    'Command Center (test version, the button on Overview) shows the same live numbers in a dark full-screen layout: a control graph with one node per area (devices, jobs, policies, security, power, server health), a fleet map with one square per device, a console with the latest job runs and health checks, the activity stream, what the server has in use (processor load and memory on Linux servers, disk everywhere) and a search bar. It refreshes every minute and changes nothing. Classic view goes back to Overview.',
                 ],
                 'example_title' => 'Example: investigate a bad rollout',
                 'example_steps' => [
