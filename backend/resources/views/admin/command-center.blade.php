@@ -478,8 +478,8 @@
         .cc-bar { background: rgba(255, 255, 255, .12); }
         .cc-live { background: rgba(0, 0, 0, .40); border-color: rgba(255, 255, 255, .16); }
         .cc-pill small { border-color: rgba(255, 255, 255, .35); background: rgba(0, 0, 0, .30); }
-        /* 80% scale on desktop screens so more fits at once; phones and tablets stay at 100%. */
-        @media (min-width: 1100px) { .cc-app { zoom: .8; min-height: 125vh; } }
+        /* 90% scale on desktop screens so more fits at once; phones and tablets stay at 100%. */
+        @media (min-width: 1100px) { .cc-app { zoom: .9; min-height: calc(100vh / .9); } }
         .cc-glass.cc-top { z-index: 20; }
         .cc-menu [hidden] { display: none; }
         .cc-top .cc-glass.cc-menu { background: rgba(26, 26, 32, .94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
@@ -909,7 +909,7 @@
         if (!svg || !core) return;
         const box = svg.getBoundingClientRect();
         const c = core.getBoundingClientRect();
-        // The page may be zoomed (80% on desktops): screen pixels from getBoundingClientRect are divided back into the SVG's own units.
+        // The page may be zoomed (90% on desktops): screen pixels from getBoundingClientRect are divided back into the SVG's own units.
         const k = svg.clientWidth > 0 && box.width > 0 ? svg.clientWidth / box.width : 1;
         const cx = (c.left + c.width / 2 - box.left) * k, cy = (c.top + c.height / 2 - box.top) * k;
         let out = '';
