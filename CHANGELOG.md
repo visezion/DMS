@@ -25,6 +25,11 @@ The release workflow copies the section of a version into its GitHub release, so
   the browser (never uploaded). Around the DMS core, an orbit shows each managed PC as a small dot on a slowly turning ring,
   sorted by device group (hover a dot for its name and group, select it to open the device). Console sounds (soft retro
   blips) are off until you switch them on with Sounds; the choice is kept in the browser.
+  A second view, **Fleet orbit** (the circle icon in the left rail), opens in the same page with an animation, nothing is
+  loaded: every PC around DMS in one sector per device group (the nine largest groups; the rest together as Other groups,
+  PCs in no group last), each group's name and online count beside it. Select a PC to see its status, group, last check-in,
+  operating system and agent version without leaving the page, or a group to see its PCs; Find a PC dims the others. The
+  address gets #orbit, so Back and bookmarks work. Shown to people who may read devices.
 
 ## [0.15.0] - 2026-12-17
 

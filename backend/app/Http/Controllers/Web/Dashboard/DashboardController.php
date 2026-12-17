@@ -86,9 +86,12 @@ class DashboardController extends Controller
         // Fleet map: one square per device (the first 400 by name), coloured with the same online rule as the Devices page.
         $threshold = now()->subMinutes(Device::onlineWindowMinutes());
         $data['fleetDots'] = $user?->hasPermission('devices.read')
-            ? Device::query()->orderBy('hostname')->limit(400)->get(['id', 'hostname', 'status', 'last_seen_at'])->map(fn (Device $d) => [
+            ? Device::query()->orderBy('hostname')->limit(400)->get(['id', 'hostname', 'status', 'last_seen_at', 'os_name', 'agent_version'])->map(fn (Device $d) => [
                 'id' => (string) $d->id,
                 'name' => (string) $d->hostname,
+                'seen' => $d->last_seen_at?->toIso8601String(),
+                'os' => (string) ($d->os_name ?? ''),
+                'agent' => (string) ($d->agent_version ?? ''),
                 'state' => match (true) {
                     $d->status === 'pending' => 'pending',
                     $d->status === 'quarantined' => 'quarantined',
@@ -104,12 +107,14 @@ class DashboardController extends Controller
             $groupOf = [];
             foreach ($members as $row) {
                 $name = $names[$row->device_group_id] ?? null;
-                if ($name !== null && (! isset($groupOf[$row->device_id]) || strcasecmp($name, $groupOf[$row->device_id]) < 0)) {
-                    $groupOf[$row->device_id] = (string) $name;
+                if ($name !== null && (! isset($groupOf[$row->device_id]) || strcasecmp($name, $groupOf[$row->device_id][1]) < 0)) {
+                    $groupOf[$row->device_id] = [(string) $row->device_group_id, (string) $name];
                 }
             }
-            $data['fleetDots'] = array_map(fn (array $d) => $d + ['group' => $groupOf[$d['id']] ?? null], $data['fleetDots']);
+            $data['fleetDots'] = array_map(fn (array $d) => $d + ['group_id' => $groupOf[$d['id']][0] ?? null, 'group' => $groupOf[$d['id']][1] ?? null], $data['fleetDots']);
         }
+        // The Orbit view: the same devices laid out by group around DMS (switched to in the page, without loading another).
+        $data['orbitView'] = $data['fleetDots'] !== null ? \App\Services\Dashboard\FleetOrbit::layout($data['fleetDots']) : null;
 
         return view('admin.command-center', $data);
     }

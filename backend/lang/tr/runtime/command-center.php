@@ -93,4 +93,16 @@ return [
     'Sounds' => 'Sesler',
     'Console sounds' => 'Konsol sesleri',
     'Devices around the core' => 'Çekirdeğin çevresindeki cihazlar',
+    // Orbit view.
+    'Fleet orbit (the circle icon in the Command Center rail) opens in the same page: every PC around DMS, one sector per device group. Select a PC to see its status, group, last check-in, operating system and agent version, or a group to see its PCs; Find a PC dims the others. Classic links still open the full pages.' => 'Filo yörüngesi (Komuta Merkezi kenar çubuğundaki daire simgesi) aynı sayfada açılır: DMS’in çevresindeki her bilgisayar, cihaz grubu başına bir dilim. Durumunu, grubunu, son bağlantısını, işletim sistemini ve aracı sürümünü görmek için bir bilgisayar, bilgisayarlarını görmek için bir grup seçin; Bilgisayar bulun diğerlerini soluklaştırır. Klasik bağlantılar tam sayfaları açmaya devam eder.',
+    'Fleet orbit' => 'Filo yörüngesi',
+    'Every PC around DMS, grouped by device group. Select a PC or a group to see it here.' => 'DMS’in çevresindeki her bilgisayar, cihaz grubuna göre. Burada görmek için bir bilgisayar veya grup seçin.',
+    'Find a PC…' => 'Bilgisayar bulun…',
+    'No group' => 'Grupsuz',
+    'Other groups' => 'Diğer gruplar',
+    'Selected' => 'Seçili',
+    'Clear selection' => 'Seçimi kaldırın',
+    'Select a PC or a group on the orbit.' => 'Yörüngede bir bilgisayar veya grup seçin.',
+    'Operating system' => 'İşletim sistemi',
+    'Open group' => 'Grubu aç',
 ];

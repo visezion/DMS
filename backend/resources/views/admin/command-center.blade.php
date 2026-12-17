@@ -502,6 +502,83 @@
         .cc-menu-range { display: grid; gap: 6px; padding: 8px 10px 4px; font-size: 13px; }
         .cc-menu-range input { width: 100%; accent-color: #5eead4; }
         .cc-menu-range small { display: flex; justify-content: space-between; color: var(--cc-dim); font-size: 11.5px; }
+        /* Views: Overview and Orbit switch in the page with a window-open animation; nothing is loaded. */
+        .cc-view[hidden] { display: none !important; }
+        .cc-view.is-leaving { animation: cc-view-out .24s ease-in both; pointer-events: none; }
+        .cc-view.is-entering .cc-glass { animation: cc-win-in .6s cubic-bezier(.2, .9, .25, 1) both; animation-delay: calc(var(--w, 0) * 70ms); }
+        @keyframes cc-win-in { from { opacity: 0; transform: translateY(18px) scale(.965); } to { opacity: 1; transform: none; } }
+        @keyframes cc-view-out { to { opacity: 0; transform: scale(.985); } }
+        /* Orbit view */
+        .cc-main.cc-orbitview { grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto; align-items: start; }
+        .cc-ov-stage { grid-column: 1; }
+        .cc-ov-side { grid-column: 2; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+        @media (max-width: 1240px) { .cc-main.cc-orbitview { grid-template-columns: 1fr; } .cc-ov-side { grid-column: 1; } }
+        .cc-ov-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 18px; }
+        .cc-ov-head .cc-sub { margin: -6px 0 6px; }
+        .cc-ov-tools { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+        .cc-ov-find { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .40); color: var(--cc-dim); }
+        .cc-ov-find input { background: none; border: 0; color: var(--cc-text); font: inherit; width: 170px; outline: none; }
+        .cc-ov-find input::placeholder { color: rgba(255, 255, 255, .5); }
+        .cc-ov { display: block; width: 100%; height: 72vh; min-height: 420px; margin: 0 auto; overflow: visible; }
+        .cc-ov-ring { fill: none; stroke: rgba(255, 255, 255, .055); }
+        .cc-ov-ring--hub { stroke: rgba(255, 255, 255, .14); stroke-dasharray: 3 5; }
+        .cc-ov-ring--spin { stroke: rgba(94, 234, 212, .38); stroke-dasharray: 2 8; animation: cc-spin 140s linear infinite; transform-origin: 500px 410px; }
+        .cc-ov-spoke { fill: none; stroke: var(--c); stroke-opacity: .5; stroke-width: 1.4; }
+        .cc-ov-flow { fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: .05 .95; animation: cc-ov-flow 3.4s linear infinite; }
+        @keyframes cc-ov-flow { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+        .cc-ov-link { fill: none; stroke: var(--c); stroke-opacity: .17; stroke-width: .8; transition: opacity .3s; }
+        .cc-ov-band { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; opacity: .8; }
+        .cc-ov-group { cursor: pointer; outline: none; transition: opacity .3s; }
+        .cc-ov-hub { fill: rgba(0, 0, 0, .6); stroke: var(--c); stroke-width: 1.6; filter: drop-shadow(0 0 6px var(--c)); transition: stroke-width .15s; }
+        .cc-ov-group:hover .cc-ov-hub, .cc-ov-group:focus-visible .cc-ov-hub, .cc-ov-group.is-sel .cc-ov-hub { stroke-width: 3.2; }
+        .cc-ov-group:focus-visible .cc-ov-label { text-decoration: underline; }
+        .cc-ov-hubn { fill: #fff; font-size: 11px; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+        .cc-ov-label { fill: #f8fafc; font-size: 14px; font-weight: 650; paint-order: stroke; stroke: rgba(0, 0, 0, .65); stroke-width: 3px; stroke-linejoin: round; }
+        .cc-ov-labelsub { fill: var(--c); font-size: 11.5px; font-weight: 500; }
+        .cc-ov-d { fill: #8a93a6; stroke: rgba(0, 0, 0, .45); stroke-width: .6; cursor: pointer; transition: opacity .3s, r .15s; }
+        .cc-ov-d:hover, .cc-ov-d.is-sel { r: 7; }
+        .cc-ov-d.is-sel { stroke: #fff; stroke-width: 2; }
+        .cc-ov .is-dim { opacity: .12; }
+        .cc-ov-d.cc-od--on { fill: #5eead4; } .cc-ov-d.cc-od--pending { fill: #fbbf24; } .cc-ov-d.cc-od--quarantined { fill: #fb7185; }
+        .cc-ov-selring { fill: none; stroke: #fff; stroke-width: 1.4; opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+        .cc-ov-selring.is-on { animation: cc-ov-ping 1.6s ease-out infinite; }
+        @keyframes cc-ov-ping { from { opacity: .9; transform: scale(.7); } to { opacity: 0; transform: scale(2.4); } }
+        .cc-ov-core { pointer-events: none; }
+        .cc-ov-core-bg { fill: url(#ccOvCore); stroke: rgba(94, 234, 212, .75); stroke-width: 1.6; filter: drop-shadow(0 0 18px rgba(94, 234, 212, .45)); }
+        .cc-ov-core-pulse { fill: none; stroke: rgba(94, 234, 212, .55); stroke-width: 1.2; transform-box: fill-box; transform-origin: center; animation: cc-ov-breathe 4s ease-in-out infinite; }
+        @keyframes cc-ov-breathe { 50% { transform: scale(1.14); opacity: .15; } }
+        .cc-ov-core-big { fill: #fff; font-size: 24px; font-weight: 800; letter-spacing: .1em; text-anchor: middle; }
+        .cc-ov-core-small { fill: #cbd5e1; font-size: 11px; text-anchor: middle; }
+        .cc-ov-core-num { fill: #5eead4; font-size: 15px; font-weight: 700; text-anchor: middle; font-variant-numeric: tabular-nums; }
+        /* Opening the Orbit: the spokes and bands draw, the hubs pop, then the PCs appear around the circle. */
+        .cc-ov.is-play .cc-ov-core { animation: cc-ov-pop .6s cubic-bezier(.3, 1.5, .5, 1) both; transform-box: fill-box; transform-origin: center; }
+        .cc-ov.is-play .cc-ov-spoke, .cc-ov.is-play .cc-ov-band { stroke-dasharray: 1; animation: cc-ov-draw .7s ease-out both; animation-delay: .15s; }
+        .cc-ov.is-play .cc-ov-band { animation-duration: 1s; animation-delay: .35s; }
+        .cc-ov.is-play .cc-ov-hub, .cc-ov.is-play .cc-ov-hubn { animation: cc-ov-pop .5s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: .35s; transform-box: fill-box; transform-origin: center; }
+        .cc-ov.is-play .cc-ov-link { stroke-dasharray: 1; animation: cc-ov-draw .5s ease-out both; animation-delay: calc(.45s + var(--t) * .9s); }
+        .cc-ov.is-play .cc-ov-d { animation: cc-ov-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(.55s + var(--t) * .9s); transform-box: fill-box; transform-origin: center; }
+        .cc-ov.is-play .cc-ov-label { animation: cc-ov-fade .6s ease-out both; animation-delay: 1.1s; }
+        @keyframes cc-ov-pop { from { opacity: 0; transform: scale(0); } }
+        @keyframes cc-ov-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+        @keyframes cc-ov-fade { from { opacity: 0; } }
+        .cc-ov-clear { margin-left: auto; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .3); color: var(--cc-text); cursor: pointer; }
+        .cc-ov-clear[hidden] { display: none; }
+        .cc-ov-title { margin: 0 0 12px; font-size: 18px; font-weight: 700; word-break: break-word; }
+        .cc-ov-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 14px; font-size: 13px; }
+        .cc-ov-dl dt { color: var(--cc-dim); }
+        .cc-ov-dl dd { margin: 0; text-align: right; word-break: break-word; }
+        .cc-ov-members { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow: auto; }
+        .cc-ov-members button { font: inherit; font-size: 12px; color: var(--cc-text); background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; padding: 3px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .cc-ov-members button:hover { border-color: rgba(94, 234, 212, .6); }
+        .cc-ov-members i, .cc-ov-sw { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+        .cc-ov-sw { background: var(--c); box-shadow: 0 0 8px var(--c); }
+        .cc-ov-glist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+        .cc-ov-glist button { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; padding: 8px 10px; border-radius: 12px; font: inherit; color: var(--cc-text); text-align: left; background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .10); cursor: pointer; }
+        .cc-ov-glist button:hover, .cc-ov-glist button[aria-pressed="true"] { border-color: var(--c); background: rgba(0, 0, 0, .45); }
+        .cc-ov-gname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+        .cc-ov-gnum { font-size: 12px; color: var(--cc-dim); font-variant-numeric: tabular-nums; }
+        .cc-ov-gbar { grid-column: 1 / -1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .10); overflow: hidden; }
+        .cc-ov-gbar i { display: block; height: 100%; background: var(--c); }
     </style>
 </head>
 <body>
@@ -578,13 +655,14 @@
     </header>
 
     <nav class="cc-rail cc-glass" aria-label="Sections">
-        <a href="{{ route('admin.command-center') }}" aria-current="page" title="Command Center"><x-icon name="layout-grid" :size="20" /><span class="cc-sr">Command Center</span></a>
+        <a href="{{ route('admin.command-center') }}" aria-current="page" title="Command Center" data-cc-go="overview"><x-icon name="layout-grid" :size="20" /><span class="cc-sr">Command Center</span></a>
+        @if ($orbitView !== null)<a href="#orbit" title="Fleet orbit" data-cc-go="orbit"><x-icon name="circle-dashed" :size="20" /><span class="cc-sr">Fleet orbit</span></a>@endif
         @foreach ($rail as [$icon, $label, $url])
             <a href="{{ $url }}" title="{{ $label }}"><x-icon :name="$icon" :size="20" /><span class="cc-sr">{{ $label }}</span></a>
         @endforeach
     </nav>
 
-    <main class="cc-main" data-cc-refresh>
+    <main class="cc-main cc-view" data-cc-view="overview" data-cc-refresh>
         <aside class="cc-side">
             <section class="cc-panel cc-glass" aria-labelledby="cc-areas">
                 <h2 class="cc-h" id="cc-areas"><x-icon name="layers" :size="18" /> <span>Areas</span></h2>
@@ -788,6 +866,142 @@
         </div>
     </main>
 
+    @if ($orbitView !== null)
+        @php
+            $ov = $orbitView;
+            $ovCounts = ['on' => 0, 'off' => 0, 'pending' => 0, 'quarantined' => 0];
+            foreach ($ov['devices'] as $d) { $ovCounts[$d['state']] = ($ovCounts[$d['state']] ?? 0) + 1; }
+            $ovStates = [['on', 'Online', 'var(--cc-cyan)'], ['off', 'Offline', 'var(--cc-idle)'], ['pending', 'Waiting to enroll', 'var(--cc-warn)'], ['quarantined', 'Quarantined', 'var(--cc-bad)']];
+            $ovSeen = function (?string $iso): string {
+                if ($iso === null || $iso === '') { return ''; }
+                $at = \Illuminate\Support\Carbon::parse($iso)->setTimezone(config('app.timezone'))->locale(app()->getLocale());
+
+                return $at->isToday() ? $at->isoFormat('HH:mm') : $at->isoFormat('MMM D, HH:mm');
+            };
+            $ovGroupName = fn (array $g): string => $g['kind'] === 'group' ? (string) $g['name'] : ($g['kind'] === 'other' ? 'Other groups' : 'No group');
+            $ovRings = [];
+            for ($r = \App\Services\Dashboard\FleetOrbit::FIRST_RING; $r <= $ov['labelRadius'] - 30; $r += \App\Services\Dashboard\FleetOrbit::RING_STEP) { $ovRings[] = $r; }
+            $ovCx = \App\Services\Dashboard\FleetOrbit::CX;
+            $ovCy = \App\Services\Dashboard\FleetOrbit::CY;
+        @endphp
+        <main class="cc-main cc-view cc-orbitview" data-cc-view="orbit" data-cc-orbit-view hidden>
+            <section class="cc-panel cc-glass cc-ov-stage" aria-labelledby="cc-ov-h">
+                <div class="cc-ov-head">
+                    <div>
+                        <h2 class="cc-h" id="cc-ov-h"><x-icon name="circle-dashed" :size="18" /> <span>Fleet orbit</span></h2>
+                        <p class="cc-sub">Every PC around DMS, grouped by device group. Select a PC or a group to see it here.</p>
+                    </div>
+                    <div class="cc-ov-tools">
+                        <label class="cc-ov-find"><x-icon name="search" :size="16" /><span class="cc-sr">Find a PC</span><input type="search" placeholder="Find a PC…" maxlength="60" autocomplete="off" data-cc-ov-find /></label>
+                        <span class="cc-live"><span class="cc-dot"></span> <span>Live</span></span>
+                    </div>
+                </div>
+                @if ($ov['devices'] === [])
+                    <p class="cc-empty">No devices enrolled yet.</p>
+                @else
+                    <svg class="cc-ov" viewBox="{{ $ov['viewBox'] }}" role="group" aria-label="Fleet orbit" data-cc-ov>
+                        <defs>
+                            <radialGradient id="ccOvCore" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#5eead4" stop-opacity=".35" /><stop offset=".55" stop-color="#0b1a22" stop-opacity=".85" /><stop offset="1" stop-color="#000" stop-opacity=".9" /></radialGradient>
+                        </defs>
+                        @foreach ($ovRings as $r)<circle class="cc-ov-ring" cx="{{ $ovCx }}" cy="{{ $ovCy }}" r="{{ $r }}" />@endforeach
+                        <circle class="cc-ov-ring cc-ov-ring--spin" cx="{{ $ovCx }}" cy="{{ $ovCy }}" r="{{ $ov['labelRadius'] - 14 }}" />
+                        <circle class="cc-ov-ring cc-ov-ring--hub" cx="{{ $ovCx }}" cy="{{ $ovCy }}" r="{{ \App\Services\Dashboard\FleetOrbit::HUB_R }}" />
+                        <g class="cc-ov-links">
+                            @foreach ($ov['groups'] as $g)
+                                <path class="cc-ov-spoke" data-gk="{{ $g['key'] }}" style="--c: {{ $g['color'] }}" pathLength="1" d="M{{ $ovCx }} {{ $ovCy }} L{{ $g['hub']['x'] }} {{ $g['hub']['y'] }}" />
+                                <path class="cc-ov-flow" data-gk="{{ $g['key'] }}" style="--c: {{ $g['color'] }}; animation-delay: {{ $loop->index * .4 }}s" pathLength="1" d="M{{ $ovCx }} {{ $ovCy }} L{{ $g['hub']['x'] }} {{ $g['hub']['y'] }}" />
+                            @endforeach
+                            @php $ovHub = collect($ov['groups'])->keyBy('key'); @endphp
+                            @foreach ($ov['devices'] as $d)
+                                <path class="cc-ov-link" data-gk="{{ $d['gk'] }}" style="--c: {{ $ovHub[$d['gk']]['color'] }}; --t: {{ $d['t'] }}" pathLength="1" d="M{{ $ovHub[$d['gk']]['hub']['x'] }} {{ $ovHub[$d['gk']]['hub']['y'] }} L{{ $d['x'] }} {{ $d['y'] }}" />
+                            @endforeach
+                        </g>
+                        @foreach ($ov['groups'] as $g)
+                            <g class="cc-ov-group" data-gk="{{ $g['key'] }}" @if ($g['kind'] === 'group' && $can('groups.read')) data-url="{{ route('admin.groups.show', ['groupId' => $g['id']]) }}" @endif style="--c: {{ $g['color'] }}" tabindex="0" role="button" aria-label="{{ $ovGroupName($g) }}">
+                                <path class="cc-ov-band" pathLength="1" d="{{ $g['arc'] }}" />
+                                <circle class="cc-ov-hub" cx="{{ $g['hub']['x'] }}" cy="{{ $g['hub']['y'] }}" r="15" />
+                                <text class="cc-ov-hubn" x="{{ $g['hub']['x'] }}" y="{{ $g['hub']['y'] }}" translate="no">{{ $g['count'] }}</text>
+                                <text class="cc-ov-label" x="{{ $g['label']['x'] }}" y="{{ $g['label']['y'] }}" text-anchor="{{ $g['label']['anchor'] }}"><tspan @if ($g['kind'] === 'group') translate="no" @endif>{{ \Illuminate\Support\Str::limit($ovGroupName($g), 24) }}</tspan><tspan class="cc-ov-labelsub" x="{{ $g['label']['x'] }}" dy="16">{{ $g['counts']['on'] }} of {{ $g['count'] }} online</tspan></text>
+                            </g>
+                        @endforeach
+                        <circle class="cc-ov-selring" cx="0" cy="0" r="9" data-cc-ov-selring />
+                        <g class="cc-ov-dots">
+                            @foreach ($ov['devices'] as $d)
+                                <circle class="cc-ov-d cc-od--{{ $d['state'] }}" cx="{{ $d['x'] }}" cy="{{ $d['y'] }}" r="{{ $ov['dot'] }}" style="--t: {{ $d['t'] }}" data-id="{{ $d['id'] }}" data-gk="{{ $d['gk'] }}" data-state="{{ $d['state'] }}" data-name="{{ $d['name'] }}" data-seen="{{ $ovSeen($d['seen'] ?? null) }}" data-os="{{ $d['os'] ?? '' }}" data-agent="{{ $d['agent'] ?? '' }}" data-url="{{ route('admin.devices.show', ['deviceId' => $d['id']]) }}"><title translate="no">{{ $d['name'] }}</title></circle>
+                            @endforeach
+                        </g>
+                        <g class="cc-ov-core" data-cc-ov-core>
+                            <circle class="cc-ov-core-pulse" cx="{{ $ovCx }}" cy="{{ $ovCy }}" r="64" />
+                            <circle class="cc-ov-core-bg" cx="{{ $ovCx }}" cy="{{ $ovCy }}" r="56" />
+                            <text class="cc-ov-core-big" x="{{ $ovCx }}" y="{{ $ovCy - 8 }}" translate="no">{{ strtoupper((string) $brand['name']) }}</text>
+                            <text class="cc-ov-core-num" x="{{ $ovCx }}" y="{{ $ovCy + 14 }}" translate="no" data-cc-ov-coreline>{{ $ovCounts['on'] }}/{{ count($ov['devices']) }}</text>
+                            <text class="cc-ov-core-small" x="{{ $ovCx }}" y="{{ $ovCy + 30 }}">online</text>
+                        </g>
+                    </svg>
+                    <div class="cc-legend">
+                        @foreach ($ovStates as [$k, $label, $color])<span><i class="cc-sw" style="background: {{ $color }}"></i> <span>{{ $label }}</span></span>@endforeach
+                        @if ($total > count($ov['devices']))<span>{{ count($ov['devices']) }} of {{ $total }} devices shown</span>@endif
+                    </div>
+                @endif
+            </section>
+
+            <div class="cc-ov-side">
+                <section class="cc-panel cc-glass" aria-labelledby="cc-ov-sel-h" aria-live="polite" data-cc-ov-insp>
+                    <h2 class="cc-h" id="cc-ov-sel-h"><x-icon name="target" :size="18" /> <span>Selected</span> <button type="button" class="cc-ov-clear" data-cc-ov-clear hidden title="Clear selection"><x-icon name="x" :size="16" /><span class="cc-sr">Clear selection</span></button></h2>
+                    <div data-cc-ov-none>
+                        <p class="cc-na">Select a PC or a group on the orbit.</p>
+                        <ul class="cc-kv">
+                            <li><x-icon name="monitor" :size="16" /> <span>Devices</span> <b translate="no">{{ count($ov['devices']) }}</b></li>
+                            @foreach ($ovStates as [$k, $label, $color])<li><i class="cc-sw" style="background: {{ $color }}"></i> <span>{{ $label }}</span> <b translate="no" data-cc-ov-sum="{{ $k }}">{{ $ovCounts[$k] }}</b></li>@endforeach
+                        </ul>
+                    </div>
+                    <div data-cc-ov-device hidden>
+                        <h3 class="cc-ov-title" translate="no" data-v="name"></h3>
+                        <dl class="cc-ov-dl">
+                            <dt>Status</dt><dd data-v="state"></dd>
+                            <dt>Group</dt><dd data-v="group"></dd>
+                            <dt>Last seen</dt><dd data-v="seen" translate="no"></dd>
+                            <dt>Operating system</dt><dd data-v="os" translate="no"></dd>
+                            <dt>Agent version</dt><dd data-v="agent" translate="no"></dd>
+                        </dl>
+                        <a class="cc-btn" href="#" data-v-href="url"><x-icon name="arrow-right" :size="16" /> <span>Open device</span></a>
+                    </div>
+                    <div data-cc-ov-group hidden>
+                        <h3 class="cc-ov-title" data-v="name"></h3>
+                        <ul class="cc-kv">
+                            <li><x-icon name="monitor" :size="16" /> <span>Devices</span> <b translate="no" data-v="count"></b></li>
+                            @foreach ($ovStates as [$k, $label, $color])<li><i class="cc-sw" style="background: {{ $color }}"></i> <span>{{ $label }}</span> <b translate="no" data-v="{{ $k }}"></b></li>@endforeach
+                        </ul>
+                        <ul class="cc-ov-members" translate="no" data-v="members"></ul>
+                        <a class="cc-btn" href="#" data-v-href="url"><x-icon name="arrow-right" :size="16" /> <span>Open group</span></a>
+                    </div>
+                    <div hidden data-cc-ov-words>
+                        @foreach ($ovStates as [$k, $label])<span data-cc-w="{{ $k }}">{{ $label }}</span>@endforeach
+                        <span data-cc-w="never">Never</span>
+                    </div>
+                </section>
+
+                <section class="cc-panel cc-glass" aria-labelledby="cc-ov-groups-h">
+                    <h2 class="cc-h" id="cc-ov-groups-h"><x-icon name="boxes" :size="18" /> <span>Groups</span></h2>
+                    @if ($ov['groups'] === [])
+                        <p class="cc-na">No devices enrolled yet.</p>
+                    @else
+                        <ul class="cc-ov-glist" data-cc-ov-glist>
+                            @foreach ($ov['groups'] as $g)
+                                <li><button type="button" data-cc-ov-pick="{{ $g['key'] }}" style="--c: {{ $g['color'] }}">
+                                    <i class="cc-ov-sw"></i>
+                                    <span class="cc-ov-gname" @if ($g['kind'] === 'group') translate="no" @endif data-cc-ov-gname>{{ $ovGroupName($g) }}</span>
+                                    <span class="cc-ov-gnum" translate="no">{{ $g['counts']['on'] }}/{{ $g['count'] }}</span>
+                                    <span class="cc-ov-gbar"><i style="width: {{ $g['count'] > 0 ? round($g['counts']['on'] / $g['count'] * 100) : 0 }}%"></i></span>
+                                </button></li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </section>
+            </div>
+        </main>
+    @endif
+
     <div class="cc-bottom cc-glass">
         <form class="cc-search" role="search" @if ($can('devices.read')) action="{{ route('admin.devices') }}" @endif method="GET" data-cc-search data-cc-search-url="{{ route('admin.search') }}" autocomplete="off">
             <x-icon name="sparkles" :size="20" />
@@ -886,13 +1100,14 @@
     });
     let lastHover = null;
     document.addEventListener('pointerover', (e) => {
-        const el = e.target.closest('a.cc-node, .cc-rail a, .cc-nav a, .cc-tabs button, .cc-btn, .cc-orbit a, .cc-dots a, .cc-menu button');
-        if (el && el !== lastHover) { lastHover = el; el.closest('.cc-orbit, .cc-dots') ? sounds.tick() : sounds.hover(); }
+        const el = e.target.closest('a.cc-node, .cc-rail a, .cc-nav a, .cc-tabs button, .cc-btn, .cc-orbit a, .cc-dots a, .cc-menu button, .cc-ov-d, .cc-ov-group, .cc-ov-glist button, .cc-ov-members button');
+        if (el && el !== lastHover) { lastHover = el; el.closest('.cc-orbit, .cc-dots') || el.classList.contains('cc-ov-d') ? sounds.tick() : sounds.hover(); }
         if (!el) lastHover = null;
     });
     document.addEventListener('click', (e) => {
         if (e.target.closest('[data-cc-sound-toggle]')) return;
-        if (e.target.closest('[data-cc-wall-btn]')) { sounds.open(); return; }
+        if (e.target.closest('[data-cc-wall-btn], [data-cc-go]')) { sounds.open(); return; }
+        if (e.target.closest('.cc-ov-d, .cc-ov-group')) { sounds.click(); return; }
         if (e.target.closest('a, button')) sounds.click();
     }, true);
 
@@ -906,7 +1121,7 @@
     const drawWires = () => {
         const svg = document.querySelector('[data-cc-wires]');
         const core = document.querySelector('[data-cc-core]');
-        if (!svg || !core) return;
+        if (!svg || !core || svg.closest('[hidden]')) return;
         const box = svg.getBoundingClientRect();
         const c = core.getBoundingClientRect();
         // The page may be zoomed (90% on desktops): screen pixels from getBoundingClientRect are divided back into the SVG's own units.
@@ -977,9 +1192,128 @@
         else if (!form.getAttribute('action')) { e.preventDefault(); }
     });
 
+    // Views: Overview and Orbit switch in the page (the address gets #orbit, so Back and a bookmark work); nothing is loaded.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const viewEl = (name) => document.querySelector(`[data-cc-view="${name}"]`);
+    let currentView = 'overview';
+    const playOrbit = () => {
+        const ov = document.querySelector('[data-cc-ov]');
+        if (!ov || reduced) return;
+        ov.classList.remove('is-play'); void ov.getBoundingClientRect(); ov.classList.add('is-play');
+        clearTimeout(playOrbit.t); playOrbit.t = setTimeout(() => ov.classList.remove('is-play'), 2600);
+    };
+    const showView = (name, push) => {
+        if (!viewEl(name)) name = 'overview';
+        const to = viewEl(name), from = viewEl(currentView);
+        document.querySelectorAll('[data-cc-go]').forEach((a) => { if (a.dataset.ccGo === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+        if (push) history.pushState({ ccView: name }, '', name === 'overview' ? location.pathname + location.search : '#' + name);
+        if (to === from && !to.hidden) return;
+        const enter = () => {
+            if (from && from !== to) { from.hidden = true; from.classList.remove('is-leaving'); }
+            to.hidden = false;
+            to.querySelectorAll('.cc-glass').forEach((g, i) => g.style.setProperty('--w', String(i)));
+            to.classList.remove('is-entering'); void to.getBoundingClientRect();
+            if (!reduced) { to.classList.add('is-entering'); clearTimeout(showView.t); showView.t = setTimeout(() => to.classList.remove('is-entering'), 1300); }
+            if (name === 'overview') drawWires(); else playOrbit();
+        };
+        currentView = name;
+        if (from && from !== to && !from.hidden && !reduced) { from.classList.add('is-leaving'); setTimeout(enter, 230); } else enter();
+    };
+    document.querySelectorAll('[data-cc-go]').forEach((a) => a.addEventListener('click', (e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault(); showView(a.dataset.ccGo, true);
+    }));
+    window.addEventListener('popstate', () => showView(location.hash === '#orbit' ? 'orbit' : 'overview', false));
+    if (location.hash === '#orbit' && viewEl('orbit')) showView('orbit', false);
+
+    // Orbit: select a PC or a group to see it in the Selected panel; Find a PC dims the others. Escape clears.
+    const ovWord = (k) => document.querySelector(`[data-cc-w="${k}"]`)?.textContent.trim() || k;
+    const ovGroupName = (gk) => [...document.querySelectorAll('[data-cc-ov-pick]')].find((b) => b.dataset.ccOvPick === gk)?.querySelector('[data-cc-ov-gname]')?.textContent.trim() || '';
+    let ovSel = null; // {type: 'device'|'group', key}
+    const ovPanels = () => ({ none: document.querySelector('[data-cc-ov-none]'), device: document.querySelector('[data-cc-ov-device]'), group: document.querySelector('[data-cc-ov-group]'), clear: document.querySelector('[data-cc-ov-clear]') });
+    const ovSet = (box, key, value) => { const el = box.querySelector(`[data-v="${key}"]`); if (el) el.textContent = value; };
+    const ovHref = (box, url) => { const a = box.querySelector('[data-v-href]'); if (a) { a.hidden = !url; if (url) a.href = url; } };
+    const ovDim = (keep) => {
+        const ov = document.querySelector('[data-cc-ov]');
+        if (!ov) return;
+        ov.querySelectorAll('.cc-ov-d').forEach((d) => d.classList.toggle('is-dim', keep !== null && !keep.dot(d)));
+        ov.querySelectorAll('.cc-ov-link').forEach((l) => l.classList.toggle('is-dim', keep !== null && !keep.group(l.dataset.gk)));
+        ov.querySelectorAll('.cc-ov-group').forEach((g) => g.classList.toggle('is-dim', keep !== null && !keep.group(g.dataset.gk)));
+    };
+    const ovPaint = () => {
+        const ov = document.querySelector('[data-cc-ov]');
+        const p = ovPanels();
+        if (!ov || !p.none) return;
+        const ring = ov.querySelector('[data-cc-ov-selring]');
+        ov.querySelectorAll('.cc-ov-d.is-sel, .cc-ov-group.is-sel').forEach((el) => el.classList.remove('is-sel'));
+        document.querySelectorAll('[data-cc-ov-pick]').forEach((b) => b.setAttribute('aria-pressed', ovSel && ovSel.type === 'group' && b.dataset.ccOvPick === ovSel.key ? 'true' : 'false'));
+        ring?.classList.remove('is-on');
+        const dot = ovSel && ovSel.type === 'device' ? [...ov.querySelectorAll('.cc-ov-d')].find((d) => d.dataset.id === ovSel.key) : null;
+        if (ovSel && ovSel.type === 'device' && !dot) ovSel = null;
+        p.none.hidden = ovSel !== null; p.device.hidden = !dot; p.group.hidden = !(ovSel && ovSel.type === 'group'); p.clear.hidden = ovSel === null;
+        if (ovSel === null) { ovDim(null); return; }
+        if (dot) {
+            dot.classList.add('is-sel');
+            if (ring) { ring.setAttribute('cx', dot.getAttribute('cx')); ring.setAttribute('cy', dot.getAttribute('cy')); void ring.getBoundingClientRect(); ring.classList.add('is-on'); }
+            ovSet(p.device, 'name', dot.dataset.name);
+            ovSet(p.device, 'state', ovWord(dot.dataset.state));
+            ovSet(p.device, 'group', ovGroupName(dot.dataset.gk));
+            ovSet(p.device, 'seen', dot.dataset.seen || ovWord('never'));
+            ovSet(p.device, 'os', dot.dataset.os || '–');
+            ovSet(p.device, 'agent', dot.dataset.agent || '–');
+            ovHref(p.device, dot.dataset.url);
+            ovDim({ dot: (d) => d === dot || d.dataset.gk === dot.dataset.gk, group: (gk) => gk === dot.dataset.gk });
+            return;
+        }
+        const gk = ovSel.key;
+        const g = [...ov.querySelectorAll('.cc-ov-group')].find((x) => x.dataset.gk === gk);
+        g?.classList.add('is-sel');
+        const members = [...ov.querySelectorAll('.cc-ov-d')].filter((d) => d.dataset.gk === gk);
+        ovSet(p.group, 'name', ovGroupName(gk));
+        ovSet(p.group, 'count', String(members.length));
+        ['on', 'off', 'pending', 'quarantined'].forEach((k) => ovSet(p.group, k, String(members.filter((d) => d.dataset.state === k).length)));
+        const list = p.group.querySelector('[data-v="members"]');
+        list.innerHTML = members.slice(0, 40).map((d) => `<li><button type="button" data-cc-ov-dev="${esc(d.dataset.id)}"><i class="cc-ov-d-sw" style="background:${d.dataset.state === 'on' ? '#5eead4' : d.dataset.state === 'pending' ? '#fbbf24' : d.dataset.state === 'quarantined' ? '#fb7185' : '#8a93a6'}"></i>${esc(d.dataset.name)}</button></li>`).join('');
+        ovHref(p.group, g?.dataset.url || '');
+        ovDim({ dot: (d) => d.dataset.gk === gk, group: (k) => k === gk });
+    };
+    const ovSelect = (sel) => { ovSel = sel; const find = document.querySelector('[data-cc-ov-find]'); if (find) find.value = ''; ovPaint(); };
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest) return;
+        const dot = e.target.closest('.cc-ov-d');
+        if (dot) { ovSelect({ type: 'device', key: dot.dataset.id }); return; }
+        const grp = e.target.closest('.cc-ov-group, [data-cc-ov-pick]');
+        if (grp) { const gk = grp.dataset.gk ?? grp.dataset.ccOvPick; ovSelect(ovSel && ovSel.type === 'group' && ovSel.key === gk ? null : { type: 'group', key: gk }); return; }
+        const dev = e.target.closest('[data-cc-ov-dev]');
+        if (dev) { ovSelect({ type: 'device', key: dev.dataset.ccOvDev }); return; }
+        if (e.target.closest('[data-cc-ov-clear]')) { ovSelect(null); return; }
+        if (e.target.closest('[data-cc-ov]') && !e.target.closest('.cc-ov-d, .cc-ov-group')) ovSelect(null);
+    });
+    document.addEventListener('keydown', (e) => {
+        const g = e.target.closest && e.target.closest('.cc-ov-group');
+        if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+        if (e.key === 'Escape' && currentView === 'orbit' && ovSel) ovSelect(null);
+    });
+    document.addEventListener('input', (e) => {
+        if (!e.target.matches || !e.target.matches('[data-cc-ov-find]')) return;
+        const term = e.target.value.trim().toLowerCase();
+        ovSel = null; ovPaint();
+        if (term === '') return;
+        const hit = (d) => d.dataset.name.toLowerCase().includes(term);
+        const groups = new Set([...document.querySelectorAll('[data-cc-ov] .cc-ov-d')].filter(hit).map((d) => d.dataset.gk));
+        ovDim({ dot: hit, group: (gk) => groups.has(gk) });
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('[data-cc-ov-find]')) return;
+        e.preventDefault();
+        const term = e.target.value.trim().toLowerCase();
+        const first = term && [...document.querySelectorAll('[data-cc-ov] .cc-ov-d')].find((d) => d.dataset.name.toLowerCase().includes(term));
+        if (first) { ovSel = { type: 'device', key: first.dataset.id }; ovPaint(); }
+    });
+
     // Live: read the page again every 60 seconds and swap the panels (only while the tab is visible and nobody is typing).
     setInterval(async () => {
-        if (document.hidden || document.activeElement === q) return;
+        if (document.hidden || document.activeElement === q || document.activeElement?.matches('[data-cc-ov-find]')) return;
         try {
             const res = await fetch(location.href, { headers: { Accept: 'text/html' }, credentials: 'same-origin' });
             if (!res.ok || res.redirected) return;
@@ -988,7 +1322,33 @@
             const current = document.querySelector('[data-cc-refresh]');
             if (!fresh || !current) return;
             const selected = document.querySelector('[data-cc-tab][aria-selected="true"]')?.id;
+            fresh.hidden = current.hidden;
             current.replaceWith(fresh);
+            // The Orbit view: swapped whole when it is not on screen or the PCs changed; otherwise only the states move.
+            const ovFresh = doc.querySelector('[data-cc-orbit-view]');
+            const ovNow = document.querySelector('[data-cc-orbit-view]');
+            if (ovFresh && ovNow) {
+                const ids = (root) => [...root.querySelectorAll('.cc-ov-d')].map((d) => d.dataset.id + d.dataset.gk).join(',');
+                if (ovNow.hidden || ids(ovFresh) !== ids(ovNow)) {
+                    ovFresh.hidden = ovNow.hidden;
+                    ovNow.replaceWith(ovFresh);
+                    if (!ovFresh.hidden) { ovPaint(); playOrbit(); }
+                } else {
+                    const byId = new Map([...ovFresh.querySelectorAll('.cc-ov-d')].map((d) => [d.dataset.id, d]));
+                    ovNow.querySelectorAll('.cc-ov-d').forEach((d) => {
+                        const f = byId.get(d.dataset.id);
+                        if (!f) return;
+                        ['state', 'seen', 'os', 'agent', 'name'].forEach((k) => { d.dataset[k] = f.dataset[k] || ''; });
+                        d.setAttribute('class', f.getAttribute('class'));
+                    });
+                    [['[data-cc-ov-glist]'], ['[data-cc-ov-none]'], ['[data-cc-ov-coreline]']].forEach(([sel]) => {
+                        const a = ovNow.querySelector(sel), b = ovFresh.querySelector(sel);
+                        if (a && b) a.innerHTML = b.innerHTML;
+                    });
+                    ovNow.querySelectorAll('.cc-ov-label').forEach((l, i) => { const b = ovFresh.querySelectorAll('.cc-ov-label')[i]; if (b) l.innerHTML = b.innerHTML; });
+                    ovPaint();
+                }
+            }
             document.querySelectorAll('[data-cc-tab]').forEach((t) => t.addEventListener('click', () => {
                 document.querySelectorAll('[data-cc-tab]').forEach((o) => { const on = o === t; o.setAttribute('aria-selected', on ? 'true' : 'false'); o.tabIndex = on ? 0 : -1; document.getElementById(o.getAttribute('aria-controls')).hidden = !on; });
             }));

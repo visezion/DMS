@@ -88,6 +88,31 @@ class CommandCenterTest extends TestCase
         $this->assertStringNotContainsString('LAB-PC-BAD', $html);
         $this->assertStringNotContainsString(route('admin.devices'), $html);
         $this->assertStringNotContainsString(route('admin.settings'), $html);
+        $this->assertStringNotContainsString('data-cc-view="orbit"', $html, 'No Orbit view without devices.read.');
+        $this->assertStringNotContainsString('data-cc-go="orbit"', $html);
+    }
+
+    public function test_the_orbit_view_is_in_the_same_page_with_each_pc_and_its_details(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $pc = $this->device('ORBIT-VIEW-01');
+        $this->device('ORBIT-VIEW-02', 'quarantined');
+        $group = \App\Models\DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => 'Physics lab']);
+        \Illuminate\Support\Facades\DB::table('device_group_memberships')->insert(['device_group_id' => $group->id, 'device_id' => $pc->id, 'created_at' => now()]);
+
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('href="#orbit" title="Fleet orbit" data-cc-go="orbit"', $html);
+        $this->assertMatchesRegularExpression('/data-cc-view="orbit" data-cc-orbit-view hidden/', $html, 'The Orbit view waits hidden in the same page.');
+        $this->assertSame(2, substr_count($html, 'class="cc-ov-d '));
+        $this->assertStringContainsString('data-name="ORBIT-VIEW-01"', $html);
+        $this->assertStringContainsString('data-os="Windows 11"', $html);
+        $this->assertStringContainsString('data-agent="1.15.12"', $html);
+        $this->assertStringContainsString('cc-od--quarantined', $html);
+        $this->assertStringContainsString('>Physics lab</span>', $html);
+        $this->assertStringContainsString('>No group</span>', $html);
+        $this->assertStringContainsString('data-url="'.route('admin.groups.show', ['groupId' => $group->id]).'"', $html);
+        $this->assertStringContainsString('data-url="'.route('admin.devices.show', ['deviceId' => $pc->id]).'"', $html);
     }
 
     public function test_guests_are_sent_to_the_sign_in_page(): void
