@@ -46,6 +46,9 @@
         ]));
     @endphp
 
+    {{-- Modern view: the Vault (same counts, links and actions as the classic boxes below, which the modern skin hides). --}}
+    @include('partials.modern-desk.protection', ['total' => $total, 'groupCounts' => $groupCounts, 'groupLinks' => $groupLinks, 'tasks' => $tasks])
+
     @if ($total === 0)
         <x-protection.empty title="No computers are enrolled yet" icon="monitor">
             Enroll a PC first. Once its agent sends a protection report it shows up here with a status.

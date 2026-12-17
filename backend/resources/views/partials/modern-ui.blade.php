@@ -11,6 +11,10 @@
     html[data-ui="modern"] .mu-only { display: revert !important; }
     html[data-ui="modern"] .mu-only.ds-nav-link { display: flex !important; }
     html[data-ui="modern"] .mu-only.mu-clock { display: inline-flex !important; }
+    {{-- The dark theme paints every header as a surface; the app screens' own headers (partials/modern-desk) stay see-through. --}}
+    html[data-ui="modern"][data-theme] body.admin-layout-shell .ds-page header[class*="mu-"]:not(.mu-glass) { background: none !important; border-color: transparent !important; box-shadow: none !important; }
+    {{-- A search pill of an app screen is one surface: the field inside it has no box of its own. --}}
+    html[data-ui="modern"][data-theme] body.admin-layout-shell .ds-page [class*="mu-"][class*="search"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]) { background: transparent !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; }
     .mu-when-modern { display: none; }
     html[data-ui="modern"] .mu-when-modern { display: inline; }
     html[data-ui="modern"] .mu-when-classic { display: none; }
@@ -184,8 +188,8 @@
     }
     html[data-ui="modern"][data-mu-wide="1"] body.admin-layout-shell .ds-main { margin: 48px 8px 8px 80px; }
     {{-- The window opens once per browser tab; after that only its contents change between pages. --}}
-    html[data-ui="modern"][data-mu-first="1"] body.admin-layout-shell .ds-main { animation: mu-window-open .34s var(--mu-ease) backwards; }
-    @keyframes mu-window-open { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+    html[data-ui="modern"][data-mu-first="1"] body.admin-layout-shell .ds-main { animation: mu-window-open .8s cubic-bezier(.16, 1, .3, 1) backwards; }
+    @keyframes mu-window-open { from { opacity: 0; transform: perspective(1800px) translateY(40px) rotateX(7deg) scale(.93); filter: blur(14px); } 70% { filter: blur(0); } }
     html[data-ui="modern"] body.admin-layout-shell .mu-titlebar {
         display: flex !important; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 40px; z-index: 25;
         height: 40px; padding: 0 10px 0 16px; border-radius: 16px 16px 0 0; border-bottom: 1px solid rgba(255, 255, 255, .09);
@@ -376,13 +380,10 @@
     html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__title > span:last-child { view-transition-name: mu-wtitle; }
     html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-group.has-active > .ds-nav-summary, .ds-nav > ul > li > .ds-nav-link.is-active, .mu-home[aria-current="page"]) { view-transition-name: mu-dock-active; }
 
-    {{-- ---- Motion: quick and light ------------------------------------------------------------------------------------- --}}
+    {{-- ---- Motion: page changes ------------------------------------------------------------------------------------------- --}}
     {{-- Page changes: the rail, top bar and wallpaper stay still; only the page moves (browsers with view transitions). --}}
     ::view-transition-group(mu-sidebar), ::view-transition-group(mu-topbar), ::view-transition-group(mu-wall) { animation: none; }
     ::view-transition-old(mu-sidebar), ::view-transition-new(mu-sidebar), ::view-transition-old(mu-topbar), ::view-transition-new(mu-topbar), ::view-transition-old(mu-wall), ::view-transition-new(mu-wall) { animation: none; mix-blend-mode: normal; }
-    ::view-transition-group(mu-page) { animation-duration: .3s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-    ::view-transition-old(mu-page) { animation: mu-page-out .16s ease-in both; }
-    ::view-transition-new(mu-page) { animation: mu-page-in .3s cubic-bezier(.2, .8, .2, 1) .04s both; }
     {{-- The dock highlight, the app's selected item and the window title move in step with the content. --}}
     ::view-transition-group(mu-dock-active), ::view-transition-group(mu-app-active), ::view-transition-group(mu-wtitle), ::view-transition-group(mu-appnav) { animation-duration: .32s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
     ::view-transition-old(mu-wtitle) { animation: mu-title-out .16s ease-in both; }
@@ -390,14 +391,7 @@
     @keyframes mu-title-out { to { opacity: 0; transform: translateY(-6px); filter: blur(2px); } }
     @keyframes mu-title-in { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } }
     ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
-    @keyframes mu-page-out { to { opacity: 0; transform: translateX(-14px); filter: blur(3px); } }
-    @keyframes mu-page-in { from { opacity: 0; transform: translateX(22px); filter: blur(3px); } }
-    {{-- Windows open one after another when a page loads (no fill afterwards, so fixed menus inside keep their place). --}}
-    html[data-ui="modern"] body.admin-layout-shell .ds-page > * { animation: mu-rise .34s var(--mu-ease) backwards; }
-    @for ($i = 2; $i <= 8; $i++)
-    html[data-ui="modern"] body.admin-layout-shell .ds-page > :nth-child({{ $i }}) { animation-delay: {{ ($i - 1) * 28 }}ms; }
-    @endfor
-    @keyframes mu-rise { from { opacity: 0; transform: translateY(10px); } }
+    {{-- Page changes, panels opening, clicks, folds and counters: partials/modern-ui/motion. --}}
     @media (prefers-reduced-motion: reduce) {
         html[data-ui="modern"] body.admin-layout-shell .ds-page > *,
         html[data-ui="modern"] body.admin-layout-shell .ds-main,
@@ -424,6 +418,6 @@
         html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
     }
 </style>
-@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps'] as $muArea)
+@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion'] as $muArea)
     @include('partials.modern-ui.'.$muArea)
 @endforeach

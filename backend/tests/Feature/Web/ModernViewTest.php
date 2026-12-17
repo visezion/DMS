@@ -73,7 +73,11 @@ class ModernViewTest extends TestCase
 
     public function test_every_modern_rule_is_scoped_so_the_classic_view_is_untouched(): void
     {
-        $files = array_merge([resource_path('views/partials/modern-ui.blade.php')], glob(resource_path('views/partials/modern-ui/*.blade.php')));
+        $files = array_merge(
+            [resource_path('views/partials/modern-ui.blade.php')],
+            glob(resource_path('views/partials/modern-ui/*.blade.php')),
+            glob(resource_path('views/partials/modern-desk/*.blade.php')),
+        );
         $this->assertGreaterThan(1, count($files));
 
         foreach ($files as $file) {

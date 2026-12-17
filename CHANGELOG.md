@@ -23,7 +23,14 @@ The release workflow copies the section of a version into its GitHub release, so
   Protection a centered switch, Software and updates an icon rail with labels, Security its menu on the right, Automation a
   floating tab bar at the bottom, Rooms and network a row of tiles, and People and support (a mail-style list), Records and help
   (a serif library) and Settings (colored icon squares) their own sidebars. A page's number tiles become one status line, its sections flat panels with monospace details, consoles
-  and tinted callouts that read on any picture. The window opens with a short animation once per browser tab, page changes slide
+  and tinted callouts that read on any picture. Each app also has its own home screen, so no two look alike: Overview
+  is a fleet desk (workspaces, a greeting with online and needs-attention counts, the fleet around the DMS core, a job activity
+  chart, a security, jobs and logs panel with a gauge, the needs-attention list and quick tiles), Devices a wall of glowing PC
+  tiles, Rooms and network a floor plan with seat dots, Workstation Protection a vault of rings, Security a radar with a live
+  feed, Software an app store with a big search, Automation a flow canvas, People and support a three-pane inbox, Records a
+  timeline and Settings a set of preference tiles; the classic sections stay below them. An animation layer moves everything:
+  pages turn in and out in depth, panels rise and tiles pop in, every click sends a burst of light from the pointer, folds open
+  and close smoothly, dialogs and the quick search pop in and numbers count up. The window opens with a short animation once per browser tab, page changes slide
   the content while the window title and the highlight in the dock and the app menu glide to their new place, so it feels like
   one app (browsers without view transitions just load the page; reduced motion turns animation off); menu pages are fetched when
   the pointer rests on their link, so they open at once; and phones and tablets

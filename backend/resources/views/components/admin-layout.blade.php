@@ -401,6 +401,9 @@
     $paletteEntries = \App\Support\Navigation\CommandPalette::entries($navContext);
     // The window title bar names the page like the breadcrumb does (translated, data marked translate="no").
     $muCrumb = $breadcrumbs === [] ? null : $breadcrumbs[array_key_last($breadcrumbs)];
+    if ($muCrumb !== null && request()->routeIs('admin.dashboard')) {
+        $muCrumb['label'] = 'Overview';
+    }
     // Modern view: every menu group is its own app in the desktop (its own layout, menu place and color).
     $muAppGroup = collect($navGroups)->first(fn ($g) => empty($g['flat']) && ! empty($g['active']));
     $muApp = $muAppGroup ? (string) $muAppGroup['key'] : 'home';

@@ -348,6 +348,9 @@
         .ov-audit__cap { margin: .15rem 0 0; font-size: .875rem; color: var(--ds-text-2); }
     </style>
 
+    {{-- Modern view only: the home screen of the desktop (partials/modern-desk/overview); hidden in the classic view. --}}
+    @include('partials.modern-desk.overview')
+
     <div class="ov" data-overview>
         <x-ui.page-header title="Overview" description="Fleet status at a glance" help="Fleet status at a glance: what is online, what needs attention and where to go next. Every number on this page is live." icon="layout-dashboard">
             <div class="ov-head-actions">

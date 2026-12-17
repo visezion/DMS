@@ -39,6 +39,8 @@
         });
         $shouldOpenCreateModal = $errors->any() || filled(old('name')) || filled(old('slug')) || filled(old('publisher'));
     @endphp
+    {{-- Modern view: the "App Store" home (search, categories, featured, popular). The classic grid below stays for every package and its actions. --}}
+    @include('partials.modern-desk.software')
 <div class="package-library space-y-6">
         <x-ui.page-header title="Software Packages" description="Software you deploy" help="Manage the software you deploy to devices and open a package to see its versions and rollout history." icon="package">
             <x-ui.button :href="route('admin.packages.catalog')" icon="package" data-catalog-link>App catalog</x-ui.button>
