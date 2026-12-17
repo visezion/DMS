@@ -18,7 +18,10 @@ The release workflow copies the section of a version into its GitHub release, so
   of that computer (agent 1.15.11), so no domain password and no readable join data cross the network. The agent joins and restarts the computer
   about a minute later. Computers that are already joined, protected by DMS Freeze, have an older agent or a name the domain cannot use are
   listed with the reason. The USB-kit join now also gets its data encrypted on agent 1.15.11. The computer must reach the domain controller as its
-  DNS server after the restart. Status: automated tests only; not yet tried on a real PC.
+  DNS server after the restart. Tested on 2026-12-17 on a Windows 11 24H2 PC (agent 1.15.11) with a lab Samba 4.19 domain controller:
+  the PC joined into the chosen OU, restarted, applied a GPO linked to that OU, and a domain user signed in; it then left the domain
+  through DMS (domain_leave) and its account was removed. Not tested yet: a PC that already has an account in another OU, and the USB-kit
+  join with agent 1.15.11.
 - **Video tutorials in the Docs.** Docs has a new **Video tutorials** section with 45 narrated tours (two to four minutes each), one per menu page and grouped like the menu: a player, and next to it the list with each video's title and what you will learn. **Open this page** goes to the page the video covers, and `#video-<id>` in the address opens one video directly. The help panel of a page (the question mark next to its title) now has a **Watch the video** link when that page has a video. The videos are about 720 MB, so they are not in git: copy the MP4 files into `storage/app/tutorials` on the server (on a Docker install `<install folder>/shared/storage/app/tutorials`, or set `DMS_TUTORIALS_PATH`). Until a file is there the section says how to add it and lists that video as not on this server. They stream only to signed-in people, with seeking (HTTP range requests), and only for the 45 known names. The narration is in English (recorded on a demo server with made-up data); the titles, descriptions and the section are in Turkish and English.
 
 ### Fixed
