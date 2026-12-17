@@ -86,7 +86,11 @@ return [
     'Your picture stays in this browser. It is not uploaded to the server.' => 'Resminiz bu tarayıcıda kalır. Sunucuya yüklenmez.',
     'This picture could not be used. Choose a PNG, JPEG or WebP image.' => 'Bu resim kullanılamadı. Bir PNG, JPEG veya WebP resmi seçin.',
     'Wallpaper in Command Center: Golden hour (default), Night lake, or a picture of your own. Your picture is scaled down and kept only in your browser; it is not uploaded to the server, and other people do not see it.' => 'Komuta Merkezi’nde duvar kâğıdı: Altın saat (varsayılan), Gece gölü veya kendi resminiz. Resminiz küçültülür ve yalnızca tarayıcınızda tutulur; sunucuya yüklenmez ve başkaları onu görmez.',
+    'Around the DMS core in Command Center, an orbit shows each managed PC as a dot on a slowly turning ring, sorted by device group. Point at a dot to see its name and group; select it to open the device. Sounds switches soft console sounds on or off (off by default); the choice is kept in your browser.' => 'Komuta Merkezi’nde DMS çekirdeğinin çevresindeki yörünge, yönetilen her bilgisayarı yavaşça dönen bir halkada bir nokta olarak gösterir ve cihaz grubuna göre sıralar. Adını ve grubunu görmek için bir noktanın üzerine gelin; cihazı açmak için seçin. Sesler, yumuşak konsol seslerini açar veya kapatır (varsayılan olarak kapalı); seçim tarayıcınızda tutulur.',
     'Glass' => 'Cam',
     'See-through' => 'Saydam',
     'Frosted' => 'Buzlu',
+    'Sounds' => 'Sesler',
+    'Console sounds' => 'Konsol sesleri',
+    'Devices around the core' => 'Çekirdeğin çevresindeki cihazlar',
 ];

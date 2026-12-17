@@ -22,7 +22,9 @@ The release workflow copies the section of a version into its GitHub release, so
   software. It reads the same data with the same permissions as the Overview, refreshes every minute, changes nothing, and works on
   narrow screens and in Turkish. Classic view goes back to the Overview, which is unchanged. The windows are smoky frosted
   glass over a wallpaper: Golden hour (default), Night lake, or a picture of your own, which is scaled down and kept only in
-  the browser (never uploaded).
+  the browser (never uploaded). Around the DMS core, an orbit shows each managed PC as a small dot on a slowly turning ring,
+  sorted by device group (hover a dot for its name and group, select it to open the device). Console sounds (soft retro
+  blips) are off until you switch them on with Sounds; the choice is kept in the browser.
 
 ## [0.15.0] - 2026-12-17
 

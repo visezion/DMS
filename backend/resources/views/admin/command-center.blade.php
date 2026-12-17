@@ -91,6 +91,41 @@
         ['book-open', 'Docs', route('admin.docs'), true],
     ], fn ($r) => $r[3]));
     $dots = $fleetDots ?? [];
+    // Orbit: one dot per device on rings around the core, grouped by device group, a short gap between groups.
+    $orbit = [];
+    $orbitGroups = [];
+    if ($dots !== []) {
+        $sorted = $dots;
+        usort($sorted, fn ($a, $b) => [($a['group'] ?? null) === null ? 1 : 0, mb_strtolower((string) ($a['group'] ?? '')), mb_strtolower($a['name'])]
+            <=> [($b['group'] ?? null) === null ? 1 : 0, mb_strtolower((string) ($b['group'] ?? '')), mb_strtolower($b['name'])]);
+        $rings = [[122, 0], [136, 0], [150, 0]];
+        $spacing = 9.0;
+        $capacity = fn (float $sp) => array_sum(array_map(fn ($r) => (int) floor(2 * M_PI * $r[0] / $sp), $rings));
+        $groupsCount = count(array_unique(array_map(fn ($d) => $d['group'] ?? '', $sorted)));
+        $slots = count($sorted) + ($groupsCount > 1 ? $groupsCount : 0);
+        while ($spacing > 3.2 && $capacity($spacing) < $slots) { $spacing -= .4; }
+        $positions = [];
+        foreach ($rings as [$r]) {
+            $n = (int) floor(2 * M_PI * $r / $spacing);
+            for ($i = 0; $i < $n; $i++) { $positions[] = [$r, $i / $n]; }
+        }
+        // Inner ring first, clockwise from the top.
+        $k = 0;
+        $last = false;
+        foreach ($sorted as $d) {
+            $g = $d['group'] ?? null;
+            if ($last !== false && $g !== $last && $groupsCount > 1) { $k++; }
+            if (! isset($positions[$k])) { break; }
+            [$r, $f] = $positions[$k];
+            $a = $f * 2 * M_PI - M_PI / 2;
+            $orbit[] = $d + ['x' => round(170 + $r * cos($a), 1), 'y' => round(170 + $r * sin($a), 1)];
+            if ($g !== $last) { $orbitGroups[(string) ($g ?? '')] = 0; }
+            $orbitGroups[(string) ($g ?? '')]++;
+            $last = $g;
+            $k++;
+        }
+    }
+    $dotR = count($orbit) > 160 ? 2.4 : (count($orbit) > 60 ? 3 : 3.8);
     // The console panel is one block of fixed-width text, which the page translator cannot match: its words are translated here.
     $tr = fn (string $s): string => app(\App\Support\UiTextLocalizer::class)->translatePlain($s, app()->getLocale())['text'];
     $pad = fn (string $s, int $n): string => $s.str_repeat(' ', max(1, $n - mb_strlen($s)));
@@ -330,7 +365,7 @@
         .cc-core { background: radial-gradient(circle at 50% 35%, rgba(186, 240, 255, .26), rgba(56, 211, 245, .08) 45%, rgba(8, 16, 32, .30) 75%); }
         .cc-bar { background: rgba(255, 255, 255, .14); }
 
-        /* Desktop glass: smoky grey frosted windows over a colourful wallpaper, large corners, room between windows. */
+        /* Desktop glass: smoky gray frosted windows over a colorful wallpaper, large corners, room between windows. */
         :root { --cc-r: 22px; --cc-glass-fill: linear-gradient(160deg, rgba(78, 78, 86, .40), rgba(28, 28, 34, .34));
             --cc-glass-blur: blur(30px) saturate(160%); --cc-cyan: #5eead4; --cc-line-strong: rgba(255, 255, 255, .34); --cc-cyan-soft: rgba(255, 255, 255, .10); }
         .cc-app { gap: 18px; padding: 16px 20px 18px; }
@@ -407,7 +442,7 @@
         .cc-term { background: rgba(10, 12, 18, .58); text-shadow: none; }
         .cc-term .dim { color: #aeb9c8; }
         .cc-live { background: rgba(0, 0, 0, .22); border-color: rgba(255, 255, 255, .3); }
-        /* See-through: the wallpaper stays almost sharp behind a thin grey tint (like a desktop window); only the console is darker. */
+        /* See-through: the wallpaper stays almost sharp behind a thin gray tint (like a desktop window); only the console is darker. */
         :root { --cc-glass-fill: linear-gradient(160deg, rgba(150, 150, 158, .24), rgba(70, 70, 78, .20));
             --cc-glass-blur: blur(3px) saturate(115%); }
         .cc-glass, .cc-side .cc-glass, .cc-rail { text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 8px rgba(0, 0, 0, .45); }
@@ -431,6 +466,22 @@
         .cc-glass.cc-top { z-index: 20; }
         .cc-menu [hidden] { display: none; }
         .cc-top .cc-glass.cc-menu { background: rgba(26, 26, 32, .94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+        .cc-graph { grid-template-columns: 1fr 1.3fr 1fr; }
+        .cc-core { overflow: visible; }
+        .cc-core > div { position: relative; z-index: 1; }
+        .cc-orbit { position: absolute; left: 50%; top: 50%; width: 340px; height: 340px; transform: translate(-50%, -50%); z-index: 0; overflow: visible; }
+        .cc-orbit-ring { fill: none; stroke: rgba(255, 255, 255, .28); stroke-width: 1; }
+        .cc-orbit-ring--dash { stroke-dasharray: 2 6; stroke: rgba(94, 234, 212, .45); animation: cc-spin 90s linear infinite reverse; transform-origin: 170px 170px; }
+        .cc-orbit-spin { animation: cc-spin 240s linear infinite; transform-origin: 170px 170px; }
+        .cc-orbit:hover .cc-orbit-spin, .cc-orbit:focus-within .cc-orbit-spin { animation-play-state: paused; }
+        @keyframes cc-spin { to { transform: rotate(360deg); } }
+        .cc-od { fill: #8a93a6; stroke: rgba(0, 0, 0, .35); stroke-width: .6; transition: r .15s; }
+        .cc-od--on { fill: #5eead4; filter: drop-shadow(0 0 3px rgba(94, 234, 212, .9)); }
+        .cc-od--pending { fill: #fbbf24; } .cc-od--quarantined { fill: #fb7185; filter: drop-shadow(0 0 3px rgba(251, 113, 133, .9)); }
+        .cc-orbit a:hover .cc-od, .cc-orbit a:focus .cc-od { r: 6; }
+        .cc-node { z-index: 2; }
+        .cc-sound[aria-pressed="true"] { background: rgba(94, 234, 212, .22); border-color: rgba(94, 234, 212, .6); }
+        @media (max-width: 760px) { .cc-orbit { display: none; } }
         .cc-menu-range { display: grid; gap: 6px; padding: 8px 10px 4px; font-size: 13px; }
         .cc-menu-range input { width: 100%; accent-color: #5eead4; }
         .cc-menu-range small { display: flex; justify-content: space-between; color: var(--cc-dim); font-size: 11.5px; }
@@ -491,6 +542,7 @@
         <div class="cc-top-right">
             <span class="flex" style="display:inline-flex;align-items:center;gap:8px"><span class="cc-dot {{ $total > 0 && $online === 0 ? 'cc-dot--warn' : '' }}"></span> <span>Connected</span></span>
             <span class="cc-clock" data-cc-clock translate="no">{{ now()->locale(app()->getLocale())->isoFormat('ddd, MMM D, YYYY  HH:mm') }}</span>
+            <button type="button" class="cc-btn cc-sound" aria-pressed="false" data-cc-sound-toggle title="Console sounds"><x-icon name="bell" :size="16" /> <span>Sounds</span></button>
             <div class="cc-wallpaper">
                 <button type="button" class="cc-btn" aria-haspopup="true" aria-expanded="false" aria-controls="cc-wall-menu" data-cc-wall-btn><x-icon name="palette" :size="16" /> <span>Wallpaper</span></button>
                 <div class="cc-menu cc-glass" id="cc-wall-menu" hidden data-cc-wall-menu>
@@ -593,6 +645,17 @@
                             </{{ $tag }}>
                         @endforeach
                         <div class="cc-core" data-cc-core>
+                            @if ($orbit !== [])
+                                <svg class="cc-orbit" viewBox="0 0 340 340" aria-label="Devices around the core" role="img">
+                                    <circle cx="170" cy="170" r="108" class="cc-orbit-ring" />
+                                    <circle cx="170" cy="170" r="158" class="cc-orbit-ring cc-orbit-ring--dash" />
+                                    <g class="cc-orbit-spin">
+                                        @foreach ($orbit as $o)
+                                            <a href="{{ route('admin.devices.show', ['deviceId' => $o['id']]) }}"><circle cx="{{ $o['x'] }}" cy="{{ $o['y'] }}" r="{{ $dotR }}" class="cc-od cc-od--{{ $o['state'] }}"><title translate="no">{{ $o['name'] }}{{ $o['group'] ? ' · '.$o['group'] : '' }}</title></circle></a>
+                                        @endforeach
+                                    </g>
+                                </svg>
+                            @endif
                             <div>
                                 <x-icon name="shield" :size="34" />
                                 <b translate="no">{{ $brand['name'] }}</b>
@@ -777,6 +840,44 @@
         pic.src = url;
         wallFile.value = '';
     });
+
+    // Console sounds: short square-wave blips like an old game console. Off by default; the choice is kept in this browser.
+    const soundBtn = document.querySelector('[data-cc-sound-toggle]');
+    let audio = null;
+    let soundOn = store.get('dms.cc.sounds') === 'on';
+    const tone = (freqs, dur = .06, type = 'square', vol = .045) => {
+        if (!soundOn) return;
+        try {
+            audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+            let t = audio.currentTime;
+            freqs.forEach((f) => {
+                const o = audio.createOscillator(); const g = audio.createGain();
+                o.type = type; o.frequency.setValueAtTime(f, t);
+                g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+                o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur + .02);
+                t += dur * .9;
+            });
+        } catch (e) { /* no audio on this browser */ }
+    };
+    const sounds = { hover: () => tone([1320], .025, 'square', .02), click: () => tone([880, 1320], .05), tick: () => tone([1760], .02, 'square', .015),
+        open: () => tone([660, 880, 1320], .07), on: () => tone([523, 659, 784, 1047], .08, 'square', .04), off: () => tone([784, 523], .08, 'square', .035) };
+    const paintSound = () => { soundBtn?.setAttribute('aria-pressed', soundOn ? 'true' : 'false'); };
+    paintSound();
+    soundBtn?.addEventListener('click', () => {
+        if (soundOn) { sounds.off(); soundOn = false; } else { soundOn = true; sounds.on(); }
+        store.set('dms.cc.sounds', soundOn ? 'on' : 'off'); paintSound();
+    });
+    let lastHover = null;
+    document.addEventListener('pointerover', (e) => {
+        const el = e.target.closest('a.cc-node, .cc-rail a, .cc-nav a, .cc-tabs button, .cc-btn, .cc-orbit a, .cc-dots a, .cc-menu button');
+        if (el && el !== lastHover) { lastHover = el; el.closest('.cc-orbit, .cc-dots') ? sounds.tick() : sounds.hover(); }
+        if (!el) lastHover = null;
+    });
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-cc-sound-toggle]')) return;
+        if (e.target.closest('[data-cc-wall-btn]')) { sounds.open(); return; }
+        if (e.target.closest('a, button')) sounds.click();
+    }, true);
 
     // Clock in the top bar (the page language's date format).
     const clock = document.querySelector('[data-cc-clock]');

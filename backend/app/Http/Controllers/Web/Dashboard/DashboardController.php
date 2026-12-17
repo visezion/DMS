@@ -97,6 +97,19 @@ class DashboardController extends Controller
                 },
             ])->all()
             : null;
+        // The orbit around the core groups the devices by their device group (the first by name when a PC is in several).
+        if ($data['fleetDots'] !== null && $data['fleetDots'] !== []) {
+            $members = \Illuminate\Support\Facades\DB::table('device_group_memberships')->whereIn('device_id', array_column($data['fleetDots'], 'id'))->get(['device_group_id', 'device_id']);
+            $names = \App\Models\DeviceGroup::query()->whereIn('id', $members->pluck('device_group_id')->unique()->all())->pluck('name', 'id');
+            $groupOf = [];
+            foreach ($members as $row) {
+                $name = $names[$row->device_group_id] ?? null;
+                if ($name !== null && (! isset($groupOf[$row->device_id]) || strcasecmp($name, $groupOf[$row->device_id]) < 0)) {
+                    $groupOf[$row->device_id] = (string) $name;
+                }
+            }
+            $data['fleetDots'] = array_map(fn (array $d) => $d + ['group' => $groupOf[$d['id']] ?? null], $data['fleetDots']);
+        }
 
         return view('admin.command-center', $data);
     }

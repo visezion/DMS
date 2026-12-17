@@ -125,4 +125,24 @@ class CommandCenterTest extends TestCase
             $this->assertNotNull($r['memory']);
         }
     }
+
+    public function test_the_orbit_shows_each_device_with_its_group_and_link(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $grouped = $this->device('ORBIT-PC-01');
+        $this->device('ORBIT-PC-02', 'pending');
+        foreach (['Lab B', 'Lab A'] as $name) {
+            $group = \App\Models\DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => $name]);
+            \Illuminate\Support\Facades\DB::table('device_group_memberships')->insert(['device_group_id' => $group->id, 'device_id' => $grouped->id, 'created_at' => now()]);
+        }
+
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('class="cc-orbit"', $html);
+        $this->assertStringContainsString('ORBIT-PC-01 · Lab A', $html, 'A PC in two groups is listed under the first group by name.');
+        $this->assertStringNotContainsString('ORBIT-PC-01 · Lab B', $html);
+        $this->assertStringContainsString('>ORBIT-PC-02</title>', $html);
+        $this->assertStringContainsString('cc-od--pending', $html);
+        $this->assertStringContainsString(route('admin.devices.show', ['deviceId' => $grouped->id]), $html);
+    }
 }
