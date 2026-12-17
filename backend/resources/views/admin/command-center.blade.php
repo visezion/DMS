@@ -407,6 +407,17 @@
         .cc-term { background: rgba(10, 12, 18, .58); text-shadow: none; }
         .cc-term .dim { color: #aeb9c8; }
         .cc-live { background: rgba(0, 0, 0, .22); border-color: rgba(255, 255, 255, .3); }
+        /* See-through: the wallpaper stays almost sharp behind a thin grey tint (like a desktop window); only the console is darker. */
+        :root { --cc-glass-fill: linear-gradient(160deg, rgba(150, 150, 158, .24), rgba(70, 70, 78, .20));
+            --cc-glass-blur: blur(3px) saturate(115%); }
+        .cc-glass, .cc-side .cc-glass, .cc-rail { text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 8px rgba(0, 0, 0, .45); }
+        .cc-glass::before { background: linear-gradient(150deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, 0) 30%); }
+        .cc-node, .cc-dots, .cc-kv, .cc-chip { background: rgba(20, 20, 26, .22); border-color: rgba(255, 255, 255, .22); }
+        a.cc-node:hover { background: rgba(20, 20, 26, .36); }
+        .cc-term { background: rgba(14, 14, 18, .72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+        .cc-search { background: rgba(20, 20, 26, .30); }
+        .cc-core { background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .24), rgba(94, 234, 212, .10) 45%, rgba(20, 20, 26, .25) 75%); }
+        .cc-bar { background: rgba(0, 0, 0, .30); }
     </style>
 </head>
 <body>
