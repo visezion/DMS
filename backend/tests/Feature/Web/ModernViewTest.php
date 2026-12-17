@@ -32,12 +32,36 @@ class ModernViewTest extends TestCase
             $this->assertStringContainsString('data-mu-wide', $html, $name);
             $this->assertStringContainsString('class="mu-only mu-commandbar" data-cmdk-open', $html, $name);
             $this->assertStringContainsString('images/wallpapers/painting-cole-consummation.jpg', $html, $name);
+            // Each page as an app: the script that moves the page's link tabs into the window's sidebar, and safe prefetch.
+            $this->assertStringContainsString("side.className = 'mu-appnav'", $html, $name);
+            $this->assertStringContainsString("{ selector_matches: '.ds-sidebar a, .mu-appnav a, .ds-tabs a, .ds-crumb a' }", $html, $name);
+            $this->assertStringContainsString("{ not: { href_matches: '/admin/*export*' } }", $html, $name);
             // The skin and the early switch: classic unless this browser chose modern.
             $this->assertStringContainsString('window.dmsApplyUi', $html, $name);
             $this->assertStringContainsString("read('dms-ui') === 'modern' ? 'modern' : 'classic'", $html, $name);
             $this->assertStringContainsString(':root[data-ui="modern"][data-theme]', $html, $name);
             // The Command Center rail link only shows in the modern view.
             $this->assertStringContainsString('mu-only mu-home', $html, $name);
+        }
+    }
+
+    public function test_each_menu_group_is_its_own_app_with_its_own_menu_place(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+
+        $apps = ['admin.dashboard' => 'home', 'admin.devices' => 'devices', 'admin.settings.organization' => 'settings'];
+        foreach ($apps as $name => $app) {
+            $html = (string) $this->withSession(['locale' => 'en'])->get(route($name))->assertOk()->getContent();
+            $this->assertStringContainsString('data-mu-app="'.$app.'"', $html, $name);
+            $this->assertMatchesRegularExpression('/<body[^>]*data-mu-app="'.$app.'"/', $html, $name);
+            $this->assertStringContainsString('class="mu-titlebar__appname"', $html, $name);
+        }
+
+        // Every app has its own accent and its own menu place in the skin.
+        $css = (string) file_get_contents(resource_path('views/partials/modern-ui/apps.blade.php'));
+        foreach (['devices', 'protection', 'software', 'security', 'automation', 'people', 'rooms', 'records', 'settings'] as $app) {
+            $this->assertStringContainsString('[data-mu-app="'.$app.'"] { --acc:', $css, $app);
+            $this->assertStringContainsString('[data-mu-app="'.$app.'"] .mu-appnav', $css, $app);
         }
     }
 
@@ -58,6 +82,7 @@ class ModernViewTest extends TestCase
             $body = implode("\n", $blocks[1]);
             // Drop comments, Blade loops, keyframes and view-transition pseudo-elements (only active in the modern view).
             $body = preg_replace('/\/\*.*?\*\//s', '', $body);
+            $body = preg_replace('/\{\{--.*?--\}\}/s', '', $body);
             $body = preg_replace('/@(for|endfor).*$/m', '', $body);
             $body = preg_replace('/\{\{.*?\}\}/s', 'blade', $body);
             $body = preg_replace('/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/s', '', $body);

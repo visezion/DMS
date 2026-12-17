@@ -16,7 +16,7 @@
     html[data-ui="modern"] .mu-when-classic { display: none; }
     .mu-wall { display: none; }
 
-    /* ---- Tokens: the Command Center's smoky black glass ------------------------------------------------------------ */
+    {{-- ---- Tokens: the Command Center's smoky black glass ------------------------------------------------------------ --}}
     :root[data-ui="modern"][data-theme] {
         --mu-frost: 0;
         --mu-teal: #5eead4;
@@ -72,7 +72,7 @@
         background: #2a2118;
     }
 
-    /* ---- Wallpaper: the same choice as the Command Center (Golden hour, Night lake, your own picture) -------------- */
+    {{-- ---- Wallpaper: the same choice as the Command Center (Golden hour, Night lake, your own picture) -------------- --}}
     html[data-ui="modern"] .mu-wall { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; background-size: cover; background-position: center; view-transition-name: mu-wall; }
     html[data-ui="modern"][data-cc-wall="warm"] .mu-wall, html[data-ui="modern"]:not([data-cc-wall]) .mu-wall { background:
         radial-gradient(ellipse 22% 30% at 50% 22%, rgba(246, 236, 214, .95), rgba(246, 236, 214, 0) 70%),
@@ -94,18 +94,18 @@
         radial-gradient(ellipse 70% 16% at 52% 70%, rgba(255, 176, 122, .45), rgba(255, 176, 122, 0) 70%),
         linear-gradient(180deg, #040915 0%, #16244a 38%, #4a3263 55%, #b8645a 64%, #e59a6a 70%, #1b2440 72%, #050b18 100%); }
     html[data-ui="modern"][data-cc-wall="custom"] .mu-wall { background: var(--mu-wall-image, none) center / cover no-repeat, #2a2118; }
-    /* A soft dark edge so the windows read on bright pictures. */
+    {{-- A soft dark edge so the windows read on bright pictures. --}}
     html[data-ui="modern"] .mu-wall::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 35%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .28) 100%); }
 
-    /* The painting (Thomas Cole, 1836, public domain; shipped with DMS, nothing loads from outside). */
+    {{-- The painting (Thomas Cole, 1836, public domain; shipped with DMS, nothing loads from outside). --}}
     html[data-ui="modern"][data-cc-wall="painting"] .mu-wall { background: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}') center / cover no-repeat, #6b5a44; }
 
-    /* ==== The desktop: a menu bar on top, a dock capsule on the left, the page as one floating window =================== */
+    {{-- ==== The desktop: a menu bar on top, a dock capsule on the left, the page as one floating window =================== --}}
     html[data-ui="modern"] body.admin-layout-shell { background: transparent !important; color: var(--theme-text); --mu-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace; }
     html[data-ui="modern"] body.admin-layout-shell .ds-shell { position: relative; z-index: 1; display: block; padding: 0; }
     html[data-ui="modern"] body.admin-layout-shell .theme-select-shell { display: none !important; }
 
-    /* ---- Menu bar: a thin strip across the top with the tray on the right ------------------------------------------- */
+    {{-- ---- Menu bar: a thin strip across the top with the tray on the right ------------------------------------------- --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-topbar {
         position: fixed; top: 0; left: 0; right: 0; z-index: 48; min-height: 40px; height: 40px; padding: 0 10px 0 14px; gap: 10px;
         background: rgba(10, 10, 14, .46) !important; border: 0 !important; border-bottom: 1px solid rgba(255, 255, 255, .10) !important; border-radius: 0; box-shadow: none;
@@ -127,7 +127,7 @@
     html[data-ui="modern"] body.admin-layout-shell .mu-clock__dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; animation: mu-pulse 2.4s ease-in-out infinite; }
     @keyframes mu-pulse { 50% { box-shadow: 0 0 2px #34d399; opacity: .6; } }
 
-    /* ---- Dock: a slim floating capsule of icons; pointing at it (or tabbing into it) opens the full menu -------------- */
+    {{-- ---- Dock: a slim floating capsule of icons; pointing at it (or tabbing into it) opens the full menu -------------- --}}
     @media (min-width: 1024px) {
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar {
             position: fixed; left: 14px; top: 50%; translate: 0 -50%; height: auto; max-height: calc(100vh - 72px); width: 58px; z-index: 46;
@@ -143,14 +143,14 @@
             width: 290px; border-radius: 20px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .2) transparent;
             background: linear-gradient(180deg, rgba(18, 18, 24, .92), rgba(6, 6, 10, .94)) !important; box-shadow: 0 30px 90px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .12);
         }
-        /* Contents keep one width, so opening only reveals them (no reflow while the capsule grows). */
+        {{-- Contents keep one width, so opening only reveals them (no reflow while the capsule grows). --}}
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar > * { width: 290px; flex-shrink: 0; box-sizing: border-box; }
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar > .mu-home { width: 264px; }
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:not(:hover):not(:focus-within) :is(.ds-nav-text, .ds-nav-label, .ds-nav-chevron, .ds-brand-name, .ds-nav-tag) { opacity: 0; }
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:not(:hover):not(:focus-within) .ds-nav-group > ul { display: none; }
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:not(:hover):not(:focus-within) :is(.ds-nav > ul > li > .ds-nav-link, .ds-nav-summary, .mu-home) { width: 42px; }
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-text, .ds-nav-label, .ds-nav-chevron) { transition: opacity .14s ease .04s; white-space: nowrap; }
-        /* The brand lives in the menu bar now. */
+        {{-- The brand lives in the menu bar now. --}}
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar .ds-brand { display: none; }
     }
     html[data-ui="modern"] body.admin-layout-shell .ds-nav { padding: 2px 8px 4px; }
@@ -170,12 +170,12 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-nav-link.is-active::before { display: none; }
     html[data-ui="modern"] body.admin-layout-shell .mu-home { margin: 2px 8px 6px; font-weight: 650; background: rgba(94, 234, 212, .10); border-color: rgba(94, 234, 212, .30) !important; }
 
-    /* ---- The window: the page floats over the painting, one dark glass window with a title bar ---------------------- */
+    {{-- ---- The window: the page floats over the painting, one dark glass window with a title bar ---------------------- --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-main {
         position: relative; margin: 56px 22px 22px 88px; min-height: calc(100vh - 78px); gap: 0; border-radius: 16px;
         transition: margin .22s var(--mu-ease);
     }
-    /* The glass is drawn on a layer behind the window, so pop-ups inside the page stay fixed to the screen. */
+    {{-- The glass is drawn on a layer behind the window, so pop-ups inside the page stay fixed to the screen. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-main::before {
         content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
         background: var(--mu-glass-fill); border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .26);
@@ -183,7 +183,7 @@
         backdrop-filter: var(--mu-glass-blur); -webkit-backdrop-filter: var(--mu-glass-blur);
     }
     html[data-ui="modern"][data-mu-wide="1"] body.admin-layout-shell .ds-main { margin: 48px 8px 8px 80px; }
-    /* The window opens once per browser tab; after that only its contents change between pages. */
+    {{-- The window opens once per browser tab; after that only its contents change between pages. --}}
     html[data-ui="modern"][data-mu-first="1"] body.admin-layout-shell .ds-main { animation: mu-window-open .34s var(--mu-ease) backwards; }
     @keyframes mu-window-open { from { opacity: 0; transform: translateY(10px) scale(.985); } }
     html[data-ui="modern"] body.admin-layout-shell .mu-titlebar {
@@ -200,7 +200,7 @@
     html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__tools button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
     html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__tools button[aria-pressed="true"] { color: var(--mu-teal); }
     html[data-ui="modern"] body.admin-layout-shell .ds-page { zoom: var(--mu-zoom, 1); padding: 22px 26px 26px; gap: 18px; view-transition-name: mu-page; }
-    /* Command bar at the foot of the window, like a prompt: opens the quick search. */
+    {{-- Command bar at the foot of the window, like a prompt: opens the quick search. --}}
     html[data-ui="modern"] body.admin-layout-shell .mu-commandbar {
         display: flex !important; align-items: center; gap: 12px; position: sticky; bottom: 14px; z-index: 24; margin: 4px 22px 16px; height: 46px; padding: 0 10px 0 16px;
         border-radius: 14px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .26); background: rgba(12, 12, 16, .80); color: #aeb8c6; font-size: 13.5px; text-align: left; cursor: text;
@@ -212,7 +212,7 @@
     html[data-ui="modern"] body.admin-layout-shell .mu-commandbar kbd { font: 11px var(--mu-mono); padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .18); color: #cbd5e1; }
     html[data-ui="modern"] body.admin-layout-shell .mu-commandbar:hover { border-color: rgba(94, 234, 212, .45); box-shadow: 0 14px 40px rgba(0, 0, 0, .45), 0 0 24px rgba(94, 234, 212, .14); color: #e5e9ef; }
 
-    /* ---- Inside the window: an app, not a dashboard. Flat sections on the window glass, hairlines, mono details ------- */
+    {{-- ---- Inside the window: an app, not a dashboard. Flat sections on the window glass, hairlines, mono details ------- --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page-header { align-items: center; padding: 2px 0 16px; border-bottom: 1px solid rgba(255, 255, 255, .08); background: none !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page-header__main { align-items: center; gap: 16px; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page-header__icon {
@@ -231,7 +231,7 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-page-header p.ds-page-header__desc { color: #b8c2ce; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page-header__eyebrow { font-family: var(--mu-mono); color: var(--mu-teal); letter-spacing: .06em; text-transform: lowercase; }
 
-    /* Sections are flat panels on the window glass; nested ones a shade darker. No glass on glass, no floating tiles. */
+    {{-- Sections are flat panels on the window glass; nested ones a shade darker. No glass on glass, no floating tiles. --}}
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-card, .ds-hero, .ds-stat),
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.bg-white, [class*="bg-white/"]) {
         background: rgba(255, 255, 255, .035) !important; border: 1px solid rgba(255, 255, 255, .09) !important; box-shadow: none !important;
@@ -248,11 +248,11 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-stat__value { color: #fff; font-weight: 650; text-shadow: 0 0 18px rgba(94, 234, 212, .22); }
     html[data-ui="modern"] body.admin-layout-shell .ds-stat::after { height: 2px; border-radius: 2px; left: 16px; right: 16px; }
     html[data-ui="modern"] body.admin-layout-shell a.ds-stat:hover { background: rgba(94, 234, 212, .07) !important; border-color: rgba(94, 234, 212, .38) !important; transform: translateY(-1px); }
-    /* A section holding an open menu sits above the next one. */
+    {{-- A section holding an open menu sits above the next one. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-card, .ds-hero, .bg-white):is(:focus-within, :has(details[open])) { position: relative; z-index: 7; }
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-table th, .ds-page th) { font-family: var(--mu-mono); font-size: 11px; font-weight: 600; text-transform: lowercase; letter-spacing: .04em; }
 
-    /* ---- Tables, inputs, buttons, menus ------------------------------------------------------------------------------ */
+    {{-- ---- Tables, inputs, buttons, menus ------------------------------------------------------------------------------ --}}
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-table th, .ds-page thead, .ds-page thead th) { background: rgba(255, 255, 255, .05) !important; color: #e2e8f0; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page tbody tr { transition: background-color .12s ease; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page tbody tr:hover > td { background: rgba(94, 234, 212, .07) !important; }
@@ -275,7 +275,7 @@
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-menu, .ds-help__panel, .ds-drawer, #cmdk-dialog, [role="dialog"], [role="menu"], [role="listbox"], dialog) {
         background-color: var(--mu-solid) !important; backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-color: rgba(255, 255, 255, .14) !important; border-radius: 16px;
     }
-    /* Panels inside overlays (modals built from a fixed layer and a white box) stay almost solid so they read over anything. */
+    {{-- Panels inside overlays (modals built from a fixed layer and a white box) stay almost solid so they read over anything. --}}
     html[data-ui="modern"] body.admin-layout-shell .fixed :is(.bg-white, [class*="bg-white/"]) { background: var(--mu-solid) !important; }
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-tabs .ds-tab[aria-selected="true"], .ds-tabs .is-active) { border-color: var(--mu-teal); color: #ccfbf1; }
     html[data-ui="modern"] body.admin-layout-shell .ds-progress { background: rgba(255, 255, 255, .10); }
@@ -284,18 +284,18 @@
     html[data-ui="modern"] body.admin-layout-shell .mu-toggle[aria-pressed="true"] { background: var(--mu-teal-soft); border-color: var(--mu-teal-line); color: #ccfbf1; }
     html[data-ui="modern"] body.admin-layout-shell :focus-visible { outline: 2px solid var(--mu-teal); outline-offset: 2px; }
 
-    /* ---- Content shared by every page (merged from the per-area reviews) --------------------------------------------- */
-    /* Text sitting straight on the wallpaper gets the same soft shadow as text on a window. */
+    {{-- ---- Content shared by every page (merged from the per-area reviews) --------------------------------------------- --}}
+    {{-- Text sitting straight on the wallpaper gets the same soft shadow as text on a window. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page { text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(input, select, textarea, option) { text-shadow: none; }
-    /* Tab strips: a dark glass bar so labels read on any picture. */
+    {{-- Tab strips: a dark glass bar so labels read on any picture. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-tabs, .ds-subtabs) {
         background: rgba(8, 8, 12, .52); border: 1px solid rgba(255, 255, 255, .12); border-radius: 16px; padding-left: 8px; padding-right: 8px;
     }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-tabs .ds-tab, .ds-subtabs a) { color: #dbe3ec; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-tabs .ds-tab, .ds-subtabs a):hover { color: #fff; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page .ds-subtabs :is(.is-active, [aria-current="page"], [aria-selected="true"]) { color: #ccfbf1; }
-    /* Tinted callouts (warning, success, danger, info): the tint is laid over smoky glass so a bright wallpaper never washes it out. */
+    {{-- Tinted callouts (warning, success, danger, info): the tint is laid over smoky glass so a bright wallpaper never washes it out. --}}
     html[data-ui="modern"] body.admin-layout-shell :is(.bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100, .bg-orange-50, .bg-orange-100, [class*="bg-amber-50/"], [class*="bg-amber-100/"], [class*="bg-yellow-50/"], [class*="bg-orange-50/"], .ds-alert[data-tone="warning"]) { --mu-tint: var(--ds-warning-bg); --mu-tint-bd: var(--ds-warning-bd); --mu-tint-fg: var(--ds-warning-fg); }
     html[data-ui="modern"] body.admin-layout-shell :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100, .bg-teal-50, .bg-teal-100, [class*="bg-emerald-50/"], [class*="bg-emerald-100/"], [class*="bg-green-50/"], [class*="bg-green-100/"], [class*="bg-teal-50/"], .ds-alert[data-tone="success"]) { --mu-tint: var(--ds-success-bg); --mu-tint-bd: var(--ds-success-bd); --mu-tint-fg: var(--ds-success-fg); }
     html[data-ui="modern"] body.admin-layout-shell :is(.bg-rose-50, .bg-rose-100, .bg-red-50, .bg-red-100, [class*="bg-rose-50/"], [class*="bg-rose-100/"], [class*="bg-red-50/"], [class*="bg-red-100/"], .ds-alert[data-tone="danger"]) { --mu-tint: var(--ds-danger-bg); --mu-tint-bd: var(--ds-danger-bd); --mu-tint-fg: var(--ds-danger-fg); }
@@ -312,45 +312,90 @@
     }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.bg-slate-50, .bg-slate-100, .bg-gray-50):not(.rounded-full) { background-color: rgba(255, 255, 255, .05) !important; border-color: rgba(255, 255, 255, .14) !important; }
     html[data-ui="modern"] body.admin-layout-shell #runtime-alert-popup { border-radius: var(--mu-r); box-shadow: var(--mu-glass-shadow); backdrop-filter: var(--mu-glass-blur); -webkit-backdrop-filter: var(--mu-glass-blur); }
-    /* Console blocks (logs, payloads, command output): the Command Center console. */
+    {{-- Console blocks (logs, payloads, command output): the Command Center console. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(pre, code.block, div.bg-slate-950, div.bg-slate-900) {
         background: rgba(4, 6, 10, .82) !important; border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; color: #d7e3ee; text-shadow: none;
     }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :not(pre) > code { background: rgba(0, 0, 0, .35); color: #e2f4f1; border-radius: 6px; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(textarea.font-mono, .ds-textarea[class*="mono"]) { background-color: rgba(0, 0, 0, .58) !important; }
-    /* Form details: teal checks, glass file picker, visibly dim disabled fields. */
+    {{-- Form details: teal checks, glass file picker, visibly dim disabled fields. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: #5eead4; color-scheme: dark; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page input[type="file"] { color: #cfd8e2; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page input[type="file"]::file-selector-button { background: rgba(255, 255, 255, .09); color: #eef2f6; border: 1px solid rgba(255, 255, 255, .2); border-radius: 8px; padding: 4px 10px; margin-right: 10px; cursor: pointer; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page input[type="color"] { border: 1px solid rgba(255, 255, 255, .3) !important; border-radius: 8px; background: rgba(0, 0, 0, .36); }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(input, select, textarea):disabled { background-color: rgba(255, 255, 255, .04) !important; color: rgba(226, 232, 240, .6) !important; border-style: dashed !important; cursor: not-allowed; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page select[multiple] option { background: transparent; }
-    /* Tables: quieter header labels, soft dividers. */
+    {{-- Tables: quieter header labels, soft dividers. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(th, .ds-table th) { color: #cfd8e2; letter-spacing: .04em; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(tbody tr, .divide-y > *) { border-color: rgba(255, 255, 255, .08); }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.bg-slate-200, .bg-slate-100).rounded-full { background-color: rgba(255, 255, 255, .12) !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page kbd { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); color: #eef2f6; border-radius: 6px; }
-    /* Muted and accent text: lighter grays, Command Center teal instead of brand blue. */
+    {{-- Muted and accent text: lighter grays, Command Center teal instead of brand blue. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.text-slate-400, .text-slate-500, .text-gray-500) { color: #c3ccd8 !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.text-slate-600, .text-slate-700) { color: #d3dbe6 !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.text-skyline, .text-sky-500, .text-sky-600, .text-sky-700, .text-blue-500, .text-blue-600, .text-blue-700):not(.bg-skyline, [class*="bg-sky-"], [class*="bg-blue-"]) { color: var(--mu-teal) !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.text-indigo-500, .text-indigo-600, .text-indigo-700, .text-violet-600) { color: #a5b4fc !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page a:not([class]) { color: var(--mu-teal); }
 
-    /* ---- Motion: quick and light ------------------------------------------------------------------------------------- */
-    /* Page changes: the rail, top bar and wallpaper stay still; only the page moves (browsers with view transitions). */
+    {{-- ---- Each page is an app: its section menu becomes a sidebar inside the window (moved there by the layout script) - --}}
+    html[data-ui="modern"] body.admin-layout-shell .mu-appbody { display: grid; grid-template-columns: 228px minmax(0, 1fr); flex: 1; min-height: 0; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-appnav {
+        position: sticky; top: 80px; align-self: start; max-height: calc(100vh - 110px); overflow-y: auto; scrollbar-width: none;
+        padding: 18px 10px 18px 12px; border-right: 1px solid rgba(255, 255, 255, .08); view-transition-name: mu-appnav;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .mu-appnav__title { margin: 2px 10px 10px; font: 600 11px var(--mu-mono); letter-spacing: .08em; text-transform: lowercase; color: #94a3b8; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-appnav .ds-module-menu { margin: 0; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-appnav .ds-tabs {
+        flex-direction: column; gap: 2px; overflow: visible; padding: 0 !important; margin: 0; background: none !important; border: 0 !important; box-shadow: none; -webkit-mask-image: none; mask-image: none;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .mu-appnav .ds-tab {
+        display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; margin: 0; border: 1px solid transparent; border-radius: 10px;
+        font-size: 13.5px; font-weight: 500; color: #cfd8e2; white-space: normal; text-shadow: none;
+        transition: background-color .14s ease, color .14s ease;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .mu-appnav .ds-tab .ds-icon { color: #94a3b8; flex: none; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-appnav .ds-tab:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-appnav .ds-tab.is-active {
+        background: rgba(94, 234, 212, .14); border-color: rgba(94, 234, 212, .38); color: #ccfbf1; font-weight: 600; view-transition-name: mu-app-active;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .mu-appnav .ds-tab.is-active .ds-icon { color: var(--mu-teal); }
+    html[data-ui="modern"] body.admin-layout-shell .mu-appbody > .ds-page { min-width: 0; }
+
+    {{-- Number tiles become one quiet status strip (an app's status line), not a row of dashboard boxes. --}}
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .ds-stats {
+        gap: 0; border: 1px solid rgba(255, 255, 255, .09); border-radius: 14px; background: rgba(0, 0, 0, .18); overflow: hidden;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .ds-stats > .ds-stat {
+        border: 0 !important; border-left: 1px solid rgba(255, 255, 255, .08) !important; border-radius: 0 !important; background: transparent !important; padding: 12px 16px;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .ds-stats > .ds-stat:first-child { border-left: 0 !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .ds-stats .ds-stat__value { font-size: 1.35rem; margin-top: 4px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .ds-stats .ds-stat::after { left: 0; right: auto; top: 12px; bottom: 12px; width: 2px; height: auto; }
+
+    {{-- One app, not separate pages: what stays the same between pages stays still, and what changes glides to its new place. --}}
+    html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__title > span:last-child { view-transition-name: mu-wtitle; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-group.has-active > .ds-nav-summary, .ds-nav > ul > li > .ds-nav-link.is-active, .mu-home[aria-current="page"]) { view-transition-name: mu-dock-active; }
+
+    {{-- ---- Motion: quick and light ------------------------------------------------------------------------------------- --}}
+    {{-- Page changes: the rail, top bar and wallpaper stay still; only the page moves (browsers with view transitions). --}}
     ::view-transition-group(mu-sidebar), ::view-transition-group(mu-topbar), ::view-transition-group(mu-wall) { animation: none; }
     ::view-transition-old(mu-sidebar), ::view-transition-new(mu-sidebar), ::view-transition-old(mu-topbar), ::view-transition-new(mu-topbar), ::view-transition-old(mu-wall), ::view-transition-new(mu-wall) { animation: none; mix-blend-mode: normal; }
-    ::view-transition-group(mu-page) { animation-duration: .26s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-    ::view-transition-old(mu-page) { animation: mu-page-out .14s ease-in both; }
-    ::view-transition-new(mu-page) { animation: mu-page-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+    ::view-transition-group(mu-page) { animation-duration: .3s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+    ::view-transition-old(mu-page) { animation: mu-page-out .16s ease-in both; }
+    ::view-transition-new(mu-page) { animation: mu-page-in .3s cubic-bezier(.2, .8, .2, 1) .04s both; }
+    {{-- The dock highlight, the app's selected item and the window title move in step with the content. --}}
+    ::view-transition-group(mu-dock-active), ::view-transition-group(mu-app-active), ::view-transition-group(mu-wtitle), ::view-transition-group(mu-appnav) { animation-duration: .32s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+    ::view-transition-old(mu-wtitle) { animation: mu-title-out .16s ease-in both; }
+    ::view-transition-new(mu-wtitle) { animation: mu-title-in .3s cubic-bezier(.2, .8, .2, 1) both; }
+    @keyframes mu-title-out { to { opacity: 0; transform: translateY(-6px); filter: blur(2px); } }
+    @keyframes mu-title-in { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } }
     ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
-    @keyframes mu-page-out { to { opacity: 0; transform: translateY(-6px); } }
-    @keyframes mu-page-in { from { opacity: 0; transform: translateY(10px); } }
-    /* Windows open one after another when a page loads (no fill afterwards, so fixed menus inside keep their place). */
-    html[data-ui="modern"] body.admin-layout-shell .ds-page > * { animation: mu-rise .32s var(--mu-ease) backwards; }
-    @for ($i = 2; $i <= 10; $i++)
-    html[data-ui="modern"] body.admin-layout-shell .ds-page > :nth-child({{ $i }}) { animation-delay: {{ ($i - 1) * 35 }}ms; }
+    @keyframes mu-page-out { to { opacity: 0; transform: translateX(-14px); filter: blur(3px); } }
+    @keyframes mu-page-in { from { opacity: 0; transform: translateX(22px); filter: blur(3px); } }
+    {{-- Windows open one after another when a page loads (no fill afterwards, so fixed menus inside keep their place). --}}
+    html[data-ui="modern"] body.admin-layout-shell .ds-page > * { animation: mu-rise .34s var(--mu-ease) backwards; }
+    @for ($i = 2; $i <= 8; $i++)
+    html[data-ui="modern"] body.admin-layout-shell .ds-page > :nth-child({{ $i }}) { animation-delay: {{ ($i - 1) * 28 }}ms; }
     @endfor
     @keyframes mu-rise { from { opacity: 0; transform: translateY(10px); } }
     @media (prefers-reduced-motion: reduce) {
@@ -362,7 +407,7 @@
         ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
     }
 
-    /* ---- Phones and tablets: the drawer menu instead of the dock, the window almost full screen --------------------- */
+    {{-- ---- Phones and tablets: the drawer menu instead of the dock, the window almost full screen --------------------- --}}
     @media (max-width: 1023px) {
         html[data-ui="modern"] body.admin-layout-shell .ds-main,
         html[data-ui="modern"][data-mu-wide="1"] body.admin-layout-shell .ds-main { margin: 48px 6px 6px; }
@@ -379,6 +424,6 @@
         html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
     }
 </style>
-@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security'] as $muArea)
+@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps'] as $muArea)
     @include('partials.modern-ui.'.$muArea)
 @endforeach

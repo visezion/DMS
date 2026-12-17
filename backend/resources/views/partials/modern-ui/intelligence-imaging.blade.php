@@ -1,6 +1,6 @@
 {{-- Modern view fixes for the intelligence-imaging pages. Rules only; every selector starts with html[data-ui="modern"] body.admin-layout-shell. --}}
 <style>
-    /* AI assistant page: its solid navy panels become glass, bubbles and chips become faint tints, the thread is a console. */
+    {{-- AI assistant page: its solid navy panels become glass, bubbles and chips become faint tints, the thread is a console. --}}
     html[data-ui="modern"] body.admin-layout-shell .endpoint-intelligence-shell :is(.ei-assistant-sidebar, .ei-assistant-panel) {
         background: var(--mu-glass-fill); border-color: rgba(255, 255, 255, .13); border-radius: 22px; box-shadow: var(--ds-shadow);
         backdrop-filter: var(--mu-glass-blur); -webkit-backdrop-filter: var(--mu-glass-blur);

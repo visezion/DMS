@@ -18,9 +18,15 @@ The release workflow copies the section of a version into its GitHub release, so
   a thin menu bar across the top with the brand, the breadcrumb, the tray buttons and a live clock; a dock capsule on the left
   whose icons open into the full menu when you point at it or tab into it; and each page as one dark see-through glass window
   with a title bar (A- and A+ change the text size, the window button makes it full width, both kept in the browser) and a search
-  bar at its foot that opens the quick search. Inside the window the sections are flat panels with monospace details, consoles
+  bar at its foot that opens the quick search. Inside the window every menu group is its own app with its own accent color, title
+  style and menu place, and the title bar shows the app's icon and name: Devices has toolbar tabs across the top, Workstation
+  Protection a centered switch, Software and updates an icon rail with labels, Security its menu on the right, Automation a
+  floating tab bar at the bottom, Rooms and network a row of tiles, and People and support (a mail-style list), Records and help
+  (a serif library) and Settings (colored icon squares) their own sidebars. A page's number tiles become one status line, its sections flat panels with monospace details, consoles
   and tinted callouts that read on any picture. The window opens with a short animation once per browser tab, page changes slide
-  the content (browsers without view transitions just load the page; reduced motion turns animation off), and phones and tablets
+  the content while the window title and the highlight in the dock and the app menu glide to their new place, so it feels like
+  one app (browsers without view transitions just load the page; reduced motion turns animation off); menu pages are fetched when
+  the pointer rests on their link, so they open at once; and phones and tablets
   keep the drawer menu. Modern view always uses the dark theme. The classic view is unchanged and stays the default; the choice is
   kept per browser, and **Classic view** in the same place (or in Command Center) switches back. Command Center gets the painting
   as a fourth wallpaper.

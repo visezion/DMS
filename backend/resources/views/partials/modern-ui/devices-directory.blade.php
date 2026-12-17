@@ -1,6 +1,6 @@
 {{-- Modern view fixes for the devices-directory pages. Rules only; every selector starts with html[data-ui="modern"] body.admin-layout-shell. --}}
 <style>
-    /* Device detail: page-level color tokens become glass so the panels match the Command Center windows. */
+    {{-- Device detail: page-level color tokens become glass so the panels match the Command Center windows. --}}
     html[data-ui="modern"] body.admin-layout-shell .device-detail-shell {
         --dd-border: rgba(255, 255, 255, .13);
         --dd-border-strong: rgba(255, 255, 255, .24);
@@ -24,7 +24,7 @@
     }
     html[data-ui="modern"] body.admin-layout-shell .device-detail-shell .device-detail-code { color: #a7f3d0 !important; }
 
-    /* Devices list: status colors match the Command Center (online teal, offline gray, waiting amber, quarantined rose). */
+    {{-- Devices list: status colors match the Command Center (online teal, offline gray, waiting amber, quarantined rose). --}}
     html[data-ui="modern"] body.admin-layout-shell .dc-card { border-radius: 18px; background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .13); }
     html[data-ui="modern"] body.admin-layout-shell .dc-host a,
     html[data-ui="modern"] body.admin-layout-shell .dv-table .dv-host a { color: #f8fafc !important; }
@@ -46,18 +46,18 @@
     html[data-ui="modern"] body.admin-layout-shell .dc-edit { background: rgba(0, 0, 0, .18); border-color: rgba(255, 255, 255, .14); }
     html[data-ui="modern"] body.admin-layout-shell .dv-menu__list { background: var(--mu-solid); border-color: rgba(255, 255, 255, .16); }
 
-    /* Live status chip in the device header (a script swaps its classes): online teal, offline gray, waiting amber. */
+    {{-- Live status chip in the device header (a script swaps its classes): online teal, offline gray, waiting amber. --}}
     html[data-ui="modern"] body.admin-layout-shell #device-status { border: 1px solid rgba(138, 147, 166, .4); background-color: rgba(138, 147, 166, .16) !important; color: #c3cad6 !important; }
     html[data-ui="modern"] body.admin-layout-shell #device-status.text-green-700 { background-color: rgba(94, 234, 212, .14) !important; color: #5eead4 !important; border-color: rgba(94, 234, 212, .4); }
     html[data-ui="modern"] body.admin-layout-shell #device-status.text-amber-700 { background-color: rgba(251, 191, 36, .14) !important; color: #fbbf24 !important; border-color: rgba(251, 191, 36, .42); }
     html[data-ui="modern"] body.admin-layout-shell #device-status[data-tone="danger"] { background-color: rgba(251, 113, 133, .14) !important; color: #fda4af !important; border-color: rgba(251, 113, 133, .45); }
 
-    /* Accent colors: the brand blue/indigo icons and links become the Command Center teal so they read on glass. */
+    {{-- Accent colors: the brand blue/indigo icons and links become the Command Center teal so they read on glass. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page .win-section-title svg { color: #5eead4; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page a.underline:not([class*="ds-btn"]) { text-underline-offset: 3px; }
     html[data-ui="modern"] body.admin-layout-shell :is(.dk-content, .device-detail-shell) { --ds-accent-text: #5eead4; --ds-accent-soft: rgba(94, 234, 212, .14); }
     html[data-ui="modern"] body.admin-layout-shell .dk-content a:not(.dk-start-card) { color: #5eead4; }
-    /* Docs table of contents sits straight on the wallpaper: give it a glass backing so the links stay readable. */
+    {{-- Docs table of contents sits straight on the wallpaper: give it a glass backing so the links stay readable. --}}
     html[data-ui="modern"] body.admin-layout-shell nav.dk-nav { background: rgba(8, 8, 12, .5); border: 1px solid rgba(255, 255, 255, .13); border-radius: 18px; padding: 10px; }
     html[data-ui="modern"] body.admin-layout-shell .dk-content .ds-alert { border-radius: 16px; }
 </style>

@@ -44,6 +44,26 @@
                     transitions.textContent = '@view-transition { navigation: auto; }';
                     document.head.appendChild(transitions);
                 }
+                // Pages are fetched when the pointer rests on a link, so the next window is ready when it is clicked.
+                // Only menu links (dock, app sidebar, tabs, breadcrumb), which open plain list pages; never downloads, exports,
+                // sign-in redirects or links that open elsewhere.
+                if (!document.getElementById('mu-prefetch') && window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
+                    const rules = document.createElement('script');
+                    rules.type = 'speculationrules';
+                    rules.id = 'mu-prefetch';
+                    rules.textContent = JSON.stringify({ prefetch: [{ where: { and: [
+                        { href_matches: '/admin/*' },
+                        { selector_matches: '.ds-sidebar a, .mu-appnav a, .ds-tabs a, .ds-crumb a' },
+                        { not: { href_matches: '/admin/getting-started/go/*' } },
+                        { not: { href_matches: '/admin/sso/*' } },
+                        { not: { href_matches: '/admin/*download*' } },
+                        { not: { href_matches: '/admin/*export*' } },
+                        { not: { href_matches: '/admin/*logout*' } },
+                        { not: { href_matches: '/admin/*.*' } },
+                        { not: { selector_matches: '[download], [target], [data-no-prefetch], [rel~="nofollow"]' } },
+                    ] }, eagerness: 'moderate' }] });
+                    document.head.appendChild(rules);
+                }
             } else {
                 delete root.dataset.ccWall;
                 root.style.removeProperty('--mu-wall-image');
@@ -51,6 +71,8 @@
                 root.style.removeProperty('--mu-zoom');
                 delete root.dataset.muWide;
                 if (transitions) transitions.remove();
+                const rules = document.getElementById('mu-prefetch');
+                if (rules) rules.remove();
             }
         };
 

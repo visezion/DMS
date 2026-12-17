@@ -399,6 +399,13 @@
         }
     }
     $paletteEntries = \App\Support\Navigation\CommandPalette::entries($navContext);
+    // The window title bar names the page like the breadcrumb does (translated, data marked translate="no").
+    $muCrumb = $breadcrumbs === [] ? null : $breadcrumbs[array_key_last($breadcrumbs)];
+    // Modern view: every menu group is its own app in the desktop (its own layout, menu place and color).
+    $muAppGroup = collect($navGroups)->first(fn ($g) => empty($g['flat']) && ! empty($g['active']));
+    $muApp = $muAppGroup ? (string) $muAppGroup['key'] : 'home';
+    $muAppName = $muAppGroup ? (string) $muAppGroup['label'] : 'Home';
+    $muAppIcon = $muAppGroup ? (string) $muAppGroup['icon'] : 'layout-dashboard';
 @endphp
 <head>
     <meta charset="UTF-8" />
@@ -427,6 +434,7 @@
 </head>
 <body
     class="min-h-screen text-ink admin-layout-shell"
+    data-mu-app="{{ $muApp }}"
 >
 <a href="#main-content" class="ds-skip">Skip to content</a>
 <div class="mu-wall" aria-hidden="true"></div>
@@ -444,7 +452,7 @@
         @include('partials.admin-nav', ['navGroups' => $navGroups])
     </aside>
 
-    <main class="ds-main">
+    <main class="ds-main" data-mu-app="{{ $muApp }}">
         <header class="ds-topbar">
             <div class="ds-topbar-left">
                 <a href="{{ route('admin.command-center') }}" class="mu-only mu-menubar-brand" title="Command Center"><span class="mu-menubar-mark"><x-icon name="shield-check" :size="16" /></span><span translate="no">{{ $brandName }}</span></a>
@@ -640,7 +648,7 @@
         </div>
 
         <div class="mu-only mu-titlebar">
-            <span class="mu-titlebar__title"><x-icon name="app-window" :size="15" /><span{!! ! empty($titleIsData) ? ' translate="no"' : '' !!}>{{ $pageTitle ?? $brandName }}</span><span class="mu-titlebar__app" translate="no">{{ $brandName }}</span></span>
+            <span class="mu-titlebar__title"><span class="mu-appicon"><x-icon :name="$muAppIcon" :size="14" /></span><strong class="mu-titlebar__appname">{{ $muAppName }}</strong><span{!! $muCrumb && ((! empty($titleIsData) && ! empty($muCrumb['fallback'])) || ! empty($muCrumb['data'])) ? ' translate="no"' : '' !!}>{{ $muCrumb['label'] ?? $pageTitle ?? $brandName }}</span></span>
             <span class="mu-titlebar__tools">
                 <button type="button" data-mu-zoom="-1" title="Smaller text" aria-label="Smaller text"><span translate="no" aria-hidden="true">A&minus;</span></button>
                 <button type="button" data-mu-zoom="1" title="Larger text" aria-label="Larger text"><span translate="no" aria-hidden="true">A+</span></button>
@@ -1232,6 +1240,79 @@
             }
         });
         document.querySelectorAll('[data-mu-wide]').forEach(function (b) { b.setAttribute('aria-pressed', document.documentElement.dataset.muWide === '1' ? 'true' : 'false'); });
+        // Modern view: every page is an app in its window. The page's own section menu (its link tabs) moves into a sidebar
+        // inside the window, like an app's sidebar. Only links are moved (never in-page tab panels), the elements themselves
+        // move so their behavior is unchanged, and the classic view puts them back where they were.
+        var appMoved = null;
+        function appSidebar() {
+            var root = document.documentElement;
+            var wantApp = root.dataset.ui === 'modern' && window.matchMedia('(min-width: 1180px)').matches;
+            var pageEl = document.getElementById('main-content');
+            if (!pageEl) return;
+            if (!wantApp) {
+                if (appMoved) {
+                    appMoved.parent.insertBefore(appMoved.node, appMoved.next);
+                    var body = document.querySelector('.mu-appbody');
+                    if (body) { body.parentNode.insertBefore(pageEl, body); body.remove(); }
+                    appMoved = null;
+                }
+                return;
+            }
+            if (appMoved) return;
+            var bar = null;
+            pageEl.querySelectorAll('.ds-tabs').forEach(function (candidate) {
+                if (bar || candidate.getAttribute('role') === 'tablist') return;
+                if (candidate.closest('.ds-card, .ds-hero, [role="dialog"], dialog, .fixed, details')) return;
+                var links = candidate.querySelectorAll('a[href]');
+                if (links.length < 2 || candidate.querySelectorAll('button').length) return;
+                for (var i = 0; i < links.length; i++) { if ((links[i].getAttribute('href') || '').charAt(0) === '#') return; }
+                bar = candidate;
+            });
+            if (!bar) return;
+            var node = bar.parentNode && bar.parentNode.classList.contains('ds-module-menu') ? bar.parentNode : bar;
+            appMoved = { node: node, parent: node.parentNode, next: node.nextSibling };
+            var appBody = document.createElement('div');
+            appBody.className = 'mu-appbody';
+            var side = document.createElement('aside');
+            side.className = 'mu-appnav';
+            var crumbs = document.querySelectorAll('[data-breadcrumb] li');
+            var section = crumbs.length > 2 ? crumbs[1] : null;
+            if (section) {
+                var head = document.createElement('p');
+                head.className = 'mu-appnav__title';
+                head.textContent = section.textContent.trim();
+                side.appendChild(head);
+            }
+            pageEl.parentNode.insertBefore(appBody, pageEl);
+            appBody.appendChild(side);
+            appBody.appendChild(pageEl);
+            side.appendChild(node);
+        }
+        appSidebar();
+        document.addEventListener('dms:ui-changed', appSidebar);
+        // Browsers without speculation rules: fetch a menu page when the pointer rests on its link (the same safe set as
+        // partials/theme-init: dock, app sidebar, tabs and breadcrumb links to dashboard pages; never downloads or exports).
+        var prefetched = {};
+        document.addEventListener('pointerover', function (e) {
+            if (document.documentElement.dataset.ui !== 'modern' || document.getElementById('mu-prefetch')) return;
+            var link = e.target.closest ? e.target.closest('.ds-sidebar a[href], .mu-appnav a[href], .ds-tabs a[href], .ds-crumb a[href]') : null;
+            if (!link || link.target || link.hasAttribute('download') || link.origin !== location.origin) return;
+            var path = link.pathname;
+            if (prefetched[path] || path === location.pathname || path.indexOf('/admin/') !== 0 || /download|export|logout|getting-started\/go|\/sso\/|\.[a-z0-9]+$/i.test(path)) return;
+            clearTimeout(link.muPrefetchTimer);
+            link.muPrefetchTimer = setTimeout(function () {
+                prefetched[path] = true;
+                var hint = document.createElement('link');
+                hint.rel = 'prefetch';
+                hint.href = link.href;
+                document.head.appendChild(hint);
+            }, 90);
+        });
+        document.addEventListener('pointerout', function (e) {
+            var link = e.target.closest ? e.target.closest('a[href]') : null;
+            if (link && link.muPrefetchTimer) clearTimeout(link.muPrefetchTimer);
+        });
+        window.addEventListener('resize', function () { clearTimeout(appSidebar.t); appSidebar.t = setTimeout(appSidebar, 150); });
         // Modern view clock in the top bar (the Command Center's), in the page language.
         var clock = document.querySelector('[data-mu-clock]');
         if (clock) {
