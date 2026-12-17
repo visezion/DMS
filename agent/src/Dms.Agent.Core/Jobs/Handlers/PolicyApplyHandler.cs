@@ -1321,12 +1321,20 @@ for ($i = 0; $i -lt [Math]::Min($ipList.Count, $subnetList.Count); $i++) {
     }
 }
 $rawDns = @($cfg.DNSServerSearchOrder)
+# DNS is automatic when the adapter has no static DNS servers (the NameServer value of its TCP/IP interface key is empty). The list
+# above also holds the servers DHCP hands out, so it is not empty on a DHCP adapter even when DNS is automatic.
+$staticDns = ''
+if ([string]$cfg.SettingID -match '^\{[0-9A-Fa-f-]{36}\}$') {
+    $staticDns = [string](Get-ItemProperty -LiteralPath ('HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\' + $cfg.SettingID) -Name NameServer -ErrorAction SilentlyContinue).NameServer
+} elseif ($rawDns.Count -gt 0 -and -not [bool]$cfg.DHCPEnabled) {
+    $staticDns = 'static'
+}
 $result = [ordered]@{
     interface_alias = [string]$adapter.Name
     interface_index = [int]$adapter.InterfaceIndex
     interface_description = [string]$adapter.InterfaceDescription
     dhcp_enabled = [bool]$cfg.DHCPEnabled
-    dns_automatic = ($rawDns.Count -eq 0)
+    dns_automatic = [string]::IsNullOrWhiteSpace($staticDns)
     dns_servers = @($rawDns | Where-Object { $_ -match '^\d{1,3}(\.\d{1,3}){3}$' })
     default_gateways = @($cfg.DefaultIPGateway | Where-Object { $_ -match '^\d{1,3}(\.\d{1,3}){3}$' })
     ipv4_addresses = $ipv4
@@ -1341,7 +1349,13 @@ $result | ConvertTo-Json -Compress -Depth 5
             : BuildPowerShellStringArrayLiteral(servers);
         return BuildNetworkSelectionPreamble(selector) + Environment.NewLine + $$"""
 $dnsServers = {{dnsServersLiteral}}
-$result = Invoke-CimMethod -InputObject $cfg -MethodName SetDNSServerSearchOrder -Arguments @{ DNSServerSearchOrder = $dnsServers } -ErrorAction Stop
+if ($null -eq $dnsServers -and (Get-Command Set-DnsClientServerAddress -ErrorAction SilentlyContinue)) {
+    # Automatic: remove the static servers so the adapter uses the ones DHCP hands out.
+    Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ResetServerAddresses -ErrorAction Stop
+    $result = [pscustomobject]@{ ReturnValue = 0 }
+} else {
+    $result = Invoke-CimMethod -InputObject $cfg -MethodName SetDNSServerSearchOrder -Arguments @{ DNSServerSearchOrder = $dnsServers } -ErrorAction Stop
+}
 [ordered]@{
     return_value = [int]$result.ReturnValue
 } | ConvertTo-Json -Compress

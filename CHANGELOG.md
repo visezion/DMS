@@ -27,6 +27,9 @@ The release workflow copies the section of a version into its GitHub release, so
   was answered with an error 500 on every try, because the server looked up a deployment with an empty id; the PC kept the result in its
   outbox and the job stayed open. Agent 1.15.11 also writes the join data in the file format djoin expects (UTF-16 with its byte order mark);
   agent 1.15.10 and older made djoin answer "The provisioning data is not valid: 0x57".
+- **DNS policy "automatic" on a DHCP network card.** Resetting a card's DNS to automatic (also when a DNS policy is removed) was always
+  reported as not compliant, because the agent counted the servers the network's DHCP hands out as static ones. Agent 1.15.12 reads the
+  card's own static DNS setting instead, and resets it with the Windows DNS client.
 
 ### Changed
 
