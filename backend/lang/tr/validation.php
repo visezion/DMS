@@ -279,6 +279,7 @@ return [
         // not listed here is turned into words by App\Support\FriendlyValidator.
         'device' => 'cihaz',
         'device_id' => 'cihaz',
+        'ou' => 'OU',
         'device_ids' => 'cihazlar',
         'device_name' => 'cihaz adı',
         'device_group_id' => 'cihaz grubu',

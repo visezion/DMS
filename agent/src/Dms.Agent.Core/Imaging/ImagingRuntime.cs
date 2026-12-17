@@ -144,6 +144,7 @@ public sealed class ImagingRunner
 
     private readonly ProtectionRuntime _rt;
     private readonly IImagingApi _api;
+    private readonly Dms.Agent.Core.GroupPolicy.IDomainInfo _domain;
     private readonly IImagingResultSink _sink;
     private readonly IImagingDownloads _downloads;
     private readonly string _stateFile;
@@ -152,9 +153,10 @@ public sealed class ImagingRunner
     private CancellationTokenSource? _workCts;
     private string? _workKind;
 
-    public ImagingRunner(ProtectionRuntime runtime, IImagingApi api, IImagingResultSink sink, IImagingDownloads? downloads = null, string? stateDirectory = null, string? stagingRoot = null, string? recoveryRoot = null)
+    public ImagingRunner(ProtectionRuntime runtime, IImagingApi api, IImagingResultSink sink, IImagingDownloads? downloads = null, string? stateDirectory = null, string? stagingRoot = null, string? recoveryRoot = null, Dms.Agent.Core.GroupPolicy.IDomainInfo? domain = null)
     {
         _rt = runtime;
+        _domain = domain ?? new Dms.Agent.Core.GroupPolicy.SystemDomainInfo();
         _api = api;
         _sink = sink;
         _downloads = downloads ?? new FetcherDownloads();
@@ -830,12 +832,23 @@ public sealed class ImagingRunner
 
     private async Task<(bool, string)> DomainJoinAsync(ImagingJob job, CancellationToken ct)
     {
+        // Fetching the blob claims it once on the server, so every refusal comes first.
+        ProtectionSnapshot snapshot = await _rt.Reports.GetSnapshotAsync(TimeSpan.Zero, ct).ConfigureAwait(false);
+        if (snapshot.SystemVolumeChangesDiscarded)
+        {
+            return (false, "This PC is protected (frozen) in this session: the domain join would be undone at the next restart. Thaw it and restart it first.");
+        }
+
+        if (_domain.IsDomainJoined())
+        {
+            return (false, "This PC is already joined to a domain. It must leave that domain before it can join another.");
+        }
+
         string blob = await _api.GetImagingDomainJoinBlobAsync(ct).ConfigureAwait(false);
         string file = Path.Combine(Path.GetTempPath(), "dms-odj-" + Guid.NewGuid().ToString("N") + ".txt");
         try
         {
-            // djoin reads the blob as text written in UTF-16 (the format of its own /savefile), with a terminating NUL.
-            await File.WriteAllTextAsync(file, blob + "\0", new UnicodeEncoding(false, false), ct).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(file, DomainJoinFileBytes(blob), ct).ConfigureAwait(false);
             ProcessResult run = await _rt.Processes.RunAsync(new ProcessRequest(Path.Combine(Environment.SystemDirectory, "djoin.exe"),
                 ["/requestODJ", "/loadfile", file, "/windowspath", Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows", "/localos"], TimeSpan.FromMinutes(5)), ct).ConfigureAwait(false);
             return run.Succeeded ? (true, "Joined to the domain; the PC restarts.") : (false, $"djoin failed (exit {run.ExitCode}): {(run.StandardOutput + run.StandardError).Trim()}");
@@ -845,6 +858,22 @@ public sealed class ImagingRunner
             // The ODJ blob (the PC's domain join secret) is removed whatever happened; IO and access errors are ignored.
             TryDeleteFile(file);
         }
+    }
+
+    /// <summary>
+    /// The file djoin /requestODJ /loadfile reads: the base64 blob as UTF-16LE with the byte order mark FF FE and a terminating NUL, the
+    /// format of djoin's own /savefile and of Samba's "net offlinejoin provision savefile=". Without the mark djoin refuses it with
+    /// "The provisioning data is not valid: 0x57" (seen on Windows 11 24H2).
+    /// </summary>
+    public static byte[] DomainJoinFileBytes(string blob)
+    {
+        byte[] text = new UnicodeEncoding(bigEndian: false, byteOrderMark: false).GetBytes(blob.Trim() + "\0");
+        byte[] bytes = new byte[text.Length + 2];
+        bytes[0] = 0xFF;
+        bytes[1] = 0xFE;
+        Buffer.BlockCopy(text, 0, bytes, 2, text.Length);
+
+        return bytes;
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------------------

@@ -89,4 +89,26 @@ public class NetworkPolicyRuleTests
         Assert.Contains("dry-run", message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("static", message, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void Automatic_dns_is_read_from_the_static_setting_and_reset_with_the_dns_client()
+    {
+        // On a DHCP adapter DNSServerSearchOrder lists the DHCP servers, so "no servers listed" reported a correct reset as not automatic.
+        System.Type handler = typeof(PolicyApplyHandler);
+        System.Type selectorType = handler.GetNestedType("NetworkSelectorSpec", System.Reflection.BindingFlags.NonPublic)!;
+        object selector = Activator.CreateInstance(selectorType, "Ethernet 2", null, null)!;
+        string Build(string name, params object?[] args) => (string)handler
+            .GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+            .Invoke(null, args)!;
+
+        string read = Build("BuildReadNetworkConfigScript", selector);
+        Assert.Contains("-Name NameServer", read, StringComparison.Ordinal);
+        Assert.Contains("dns_automatic = [string]::IsNullOrWhiteSpace($staticDns)", read, StringComparison.Ordinal);
+        Assert.DoesNotContain("dns_automatic = ($rawDns.Count -eq 0)", read, StringComparison.Ordinal);
+
+        string reset = Build("BuildApplyDnsScript", selector, "automatic", Array.Empty<string>());
+        Assert.Contains("-ResetServerAddresses", reset, StringComparison.Ordinal);
+        string setStatic = Build("BuildApplyDnsScript", selector, "static", new[] { "10.0.0.10" });
+        Assert.Contains("'10.0.0.10'", setStatic, StringComparison.Ordinal);
+    }
 }

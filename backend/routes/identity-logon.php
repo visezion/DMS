@@ -33,6 +33,7 @@ Route::middleware('auth')->prefix('admin/identity/logon')->name('admin.identity.
         Route::post('/lifecycle/preview', [AccountLifecycleController::class, 'preview'])->middleware('throttle:10,1')->name('lifecycle.preview');
         Route::post('/lifecycle/run', [AccountLifecycleController::class, 'run'])->middleware('throttle:5,1')->name('lifecycle.run');
         Route::post('/service/deploy', [LogonServiceController::class, 'deploy'])->middleware('throttle:20,1')->name('service.deploy');
+        Route::post('/service/join', [LogonServiceController::class, 'join'])->middleware('throttle:10,1')->name('service.join');
         Route::post('/roles', [RoleRulesController::class, 'store'])->middleware('throttle:30,1')->name('roles.store');
         Route::post('/roles/{rule}', [RoleRulesController::class, 'update'])->middleware('throttle:30,1')->name('roles.update');
         Route::post('/roles/{rule}/delete', [RoleRulesController::class, 'destroy'])->middleware('throttle:30,1')->name('roles.destroy');

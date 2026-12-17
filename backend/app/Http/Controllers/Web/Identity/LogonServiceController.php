@@ -9,6 +9,8 @@ use App\Services\Identity\DirectoryException;
 use App\Services\Identity\IdentityJobs;
 use App\Services\Identity\Logon\LogonJobService;
 use App\Services\Identity\Logon\LogonServiceManager;
+use App\Services\Identity\Logon\RemoteDomainJoin;
+use App\Services\GroupPolicy\GpoDirectoryReader;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,8 +22,25 @@ class LogonServiceController extends DirectoryController
     {
     }
 
-    public function index(Request $request): View
+    public function index(Request $request, RemoteDomainJoin $join, GpoDirectoryReader $reader): View
     {
+        // "Join from DMS": the PCs not joined yet (with why one cannot be joined now) and the OUs a new computer account may go to.
+        $joinUnavailable = $join->unavailableReason();
+        $joinDevices = [];
+        $joinOus = [];
+        if ($joinUnavailable === null) {
+            foreach (Device::query()->orderBy('hostname')->limit(500)->get() as $d) {
+                if (LogonJobService::domainJoinedOf($d) !== true) {
+                    $joinDevices[] = ['id' => $d->id, 'hostname' => (string) $d->hostname, 'refusal' => $join->deviceRefusal($d)];
+                }
+            }
+            try {
+                $joinOus = collect($reader->containers())->filter(fn ($c) => $c->type === 'ou')
+                    ->map(fn ($c) => ['dn' => $c->dn, 'name' => $c->name, 'depth' => $c->depth])->values()->all();
+            } catch (\Throwable) {
+                $joinOus = [];
+            }
+        }
         $svc = $this->service->current();
         $stale = $svc?->last_seen_at === null || $svc->last_seen_at->lt(now()->subMinutes(5));
 
@@ -38,6 +57,9 @@ class LogonServiceController extends DirectoryController
             'devices' => Device::query()->orderBy('hostname')->limit(500)->get(['id', 'hostname']),
             'publicBase' => rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/'),
             'domainJoin' => $this->service->domainJoin(),
+            'joinUnavailable' => $joinUnavailable,
+            'joinDevices' => $joinDevices,
+            'joinOus' => $joinOus,
             'canManage' => $request->user()->hasPermission('identity.logon.manage'),
         ]);
     }
@@ -105,6 +127,43 @@ class LogonServiceController extends DirectoryController
         $data = $request->validate(['package' => ['required', 'file'], 'version' => ['required', 'string', 'max:64'], 'signature' => ['nullable', 'string', 'max:4000']]);
 
         return $this->attempt(fn () => $this->jobs->storePackage($request->file('package'), $data['version'], $data['signature'] ?? null, $request->user()->id), 'The package was stored. Its fingerprint was computed by the server.');
+    }
+
+    /**
+     * "Join to the domain" from DMS (offline domain join, see RemoteDomainJoin): one enrolled PC, optionally the OU a new computer
+     * account goes to (only an OU the domain controller listed). The PC joins and restarts the next time it checks in.
+     */
+    public function join(Request $request, RemoteDomainJoin $join, GpoDirectoryReader $reader): RedirectResponse
+    {
+        $data = $request->validate([
+            'device_id' => ['required', 'uuid'],
+            'ou' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $device = Device::query()->find($data['device_id']);
+        if ($device === null) {
+            return back()->withErrors(['directory' => 'Choose a computer.']);
+        }
+        $ou = trim((string) ($data['ou'] ?? ''));
+        if ($ou !== '') {
+            try {
+                $known = collect($reader->containers())->filter(fn ($c) => $c->type === 'ou')->pluck('dn')->all();
+            } catch (\Throwable) {
+                $known = [];
+            }
+            if (! in_array($ou, $known, true)) {
+                return back()->withErrors(['directory' => 'That OU is not in the domain. Reload the page and choose it again.'])->withInput();
+            }
+        }
+        if (($reason = $join->refusal($device)) !== null) {
+            return back()->withErrors(['directory' => $reason])->withInput();
+        }
+        try {
+            $join->queue($device, $ou !== '' ? $ou : null, $request->user()->id);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['directory' => $e->getMessage()])->withInput();
+        }
+
+        return back()->with('status', 'The computer joins the domain the next time it checks in, then restarts about a minute later.');
     }
 
     public function deploy(Request $request): RedirectResponse

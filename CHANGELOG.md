@@ -10,6 +10,41 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-17
+
+### Added
+
+- **Join a computer to the domain from DMS.** The card **Join a computer to the domain** on the Windows sign-in service page can now join an
+  enrolled computer without anyone going to it: choose the computer and, if you like, the OU for a new computer account, and press **Join to the
+  domain**. The domain controller prepares an offline domain join for the computer's name; DMS hands it out once, encrypted to a one-time key
+  of that computer (agent 1.15.11), so no domain password and no readable join data cross the network. The agent joins and restarts the computer
+  about a minute later. Computers that are already joined, protected by DMS Freeze, have an older agent or a name the domain cannot use are
+  listed with the reason. The USB-kit join now also gets its data encrypted on agent 1.15.11. The computer must reach the domain controller as its
+  DNS server after the restart. Tested on 2026-12-17 on a Windows 11 24H2 PC (agent 1.15.11) with a lab Samba 4.19 domain controller:
+  the PC joined into the chosen OU, restarted, applied a GPO linked to that OU, and a domain user signed in; it then left the domain
+  through DMS (domain_leave) and its account was removed. Not tested yet: a PC that already has an account in another OU, and the USB-kit
+  join with agent 1.15.11.
+- **Video tutorials in the Docs.** Docs has a new **Video tutorials** section with 45 narrated tours (two to four minutes each), one per menu page and grouped like the menu: a player, and next to it the list with each video's title and what you will learn. **Open this page** goes to the page the video covers, and `#video-<id>` in the address opens one video directly. The help panel of a page (the question mark next to its title) now has a **Watch the video** link when that page has a video. The videos are about 720 MB, so they are not in git: copy the MP4 files into `storage/app/tutorials` on the server (on a Docker install `<install folder>/shared/storage/app/tutorials`, or set `DMS_TUTORIALS_PATH`). Until a file is there the section says how to add it and lists that video as not on this server. They stream only to signed-in people, with seeking (HTTP range requests), and only for the 45 known names. The narration is in English (recorded on a demo server with made-up data); the titles, descriptions and the section are in Turkish and English.
+
+### Fixed
+
+- **USB-kit domain join on PostgreSQL.** The result of a domain join that does not belong to a re-image (a USB-kit PC, or a join from DMS)
+  was answered with an error 500 on every try, because the server looked up a deployment with an empty id; the PC kept the result in its
+  outbox and the job stayed open. Agent 1.15.11 also writes the join data in the file format djoin expects (UTF-16 with its byte order mark);
+  agent 1.15.10 and older made djoin answer "The provisioning data is not valid: 0x57".
+- **DNS policy "automatic" on a DHCP network card.** Resetting a card's DNS to automatic (also when a DNS policy is removed) was always
+  reported as not compliant, because the agent counted the servers the network's DHCP hands out as static ones. Agent 1.15.12 reads the
+  card's own static DNS setting instead, and resets it with the Windows DNS client.
+
+### Changed
+
+- **A new Overview page.** The Overview (`/admin`) now reads top to bottom: a header with today's date, **Refresh** and **Export report** (a CSV file with the same numbers: counts and fixed labels only, never names typed by people); a strip that says how many items need attention and names each one with a link (or that nothing does); six tiles (managed devices with how many joined in the last 30 days, online, offline, active jobs, policy compliance, security score), each opening the list it counts; **Fleet health and compliance** (a donut with the total in the middle, a one-line summary, a legend that opens the matching device list, and a group scope); **Job run activity** (stacked bars per day for 7 days with gridlines, the success rate of those days beside it, and an accessible table); **Security posture** (the security score as a gauge, the latest command signing key and rejected replay attempts); **Needs attention** with a button per item; **Quick actions**; **System health** (the problems of the last health check, with the healthy and skipped checks folded under Show more, and branch relays); **Scheduled power**; and short tables for **Recently active devices**, **Latest job runs** (job type, package and PC instead of the raw job id) and **Recent activity** (readable sentences; the agents' own job acknowledgements and results are left out, and a task that repeats is one row with a count), plus **Audit events**. Every number is live, read from the database and the DMS services when the page opens; a panel with nothing to show says so instead of inventing a figure. Offline now matches the Devices page filter (quarantined PCs are counted on their own). Narrow cards rearrange themselves (the legend goes under the donut, the success rate under the chart). Available in Turkish and English; no external images, fonts or scripts are used.
+
+### Security
+
+- **Guzzle 7.19.1.** The HTTP client the server uses for outgoing requests is updated from 7.17.5 to 7.19.1 (and PSR-7 to 2.13.8)
+  for advisory GHSA-jxpx-53gf-mvvw (a `Proxy` request header could be used as the HTTP proxy on CLI application servers).
+
 ## [0.14.0] - 2026-12-16
 
 ### Added

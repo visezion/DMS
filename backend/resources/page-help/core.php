@@ -3,26 +3,32 @@
 return [
 
     'admin.dashboard' => [
-        'purpose' => 'The Overview page. It shows the state of your device fleet at a glance and lists what needs attention, with links to the pages where you fix it.',
+        'purpose' => 'The Overview page. It shows the state of your device fleet at a glance and lists what needs attention, with links to the pages where you fix it. Every number on it is live: it is read from the database and the DMS services each time the page opens.',
         'actions' => [
-            'Enroll devices (top right) opens the enrollment page. It only shows if you may write devices.',
-            'Each "needs attention" item has a link (Review, Open jobs, Open policies, Open devices) that goes to the page that handles it.',
-            'The quick links row opens Enroll devices, All devices, Deploy software, Jobs, Workstation Protection, Helpdesk and Agent delivery. Only links you have permission for are shown.',
-            'All devices and All jobs open the full lists. Device names in the recent list open that device.',
+            'The six tiles show managed devices (with how many joined in the last 30 days), online, offline, active jobs, policy compliance and the security score. Each tile opens the list it counts, for example Offline opens the devices that are offline.',
+            'The strip at the top names every problem in short and links to it. In Needs attention each item has a button (Review, Open jobs, Open policies, View devices) that goes to the page that handles it; items beyond the first three open under "Show more".',
+            'Quick actions open Enroll devices, Create group, Deploy software, Policies, Workstation Protection, Helpdesk and Agent delivery. Only links you have permission for are shown. Refresh reads every number again; Export report downloads the same numbers as a CSV file.',
+            'In Fleet health and compliance, pick a group in the scope list to see only its devices. The rows of the legend open the matching device list.',
+            'Job run activity has a link to the Jobs page.',
+            'Recent activity, System health and Scheduled power open the audit log, the health check and the power schedules.',
         ],
         'sees' => [
-            'Summary tiles: device totals and counts of online, offline and waiting-to-enroll devices, plus job and compliance counts. These are real counts from the database.',
-            'Attention list: kill switch on, devices without a request-signing key, failed job runs, non-compliant policy results, devices waiting to enroll, offline devices, and runs waiting for a retry. An empty list means nothing needs action.',
-            'A device counts as offline when it has not checked in during the last 2 minutes.',
-            'Job trend table: per day, how many job runs succeeded, failed or are still active.',
-            'Recent devices and recent jobs with status badges (green Online or Succeeded, red Failed, blue Pending/Acked/Running, amber Quarantined, gray otherwise).',
-            'Security counters: when the latest signing key was created, replay attempts rejected, and audit events recorded.',
+            'Header: today’s date, Refresh and Export report. The CSV file holds counts and fixed labels only (devices, fleet health, jobs, compliance, security, job runs per day, system health), never names typed by people. Under it a strip says how many items need attention and names each one, or says that nothing does.',
+            'Tiles: real counts. Online and offline use the check-in window (2 minutes by default). Policy compliance is the share of compliance results that are compliant. The security score is the one in the top bar (Security hardening).',
+            'Attention list: kill switch on, devices without a request-signing key, failed job runs of the last 7 days, non-compliant policy results, PCs with a protection error, devices waiting to enroll, offline or quarantined devices, runs waiting for a retry, and a failed or warning health check. An empty list means nothing needs action.',
+            'Fleet health and compliance: every device is counted once (online and compliant, online and non-compliant, offline, waiting to enroll, quarantined), with the total in the middle and one line under it that sums it up (for example All devices offline).',
+            'Job run activity: per day for the last 7 days, runs that succeeded and failed (bars), and beside it the success rate of those 7 days. A table with the same numbers is there for screen readers.',
+            'Recent activity: the newest audit events (people with the audit permission). System health: the checks of the last health check, plus branch relays (people who manage settings). Scheduled power: active schedules, the PCs they cover, the next wake or shutdown and the schedules themselves (people who may see power schedules). A panel with nothing to show says so.',
+            'Latest job runs show what ran (job type and package) and on which PC. Recent devices show status badges (green Online or Succeeded, red Failed, blue Pending/Acked/Running, amber Quarantined, gray otherwise).',
+            'Security posture: the security score as a gauge (the same score as in the top bar), when the latest command signing key was created and how many replay attempts were rejected. Audit events: how many are recorded, with a link to the audit log.',
             'A device authentication banner appears when some devices have no request-signing key. It says whether their unsigned requests are still accepted (compat mode) or already rejected.',
         ],
         'know' => [
             'The page only reads data. Nothing on it changes a device.',
+            'Nothing is estimated: when there is no data (no health check yet, no power schedule, no compliance results) the panel says so instead of showing a number.',
             'Devices without a signing key must be re-enrolled with a new enrollment token once compat mode ends.',
-            'Which tiles and links you see depends on your role permissions.',
+            'Recently active devices, Latest job runs and Recent activity are short tables with a link to the full list under each.',
+            'Which tiles, panels and links you see depends on your role permissions.',
         ],
         'related' => [
             ['Devices', 'admin.devices'],
@@ -627,15 +633,18 @@ return [
         'actions' => [
             'Use the section links at the top to jump to Quick Start, Capabilities, Intelligence Guide, Workstation Protection, Feature Guide, Admin Functions, API Reference, Security and Ops, Troubleshooting, Runbooks and the UI Update Log.',
             'Read the Admin Function Map for what each page is for.',
+            'Watch a video tutorial: pick one in the list next to the player under Video tutorials. Open this page goes to the page the video covers.',
         ],
         'sees' => [
             'Quick Start steps for the backend and the agent.',
+            'Video tutorials: 45 narrated tours (two to four minutes each), one per menu page, grouped like the menu.',
             'Guides for Endpoint Intelligence and Workstation Protection (DMS Freeze), with permissions and safe operation notes.',
             'An Agent lifecycle section, API reference and troubleshooting notes.',
             'The UI Update Log with a last update date.',
         ],
         'know' => [
             'The page is read only.',
+            'The videos are not in the code because they are large. The server administrator copies the MP4 files into storage/app/tutorials (on a Docker install, the shared folder of the install, for example /opt/dms/shared/storage/app/tutorials). Until then the section says how. The help panel of a page links to its video when the file is there.',
             'DMS Native Protection is experimental: on one physical Windows 11 Pro PC the convert install, freeze (changes are gone after a restart), maintenance (a program installed in the window stays) and recovery boot work. Uninstall and Install from image on hardware are not tested yet. Treat first deployments as pilots.',
             'Start with Getting started at the top of this page: install the server, enroll a PC, first policy.',
         ],

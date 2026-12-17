@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Web\Docs;
 
 use App\Http\Controllers\Controller;
+use App\Support\Docs\TutorialVideos;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class DocsController extends Controller
 {
@@ -25,7 +27,23 @@ class DocsController extends Controller
         }
 
         // $docsTranslated[key] is true when a hand-written Turkish copy (<name>.tr.md) was loaded for this page.
-        return view('admin.docs', $data + ['docsTranslated' => $translated]);
+        return view('admin.docs', $data + ['docsTranslated' => $translated, 'tutorials' => TutorialVideos::bySection()]);
+    }
+
+    /**
+     * Streams one tutorial video. Only catalog ids are accepted, so a name can never point outside the tutorials folder.
+     * The file response answers Range requests (206), which browsers use to seek and to start playing before the end.
+     */
+    public function video(string $video): BinaryFileResponse
+    {
+        $path = TutorialVideos::path($video);
+        abort_if($path === null, 404);
+
+        return response()->file($path, [
+            'Content-Type' => 'video/mp4',
+            'Cache-Control' => 'private, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**

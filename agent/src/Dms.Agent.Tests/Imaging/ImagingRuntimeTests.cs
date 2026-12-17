@@ -11,8 +11,9 @@ namespace Dms.Agent.Tests.Imaging;
 /// <summary>The agent side of golden image deployment: staging, arming with the personalization, capture preparation, the post-re-image report and upload.</summary>
 public sealed class ImagingRuntimeTests : IDisposable
 {
-    private readonly TestEnv _env = new();
+    private readonly TestEnv _env = new(e => e.Engine.SessionThawed = true);
     private readonly FakeApi _api = new();
+    private readonly FakeDomain _domain = new();
     private readonly FakeSink _sink = new();
     private readonly FakeDownloads _downloads = new();
     private readonly string _recovery;
@@ -22,7 +23,7 @@ public sealed class ImagingRuntimeTests : IDisposable
     {
         _recovery = Path.Combine(_env.Root, "DMSRecovery");
         _env.Processes.Handler = request => ProcessResult.Ok("{\"ok\": true}");
-        _runner = new ImagingRunner(_env.Runtime, _api, _sink, _downloads, Path.Combine(_env.Root, "state"), Path.Combine(_env.Root, "staging"), _recovery);
+        _runner = new ImagingRunner(_env.Runtime, _api, _sink, _downloads, Path.Combine(_env.Root, "state"), Path.Combine(_env.Root, "staging"), _recovery, _domain);
     }
 
     public void Dispose() => _env.Dispose();
@@ -453,6 +454,61 @@ public sealed class ImagingRuntimeTests : IDisposable
     }
 
     [Fact]
+    public void The_domain_join_file_is_utf16_with_the_byte_order_mark_and_a_terminating_nul()
+    {
+        byte[] bytes = ImagingRunner.DomainJoinFileBytes("ARAIAMzMzMy=\n");
+
+        Assert.Equal(0xFF, bytes[0]);
+        Assert.Equal(0xFE, bytes[1]);
+        Assert.Equal(0, bytes[^1]);
+        Assert.Equal(0, bytes[^2]);
+        Assert.Equal("ARAIAMzMzMy=\0", System.Text.Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2));
+    }
+
+    [Fact]
+    public async Task Domain_join_is_refused_without_fetching_the_blob_when_the_PC_is_already_in_a_domain()
+    {
+        _domain.Joined = true;
+
+        string status = await RunToEnd("domain_join_odj", new { });
+
+        Assert.Equal("failed", status);
+        Assert.Equal(0, _api.BlobFetches);
+        Assert.DoesNotContain(_env.Processes.Requests.ToArray(), r => r.FileName.EndsWith("djoin.exe", StringComparison.OrdinalIgnoreCase));
+        await Task.Delay(100);
+        Assert.False(Restarted());
+    }
+
+    [Fact]
+    public async Task Domain_join_is_refused_without_fetching_the_blob_while_the_PC_is_protected()
+    {
+        using var frozen = new TestEnv();
+        var api = new FakeApi();
+        var sink = new FakeSink();
+        var runner = new ImagingRunner(frozen.Runtime, api, sink, _downloads, Path.Combine(frozen.Root, "state"), Path.Combine(frozen.Root, "staging"), Path.Combine(frozen.Root, "DMSRecovery"), new FakeDomain());
+
+        runner.Start("domain_join_odj", Envelope("domain_join_odj", new { }), CancellationToken.None);
+        for (int i = 0; i < 200 && sink.Posted.Count == 0; i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.Equal("failed", Assert.Single(sink.Posted).Status);
+        Assert.Equal(0, api.BlobFetches);
+        await Task.Delay(100);
+        Assert.False(frozen.Engine.Calls.ToArray().Any(c => c.Contains("restart", StringComparison.OrdinalIgnoreCase)) || frozen.Processes.Requests.ToArray().Any(r => r.FileName == frozen.Runtime.Paths.ShutdownExe));
+    }
+
+    private sealed class FakeDomain : Dms.Agent.Core.GroupPolicy.IDomainInfo
+    {
+        public bool Joined { get; set; }
+
+        public string ComputerName => "TESTPC";
+
+        public bool IsDomainJoined() => Joined;
+    }
+
+    [Fact]
     public async Task A_failed_capture_removes_the_prepared_secrets()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_env.Runtime.Paths.EngineConsoleExe)!);
@@ -616,7 +672,13 @@ public sealed class ImagingRuntimeTests : IDisposable
             return Task.FromResult(Uploaded.Length);
         }
 
-        public Task<string> GetImagingDomainJoinBlobAsync(CancellationToken cancellationToken) => Task.FromResult("BLOB");
+        public int BlobFetches;
+
+        public Task<string> GetImagingDomainJoinBlobAsync(CancellationToken cancellationToken)
+        {
+            BlobFetches++;
+            return Task.FromResult("BLOB");
+        }
 
         public string SealToken { get; set; } = "seal-token-0123456789abcdef";
 

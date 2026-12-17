@@ -1,3 +1,10 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-domain-join-overview">
+            <p class="font-medium text-slate-900">0.15.0: Join a computer to the domain from DMS, a new Overview page and video tutorials.</p>
+            <p>- New: Windows sign-in, Service, Join a computer to the domain joins an enrolled PC without anyone going to it. Choose the PC and the OU; the domain controller prepares an offline join that DMS hands out once, encrypted to that PC (agent 1.15.11 or newer), and the PC restarts about a minute later. Tested on a Windows 11 PC with a Samba domain controller.</p>
+            <p>- New: the Overview page reads top to bottom: what needs attention, six key-number tiles, fleet health, job activity, security posture, scheduled power and recent activity in readable sentences, with a CSV export.</p>
+            <p>- New: Docs has 45 video tutorials, one per menu page, and the help of a page links to its video. The video files are copied to the server, they are not in git.</p>
+            <p>- Fixed: a domain join result from a USB-kit PC no longer fails with error 500, and DNS automatic on a DHCP network card is now reported as compliant (agent 1.15.12).</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-power-diagnose">
             <p class="font-medium text-slate-900">0.14.0: Power schedules with proof of wake, Diagnose this PC, software usage and a setup checklist.</p>
             <p>- New: power schedules wake lab PCs before the first class and shut them down after the last one, per room or PC. The Wake-up readiness table checks and prepares each PC for Wake-on-LAN, one PC per network can relay the wake, and every scheduled wake records whether the PC really woke up.</p>

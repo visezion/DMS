@@ -25,7 +25,7 @@ Updated with every release. "Tested" means run on a real server or PC, not only 
 
 | Item (changelog "Not tested yet") | Status | How it was tested / what it needs |
 |---|---|---|
-| Ubuntu install and upgrade (Docker, PostgreSQL) | Tested | Fresh install on a wiped Ubuntu 24.04 server (0.10.2), then every release with `dmsctl upgrade` (last: the 0.14.0 code on 2026-12-16). |
+| Ubuntu install and upgrade (Docker, PostgreSQL) | Tested | Fresh install on a wiped Ubuntu 24.04 server (0.10.2), then every release with `dmsctl upgrade` (last: the 0.15.0 code on 2026-12-17). |
 | Ubuntu backup and restore | Tested 2026-12-14 | `dmsctl backup` (encrypted, mode 600, no secret readable) then `dmsctl restore --verify` and `--yes` on the same server: a value written after the backup was gone, all counts matched, the dashboard came back. Restoring onto a different server is not tested yet. |
 | Production mode (HTTPS only) on Ubuntu | Tested | `dmsctl mode production` on the test server (0.10.2). |
 | A Windows PC enrolled to an Ubuntu server, running jobs | Tested | Windows 11 PC, December 2026: policies, packages, printing, PaperCut client install. |

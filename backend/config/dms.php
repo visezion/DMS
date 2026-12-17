@@ -6,6 +6,9 @@ return [
     // testing = plain HTTP only, for a test server; production = HTTPS only (secure cookies, https links). Empty on
     // installations made before server modes existed: nothing is changed. Applied by App\Support\ServerMode.
     'server_mode' => env('DMS_SERVER_MODE', ''),
+    // Docs > Video tutorials: the folder that holds the tutorial MP4 files (<id>.mp4, see App\Support\Docs\TutorialVideos).
+    // They are not in git; copy them here. The default is inside storage, the shared volume of a Docker install.
+    'tutorials_path' => env('DMS_TUTORIALS_PATH', storage_path('app/tutorials')),
     // Health check (self-test): the server disk warns when less than this percent is free.
     'health' => [
         'min_free_percent' => (float) env('DMS_HEALTH_MIN_FREE_PERCENT', 10),

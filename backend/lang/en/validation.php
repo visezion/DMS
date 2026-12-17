@@ -143,6 +143,7 @@ return [
         'broadcast' => 'broadcast',
         'device_uri' => 'printer address',
         'device_id' => 'device',
+        'ou' => 'OU',
         'device_ids' => 'devices',
         'device_group_id' => 'device group',
         'group_id' => 'group',

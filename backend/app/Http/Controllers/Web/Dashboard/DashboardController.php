@@ -12,16 +12,73 @@ use App\Models\KeyMaterial;
 use App\Models\PackageModel;
 use App\Models\Policy;
 use App\Models\Health\HealthCheckRun;
+use App\Models\DeviceGroup;
+use App\Services\Dashboard\OverviewPanels;
 use App\Services\Health\HealthCheckRunner;
+use Illuminate\Http\Request;
 use App\Support\Admin\ReadsControlPlaneSettings;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DashboardController extends Controller
 {
     use ReadsControlPlaneSettings;
 
-    public function dashboard(): View
+    /**
+     * The Overview as a CSV file (Export report): the same live numbers the page shows, computed by the same code, one row per figure.
+     * Only counts and fixed labels are written, never names typed by people, so the file has nothing to leak or to inject.
+     */
+    public function exportReport(Request $request): StreamedResponse
     {
+        $data = $this->dashboard($request)->getData();
+        $m = $data['metrics'];
+        $dh = $data['deviceHealth'];
+        $rows = [
+            ['Overview report', 'Created', now()->toIso8601String()],
+            ['Devices', 'Managed devices', $m['devices_total']],
+            ['Devices', 'Online now', $m['devices_online']],
+            ['Devices', 'Offline', $m['devices_offline']],
+            ['Devices', 'Waiting to enroll', $m['devices_pending']],
+            ['Devices', 'Quarantined', $m['devices_quarantined']],
+            ['Devices', 'New in the last '.$data['growth']['days'].' days', $data['growth']['new']],
+            ['Fleet health', 'Online and compliant', $dh['online_compliant']],
+            ['Fleet health', 'Online and non-compliant', $dh['online_noncompliant']],
+            ['Jobs', 'Active jobs', $m['jobs_active']],
+            ['Jobs', 'Running job runs', $m['jobs_running']],
+            ['Jobs', 'Failed job runs, last 7 days', $m['jobs_failed_7d']],
+            ['Policy compliance', 'Compliant results', $m['compliance_compliant']],
+            ['Policy compliance', 'All results', $m['compliance_total']],
+            ['Policy compliance', 'Rate (%)', $m['compliance_rate'] ?? ''],
+            ['Security', 'Security score (%)', $data['securityScore']],
+            ['Security', 'Replay attempts rejected', $m['replay_rejects']],
+            ['Security', 'Audit events recorded', $m['audit_events']],
+        ];
+        foreach ($data['charts']['job_trend'] as $day) {
+            $rows[] = ['Job runs by day', (string) $day['label'].' succeeded', (int) $day['success']];
+            $rows[] = ['Job runs by day', (string) $day['label'].' failed', (int) $day['failed']];
+        }
+        foreach ((array) ($data['systemHealth']['rows'] ?? []) as $check) {
+            $rows[] = ['System health', (string) $check['label'], (string) $check['status']];
+        }
+
+        return response()->streamDownload(function () use ($rows): void {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Section', 'Item', 'Value']);
+            foreach ($rows as $row) {
+                // A cell that starts with = + - @ would run as a formula in a spreadsheet: prefix it so it stays text.
+                fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+@-]/', $v) === 1 ? "'".$v : $v, $row));
+            }
+            fclose($out);
+        }, 'dms-overview-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function dashboard(Request $request): View
+    {
+        $panels = app(OverviewPanels::class);
+        $user = $request->user();
+        // The scope of the health card: all devices, or the members of one group (an unknown value means all devices).
+        $scope = (string) $request->query('scope', '');
+        $scopeGroup = $scope !== '' ? DeviceGroup::query()->find($scope, ['id', 'name']) : null;
         $windowStart = now()->subDays(6)->startOfDay();
         $onlineThreshold = now()->subMinutes(Device::onlineWindowMinutes());
         $days = collect(range(6, 0))
@@ -41,10 +98,13 @@ class DashboardController extends Controller
             ->where('last_seen_at', '>', $onlineThreshold)
             ->count();
         $devicesEnrolled = Device::query()->where('status', '!=', 'pending')->count();
-        $devicesOffline = max(0, $devicesTotal - $devicesOnline - $devicesPending);
+        $devicesQuarantined = Device::query()->where('status', 'quarantined')->count();
+        // Offline = the same devices the Devices page lists for status=offline (quarantined PCs are their own count).
+        $devicesOffline = max(0, $devicesTotal - $devicesOnline - $devicesPending - $devicesQuarantined);
         $jobsPending = JobRun::query()->whereIn('status', ['pending', 'acked', 'running'])->count();
         // The Jobs page counts jobs that still have an unfinished run, so the home tile counts the same (not the runs).
         $jobsActive = (int) JobRun::query()->whereIn('status', ['pending', 'acked', 'running'])->distinct()->count('job_id');
+        $jobsRunning = JobRun::query()->where('status', 'running')->count();
         $jobsFailed = JobRun::query()->where('status', 'failed')->count();
         $jobsSuccess = JobRun::query()->where('status', 'success')->count();
         $replayRejects = JobRun::query()
@@ -107,10 +167,30 @@ class DashboardController extends Controller
             'total' => (int) ($anomalyTrendRows[$day] ?? 0),
         ])->values();
 
+        $healthCheck = $this->healthCheckSummary();
+        $can = fn (string $slug): bool => (bool) $user?->hasPermission($slug);
+
         return view('admin.dashboard', [
             'deviceAuthWarning' => $this->deviceAuthWarning(),
-            'healthCheck' => $this->healthCheckSummary(),
+            'healthCheck' => $healthCheck,
+            'growth' => $panels->growth($devicesTotal),
+            'securityScore' => $panels->securityScore(),
+            'deviceHealth' => $panels->deviceHealth($scopeGroup?->id),
+            'scopeGroup' => $scopeGroup,
+            'groupOptions' => $panels->groupOptions(),
+            'recentActivity' => $can('audit.read') ? $panels->recentActivity(6) : null,
+            'latestRuns' => $panels->latestRuns(8),
+            'systemHealth' => $can('settings.manage') ? $panels->systemHealth($healthCheck, $user) : null,
+            'power' => $can('power.view') ? $panels->power() : null,
+            'protectionErrors' => $can('protection.view') ? $this->protectionErrors() : 0,
+            'branding' => \App\Support\Branding::get(),
             'metrics' => [
+                'devices_quarantined' => $devicesQuarantined,
+                'jobs_running' => $jobsRunning,
+                'online_window_minutes' => Device::onlineWindowMinutes(),
+                'compliance_total' => $complianceTotal,
+                'compliance_compliant' => $complianceCompliant,
+                'jobs_failed_7d' => $panels->failedRuns7d(),
                 'devices_total' => $devicesTotal,
                 'devices_online' => $devicesOnline,
                 'devices_offline' => $devicesOffline,
@@ -130,7 +210,6 @@ class DashboardController extends Controller
                 'replay_rejects' => $replayRejects,
                 'last_key_rotation' => $lastKeyRotation,
             ],
-            'recent_jobs' => JobRun::query()->latest('updated_at')->limit(8)->get(),
             'recent_devices' => Device::query()->latest('updated_at')->limit(8)->get(),
             'recent_anomaly_cases' => BehaviorAnomalyCase::query()
                 ->with('device:id,hostname')
@@ -175,7 +254,7 @@ class DashboardController extends Controller
      * The last finished health check for the Overview (null for people who may not open it, or when none has run). A run that is still
      * waiting for the test PC is not reported yet. Server checks count only for people who look after the server.
      *
-     * @return array{status:string,at:\Illuminate\Support\Carbon}|null
+     * @return array{status:string,at:\Illuminate\Support\Carbon,results:array<int,array<string,mixed>>}|null
      */
     private function healthCheckSummary(): ?array
     {
@@ -193,7 +272,17 @@ class DashboardController extends Controller
         }
         $results = \App\Services\Health\HealthCheckVisibility::visibleResults((array) $run->results, $user);
 
-        return ['status' => HealthCheckRunner::overall($results), 'at' => $run->finished_at ?? $run->started_at];
+        return ['status' => HealthCheckRunner::overall($results), 'at' => $run->finished_at ?? $run->started_at, 'results' => array_values($results)];
+    }
+
+    /** PCs whose protection reports an error (one grouped query). 0 when the protection module cannot be read. */
+    private function protectionErrors(): int
+    {
+        try {
+            return (int) (app(\App\Services\Protection\Queries\ProtectionDeviceQuery::class)->statusCounts()['error'] ?? 0);
+        } catch (\Throwable) {
+            return 0;
+        }
     }
 
     /**

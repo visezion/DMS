@@ -24,7 +24,7 @@ final class SambaAdConnector implements Connector
 
     public static function manifest(): Manifest
     {
-        $s = fn (string $title, int $order, array $extra = []) => array_merge(['type' => 'string', 'title' => $title, 'maxLength' => 500, 'x-order' => $order], $extra);
+        $s = fn (string $title, int|float $order, array $extra = []) => array_merge(['type' => 'string', 'title' => $title, 'maxLength' => 500, 'x-order' => $order], $extra);
 
         return new Manifest(
             id: 'samba_ad',

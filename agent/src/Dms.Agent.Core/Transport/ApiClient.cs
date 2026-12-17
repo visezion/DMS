@@ -1221,7 +1221,10 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
     public async Task<string> GetImagingDomainJoinBlobAsync(CancellationToken cancellationToken)
     {
         string deviceId = ResolveDeviceId();
-        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/imaging/domain-join", deviceId, new { device_id = deviceId }, cancellationToken);
+        // A one-time key for this request: the server seals the blob to it, so the join secret is ciphertext on the wire.
+        using var ephemeral = System.Security.Cryptography.ECDiffieHellman.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var request = new { device_id = deviceId, seal_key = Convert.ToBase64String(ephemeral.ExportSubjectPublicKeyInfo()), seal_kid = "odj" };
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/imaging/domain-join", deviceId, request, cancellationToken);
         string body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
@@ -1229,6 +1232,12 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
         }
 
         using JsonDocument doc = JsonDocument.Parse(body);
+        if (doc.RootElement.TryGetProperty("sealed_blob", out JsonElement sealedBlob) && sealedBlob.ValueKind == JsonValueKind.String)
+        {
+            return Imaging.DomainJoinSeal.Open(sealedBlob.GetString() ?? string.Empty, ephemeral, deviceId);
+        }
+
+        // An older server answers with the plain blob (only over HTTPS).
         return doc.RootElement.GetProperty("blob").GetString() ?? string.Empty;
     }
 

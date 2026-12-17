@@ -21,6 +21,13 @@
         </div>
     @endif
 @endforeach
+@php $helpVideo = \App\Support\Docs\TutorialVideos::forRoute(request()->route()?->getName()); @endphp
+@if ($helpVideo !== null && \Illuminate\Support\Facades\Route::has('admin.docs'))
+    <div data-help-section="video">
+        <h3>Video tutorial</h3>
+        <p><a href="{{ route('admin.docs') }}#video-{{ $helpVideo['id'] }}" data-help-video><x-icon name="play" :size="14" /> <span>Watch the video</span></a> <span class="text-slate-500">{{ $helpVideo['title'] }}</span></p>
+    </div>
+@endif
 @if ($related !== [])
     <div data-help-section="related">
         <h3>Related</h3>
