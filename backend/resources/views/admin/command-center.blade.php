@@ -104,6 +104,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <meta name="color-scheme" content="dark" />
     <title>{{ \App\Support\Branding::title('Command Center') }}</title>
+    <script>
+        (() => { let w = 'warm'; try { w = localStorage.getItem('dms.cc.wallpaper') || 'warm'; } catch (e) {} if (!['warm', 'lake', 'custom'].includes(w)) w = 'warm'; document.documentElement.dataset.ccWall = w; })();
+    </script>
     <style>
         :root {
             --cc-bg: #050b18; --cc-panel: rgba(10, 20, 40, .42); --cc-panel-strong: rgba(9, 18, 36, .66); --cc-line: rgba(125, 211, 252, .16);
@@ -326,6 +329,56 @@
         .cc-search { background: linear-gradient(135deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .015)); }
         .cc-core { background: radial-gradient(circle at 50% 35%, rgba(186, 240, 255, .26), rgba(56, 211, 245, .08) 45%, rgba(8, 16, 32, .30) 75%); }
         .cc-bar { background: rgba(255, 255, 255, .14); }
+
+        /* Desktop glass: smoky grey frosted windows over a colourful wallpaper, large corners, room between windows. */
+        :root { --cc-r: 22px; --cc-glass-fill: linear-gradient(160deg, rgba(78, 78, 86, .40), rgba(28, 28, 34, .34));
+            --cc-glass-blur: blur(30px) saturate(160%); --cc-cyan: #5eead4; --cc-line-strong: rgba(255, 255, 255, .34); --cc-cyan-soft: rgba(255, 255, 255, .10); }
+        .cc-app { gap: 18px; padding: 16px 20px 18px; }
+        .cc-main { gap: 18px; }
+        .cc-glass { border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .30); border-left-color: rgba(255, 255, 255, .22);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .22); text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+        .cc-glass::before { background: linear-gradient(160deg, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, 0) 30%); }
+        .cc-side .cc-glass, .cc-rail { background: linear-gradient(160deg, rgba(120, 120, 128, .42), rgba(70, 70, 78, .36)); }
+        .cc-node, .cc-dots, .cc-kv, .cc-chip { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10); }
+        .cc-term { background: rgba(16, 16, 20, .66); border-color: rgba(255, 255, 255, .14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #e8e8ec; }
+        .cc-term .p { color: #fca5a5; }
+        .cc-search { background: rgba(30, 30, 36, .45); border-color: rgba(255, 255, 255, .22); }
+        .cc-rail a:hover, .cc-rail a[aria-current="page"], .cc-tabs button[aria-selected="true"], .cc-pill, .cc-hero-icon { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .32); box-shadow: none; }
+        .cc-core { background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .26), rgba(94, 234, 212, .10) 45%, rgba(20, 20, 26, .45) 75%); border-color: rgba(94, 234, 212, .8); }
+        .cc-bar i { background: linear-gradient(90deg, #5eead4, #a7f3d0); box-shadow: 0 0 8px rgba(94, 234, 212, .5); }
+        .cc-wires path { stroke: rgba(255, 255, 255, .35); } .cc-wires path.cc-flow { stroke: rgba(94, 234, 212, .95); }
+        .cc-bar--warn i { background: linear-gradient(90deg, #f59e0b, #fbbf24); box-shadow: 0 0 8px rgba(251, 191, 36, .5); }
+        .cc-bar--bad i { background: linear-gradient(90deg, #e11d48, #fb7185); box-shadow: 0 0 8px rgba(251, 113, 133, .5); }
+        .cc-dots a.on { background: #5eead4; box-shadow: 0 0 8px rgba(94, 234, 212, .7); }
+
+        .cc-wall { position: absolute; inset: 0; background-size: cover; background-position: center; display: none; }
+        html[data-cc-wall="warm"] .cc-scene svg, html[data-cc-wall="custom"] .cc-scene svg { display: none; }
+        html[data-cc-wall="warm"] .cc-wall, html[data-cc-wall="custom"] .cc-wall { display: block; }
+        html[data-cc-wall="warm"] .cc-scene::after, html[data-cc-wall="custom"] .cc-scene::after { background: rgba(0, 0, 0, .12); }
+        html[data-cc-wall="warm"] .cc-wall { background:
+            radial-gradient(ellipse 22% 30% at 50% 22%, rgba(246, 236, 214, .95), rgba(246, 236, 214, 0) 70%),
+            radial-gradient(ellipse 30% 22% at 18% 18%, rgba(198, 160, 98, .95), rgba(198, 160, 98, 0) 70%),
+            radial-gradient(ellipse 26% 26% at 82% 20%, rgba(215, 182, 120, .9), rgba(215, 182, 120, 0) 70%),
+            radial-gradient(ellipse 18% 14% at 50% 6%, rgba(130, 170, 210, .9), rgba(130, 170, 210, 0) 70%),
+            radial-gradient(ellipse 14% 20% at 30% 62%, rgba(170, 52, 40, .95), rgba(170, 52, 40, 0) 70%),
+            radial-gradient(ellipse 14% 18% at 62% 66%, rgba(60, 96, 150, .95), rgba(60, 96, 150, 0) 70%),
+            radial-gradient(ellipse 12% 16% at 78% 60%, rgba(214, 120, 60, .95), rgba(214, 120, 60, 0) 70%),
+            radial-gradient(ellipse 12% 16% at 44% 70%, rgba(236, 214, 170, .9), rgba(236, 214, 170, 0) 70%),
+            radial-gradient(ellipse 16% 14% at 12% 72%, rgba(70, 110, 72, .9), rgba(70, 110, 72, 0) 70%),
+            radial-gradient(ellipse 14% 12% at 90% 78%, rgba(150, 60, 110, .85), rgba(150, 60, 110, 0) 70%),
+            radial-gradient(ellipse 60% 22% at 50% 92%, rgba(120, 84, 52, .95), rgba(120, 84, 52, 0) 75%),
+            linear-gradient(180deg, #7a6243 0%, #9a7a50 35%, #6e5134 70%, #3e2d1e 100%); }
+
+        .cc-wallpaper { position: relative; }
+        .cc-glass.cc-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 270px; padding: 8px; display: grid; gap: 2px;
+            background: linear-gradient(160deg, rgba(70, 70, 78, .78), rgba(30, 30, 36, .78)); }
+        .cc-glass.cc-menu[hidden] { display: none; }
+        .cc-menu button, .cc-menu-file { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 12px; border: 0; background: none; color: var(--cc-text); font: inherit; text-align: left; cursor: pointer; }
+        .cc-menu button:hover, .cc-menu-file:hover, .cc-menu-file:focus-within, .cc-menu button[aria-pressed="true"] { background: rgba(255, 255, 255, .12); }
+        .cc-menu-note { margin: 6px 10px 4px; color: var(--cc-dim); font-size: 12px; line-height: 1.45; }
+        .cc-swatch { width: 26px; height: 18px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .3); flex: none; }
+        .cc-swatch--warm { background: linear-gradient(135deg, #d7b678, #a33b2f 55%, #3c6096); }
+        .cc-swatch--lake { background: linear-gradient(180deg, #16244a, #b8645a 60%, #050b18); }
     </style>
 </head>
 <body>
@@ -369,6 +422,7 @@
         </g>
         <rect y="760" width="1600" height="1" fill="#9fb8e8" opacity=".08" /><rect y="820" width="1600" height="1" fill="#9fb8e8" opacity=".06" />
     </svg>
+    <div class="cc-wall" data-cc-wall-layer></div>
 </div>
 
 <div class="cc-app">
@@ -382,6 +436,17 @@
         <div class="cc-top-right">
             <span class="flex" style="display:inline-flex;align-items:center;gap:8px"><span class="cc-dot {{ $total > 0 && $online === 0 ? 'cc-dot--warn' : '' }}"></span> <span>Connected</span></span>
             <span class="cc-clock" data-cc-clock translate="no">{{ now()->locale(app()->getLocale())->isoFormat('ddd, MMM D, YYYY  HH:mm') }}</span>
+            <div class="cc-wallpaper">
+                <button type="button" class="cc-btn" aria-haspopup="true" aria-expanded="false" aria-controls="cc-wall-menu" data-cc-wall-btn><x-icon name="palette" :size="16" /> <span>Wallpaper</span></button>
+                <div class="cc-menu cc-glass" id="cc-wall-menu" hidden data-cc-wall-menu>
+                    <button type="button" data-cc-wall="warm"><span class="cc-swatch cc-swatch--warm"></span> <span>Golden hour</span></button>
+                    <button type="button" data-cc-wall="lake"><span class="cc-swatch cc-swatch--lake"></span> <span>Night lake</span></button>
+                    <label class="cc-menu-file"><x-icon name="upload" :size="16" /> <span>Your own picture…</span><input type="file" accept="image/png,image/jpeg,image/webp" class="cc-sr" data-cc-wall-file /></label>
+                    <button type="button" data-cc-wall="remove" hidden><x-icon name="trash-2" :size="16" /> <span>Remove your picture</span></button>
+                    <p class="cc-menu-note">Your picture stays in this browser. It is not uploaded to the server.</p>
+                    <p class="cc-menu-note" hidden data-cc-wall-error>This picture could not be used. Choose a PNG, JPEG or WebP image.</p>
+                </div>
+            </div>
             <a class="cc-btn" href="{{ route('admin.dashboard') }}"><x-icon name="layout-dashboard" :size="16" /> <span>Classic view</span></a>
             <form method="POST" action="{{ route('admin.logout') }}" style="margin:0">@csrf<button type="submit" class="cc-btn" title="Sign out"><x-icon name="log-out" :size="16" /><span class="cc-sr">Sign out</span></button></form>
         </div>
@@ -605,6 +670,52 @@
 
 <script>
 (() => {
+    // Wallpaper: golden hour, night lake, or a picture of your own that stays in this browser (scaled to at most 1920 px).
+    const root = document.documentElement;
+    const wallBtn = document.querySelector('[data-cc-wall-btn]');
+    const wallMenu = document.querySelector('[data-cc-wall-menu]');
+    const wallLayer = document.querySelector('[data-cc-wall-layer]');
+    const wallFile = document.querySelector('[data-cc-wall-file]');
+    const wallRemove = document.querySelector('[data-cc-wall="remove"]');
+    const wallError = document.querySelector('[data-cc-wall-error]');
+    const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del: (k) => { try { localStorage.removeItem(k); } catch (e) {} } };
+    const applyWall = (w) => {
+        const img = store.get('dms.cc.wallpaper.image');
+        if (w === 'custom' && !img) w = 'warm';
+        root.dataset.ccWall = w;
+        wallLayer.style.backgroundImage = w === 'custom' ? `url("${img}")` : '';
+        wallRemove.hidden = !img;
+        document.querySelectorAll('[data-cc-wall]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ccWall === w ? 'true' : 'false'));
+    };
+    applyWall(root.dataset.ccWall || 'warm');
+    wallBtn?.addEventListener('click', () => { const open = wallMenu.hidden; wallMenu.hidden = !open; wallBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+    document.addEventListener('click', (e) => { if (!wallMenu.hidden && !wallMenu.contains(e.target) && !wallBtn.contains(e.target)) { wallMenu.hidden = true; wallBtn.setAttribute('aria-expanded', 'false'); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wallMenu.hidden) { wallMenu.hidden = true; wallBtn.setAttribute('aria-expanded', 'false'); wallBtn.focus(); } });
+    wallMenu?.querySelectorAll('button[data-cc-wall]').forEach((b) => b.addEventListener('click', () => {
+        if (b.dataset.ccWall === 'remove') { store.del('dms.cc.wallpaper.image'); store.set('dms.cc.wallpaper', 'warm'); applyWall('warm'); return; }
+        store.set('dms.cc.wallpaper', b.dataset.ccWall); applyWall(b.dataset.ccWall);
+    }));
+    wallFile?.addEventListener('change', () => {
+        const file = wallFile.files && wallFile.files[0];
+        wallError.hidden = true;
+        if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) { wallError.hidden = !file; return; }
+        const url = URL.createObjectURL(file);
+        const pic = new Image();
+        pic.onload = () => {
+            const scale = Math.min(1, 1920 / Math.max(pic.width, pic.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(pic.width * scale); canvas.height = Math.round(pic.height * scale);
+            canvas.getContext('2d').drawImage(pic, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            const data = canvas.toDataURL('image/jpeg', .82);
+            if (!store.set('dms.cc.wallpaper.image', data)) { wallError.hidden = false; return; }
+            store.set('dms.cc.wallpaper', 'custom'); applyWall('custom');
+        };
+        pic.onerror = () => { URL.revokeObjectURL(url); wallError.hidden = false; };
+        pic.src = url;
+        wallFile.value = '';
+    });
+
     // Clock in the top bar (the page language's date format).
     const clock = document.querySelector('[data-cc-clock]');
     const lang = document.documentElement.lang || 'en';

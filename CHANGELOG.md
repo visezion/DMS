@@ -20,7 +20,9 @@ The release workflow copies the section of a version into its GitHub release, so
   the last health check and a fleet summary; the activity stream; what the server itself has in use (processor load and memory on
   Linux servers, disk everywhere; "not available" otherwise); what needs attention; and a search bar for devices, people, groups and
   software. It reads the same data with the same permissions as the Overview, refreshes every minute, changes nothing, and works on
-  narrow screens and in Turkish. Classic view goes back to the Overview, which is unchanged.
+  narrow screens and in Turkish. Classic view goes back to the Overview, which is unchanged. The windows are smoky frosted
+  glass over a wallpaper: Golden hour (default), Night lake, or a picture of your own, which is scaled down and kept only in
+  the browser (never uploaded).
 
 ## [0.15.0] - 2026-12-17
 

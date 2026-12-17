@@ -77,4 +77,13 @@ return [
     // Overview button, page help and Docs.
     'Command Center opens a test version of this page in a dark full-screen layout: the same live numbers as a control graph, a fleet map with one square per device, a console with the latest job runs and health checks, the activity stream, what the server has in use and a search bar. Classic view comes back here.' => 'Komuta Merkezi bu sayfanın deneme sürümünü koyu, tam ekran bir düzende açar: aynı canlı sayılar bir denetim grafiği olarak, her cihaz için bir kare içeren bir filo haritası, son görev çalıştırmalarını ve durum denetimlerini gösteren bir konsol, etkinlik akışı, sunucunun kullandığı kaynaklar ve bir arama çubuğu. Klasik görünüm buraya geri döner.',
     'Command Center (test version, the button on Overview) shows the same live numbers in a dark full-screen layout: a control graph with one node per area (devices, jobs, policies, security, power, server health), a fleet map with one square per device, a console with the latest job runs and health checks, the activity stream, what the server has in use (processor load and memory on Linux servers, disk everywhere) and a search bar. It refreshes every minute and changes nothing. Classic view goes back to Overview.' => 'Komuta Merkezi (deneme sürümü, Genel bakış sayfasındaki düğme) aynı canlı sayıları koyu, tam ekran bir düzende gösterir: her alan için bir düğümü olan bir denetim grafiği (cihazlar, görevler, ilkeler, güvenlik, güç, sunucu sağlığı), her cihaz için bir kare içeren bir filo haritası, son görev çalıştırmalarını ve durum denetimlerini gösteren bir konsol, etkinlik akışı, sunucunun kullandığı kaynaklar (Linux sunucularda işlemci yükü ve bellek, her yerde disk) ve bir arama çubuğu. Her dakika yenilenir ve hiçbir şeyi değiştirmez. Klasik görünüm Genel bakış sayfasına döner.',
+    // Wallpaper menu.
+    'Wallpaper' => 'Duvar kâğıdı',
+    'Golden hour' => 'Altın saat',
+    'Night lake' => 'Gece gölü',
+    'Your own picture…' => 'Kendi resminiz…',
+    'Remove your picture' => 'Resminizi kaldırın',
+    'Your picture stays in this browser. It is not uploaded to the server.' => 'Resminiz bu tarayıcıda kalır. Sunucuya yüklenmez.',
+    'This picture could not be used. Choose a PNG, JPEG or WebP image.' => 'Bu resim kullanılamadı. Bir PNG, JPEG veya WebP resmi seçin.',
+    'Wallpaper in Command Center: Golden hour (default), Night lake, or a picture of your own. Your picture is scaled down and kept only in your browser; it is not uploaded to the server, and other people do not see it.' => 'Komuta Merkezi’nde duvar kâğıdı: Altın saat (varsayılan), Gece gölü veya kendi resminiz. Resminiz küçültülür ve yalnızca tarayıcınızda tutulur; sunucuya yüklenmez ve başkaları onu görmez.',
 ];
