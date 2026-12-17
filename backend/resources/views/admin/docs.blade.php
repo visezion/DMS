@@ -342,6 +342,7 @@
         $toc = [
             'Getting started' => [
                 ['setup-path', 'The setup path: what to do first and next'],
+                ['video-tutorials', 'Video tutorials'],
                 ['quick-start', 'Install, prepare, enroll, first policy'],
                 ['project-capabilities', 'What DMS can do'],
             ],
@@ -460,7 +461,27 @@
         .dk-figure { margin: 1rem 0; }
         .dk-figure img { display: block; width: 100%; max-width: 900px; height: auto; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: #fff; }
         .dk-figure figcaption { margin-top: .4rem; font-size: .8rem; color: var(--ds-muted); }
-        @media print { .dk-nav { display: none; } .dk { display: block; } }
+        .dk-vt { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); margin-top: 1rem; }
+        @media (min-width: 1180px) { .dk-vt { grid-template-columns: minmax(0, 1.75fr) minmax(16rem, 1fr); align-items: start; } }
+        .dk-vt-player video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #0b1220; border-radius: var(--ds-radius-sm); border: 1px solid var(--ds-border); }
+        .dk-vt-now { display: flex; align-items: baseline; gap: .5rem; margin: .75rem 0 .15rem; font-size: 1rem; }
+        .dk-vt-now .dk-vt-num { flex: none; }
+        .dk-vt-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin-top: .35rem; font-size: .8rem; }
+        .dk-vt-list { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-bg); padding: .35rem; }
+        @media (min-width: 1180px) { .dk-vt-list { max-height: 34rem; overflow-y: auto; } }
+        .dk-vt-group { margin: .6rem .5rem .25rem; font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ds-muted); font-weight: 600; }
+        .dk-vt-group:first-child { margin-top: .3rem; }
+        .dk-vt-item { display: flex; width: 100%; align-items: flex-start; gap: .6rem; padding: .45rem .55rem; border: 1px solid transparent; border-radius: .5rem; background: none; color: var(--ds-text); text-align: left; cursor: pointer; font: inherit; }
+        .dk-vt-item:hover:not(:disabled) { background: var(--ds-hover); }
+        .dk-vt-item[aria-current="true"] { background: var(--ds-accent-soft); border-color: var(--ds-accent); }
+        .dk-vt-item:disabled { cursor: not-allowed; opacity: .55; }
+        .dk-vt-item:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 1px; }
+        .dk-vt-num { flex: none; min-width: 1.9rem; padding: .05rem .3rem; border-radius: .35rem; background: var(--ds-hover); color: var(--ds-muted); font-size: .72rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+        .dk-vt-item[aria-current="true"] .dk-vt-num { background: var(--ds-accent); color: #fff; }
+        .dk-vt-text { display: grid; min-width: 0; }
+        .dk-vt-title { font-size: .85rem; font-weight: 600; line-height: 1.3; }
+        .dk-vt-intro { font-size: .75rem; color: var(--ds-muted); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        @media print { .dk-nav { display: none; } .dk { display: block; } .dk-vt-player video { display: none; } }
     </style>
 
     <div class="dk" data-docs-root>
@@ -488,7 +509,7 @@
             <x-ui.hero tone="accent" icon="book-open" eyebrow="Documentation" title="Operator handbook" class="mb-4" data-docs-start>
                 <p class="text-sm text-slate-600">Find a topic with the search box, or jump straight to one of these.</p>
                 <div class="dk-start">
-                    @foreach ([['quick-start', 'rocket', 'Install, prepare, enroll, first policy'], ['guide-devices', 'laptop', 'Devices and the agent'], ['guide-policies', 'shield-check', 'Policies'], ['troubleshooting', 'life-buoy', 'Troubleshooting']] as [$startId, $startIcon, $startTitle])
+                    @foreach ([['quick-start', 'rocket', 'Install, prepare, enroll, first policy'], ['video-tutorials', 'play', 'Video tutorials'], ['guide-devices', 'laptop', 'Devices and the agent'], ['troubleshooting', 'life-buoy', 'Troubleshooting']] as [$startId, $startIcon, $startTitle])
                         <a class="dk-start-card" href="#{{ $startId }}"><x-icon :name="$startIcon" :size="16" /><span>{{ $startTitle }}</span></a>
                     @endforeach
                 </div>
@@ -497,6 +518,64 @@
             <x-ui.alert tone="info" class="mb-4">
                 <strong>Operator handbook.</strong> New here? Start with <a href="#quick-start">Install, prepare, enroll, first policy</a>. Use the search box to find a topic. The <a href="#ui-updates">UI update log</a> is at the end of the page.
             </x-ui.alert>
+
+            {{-- video tutorials (files in config dms.tutorials_path; catalog: App/Support/Docs/TutorialVideos) --}}
+            @php
+                $tutorialNav = \App\Support\Navigation\NavContext::forRequest();
+                $tutorialList = collect($tutorials ?? [])->flatten(1);
+                $tutorialInstalled = $tutorialList->where('installed', true)->values();
+                $tutorialFirst = $tutorialInstalled->first();
+                $tutorialPage = function (array $video) use ($tutorialNav): string {
+                    if (! \Illuminate\Support\Facades\Route::has($video['route']) || ! $tutorialNav->allows(['route' => $video['route']])) {
+                        return '';
+                    }
+                    try {
+                        return route($video['route']);
+                    } catch (\Throwable) {
+                        return '';
+                    }
+                };
+            @endphp
+            <section id="video-tutorials" class="dk-section" data-docs-section data-tutorials>
+                <p class="dk-eyebrow">Getting started</p>
+                <h2>Video tutorials</h2>
+                <p class="dk-lead">Short narrated tours of every part of DMS, two to four minutes each, in the order of the menu. They were recorded on a demo server with made-up data, so names and numbers differ from yours. The narration is in English.</p>
+                @if ($tutorialFirst === null)
+                    <x-ui.alert tone="info" class="dk-callout" data-tutorials-missing><div><strong class="dk-callout-title">The videos are not on this server yet</strong><span>The tutorial videos are large, so they are not part of the code. Copy the MP4 files into this folder on the server and reload this page:</span> <code translate="no">storage/app/tutorials</code><br><span>On a Docker install the folder is inside the shared folder of the install, for example:</span> <code translate="no">/opt/dms/shared/storage/app/tutorials</code></div></x-ui.alert>
+                @else
+                    <div class="dk-vt">
+                        <div class="dk-vt-player">
+                            <video controls preload="metadata" playsinline data-tutorial-player src="{{ route('admin.docs.video', $tutorialFirst['id']) }}"></video>
+                            <p class="dk-vt-now"><span class="dk-vt-num" translate="no" data-tutorial-now-num>{{ sprintf('%02d', $tutorialFirst['number']) }}</span> <strong data-tutorial-now-title>{{ $tutorialFirst['title'] }}</strong></p>
+                            <p class="dk-muted" style="margin:0" data-tutorial-now-intro>{{ $tutorialFirst['intro'] }}</p>
+                            <div class="dk-vt-meta">
+                                <span class="dk-muted" data-tutorial-now-section>{{ $tutorialFirst['section'] }}</span>
+                                <a href="{{ $tutorialPage($tutorialFirst) }}" data-tutorial-now-page @if ($tutorialPage($tutorialFirst) === '') hidden @endif>Open this page</a>
+                            </div>
+                        </div>
+                        <div class="dk-vt-list" data-tutorial-list>
+                            @foreach ($tutorials as $tutorialSection => $sectionVideos)
+                                <p class="dk-vt-group">{{ $tutorialSection }}</p>
+                                @foreach ($sectionVideos as $video)
+                                    <button type="button" class="dk-vt-item" id="video-{{ $video['id'] }}" data-tutorial="{{ $video['id'] }}" data-section="{{ $video['section'] }}"
+                                        data-src="{{ $video['installed'] ? route('admin.docs.video', $video['id']) : '' }}" data-page="{{ $tutorialPage($video) }}"
+                                        @if (! $video['installed']) disabled @endif @if ($video['id'] === $tutorialFirst['id']) aria-current="true" @endif>
+                                        <span class="dk-vt-num" translate="no">{{ sprintf('%02d', $video['number']) }}</span>
+                                        <span class="dk-vt-text">
+                                            <span class="dk-vt-title">{{ $video['title'] }}</span>
+                                            <span class="dk-vt-intro">{{ $video['installed'] ? $video['intro'] : 'Not on this server yet.' }}</span>
+                                        </span>
+                                    </button>
+                                @endforeach
+                            @endforeach
+                        </div>
+                    </div>
+                    @if ($tutorialInstalled->count() < $tutorialList->count())
+                        <p class="dk-muted" data-tutorials-partial>{{ $tutorialList->count() - $tutorialInstalled->count() }} of {{ $tutorialList->count() }} videos are not on this server yet.</p>
+                    @endif
+                    <p class="dk-muted">The help panel (the question mark next to a page title) links to the video of that page when there is one.</p>
+                @endif
+            </section>
 
             {{-- ===================== GETTING STARTED ===================== --}}
             {{-- setup path --}}
@@ -1674,6 +1753,48 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
             if (count) count.textContent = words.length ? (shown + ' ' + (shown === 1 ? wordOne : wordMany)) : '';
         }
         if (input) { input.addEventListener('input', filter); input.addEventListener('keydown', function (e) { if (e.key === 'Escape') { input.value = ''; filter(); } }); }
+
+        // Video tutorials: a list item loads its video into the player; #video-<id> in the address opens that video.
+        var player = root.querySelector('[data-tutorial-player]');
+        if (player) {
+            var items = Array.prototype.slice.call(root.querySelectorAll('[data-tutorial]'));
+            var nowNum = root.querySelector('[data-tutorial-now-num]');
+            var nowTitle = root.querySelector('[data-tutorial-now-title]');
+            var nowIntro = root.querySelector('[data-tutorial-now-intro]');
+            var nowSection = root.querySelector('[data-tutorial-now-section]');
+            var nowPage = root.querySelector('[data-tutorial-now-page]');
+            function pick(item, play) {
+                if (!item || item.disabled || !item.getAttribute('data-src')) return;
+                items.forEach(function (i) { if (i === item) i.setAttribute('aria-current', 'true'); else i.removeAttribute('aria-current'); });
+                if (player.getAttribute('src') !== item.getAttribute('data-src')) { player.setAttribute('src', item.getAttribute('data-src')); player.load(); }
+                nowNum.textContent = item.querySelector('.dk-vt-num').textContent;
+                nowTitle.textContent = item.querySelector('.dk-vt-title').textContent;
+                nowIntro.textContent = item.querySelector('.dk-vt-intro').textContent;
+                var group = item.previousElementSibling;
+                while (group && !group.classList.contains('dk-vt-group')) group = group.previousElementSibling;
+                if (nowSection && group) nowSection.textContent = group.textContent;
+                var page = item.getAttribute('data-page') || '';
+                if (nowPage) { nowPage.hidden = page === ''; nowPage.setAttribute('href', page || '#'); }
+                if (play) { var p = player.play(); if (p && p.catch) p.catch(function () {}); }
+            }
+            items.forEach(function (item) {
+                item.addEventListener('click', function () {
+                    pick(item, true);
+                    history.replaceState(null, '', '#' + item.id);
+                    if (!wide.matches) player.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                });
+            });
+            var wanted = (location.hash || '').replace(/^#/, '');
+            if (wanted.indexOf('video-') === 0) {
+                var target = document.getElementById(wanted);
+                if (target && target.hasAttribute('data-tutorial')) {
+                    pick(target, false);
+                    var sec = document.getElementById('video-tutorials');
+                    if (sec) setTimeout(function () { sec.scrollIntoView(); }, 0);
+                    target.scrollIntoView({ block: 'nearest' });
+                }
+            }
+        }
 
         var top = root.querySelector('[data-docs-top]');
         if (top) top.addEventListener('click', function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });

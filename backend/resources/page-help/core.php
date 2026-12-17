@@ -633,15 +633,18 @@ return [
         'actions' => [
             'Use the section links at the top to jump to Quick Start, Capabilities, Intelligence Guide, Workstation Protection, Feature Guide, Admin Functions, API Reference, Security and Ops, Troubleshooting, Runbooks and the UI Update Log.',
             'Read the Admin Function Map for what each page is for.',
+            'Watch a video tutorial: pick one in the list next to the player under Video tutorials. Open this page goes to the page the video covers.',
         ],
         'sees' => [
             'Quick Start steps for the backend and the agent.',
+            'Video tutorials: 45 narrated tours (two to four minutes each), one per menu page, grouped like the menu.',
             'Guides for Endpoint Intelligence and Workstation Protection (DMS Freeze), with permissions and safe operation notes.',
             'An Agent lifecycle section, API reference and troubleshooting notes.',
             'The UI Update Log with a last update date.',
         ],
         'know' => [
             'The page is read only.',
+            'The videos are not in the code because they are large. The server administrator copies the MP4 files into storage/app/tutorials (on a Docker install, the shared folder of the install, for example /opt/dms/shared/storage/app/tutorials). Until then the section says how. The help panel of a page links to its video when the file is there.',
             'DMS Native Protection is experimental: on one physical Windows 11 Pro PC the convert install, freeze (changes are gone after a restart), maintenance (a program installed in the window stays) and recovery boot work. Uninstall and Install from image on hardware are not tested yet. Treat first deployments as pilots.',
             'Start with Getting started at the top of this page: install the server, enroll a PC, first policy.',
         ],

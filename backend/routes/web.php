@@ -187,6 +187,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->whereUuid('deviceId'
     Route::post('/getting-started/steps/{step}/unskip', [GettingStartedController::class, 'unskip'])->where('step', '[a-z_]+')->middleware('permission:settings.manage')->name('getting-started.unskip');
     Route::post('/getting-started/production', [GettingStartedController::class, 'production'])->middleware('permission:settings.manage')->name('getting-started.production');
     Route::get('/docs', [DocsController::class, 'docs'])->name('docs');
+    Route::get('/docs/videos/{video}', [DocsController::class, 'video'])->where('video', '[0-9]{2}-[a-z0-9-]{1,60}')->name('docs.video');
     Route::get('/notes', [NoteController::class, 'notes'])->name('notes');
     Route::post('/notes', [NoteController::class, 'createNote'])->name('notes.create');
     Route::patch('/notes/{noteId}', [NoteController::class, 'updateNote'])->name('notes.update');
