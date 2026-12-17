@@ -107,7 +107,7 @@
     <style>
         :root {
             --cc-bg: #050b18; --cc-panel: rgba(10, 20, 40, .42); --cc-panel-strong: rgba(9, 18, 36, .66); --cc-line: rgba(125, 211, 252, .16);
-            --cc-line-strong: rgba(125, 211, 252, .38); --cc-text: #e6f1ff; --cc-dim: #9fb3cf; --cc-faint: #6f84a3; --cc-cyan: #38d3f5;
+            --cc-line-strong: rgba(125, 211, 252, .38); --cc-text: #e6f1ff; --cc-dim: #c0d0e6; --cc-faint: #93a7c2; --cc-cyan: #38d3f5;
             --cc-cyan-soft: rgba(56, 211, 245, .14); --cc-ok: #34d399; --cc-warn: #fbbf24; --cc-bad: #fb7185; --cc-idle: #8aa0bf; --cc-r: 16px;
             --cc-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             --cc-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
@@ -287,6 +287,45 @@
             .cc-fleet { grid-template-columns: 1fr; } .cc-pill { display: none; } .cc-chips { flex-wrap: wrap; }
         }
         @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+        /* Glass: see-through frosted panels with a bright rim and a soft sheen (overrides the plainer panel rules above). */
+        :root { --cc-glass-fill: linear-gradient(135deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04) 45%, rgba(120, 200, 255, .06));
+            --cc-glass-rim: rgba(255, 255, 255, .22); --cc-glass-blur: blur(26px) saturate(185%) brightness(1.08); }
+        .cc-scene::after { background: radial-gradient(ellipse at 50% 35%, rgba(5, 11, 24, 0), rgba(5, 11, 24, .35) 85%); }
+        .cc-glass { position: relative; background: var(--cc-glass-fill); border: 1px solid var(--cc-glass-rim); border-top-color: rgba(255, 255, 255, .34); border-left-color: rgba(255, 255, 255, .28);
+            backdrop-filter: var(--cc-glass-blur); -webkit-backdrop-filter: var(--cc-glass-blur);
+            box-shadow: 0 18px 50px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(255, 255, 255, .05), inset 0 0 30px rgba(255, 255, 255, .03); }
+        .cc-glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+            background: linear-gradient(115deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .04) 22%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, .05) 100%); }
+        .cc-glass > * { position: relative; }
+        .cc-glass { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+        .cc-results { position: absolute; }
+        .cc-node, .cc-dots, .cc-kv, .cc-chip, .cc-term { background: linear-gradient(140deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .025)); border-color: rgba(255, 255, 255, .16);
+            border-top-color: rgba(255, 255, 255, .26); backdrop-filter: blur(12px) saturate(160%); -webkit-backdrop-filter: blur(12px) saturate(160%);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 6px 22px rgba(0, 0, 0, .22); }
+        .cc-term { background: linear-gradient(140deg, rgba(4, 12, 28, .55), rgba(4, 12, 28, .40)); }
+        a.cc-node:hover { border-color: rgba(125, 211, 252, .6); background: linear-gradient(140deg, rgba(125, 211, 252, .16), rgba(255, 255, 255, .04)); }
+        .cc-search { background: linear-gradient(135deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03)); border-color: rgba(255, 255, 255, .26);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+        .cc-results { background: rgba(14, 26, 50, .78); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border-color: rgba(255, 255, 255, .24); }
+        .cc-rail a:hover, .cc-rail a[aria-current="page"], .cc-tabs button[aria-selected="true"], .cc-pill, .cc-hero-icon { background: linear-gradient(140deg, rgba(125, 211, 252, .22), rgba(255, 255, 255, .04)); border-color: rgba(186, 230, 253, .5); }
+        .cc-core { background: radial-gradient(circle at 50% 35%, rgba(186, 240, 255, .30), rgba(56, 211, 245, .10) 45%, rgba(8, 16, 32, .55) 75%);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+        .cc-attn a { background: linear-gradient(140deg, rgba(251, 191, 36, .14), rgba(255, 255, 255, .03)); }
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .cc-glass { background: rgba(14, 26, 50, .88); } }
+
+        /* Clearer glass: very little fill and a light blur, so the landscape stays visible through every panel. */
+        :root { --cc-glass-fill: linear-gradient(135deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .015) 50%, rgba(140, 210, 255, .035));
+            --cc-glass-blur: blur(9px) saturate(175%) brightness(1.05); }
+        .cc-scene::after { background: radial-gradient(ellipse at 50% 40%, rgba(5, 11, 24, 0) 40%, rgba(5, 11, 24, .22) 100%); }
+        .cc-glass { box-shadow: 0 18px 50px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 0 24px rgba(255, 255, 255, .025);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, .65), 0 0 12px rgba(0, 0, 0, .35); }
+        .cc-glass::before { background: linear-gradient(115deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, .03) 20%, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, .04) 100%); }
+        .cc-node, .cc-dots, .cc-kv, .cc-chip { background: linear-gradient(140deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .01));
+            backdrop-filter: blur(4px) saturate(150%); -webkit-backdrop-filter: blur(4px) saturate(150%); }
+        .cc-term { background: linear-gradient(140deg, rgba(2, 8, 20, .42), rgba(2, 8, 20, .28)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+        .cc-search { background: linear-gradient(135deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .015)); }
+        .cc-core { background: radial-gradient(circle at 50% 35%, rgba(186, 240, 255, .26), rgba(56, 211, 245, .08) 45%, rgba(8, 16, 32, .30) 75%); }
+        .cc-bar { background: rgba(255, 255, 255, .14); }
     </style>
 </head>
 <body>
@@ -305,6 +344,12 @@
         </defs>
         <rect width="1600" height="1000" fill="url(#ccSky)" />
         <ellipse cx="820" cy="700" rx="900" ry="200" fill="url(#ccGlow)" />
+        <g style="filter: blur(40px)" opacity=".55">
+            <ellipse cx="300" cy="230" rx="320" ry="90" fill="#22d3ee" opacity=".35" />
+            <ellipse cx="820" cy="170" rx="380" ry="80" fill="#818cf8" opacity=".35" />
+            <ellipse cx="1300" cy="250" rx="340" ry="100" fill="#2dd4bf" opacity=".3" />
+            <ellipse cx="1050" cy="420" rx="300" ry="80" fill="#f472b6" opacity=".18" />
+        </g>
         <g fill="#fff">
             @foreach ([[80, 60, 1.2], [210, 140, .8], [330, 40, 1], [470, 110, 1.4], [590, 70, .7], [720, 150, 1], [860, 50, 1.2], [990, 120, .8], [1110, 30, 1], [1240, 100, 1.3], [1380, 60, .9], [1510, 140, 1.1], [150, 220, .7], [400, 240, .9], [650, 210, .6], [940, 230, .8], [1180, 200, .7], [1450, 250, .9], [40, 300, .6], [1560, 40, .8], [770, 290, .6], [1300, 300, .5]] as $i => [$sx, $sy, $sr])
                 <circle class="cc-star" cx="{{ $sx }}" cy="{{ $sy }}" r="{{ $sr }}" opacity=".8" style="animation-delay: {{ ($i % 7) * .7 }}s" />
