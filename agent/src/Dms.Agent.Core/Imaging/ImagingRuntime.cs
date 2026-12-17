@@ -144,6 +144,7 @@ public sealed class ImagingRunner
 
     private readonly ProtectionRuntime _rt;
     private readonly IImagingApi _api;
+    private readonly Dms.Agent.Core.GroupPolicy.IDomainInfo _domain;
     private readonly IImagingResultSink _sink;
     private readonly IImagingDownloads _downloads;
     private readonly string _stateFile;
@@ -152,9 +153,10 @@ public sealed class ImagingRunner
     private CancellationTokenSource? _workCts;
     private string? _workKind;
 
-    public ImagingRunner(ProtectionRuntime runtime, IImagingApi api, IImagingResultSink sink, IImagingDownloads? downloads = null, string? stateDirectory = null, string? stagingRoot = null, string? recoveryRoot = null)
+    public ImagingRunner(ProtectionRuntime runtime, IImagingApi api, IImagingResultSink sink, IImagingDownloads? downloads = null, string? stateDirectory = null, string? stagingRoot = null, string? recoveryRoot = null, Dms.Agent.Core.GroupPolicy.IDomainInfo? domain = null)
     {
         _rt = runtime;
+        _domain = domain ?? new Dms.Agent.Core.GroupPolicy.SystemDomainInfo();
         _api = api;
         _sink = sink;
         _downloads = downloads ?? new FetcherDownloads();
@@ -830,6 +832,18 @@ public sealed class ImagingRunner
 
     private async Task<(bool, string)> DomainJoinAsync(ImagingJob job, CancellationToken ct)
     {
+        // Fetching the blob claims it once on the server, so every refusal comes first.
+        ProtectionSnapshot snapshot = await _rt.Reports.GetSnapshotAsync(TimeSpan.Zero, ct).ConfigureAwait(false);
+        if (snapshot.SystemVolumeChangesDiscarded)
+        {
+            return (false, "This PC is protected (frozen) in this session: the domain join would be undone at the next restart. Thaw it and restart it first.");
+        }
+
+        if (_domain.IsDomainJoined())
+        {
+            return (false, "This PC is already joined to a domain. It must leave that domain before it can join another.");
+        }
+
         string blob = await _api.GetImagingDomainJoinBlobAsync(ct).ConfigureAwait(false);
         string file = Path.Combine(Path.GetTempPath(), "dms-odj-" + Guid.NewGuid().ToString("N") + ".txt");
         try

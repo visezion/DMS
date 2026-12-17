@@ -27,12 +27,62 @@
             @endif
         </x-ui.card>
 
-        <x-ui.card title="Join a computer to the domain" icon="monitor" description="The Organization sign-in tile only works on computers joined to the domain. This command is built from the Samba AD settings." data-domain-join-card>
-            @if ($domainJoin)
-                @include('admin.identity.logon.partials.domain-join', ['domainJoin' => $domainJoin])
-            @else
-                <p class="text-sm">Choose the Samba AD connection (with its realm) in the Windows sign-in settings, and the command appears here.</p>
+        <x-ui.card title="Join a computer to the domain" icon="monitor" description="The Organization sign-in tile only works on computers joined to the domain. Join an enrolled computer from here, or run the command on the computer." data-domain-join-card>
+            @if ($canManage)
+                <div class="space-y-2" data-remote-join>
+                    <h3 class="text-sm font-semibold">From DMS, without going to the computer</h3>
+                    @if ($joinUnavailable !== null)
+                        <p class="text-sm" data-remote-join-unavailable><span>Not available:</span> <span>{{ $joinUnavailable }}</span></p>
+                    @elseif ($joinDevices === [])
+                        <p class="text-sm">Every enrolled computer is already joined to the domain.</p>
+                    @else
+                        <p class="text-xs">The domain controller prepares the join for the computer's name and DMS sends it encrypted to that computer only. The agent joins and restarts the computer about a minute later. No domain password reaches the computer. After the restart the computer must find the domain through its DNS servers.</p>
+                        <form method="POST" action="{{ route('admin.identity.logon.service.join') }}" class="grid gap-3 sm:grid-cols-3 items-end" data-remote-join-form
+                            onsubmit="return confirm('Join this computer to the domain? It restarts about a minute after it receives the job.');">
+                            @csrf
+                            <div class="ds-field">
+                                <label for="join-device" class="ds-label">Computer</label>
+                                <select id="join-device" name="device_id" class="ds-select" required>
+                                    <option value="">Choose a computer</option>
+                                    @foreach ($joinDevices as $joinDevice)
+                                        <option value="{{ $joinDevice['id'] }}" translate="no" @disabled($joinDevice['refusal'] !== null) @selected(old('device_id') === $joinDevice['id'])>{{ $joinDevice['hostname'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="ds-field">
+                                <label for="join-ou" class="ds-label">OU for a new computer account</label>
+                                <select id="join-ou" name="ou" class="ds-select">
+                                    <option value="">Default (Computers container)</option>
+                                    @foreach ($joinOus as $joinOu)
+                                        <option value="{{ $joinOu['dn'] }}" translate="no" @selected(old('ou') === $joinOu['dn'])>{{ str_repeat('- ', max(0, $joinOu['depth'] - 1)) }}{{ $joinOu['name'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div><x-ui.button type="submit" variant="primary" icon="building-2">Join to the domain</x-ui.button></div>
+                        </form>
+                        <p class="text-xs">A computer that already has an account in the domain keeps it, in its OU. A computer protected by DMS Freeze must be thawed first.</p>
+                        @php($joinBlocked = collect($joinDevices)->whereNotNull('refusal')->values())
+                        @if ($joinBlocked->isNotEmpty())
+                            <details class="text-xs" data-remote-join-blocked>
+                                <summary>Computers that cannot be joined from DMS now ({{ $joinBlocked->count() }})</summary>
+                                <ul class="mt-1 space-y-1 pl-4 list-disc">
+                                    @foreach ($joinBlocked as $blocked)
+                                        <li><strong translate="no">{{ $blocked['hostname'] }}</strong>: <span>{{ $blocked['refusal'] }}</span></li>
+                                    @endforeach
+                                </ul>
+                            </details>
+                        @endif
+                    @endif
+                </div>
             @endif
+            <div class="space-y-2 @if ($canManage) mt-5 pt-4 border-t border-slate-200 @endif" data-manual-join>
+                <h3 class="text-sm font-semibold">On the computer</h3>
+                @if ($domainJoin)
+                    @include('admin.identity.logon.partials.domain-join', ['domainJoin' => $domainJoin])
+                @else
+                    <p class="text-sm">Choose the Samba AD connection (with its realm) in the Windows sign-in settings, and the command appears here.</p>
+                @endif
+            </div>
         </x-ui.card>
 
         @if ($svc?->allow_legacy_unsealed)

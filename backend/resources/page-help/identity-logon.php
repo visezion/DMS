@@ -31,6 +31,7 @@ return [
             'Revoke delivery to stop sending settings to the service at once, then turn the service on again to enrol it with a new token and key.',
             'Upload the Windows package (.zip or .msi) and give its version. DMS computes its fingerprint itself.',
             'Send to computers: Configure sends the settings, Install installs the package, Report status asks the computer for its health now, Remove uninstalls the tile. Choose the computers and press Queue.',
+            'Join a computer to the domain from DMS: choose it (and an OU for a new computer account if you like) and press Join to the domain. It joins at its next check-in and restarts about a minute later.',
         ],
         'sees' => [
             'Service state, version, last report time and token age.',
@@ -43,6 +44,7 @@ return [
             'While Allow legacy unsealed delivery is on, a service without a key still gets the passwords unsealed and this page shows a warning. Switch it off once the service is updated.',
             'Test the tile on a lab computer or a virtual machine first. The normal Windows password sign-in always stays available.',
             'Computers receive jobs the next time they check in. The address you enter must be one the computers can reach, not localhost.',
+            'A join from DMS needs agent 1.15.10 or newer and a thawed computer. The join data goes encrypted to that computer only, once; no domain password reaches it. After the restart the computer must reach the domain controller as its DNS server.',
         ],
         'related' => [['Authentication activity', 'admin.identity.logon.activity'], ['Windows sign-in settings', 'admin.identity.logon.settings'], ['Integrations', 'admin.integrations.index']],
     ],

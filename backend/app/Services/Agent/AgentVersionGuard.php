@@ -21,7 +21,7 @@ class AgentVersionGuard
      * refused: TESTPC got an agent numbered 1.0.0 from the form's example and printing and imaging then refused the PC (2026-12-11).
      * AgentFeatureLevelTest keeps it at or above every MIN_AGENT_VERSION.
      */
-    public const SOURCE_FEATURE_LEVEL = '1.15.9';
+    public const SOURCE_FEATURE_LEVEL = '1.15.10';
 
     /** The version the build form suggests: the feature level, or one patch above the highest release already registered. */
     public static function suggestedBuildVersion(iterable $releaseVersions): string

@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api\V1\Imaging;
 
 use App\Http\Controllers\Controller;
+use App\Models\Backup\DeviceBackupKey;
 use App\Models\Device;
 use App\Models\Imaging\ImageDeployment;
 use App\Models\Imaging\ImagingFile;
+use App\Services\Backup\EndpointBackupService;
+use App\Services\Identity\Logon\RemoteDomainJoin;
 use App\Services\Imaging\ImageCaptureService;
 use App\Services\Imaging\ImageDeploymentService;
 use App\Services\Imaging\ImagingException;
@@ -81,16 +84,37 @@ class ImagingDeviceController extends Controller
         return response()->json(['received_bytes' => (int) $file->received_bytes, 'status' => $file->status]);
     }
 
-    /** USB-kit PC after enrolment: the offline domain join blob for its name (once). */
-    public function domainJoin(Request $request, ImagingKitService $kits): JsonResponse
+    /**
+     * A PC with a waiting domain_join_odj job (USB-kit PC after enrolment, or "Join to the domain" from DMS): the offline domain join
+     * blob for its name, handed out once. Agent 1.15.10+ sends a one-time P-256 public key (seal_key, base64 SPKI) and gets the blob
+     * sealed to it (dms-odj-v1), so the machine secret never crosses the network readable. Without a key (older agent) a join started
+     * from DMS is only given over HTTPS; a USB-kit join keeps working as before. The key is checked before the blob is claimed, so a bad key never uses up the job.
+     */
+    public function domainJoin(Request $request, ImagingKitService $kits, RemoteDomainJoin $join): JsonResponse
     {
+        $device = $this->device($request);
+        $sealKey = $request->input('seal_key');
+        $kid = (string) $request->input('seal_kid', 'odj');
+        $key = null;
+        if (is_string($sealKey) && $sealKey !== '') {
+            if (strlen($sealKey) > 512 || preg_match('/^[A-Za-z0-9_-]{1,32}$/', $kid) !== 1 || EndpointBackupService::publicKeyPem($sealKey) === null) {
+                return response()->json(['message' => 'The one-time key for the domain join data is not a valid P-256 public key.'], 422);
+            }
+            $key = (new DeviceBackupKey)->forceFill(['key_id' => $kid, 'public_key_b64' => $sealKey]);
+        } elseif (! $request->isSecure() && ($join->waiting($device)?->payload['source'] ?? null) === RemoteDomainJoin::SOURCE) {
+            return response()->json(['message' => 'This server does not use HTTPS and this agent cannot receive the domain join data encrypted: update the agent to '.RemoteDomainJoin::MIN_AGENT_VERSION.' or newer.'], 426);
+        }
         try {
-            $blob = $kits->domainJoinBlob($this->device($request));
+            $blob = $kits->domainJoinBlob($device);
         } catch (ImagingException $e) {
             return response()->json(['message' => $e->getMessage()], $e->status);
         }
+        if ($key === null) {
+            return response()->json(['blob' => $blob])->header('Cache-Control', 'no-store');
+        }
 
-        return response()->json(['blob' => $blob])->header('Cache-Control', 'no-store');
+        return response()->json(['sealed_blob' => EndpointBackupService::sealTo($blob, $key, (string) $device->id, 'dms-odj-v1', 'domain-join')])
+            ->header('Cache-Control', 'no-store');
     }
 
     /** A reference PC being sealed (job agent_seal): the image enrolment token of the profile (once per job). */

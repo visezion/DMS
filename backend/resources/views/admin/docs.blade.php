@@ -873,6 +873,14 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li>Local accounts still work. On the sign-in screen choose <strong>Other user</strong> and type <code>.\name</code>.</li>
                 </ul>
                 <h3>Join a computer to the domain</h3>
+                <p><strong>From DMS (recommended):</strong> on the Windows sign-in service page, in the card <strong>Join a computer to the domain</strong>, choose the computer and, if you like, the OU for a new computer account, then press <strong>Join to the domain</strong>.</p>
+                <ul class="dk-list">
+                    <li>The domain controller prepares the join for the computer's name (offline domain join). DMS sends it encrypted to a one-time key of that computer only, once. No domain password reaches the computer and nobody has to go to it.</li>
+                    <li>The agent joins the computer at its next check-in and restarts it about a minute later. A computer that already has an account in the domain keeps it, in its OU.</li>
+                    <li>It needs agent 1.15.10 or newer, a Samba AD connection with Group Policy access, and a name of 1 to 15 letters, digits or dashes. A computer protected by DMS Freeze must be thawed first. The card lists the computers that cannot be joined now and why.</li>
+                    <li>After the restart the computer must find the domain through its DNS servers. If its network does not hand out the domain controller as DNS server, set it first (for example with a DNS rule in a policy).</li>
+                </ul>
+                <p><strong>On the computer:</strong></p>
                 <ol class="dk-steps">
                     <li>Open the Windows sign-in service page and find the card <strong>Join a computer to the domain</strong>.</li>
                     <li>If DMS Freeze protects the PC, <strong>thaw it first</strong>. Otherwise it forgets the join at the next restart.</li>

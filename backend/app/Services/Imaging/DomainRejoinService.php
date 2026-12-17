@@ -35,8 +35,11 @@ class DomainRejoinService
         return $capability->available ? null : $capability->message;
     }
 
-    /** The base64 provisioning blob for this computer name, in the OU its account is in now (or the default Computers container). */
-    public function provision(string $computerName): string
+    /**
+     * The base64 provisioning blob for this computer name, in the OU its account is in now. A computer without an account goes to
+     * $newAccountOu when one is given (a join started from DMS), else to the default Computers container.
+     */
+    public function provision(string $computerName, ?string $newAccountOu = null): string
     {
         if (($reason = $this->unavailableReason()) !== null) {
             throw new ImagingException('The domain join cannot be prepared: '.$reason);
@@ -46,6 +49,9 @@ class DomainRejoinService
             $ou = $this->reader->computerContainers(true)[$name] ?? null;
         } catch (Throwable) {
             $ou = null;
+        }
+        if ($ou === null && $newAccountOu !== null && trim($newAccountOu) !== '') {
+            $ou = trim($newAccountOu);
         }
         $target = $this->availability->target();
         try {

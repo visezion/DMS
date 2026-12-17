@@ -191,15 +191,16 @@ class ImagingKitService
 
             return $job;
         });
+        $fromAdmin = ($job->payload['source'] ?? null) === \App\Services\Identity\Logon\RemoteDomainJoin::SOURCE;
         try {
-            $blob = $this->rejoin->provision((string) $device->hostname);
+            $blob = $this->rejoin->provision((string) $device->hostname, $fromAdmin ? ($job->payload['ou'] ?? null) : null);
         } catch (\Throwable $e) {
             $payload = $job->payload;
             unset($payload['blob_issued_at']);
             $job->forceFill(['payload' => $payload])->save();
             throw $e;
         }
-        $this->audit->log('imaging.kit.domain_join', 'device', $device->id, null, ['hostname' => $device->hostname], null, $device->id);
+        $this->audit->log($fromAdmin ? 'identity.domain_join.issued' : 'imaging.kit.domain_join', 'device', $device->id, null, ['hostname' => $device->hostname, 'job_id' => $job->id], null, $device->id);
 
         return $blob;
     }
