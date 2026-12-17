@@ -1,0 +1,121 @@
+<?php
+
+namespace Tests\Feature\Web;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\CreatesProtectionFixtures;
+use Tests\TestCase;
+
+/**
+ * Modern view: a second skin (the Command Center look) over the same pages. It must ship on every dashboard page, be scoped so
+ * the classic view is untouched, stay the browser's own choice (classic by default) and be translated.
+ */
+class ModernViewTest extends TestCase
+{
+    use CreatesProtectionFixtures;
+    use RefreshDatabase;
+
+    public function test_every_dashboard_page_carries_the_switch_and_the_modern_skin(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+
+        foreach (['admin.dashboard', 'admin.devices', 'admin.settings.organization'] as $name) {
+            $html = (string) $this->withSession(['locale' => 'en'])->get(route($name))->assertOk()->getContent();
+
+            $this->assertStringContainsString('data-ui-toggle', $html, $name);
+            $this->assertStringContainsString('<span class="mu-when-classic">Modern view</span>', $html, $name);
+            $this->assertStringContainsString('class="mu-wall"', $html, $name);
+            $this->assertStringContainsString('data-mu-clock', $html, $name);
+            // The desktop: a window title bar with text size and width controls, and the search bar at the foot of the window.
+            $this->assertStringContainsString('class="mu-only mu-titlebar"', $html, $name);
+            $this->assertStringContainsString('data-mu-zoom="1"', $html, $name);
+            $this->assertStringContainsString('data-mu-wide', $html, $name);
+            $this->assertStringContainsString('class="mu-only mu-commandbar" data-cmdk-open', $html, $name);
+            $this->assertStringContainsString('images/wallpapers/painting-cole-consummation.jpg', $html, $name);
+            // The skin and the early switch: classic unless this browser chose modern.
+            $this->assertStringContainsString('window.dmsApplyUi', $html, $name);
+            $this->assertStringContainsString("read('dms-ui') === 'modern' ? 'modern' : 'classic'", $html, $name);
+            $this->assertStringContainsString(':root[data-ui="modern"][data-theme]', $html, $name);
+            // The Command Center rail link only shows in the modern view.
+            $this->assertStringContainsString('mu-only mu-home', $html, $name);
+        }
+    }
+
+    public function test_the_painting_ships_with_dms(): void
+    {
+        $this->assertFileExists(public_path('images/wallpapers/painting-cole-consummation.jpg'));
+        $this->assertLessThan(700 * 1024, filesize(public_path('images/wallpapers/painting-cole-consummation.jpg')));
+    }
+
+    public function test_every_modern_rule_is_scoped_so_the_classic_view_is_untouched(): void
+    {
+        $files = array_merge([resource_path('views/partials/modern-ui.blade.php')], glob(resource_path('views/partials/modern-ui/*.blade.php')));
+        $this->assertGreaterThan(1, count($files));
+
+        foreach ($files as $file) {
+            $css = (string) file_get_contents($file);
+            preg_match_all('/<style>(.*?)<\/style>/s', $css, $blocks);
+            $body = implode("\n", $blocks[1]);
+            // Drop comments, Blade loops, keyframes and view-transition pseudo-elements (only active in the modern view).
+            $body = preg_replace('/\/\*.*?\*\//s', '', $body);
+            $body = preg_replace('/@(for|endfor).*$/m', '', $body);
+            $body = preg_replace('/\{\{.*?\}\}/s', 'blade', $body);
+            $body = preg_replace('/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/s', '', $body);
+            preg_match_all('/([^{};]+)\{/', $body, $selectors);
+            foreach ($selectors[1] as $selector) {
+                $selector = trim($selector);
+                if ($selector === '' || str_starts_with($selector, '@media') || str_starts_with($selector, '::view-transition')) {
+                    continue;
+                }
+                foreach ($this->topLevelParts($selector) as $part) {
+                    $part = trim($part);
+                    if ($part === '' || str_starts_with($part, '::view-transition')) {
+                        continue;
+                    }
+                    $this->assertTrue(
+                        str_contains($part, 'data-ui="modern"') || in_array($part, ['.mu-only', '.mu-when-modern', '.mu-wall'], true),
+                        basename($file).': selector not scoped to the modern view: '.$part,
+                    );
+                }
+            }
+        }
+    }
+
+    /** Split a selector list on commas that are not inside brackets (:is(a, b) stays one part). */
+    private function topLevelParts(string $selector): array
+    {
+        $parts = [];
+        $depth = 0;
+        $current = '';
+        foreach (str_split($selector) as $char) {
+            if ($char === '(') {
+                $depth++;
+            } elseif ($char === ')') {
+                $depth--;
+            }
+            if ($char === ',' && $depth === 0) {
+                $parts[] = $current;
+                $current = '';
+
+                continue;
+            }
+            $current .= $char;
+        }
+        $parts[] = $current;
+
+        return $parts;
+    }
+
+    public function test_the_switch_is_translated(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+
+        $html = (string) $this->withSession(['locale' => 'tr'])->get(route('admin.devices'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('Modern görünüm', $html);
+        $this->assertStringContainsString('Klasik görünüm', $html);
+        $this->assertStringContainsString('Klasik ve modern görünüm arasında geçiş yapın', $html);
+        $this->assertStringContainsString('Arayın, bir sayfa veya bilgisayar açın', $html);
+        $this->assertStringContainsString('Daha büyük yazı', $html);
+    }
+}

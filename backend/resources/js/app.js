@@ -19,6 +19,11 @@ function getStoredThemePreference() {
 }
 
 function resolveTheme(preference) {
+    // The modern view (partials/theme-init, partials/modern-ui) is always dark; the preference returns with the classic view.
+    if (document.documentElement.dataset.ui === 'modern') {
+        return 'dark';
+    }
+
     if (preference === 'system') {
         return themeMediaQuery?.matches ? 'dark' : 'light';
     }
@@ -81,6 +86,9 @@ function bootThemeSwitcher() {
     applyThemePreference(getStoredThemePreference());
     bindThemeToggles();
 }
+
+// Switching between the classic and the modern view brings the light/dark preference (and the toggle labels) back in step.
+document.addEventListener('dms:ui-changed', () => applyThemePreference(getStoredThemePreference()));
 
 if (themeMediaQuery) {
     const handleSystemThemeChange = () => {

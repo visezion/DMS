@@ -140,8 +140,11 @@
     <meta name="color-scheme" content="dark" />
     <title>{{ \App\Support\Branding::title('Command Center') }}</title>
     <script>
-        (() => { try { const f = parseInt(localStorage.getItem('dms.cc.frost') || '0', 10); if (f >= 0 && f <= 100) document.documentElement.style.setProperty('--cc-frost', String(f / 100)); } catch (e) {} let w = 'warm'; try { w = localStorage.getItem('dms.cc.wallpaper') || 'warm'; } catch (e) {} if (!['warm', 'lake', 'custom'].includes(w)) w = 'warm'; document.documentElement.dataset.ccWall = w; })();
+        (() => { try { const f = parseInt(localStorage.getItem('dms.cc.frost') || '0', 10); if (f >= 0 && f <= 100) document.documentElement.style.setProperty('--cc-frost', String(f / 100)); } catch (e) {} let w = 'warm'; try { w = localStorage.getItem('dms.cc.wallpaper') || 'warm'; } catch (e) {} if (!['painting', 'warm', 'lake', 'custom'].includes(w)) w = 'warm'; document.documentElement.dataset.ccWall = w; })();
+        // Command Center is the home of the modern view: the pages it opens are drawn modern too (Classic view switches back).
+        try { localStorage.setItem('dms-ui', 'modern'); } catch (e) {}
     </script>
+    <style>@view-transition { navigation: auto; }</style>
     <style>
         :root {
             --cc-bg: #050b18; --cc-panel: rgba(10, 20, 40, .42); --cc-panel-strong: rgba(9, 18, 36, .66); --cc-line: rgba(125, 211, 252, .16);
@@ -414,6 +417,9 @@
         .cc-swatch { width: 26px; height: 18px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .3); flex: none; }
         .cc-swatch--warm { background: linear-gradient(135deg, #d7b678, #a33b2f 55%, #3c6096); }
         .cc-swatch--lake { background: linear-gradient(180deg, #16244a, #b8645a 60%, #050b18); }
+        .cc-swatch--painting { background: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}') 30% 40% / 260% auto; }
+        html[data-cc-wall="painting"] .cc-scene svg { display: none; }
+        html[data-cc-wall="painting"] .cc-wall { display: block; background: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}') center / cover no-repeat, #6b5a44; }
 
         /* Bright clear glass: a light white frost (not smoky), less blur and a little extra light, so the wallpaper stays vivid. */
         :root { --cc-glass-fill: linear-gradient(160deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .06) 55%, rgba(255, 255, 255, .09));
@@ -640,6 +646,7 @@
             <div class="cc-wallpaper">
                 <button type="button" class="cc-btn" aria-haspopup="true" aria-expanded="false" aria-controls="cc-wall-menu" data-cc-wall-btn><x-icon name="palette" :size="16" /> <span>Wallpaper</span></button>
                 <div class="cc-menu cc-glass" id="cc-wall-menu" hidden data-cc-wall-menu>
+                    <button type="button" data-cc-wall="painting"><span class="cc-swatch cc-swatch--painting"></span> <span>Painting</span></button>
                     <button type="button" data-cc-wall="warm"><span class="cc-swatch cc-swatch--warm"></span> <span>Golden hour</span></button>
                     <button type="button" data-cc-wall="lake"><span class="cc-swatch cc-swatch--lake"></span> <span>Night lake</span></button>
                     <label class="cc-menu-file"><x-icon name="upload" :size="16" /> <span>Your own picture…</span><input type="file" accept="image/png,image/jpeg,image/webp" class="cc-sr" data-cc-wall-file /></label>
@@ -649,7 +656,7 @@
                     <p class="cc-menu-note" hidden data-cc-wall-error>This picture could not be used. Choose a PNG, JPEG or WebP image.</p>
                 </div>
             </div>
-            <a class="cc-btn" href="{{ route('admin.dashboard') }}"><x-icon name="layout-dashboard" :size="16" /> <span>Classic view</span></a>
+            <a class="cc-btn" href="{{ route('admin.dashboard') }}" onclick="try { localStorage.setItem('dms-ui', 'classic'); } catch (e) {}"><x-icon name="layout-dashboard" :size="16" /> <span>Classic view</span></a>
             <form method="POST" action="{{ route('admin.logout') }}" style="margin:0">@csrf<button type="submit" class="cc-btn" title="Sign out"><x-icon name="log-out" :size="16" /><span class="cc-sr">Sign out</span></button></form>
         </div>
     </header>

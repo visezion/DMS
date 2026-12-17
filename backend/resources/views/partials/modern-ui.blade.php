@@ -1,0 +1,384 @@
+{{--
+    Modern view: the same pages, forms and permissions as the classic view, redrawn in the Command Center look: an icon rail
+    that opens into the full menu, a floating top bar with a live clock, smoky black glass windows over a wallpaper, a glass
+    page header with an orbit ring around its icon, teal accents and quick motion. It is a second skin, switched per browser
+    (localStorage "dms-ui", set by partials/theme-init before the page paints); nothing here changes what a page does.
+    Every rule is scoped to html[data-ui="modern"], so the classic view is untouched. Modern always uses the dark theme,
+    whose class remaps (resources/css/app.css) it builds on. Per-area fixes live in partials/modern-ui/*.
+--}}
+<style>
+    .mu-only { display: none !important; }
+    html[data-ui="modern"] .mu-only { display: revert !important; }
+    html[data-ui="modern"] .mu-only.ds-nav-link { display: flex !important; }
+    html[data-ui="modern"] .mu-only.mu-clock { display: inline-flex !important; }
+    .mu-when-modern { display: none; }
+    html[data-ui="modern"] .mu-when-modern { display: inline; }
+    html[data-ui="modern"] .mu-when-classic { display: none; }
+    .mu-wall { display: none; }
+
+    /* ---- Tokens: the Command Center's smoky black glass ------------------------------------------------------------ */
+    :root[data-ui="modern"][data-theme] {
+        --mu-frost: 0;
+        --mu-teal: #5eead4;
+        --mu-teal-soft: rgba(94, 234, 212, .14);
+        --mu-teal-line: rgba(94, 234, 212, .42);
+        --mu-glass-fill: linear-gradient(160deg, rgba(10, 10, 14, calc(.40 + var(--mu-frost) * .35)), rgba(0, 0, 0, calc(.52 + var(--mu-frost) * .3)));
+        --mu-glass-blur: blur(calc(6px + var(--mu-frost) * 22px)) saturate(calc(125% + var(--mu-frost) * 35%));
+        --mu-line: rgba(255, 255, 255, .12);
+        --mu-line-top: rgba(255, 255, 255, .22);
+        --mu-line-left: rgba(255, 255, 255, .16);
+        --mu-glass-shadow: 0 24px 60px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .10);
+        --mu-solid: rgba(18, 18, 24, .95);
+        --mu-ease: cubic-bezier(.2, .8, .2, 1);
+        --mu-r: 22px;
+        --theme-page: transparent;
+        --theme-sidebar: rgba(8, 8, 12, .62);
+        --theme-surface: rgba(8, 8, 12, .55);
+        --theme-surface-soft: rgba(255, 255, 255, .045);
+        --theme-surface-muted: rgba(255, 255, 255, .08);
+        --theme-border: rgba(255, 255, 255, .12);
+        --theme-border-strong: rgba(255, 255, 255, .24);
+        --theme-text: #e9eef4;
+        --theme-text-strong: #ffffff;
+        --theme-text-muted: #b8c2ce;
+        --theme-glass: rgba(8, 8, 12, .6);
+        --theme-backdrop: rgba(0, 0, 0, .6);
+        --theme-shadow: var(--mu-glass-shadow);
+        --ds-bg: transparent;
+        --ds-surface: rgba(8, 8, 12, .55);
+        --ds-surface-2: rgba(255, 255, 255, .045);
+        --ds-border: rgba(255, 255, 255, .12);
+        --ds-border-strong: rgba(255, 255, 255, .24);
+        --ds-text: #eef2f6;
+        --ds-text-2: #cfd8e2;
+        --ds-muted: #b8c2ce;
+        --ds-hover: rgba(255, 255, 255, .08);
+        --ds-accent: var(--mu-teal);
+        --ds-accent-strong: #2dd4bf;
+        --ds-accent-text: var(--mu-teal);
+        --ds-accent-soft: var(--mu-teal-soft);
+        --ds-on-accent: #04201c;
+        --ds-focus: var(--mu-teal);
+        --ds-success-bg: rgba(16, 185, 129, .16); --ds-success-fg: #a7f3d0; --ds-success-bd: rgba(52, 211, 153, .42);
+        --ds-warning-bg: rgba(245, 158, 11, .16); --ds-warning-fg: #fde68a; --ds-warning-bd: rgba(251, 191, 36, .42);
+        --ds-danger-bg: rgba(244, 63, 94, .16);   --ds-danger-fg: #fecdd3; --ds-danger-bd: rgba(251, 113, 133, .45);
+        --ds-info-bg: rgba(56, 189, 248, .14);    --ds-info-fg: #bae6fd; --ds-info-bd: rgba(125, 211, 252, .40);
+        --ds-neutral-bg: rgba(255, 255, 255, .07); --ds-neutral-fg: #dbe3ec; --ds-neutral-bd: rgba(255, 255, 255, .18);
+        --ds-shadow: var(--mu-glass-shadow);
+        --ds-shadow-hover: 0 28px 64px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 255, 255, .14);
+        --ds-radius: 18px;
+        --ds-radius-sm: 12px;
+        --ds-radius-xl: var(--mu-r);
+        background: #2a2118;
+    }
+
+    /* ---- Wallpaper: the same choice as the Command Center (Golden hour, Night lake, your own picture) -------------- */
+    html[data-ui="modern"] .mu-wall { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; background-size: cover; background-position: center; view-transition-name: mu-wall; }
+    html[data-ui="modern"][data-cc-wall="warm"] .mu-wall, html[data-ui="modern"]:not([data-cc-wall]) .mu-wall { background:
+        radial-gradient(ellipse 22% 30% at 50% 22%, rgba(246, 236, 214, .95), rgba(246, 236, 214, 0) 70%),
+        radial-gradient(ellipse 30% 22% at 18% 18%, rgba(198, 160, 98, .95), rgba(198, 160, 98, 0) 70%),
+        radial-gradient(ellipse 26% 26% at 82% 20%, rgba(215, 182, 120, .9), rgba(215, 182, 120, 0) 70%),
+        radial-gradient(ellipse 18% 14% at 50% 6%, rgba(130, 170, 210, .9), rgba(130, 170, 210, 0) 70%),
+        radial-gradient(ellipse 14% 20% at 30% 62%, rgba(170, 52, 40, .95), rgba(170, 52, 40, 0) 70%),
+        radial-gradient(ellipse 14% 18% at 62% 66%, rgba(60, 96, 150, .95), rgba(60, 96, 150, 0) 70%),
+        radial-gradient(ellipse 12% 16% at 78% 60%, rgba(214, 120, 60, .95), rgba(214, 120, 60, 0) 70%),
+        radial-gradient(ellipse 12% 16% at 44% 70%, rgba(236, 214, 170, .9), rgba(236, 214, 170, 0) 70%),
+        radial-gradient(ellipse 16% 14% at 12% 72%, rgba(70, 110, 72, .9), rgba(70, 110, 72, 0) 70%),
+        radial-gradient(ellipse 14% 12% at 90% 78%, rgba(150, 60, 110, .85), rgba(150, 60, 110, 0) 70%),
+        radial-gradient(ellipse 60% 22% at 50% 92%, rgba(120, 84, 52, .95), rgba(120, 84, 52, 0) 75%),
+        linear-gradient(180deg, #7a6243 0%, #9a7a50 35%, #6e5134 70%, #3e2d1e 100%); }
+    html[data-ui="modern"][data-cc-wall="lake"] .mu-wall { background:
+        radial-gradient(ellipse 40% 14% at 22% 22%, rgba(34, 211, 238, .28), rgba(34, 211, 238, 0) 70%),
+        radial-gradient(ellipse 44% 12% at 55% 16%, rgba(129, 140, 248, .30), rgba(129, 140, 248, 0) 70%),
+        radial-gradient(ellipse 40% 14% at 85% 25%, rgba(45, 212, 191, .26), rgba(45, 212, 191, 0) 70%),
+        radial-gradient(ellipse 70% 16% at 52% 70%, rgba(255, 176, 122, .45), rgba(255, 176, 122, 0) 70%),
+        linear-gradient(180deg, #040915 0%, #16244a 38%, #4a3263 55%, #b8645a 64%, #e59a6a 70%, #1b2440 72%, #050b18 100%); }
+    html[data-ui="modern"][data-cc-wall="custom"] .mu-wall { background: var(--mu-wall-image, none) center / cover no-repeat, #2a2118; }
+    /* A soft dark edge so the windows read on bright pictures. */
+    html[data-ui="modern"] .mu-wall::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 35%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .28) 100%); }
+
+    /* The painting (Thomas Cole, 1836, public domain; shipped with DMS, nothing loads from outside). */
+    html[data-ui="modern"][data-cc-wall="painting"] .mu-wall { background: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}') center / cover no-repeat, #6b5a44; }
+
+    /* ==== The desktop: a menu bar on top, a dock capsule on the left, the page as one floating window =================== */
+    html[data-ui="modern"] body.admin-layout-shell { background: transparent !important; color: var(--theme-text); --mu-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-shell { position: relative; z-index: 1; display: block; padding: 0; }
+    html[data-ui="modern"] body.admin-layout-shell .theme-select-shell { display: none !important; }
+
+    /* ---- Menu bar: a thin strip across the top with the tray on the right ------------------------------------------- */
+    html[data-ui="modern"] body.admin-layout-shell .ds-topbar {
+        position: fixed; top: 0; left: 0; right: 0; z-index: 48; min-height: 40px; height: 40px; padding: 0 10px 0 14px; gap: 10px;
+        background: rgba(10, 10, 14, .46) !important; border: 0 !important; border-bottom: 1px solid rgba(255, 255, 255, .10) !important; border-radius: 0; box-shadow: none;
+        backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); font-size: 12.5px; view-transition-name: mu-topbar;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .mu-menubar-brand { display: inline-flex !important; align-items: center; gap: 8px; font-weight: 700; color: #fff; text-decoration: none; padding-right: 12px; margin-right: 2px; border-right: 1px solid rgba(255, 255, 255, .14); white-space: nowrap; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-menubar-mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; color: var(--mu-teal); background: rgba(94, 234, 212, .14); box-shadow: 0 0 14px rgba(94, 234, 212, .35); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-crumb { font-family: var(--mu-mono); font-size: 12px; color: #cfd8e2; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-crumb strong { color: #fff; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-topbar-right { gap: 4px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-topbar :is(.ds-icon-btn, .ds-chip-btn, .ds-search-btn, .ds-select) {
+        height: 28px; min-height: 28px; padding: 0 9px; font-size: 12px; border-radius: 8px; background: transparent !important; border-color: transparent !important; box-shadow: none;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .ds-topbar :is(.ds-icon-btn, .ds-chip-btn, .ds-search-btn):hover { background: rgba(255, 255, 255, .12) !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-topbar .ds-search-btn { border: 1px solid rgba(255, 255, 255, .16) !important; background: rgba(0, 0, 0, .25) !important; min-width: 200px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-topbar .ds-select { padding-right: 24px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-topbar kbd { font-family: var(--mu-mono); font-size: 10.5px; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-clock { align-items: center; gap: 7px; padding: 0 8px; color: #fff; font-family: var(--mu-mono); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-clock__dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; animation: mu-pulse 2.4s ease-in-out infinite; }
+    @keyframes mu-pulse { 50% { box-shadow: 0 0 2px #34d399; opacity: .6; } }
+
+    /* ---- Dock: a slim floating capsule of icons; pointing at it (or tabbing into it) opens the full menu -------------- */
+    @media (min-width: 1024px) {
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar {
+            position: fixed; left: 14px; top: 50%; translate: 0 -50%; height: auto; max-height: calc(100vh - 72px); width: 58px; z-index: 46;
+            padding: 6px 0; border-radius: 29px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+            background: linear-gradient(180deg, rgba(22, 22, 28, .62), rgba(8, 8, 12, .70)) !important; border: 1px solid rgba(255, 255, 255, .16) !important; border-top-color: rgba(255, 255, 255, .28) !important;
+            box-shadow: 0 18px 50px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12);
+            backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
+            transition: width .2s var(--mu-ease), border-radius .2s var(--mu-ease), box-shadow .2s var(--mu-ease);
+            view-transition-name: mu-sidebar;
+        }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar::-webkit-scrollbar { display: none; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) {
+            width: 290px; border-radius: 20px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .2) transparent;
+            background: linear-gradient(180deg, rgba(18, 18, 24, .92), rgba(6, 6, 10, .94)) !important; box-shadow: 0 30px 90px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .12);
+        }
+        /* Contents keep one width, so opening only reveals them (no reflow while the capsule grows). */
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar > * { width: 290px; flex-shrink: 0; box-sizing: border-box; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar > .mu-home { width: 264px; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:not(:hover):not(:focus-within) :is(.ds-nav-text, .ds-nav-label, .ds-nav-chevron, .ds-brand-name, .ds-nav-tag) { opacity: 0; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:not(:hover):not(:focus-within) .ds-nav-group > ul { display: none; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:not(:hover):not(:focus-within) :is(.ds-nav > ul > li > .ds-nav-link, .ds-nav-summary, .mu-home) { width: 42px; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-text, .ds-nav-label, .ds-nav-chevron) { transition: opacity .14s ease .04s; white-space: nowrap; }
+        /* The brand lives in the menu bar now. */
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar .ds-brand { display: none; }
+    }
+    html[data-ui="modern"] body.admin-layout-shell .ds-nav { padding: 2px 8px 4px; }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-nav-link, .ds-nav-summary) {
+        min-height: 42px; padding: 0 12px; gap: 14px; border-radius: 21px; border: 1px solid transparent; color: #d6dde6;
+        transition: background-color .14s ease, border-color .14s ease, color .14s ease, transform .14s var(--mu-ease);
+    }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-nav-link, .ds-nav-summary) > .ds-icon:first-child { flex: none; transition: transform .16s var(--mu-ease); }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-nav-link, .ds-nav-summary):hover { background: rgba(255, 255, 255, .12); color: #fff; }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-nav-link, .ds-nav-summary):hover > .ds-icon:first-child { transform: scale(1.18); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-nav-group > ul { margin-left: 22px; border-left-color: rgba(255, 255, 255, .10); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-nav-group > ul .ds-nav-link { min-height: 32px; padding: 0 10px; border-radius: 10px; }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-nav-link.is-active, .ds-nav-link[aria-current="page"], .ds-nav-group.has-active > .ds-nav-summary) {
+        background: rgba(94, 234, 212, .16); border-color: rgba(94, 234, 212, .42); color: #ccfbf1; box-shadow: 0 0 18px rgba(94, 234, 212, .18);
+    }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-nav-link.is-active, .ds-nav-group.has-active > .ds-nav-summary) > .ds-icon:first-child { color: var(--mu-teal); filter: drop-shadow(0 0 6px rgba(94, 234, 212, .7)); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-nav-link.is-active::before { display: none; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-home { margin: 2px 8px 6px; font-weight: 650; background: rgba(94, 234, 212, .10); border-color: rgba(94, 234, 212, .30) !important; }
+
+    /* ---- The window: the page floats over the painting, one dark glass window with a title bar ---------------------- */
+    html[data-ui="modern"] body.admin-layout-shell .ds-main {
+        position: relative; margin: 56px 22px 22px 88px; min-height: calc(100vh - 78px); gap: 0; border-radius: 16px;
+        transition: margin .22s var(--mu-ease);
+    }
+    /* The glass is drawn on a layer behind the window, so pop-ups inside the page stay fixed to the screen. */
+    html[data-ui="modern"] body.admin-layout-shell .ds-main::before {
+        content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+        background: var(--mu-glass-fill); border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .26);
+        box-shadow: 0 40px 110px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .10);
+        backdrop-filter: var(--mu-glass-blur); -webkit-backdrop-filter: var(--mu-glass-blur);
+    }
+    html[data-ui="modern"][data-mu-wide="1"] body.admin-layout-shell .ds-main { margin: 48px 8px 8px 80px; }
+    /* The window opens once per browser tab; after that only its contents change between pages. */
+    html[data-ui="modern"][data-mu-first="1"] body.admin-layout-shell .ds-main { animation: mu-window-open .34s var(--mu-ease) backwards; }
+    @keyframes mu-window-open { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+    html[data-ui="modern"] body.admin-layout-shell .mu-titlebar {
+        display: flex !important; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 40px; z-index: 25;
+        height: 40px; padding: 0 10px 0 16px; border-radius: 16px 16px 0 0; border-bottom: 1px solid rgba(255, 255, 255, .09);
+        background: rgba(12, 12, 16, .62); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); font-family: var(--mu-mono); font-size: 12px; color: #e5e9ef;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__title { display: inline-flex; align-items: center; gap: 9px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__title .ds-icon { color: var(--mu-teal); flex: none; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__app { color: #94a3b8; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__app::before { content: "\00B7"; margin: 0 8px 0 2px; color: #64748b; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__tools { display: inline-flex; gap: 2px; flex: none; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__tools button { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 6px; border-radius: 7px; border: 0; background: transparent; color: #cbd5e1; font: 600 12px var(--mu-mono); cursor: pointer; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__tools button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__tools button[aria-pressed="true"] { color: var(--mu-teal); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page { zoom: var(--mu-zoom, 1); padding: 22px 26px 26px; gap: 18px; view-transition-name: mu-page; }
+    /* Command bar at the foot of the window, like a prompt: opens the quick search. */
+    html[data-ui="modern"] body.admin-layout-shell .mu-commandbar {
+        display: flex !important; align-items: center; gap: 12px; position: sticky; bottom: 14px; z-index: 24; margin: 4px 22px 16px; height: 46px; padding: 0 10px 0 16px;
+        border-radius: 14px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .26); background: rgba(12, 12, 16, .80); color: #aeb8c6; font-size: 13.5px; text-align: left; cursor: text;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .mu-commandbar span { flex: 1; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-commandbar .ds-icon { color: var(--mu-teal); }
+    html[data-ui="modern"] body.admin-layout-shell .mu-commandbar kbd { font: 11px var(--mu-mono); padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .18); color: #cbd5e1; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-commandbar:hover { border-color: rgba(94, 234, 212, .45); box-shadow: 0 14px 40px rgba(0, 0, 0, .45), 0 0 24px rgba(94, 234, 212, .14); color: #e5e9ef; }
+
+    /* ---- Inside the window: an app, not a dashboard. Flat sections on the window glass, hairlines, mono details ------- */
+    html[data-ui="modern"] body.admin-layout-shell .ds-page-header { align-items: center; padding: 2px 0 16px; border-bottom: 1px solid rgba(255, 255, 255, .08); background: none !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page-header__main { align-items: center; gap: 16px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page-header__icon {
+        position: relative; width: 42px; height: 42px; margin: 5px; border-radius: 50%; overflow: visible;
+        background: radial-gradient(circle at 50% 35%, rgba(94, 234, 212, .30), rgba(0, 0, 0, .5) 70%); color: var(--mu-teal); box-shadow: 0 0 22px rgba(94, 234, 212, .30), inset 0 0 0 1px rgba(94, 234, 212, .55);
+    }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page-header__icon .ds-icon { filter: drop-shadow(0 0 6px rgba(94, 234, 212, .8)); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page-header__icon::after {
+        content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none; border: 1px dashed rgba(94, 234, 212, .5);
+        background: radial-gradient(circle at 50% 2px, #5eead4 0 2.2px, rgba(94, 234, 212, 0) 3px);
+        animation: mu-spin 9s linear infinite, mu-ring-in .5s var(--mu-ease) both;
+    }
+    @keyframes mu-spin { to { rotate: 360deg; } }
+    @keyframes mu-ring-in { from { opacity: 0; scale: .6; } }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page-header h1 { font-size: 1.45rem; font-weight: 650; letter-spacing: -.01em; color: #fff; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page-header p.ds-page-header__desc { color: #b8c2ce; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page-header__eyebrow { font-family: var(--mu-mono); color: var(--mu-teal); letter-spacing: .06em; text-transform: lowercase; }
+
+    /* Sections are flat panels on the window glass; nested ones a shade darker. No glass on glass, no floating tiles. */
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-card, .ds-hero, .ds-stat),
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.bg-white, [class*="bg-white/"]) {
+        background: rgba(255, 255, 255, .035) !important; border: 1px solid rgba(255, 255, 255, .09) !important; box-shadow: none !important;
+        backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border-radius: 14px !important;
+    }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-card, .ds-hero, .ds-stat, .bg-white) :is(.ds-card, .ds-stat, .bg-white, [class*="bg-white/"]) { background: rgba(0, 0, 0, .22) !important; border-color: rgba(255, 255, 255, .08) !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-hero { background: radial-gradient(ellipse 50% 140% at 0% 0%, rgba(94, 234, 212, .12), rgba(94, 234, 212, 0) 60%), rgba(255, 255, 255, .035) !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-card__header { border-bottom-color: rgba(255, 255, 255, .07); padding: 13px 18px 11px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-card__title { color: #fff; font-weight: 600; font-size: 14.5px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-card__desc { color: #a9b4c2; }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-card__title, .ds-stat__label) > .ds-icon { background: transparent; padding: 0; color: var(--mu-teal); filter: drop-shadow(0 0 6px rgba(94, 234, 212, .55)); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-card__body { padding: 16px 18px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-stat__label { font-family: var(--mu-mono); font-size: 11.5px; letter-spacing: .02em; color: #a9b4c2; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-stat__value { color: #fff; font-weight: 650; text-shadow: 0 0 18px rgba(94, 234, 212, .22); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-stat::after { height: 2px; border-radius: 2px; left: 16px; right: 16px; }
+    html[data-ui="modern"] body.admin-layout-shell a.ds-stat:hover { background: rgba(94, 234, 212, .07) !important; border-color: rgba(94, 234, 212, .38) !important; transform: translateY(-1px); }
+    /* A section holding an open menu sits above the next one. */
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-card, .ds-hero, .bg-white):is(:focus-within, :has(details[open])) { position: relative; z-index: 7; }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-table th, .ds-page th) { font-family: var(--mu-mono); font-size: 11px; font-weight: 600; text-transform: lowercase; letter-spacing: .04em; }
+
+    /* ---- Tables, inputs, buttons, menus ------------------------------------------------------------------------------ */
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-table th, .ds-page thead, .ds-page thead th) { background: rgba(255, 255, 255, .05) !important; color: #e2e8f0; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page tbody tr { transition: background-color .12s ease; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page tbody tr:hover > td { background: rgba(94, 234, 212, .07) !important; }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-input, .ds-textarea, .ds-select),
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea) {
+        background-color: rgba(0, 0, 0, .40) !important; border-color: rgba(255, 255, 255, .18) !important; color: #f1f5f9 !important; border-radius: 12px;
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    html[data-ui="modern"] body.admin-layout-shell :is(input, select, textarea):focus { border-color: var(--mu-teal) !important; box-shadow: 0 0 0 3px rgba(94, 234, 212, .20) !important; outline: none; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(input, textarea)::placeholder { color: rgba(226, 232, 240, .55) !important; }
+    html[data-ui="modern"] body.admin-layout-shell select option { background: #16161c; color: #f1f5f9; }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-btn--secondary, .ds-btn--ghost:hover, .ds-icon-btn, .ds-chip-btn, .ds-search-btn) {
+        background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .16); color: #eef2f6; border-radius: 12px;
+    }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-btn, .ds-icon-btn, .ds-chip-btn, .ds-search-btn) { transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s var(--mu-ease); }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-btn--secondary, .ds-icon-btn, .ds-chip-btn, .ds-search-btn):hover { background: var(--mu-teal-soft); border-color: var(--mu-teal-line); color: #fff; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-btn--primary { border-radius: 12px; box-shadow: 0 0 24px rgba(94, 234, 212, .28), inset 0 1px 0 rgba(255, 255, 255, .3); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-btn--primary:hover { box-shadow: 0 0 32px rgba(94, 234, 212, .42), inset 0 1px 0 rgba(255, 255, 255, .3); }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-btn, .ds-chip-btn, .ds-icon-btn):active { transform: scale(.97); }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-menu, .ds-help__panel, .ds-drawer, #cmdk-dialog, [role="dialog"], [role="menu"], [role="listbox"], dialog) {
+        background-color: var(--mu-solid) !important; backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-color: rgba(255, 255, 255, .14) !important; border-radius: 16px;
+    }
+    /* Panels inside overlays (modals built from a fixed layer and a white box) stay almost solid so they read over anything. */
+    html[data-ui="modern"] body.admin-layout-shell .fixed :is(.bg-white, [class*="bg-white/"]) { background: var(--mu-solid) !important; }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-tabs .ds-tab[aria-selected="true"], .ds-tabs .is-active) { border-color: var(--mu-teal); color: #ccfbf1; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-progress { background: rgba(255, 255, 255, .10); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-progress > * { background: linear-gradient(90deg, #5eead4, #a7f3d0); box-shadow: 0 0 8px rgba(94, 234, 212, .5); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(pre, code.block) { background: rgba(0, 0, 0, .58) !important; }
+    html[data-ui="modern"] body.admin-layout-shell .mu-toggle[aria-pressed="true"] { background: var(--mu-teal-soft); border-color: var(--mu-teal-line); color: #ccfbf1; }
+    html[data-ui="modern"] body.admin-layout-shell :focus-visible { outline: 2px solid var(--mu-teal); outline-offset: 2px; }
+
+    /* ---- Content shared by every page (merged from the per-area reviews) --------------------------------------------- */
+    /* Text sitting straight on the wallpaper gets the same soft shadow as text on a window. */
+    html[data-ui="modern"] body.admin-layout-shell .ds-page { text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(input, select, textarea, option) { text-shadow: none; }
+    /* Tab strips: a dark glass bar so labels read on any picture. */
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-tabs, .ds-subtabs) {
+        background: rgba(8, 8, 12, .52); border: 1px solid rgba(255, 255, 255, .12); border-radius: 16px; padding-left: 8px; padding-right: 8px;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-tabs .ds-tab, .ds-subtabs a) { color: #dbe3ec; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-tabs .ds-tab, .ds-subtabs a):hover { color: #fff; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .ds-subtabs :is(.is-active, [aria-current="page"], [aria-selected="true"]) { color: #ccfbf1; }
+    /* Tinted callouts (warning, success, danger, info): the tint is laid over smoky glass so a bright wallpaper never washes it out. */
+    html[data-ui="modern"] body.admin-layout-shell :is(.bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100, .bg-orange-50, .bg-orange-100, [class*="bg-amber-50/"], [class*="bg-amber-100/"], [class*="bg-yellow-50/"], [class*="bg-orange-50/"], .ds-alert[data-tone="warning"]) { --mu-tint: var(--ds-warning-bg); --mu-tint-bd: var(--ds-warning-bd); --mu-tint-fg: var(--ds-warning-fg); }
+    html[data-ui="modern"] body.admin-layout-shell :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100, .bg-teal-50, .bg-teal-100, [class*="bg-emerald-50/"], [class*="bg-emerald-100/"], [class*="bg-green-50/"], [class*="bg-green-100/"], [class*="bg-teal-50/"], .ds-alert[data-tone="success"]) { --mu-tint: var(--ds-success-bg); --mu-tint-bd: var(--ds-success-bd); --mu-tint-fg: var(--ds-success-fg); }
+    html[data-ui="modern"] body.admin-layout-shell :is(.bg-rose-50, .bg-rose-100, .bg-red-50, .bg-red-100, [class*="bg-rose-50/"], [class*="bg-rose-100/"], [class*="bg-red-50/"], [class*="bg-red-100/"], .ds-alert[data-tone="danger"]) { --mu-tint: var(--ds-danger-bg); --mu-tint-bd: var(--ds-danger-bd); --mu-tint-fg: var(--ds-danger-fg); }
+    html[data-ui="modern"] body.admin-layout-shell :is(.bg-sky-50, .bg-sky-100, .bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100, .bg-cyan-50, .bg-cyan-100, [class*="bg-sky-50/"], [class*="bg-blue-50/"], [class*="bg-indigo-50/"], [class*="bg-cyan-50/"], .ds-alert[data-tone="info"], .ds-alert:not([data-tone])) { --mu-tint: var(--ds-info-bg); --mu-tint-bd: var(--ds-info-bd); --mu-tint-fg: var(--ds-info-fg); }
+    html[data-ui="modern"] body.admin-layout-shell :is(
+        .bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100, .bg-orange-50, .bg-orange-100, [class*="bg-amber-50/"], [class*="bg-amber-100/"], [class*="bg-yellow-50/"], [class*="bg-orange-50/"],
+        .bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100, .bg-teal-50, .bg-teal-100, [class*="bg-emerald-50/"], [class*="bg-emerald-100/"], [class*="bg-green-50/"], [class*="bg-green-100/"], [class*="bg-teal-50/"],
+        .bg-rose-50, .bg-rose-100, .bg-red-50, .bg-red-100, [class*="bg-rose-50/"], [class*="bg-rose-100/"], [class*="bg-red-50/"], [class*="bg-red-100/"],
+        .bg-sky-50, .bg-sky-100, .bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100, .bg-cyan-50, .bg-cyan-100, [class*="bg-sky-50/"], [class*="bg-blue-50/"], [class*="bg-indigo-50/"], [class*="bg-cyan-50/"],
+        .ds-alert
+    ):not(.ds-card, .ds-btn, button, input, select, textarea) {
+        background-color: rgba(8, 8, 12, .6) !important; background-image: linear-gradient(var(--mu-tint), var(--mu-tint)), var(--mu-glass-fill) !important;
+        border-color: var(--mu-tint-bd) !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+    }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.bg-slate-50, .bg-slate-100, .bg-gray-50):not(.rounded-full) { background-color: rgba(255, 255, 255, .05) !important; border-color: rgba(255, 255, 255, .14) !important; }
+    html[data-ui="modern"] body.admin-layout-shell #runtime-alert-popup { border-radius: var(--mu-r); box-shadow: var(--mu-glass-shadow); backdrop-filter: var(--mu-glass-blur); -webkit-backdrop-filter: var(--mu-glass-blur); }
+    /* Console blocks (logs, payloads, command output): the Command Center console. */
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(pre, code.block, div.bg-slate-950, div.bg-slate-900) {
+        background: rgba(4, 6, 10, .82) !important; border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; color: #d7e3ee; text-shadow: none;
+    }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :not(pre) > code { background: rgba(0, 0, 0, .35); color: #e2f4f1; border-radius: 6px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(textarea.font-mono, .ds-textarea[class*="mono"]) { background-color: rgba(0, 0, 0, .58) !important; }
+    /* Form details: teal checks, glass file picker, visibly dim disabled fields. */
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: #5eead4; color-scheme: dark; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page input[type="file"] { color: #cfd8e2; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page input[type="file"]::file-selector-button { background: rgba(255, 255, 255, .09); color: #eef2f6; border: 1px solid rgba(255, 255, 255, .2); border-radius: 8px; padding: 4px 10px; margin-right: 10px; cursor: pointer; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page input[type="color"] { border: 1px solid rgba(255, 255, 255, .3) !important; border-radius: 8px; background: rgba(0, 0, 0, .36); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(input, select, textarea):disabled { background-color: rgba(255, 255, 255, .04) !important; color: rgba(226, 232, 240, .6) !important; border-style: dashed !important; cursor: not-allowed; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page select[multiple] option { background: transparent; }
+    /* Tables: quieter header labels, soft dividers. */
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(th, .ds-table th) { color: #cfd8e2; letter-spacing: .04em; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(tbody tr, .divide-y > *) { border-color: rgba(255, 255, 255, .08); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.bg-slate-200, .bg-slate-100).rounded-full { background-color: rgba(255, 255, 255, .12) !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page kbd { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); color: #eef2f6; border-radius: 6px; }
+    /* Muted and accent text: lighter grays, Command Center teal instead of brand blue. */
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.text-slate-400, .text-slate-500, .text-gray-500) { color: #c3ccd8 !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.text-slate-600, .text-slate-700) { color: #d3dbe6 !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.text-skyline, .text-sky-500, .text-sky-600, .text-sky-700, .text-blue-500, .text-blue-600, .text-blue-700):not(.bg-skyline, [class*="bg-sky-"], [class*="bg-blue-"]) { color: var(--mu-teal) !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.text-indigo-500, .text-indigo-600, .text-indigo-700, .text-violet-600) { color: #a5b4fc !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page a:not([class]) { color: var(--mu-teal); }
+
+    /* ---- Motion: quick and light ------------------------------------------------------------------------------------- */
+    /* Page changes: the rail, top bar and wallpaper stay still; only the page moves (browsers with view transitions). */
+    ::view-transition-group(mu-sidebar), ::view-transition-group(mu-topbar), ::view-transition-group(mu-wall) { animation: none; }
+    ::view-transition-old(mu-sidebar), ::view-transition-new(mu-sidebar), ::view-transition-old(mu-topbar), ::view-transition-new(mu-topbar), ::view-transition-old(mu-wall), ::view-transition-new(mu-wall) { animation: none; mix-blend-mode: normal; }
+    ::view-transition-group(mu-page) { animation-duration: .26s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+    ::view-transition-old(mu-page) { animation: mu-page-out .14s ease-in both; }
+    ::view-transition-new(mu-page) { animation: mu-page-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
+    @keyframes mu-page-out { to { opacity: 0; transform: translateY(-6px); } }
+    @keyframes mu-page-in { from { opacity: 0; transform: translateY(10px); } }
+    /* Windows open one after another when a page loads (no fill afterwards, so fixed menus inside keep their place). */
+    html[data-ui="modern"] body.admin-layout-shell .ds-page > * { animation: mu-rise .32s var(--mu-ease) backwards; }
+    @for ($i = 2; $i <= 10; $i++)
+    html[data-ui="modern"] body.admin-layout-shell .ds-page > :nth-child({{ $i }}) { animation-delay: {{ ($i - 1) * 35 }}ms; }
+    @endfor
+    @keyframes mu-rise { from { opacity: 0; transform: translateY(10px); } }
+    @media (prefers-reduced-motion: reduce) {
+        html[data-ui="modern"] body.admin-layout-shell .ds-page > *,
+        html[data-ui="modern"] body.admin-layout-shell .ds-main,
+        html[data-ui="modern"] body.admin-layout-shell .ds-page-header__icon::after,
+        html[data-ui="modern"] body.admin-layout-shell .mu-clock__dot { animation: none; }
+        html[data-ui="modern"] body.admin-layout-shell :is(.ds-sidebar, .ds-main) { transition: none; }
+        ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+    }
+
+    /* ---- Phones and tablets: the drawer menu instead of the dock, the window almost full screen --------------------- */
+    @media (max-width: 1023px) {
+        html[data-ui="modern"] body.admin-layout-shell .ds-main,
+        html[data-ui="modern"][data-mu-wide="1"] body.admin-layout-shell .ds-main { margin: 48px 6px 6px; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-topbar { padding: 0 6px; }
+        html[data-ui="modern"] body.admin-layout-shell :is(.mu-clock, .mu-menubar-brand > span:last-child, .mu-titlebar__tools, .mu-titlebar__app) { display: none !important; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-topbar .ds-search-btn { min-width: 0; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-page { padding: 16px 14px 18px; }
+        html[data-ui="modern"] body.admin-layout-shell .mu-commandbar { margin: 4px 10px 10px; }
+        html[data-ui="modern"] body.admin-layout-shell .mu-commandbar kbd { display: none; }
+    }
+    @media print {
+        html[data-ui="modern"] :is(.mu-wall, .mu-titlebar, .mu-commandbar) { display: none !important; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-main { margin: 0; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
+    }
+</style>
+@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security'] as $muArea)
+    @include('partials.modern-ui.'.$muArea)
+@endforeach

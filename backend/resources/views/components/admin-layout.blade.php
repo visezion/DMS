@@ -423,14 +423,16 @@
         $uiPhrase = fn (string $word): string => addcslashes(app(\App\Support\UiTextLocalizer::class)->translatePlain($word, app()->getLocale())['text'], '"\\<>&');
     @endphp
     <style>:root { --ui-details-show: "{!! $uiPhrase('Show') !!}"; --ui-details-hide: "{!! $uiPhrase('Hide') !!}"; }</style>
+    @include('partials.modern-ui')
 </head>
 <body
     class="min-h-screen text-ink admin-layout-shell"
 >
 <a href="#main-content" class="ds-skip">Skip to content</a>
+<div class="mu-wall" aria-hidden="true"></div>
 <div id="admin-shell" class="ds-shell">
     <aside class="ds-sidebar" aria-label="Sidebar">
-        <a href="{{ route('admin.dashboard') }}" class="ds-brand" style="text-decoration:none">
+        <a href="{{ route('admin.dashboard') }}" class="ds-brand" style="text-decoration:none" data-mu-home-link data-classic-href="{{ route('admin.dashboard') }}">
             @if($brandLogo !== '')
                 <img src="{{ $brandLogo }}" alt="{{ $brandName }}">
             @else
@@ -438,12 +440,14 @@
                 <span class="ds-brand-name">{{ $brandName }}</span>
             @endif
         </a>
+        <a href="{{ route('admin.command-center') }}" class="ds-nav-link mu-only mu-home" @if(request()->routeIs('admin.command-center')) aria-current="page" @endif><x-icon name="layout-grid" :size="18" /> <span class="ds-nav-text">Command Center</span></a>
         @include('partials.admin-nav', ['navGroups' => $navGroups])
     </aside>
 
     <main class="ds-main">
         <header class="ds-topbar">
             <div class="ds-topbar-left">
+                <a href="{{ route('admin.command-center') }}" class="mu-only mu-menubar-brand" title="Command Center"><span class="mu-menubar-mark"><x-icon name="shield-check" :size="16" /></span><span translate="no">{{ $brandName }}</span></a>
                 <button
                     type="button"
                     id="mobile-nav-open"
@@ -471,6 +475,7 @@
                 </nav>
             </div>
             <div class="ds-topbar-right">
+                <span class="mu-only mu-clock" aria-hidden="true"><span class="mu-clock__dot"></span><time data-mu-clock translate="no"></time></span>
                 <button type="button" class="ds-search-btn" data-cmdk-open aria-haspopup="dialog" aria-label="Search pages, settings, PCs and tickets" title="Quick search">
                     <x-icon name="search" :size="16" />
                     <span>Search</span>
@@ -516,6 +521,10 @@
                         </select>
                     </label>
                 </form>
+                <button type="button" class="ds-chip-btn mu-toggle ds-hide-sm" data-ui-toggle aria-pressed="false" title="Switch between the classic and the modern view">
+                    <x-icon name="sparkles" :size="16" />
+                    <span class="mu-when-classic">Modern view</span><span class="mu-when-modern">Classic view</span>
+                </button>
                 <x-theme-select
                     id="admin-theme-select"
                     wrapper-class="ds-hide-sm items-center"
@@ -549,6 +558,10 @@
                                     </select>
                                 </label>
                             </form>
+                            <button type="button" class="ds-chip-btn mu-toggle" data-ui-toggle aria-pressed="false" title="Switch between the classic and the modern view">
+                                <x-icon name="sparkles" :size="16" />
+                                <span class="mu-when-classic">Modern view</span><span class="mu-when-modern">Classic view</span>
+                            </button>
                             <x-theme-select
                                 id="account-theme-select"
                                 wrapper-class="flex items-center justify-between gap-3"
@@ -608,6 +621,10 @@
                             </select>
                         </label>
                     </form>
+                    <button type="button" class="ds-chip-btn mu-toggle" data-ui-toggle aria-pressed="false" title="Switch between the classic and the modern view">
+                        <x-icon name="sparkles" :size="16" />
+                        <span class="mu-when-classic">Modern view</span><span class="mu-when-modern">Classic view</span>
+                    </button>
                     <x-theme-select
                         id="mobile-theme-select"
                         wrapper-class="flex items-center justify-between gap-3"
@@ -622,6 +639,14 @@
             </aside>
         </div>
 
+        <div class="mu-only mu-titlebar">
+            <span class="mu-titlebar__title"><x-icon name="app-window" :size="15" /><span{!! ! empty($titleIsData) ? ' translate="no"' : '' !!}>{{ $pageTitle ?? $brandName }}</span><span class="mu-titlebar__app" translate="no">{{ $brandName }}</span></span>
+            <span class="mu-titlebar__tools">
+                <button type="button" data-mu-zoom="-1" title="Smaller text" aria-label="Smaller text"><span translate="no" aria-hidden="true">A&minus;</span></button>
+                <button type="button" data-mu-zoom="1" title="Larger text" aria-label="Larger text"><span translate="no" aria-hidden="true">A+</span></button>
+                <button type="button" data-mu-wide aria-pressed="false" title="Full width window" aria-label="Full width window"><x-icon name="app-window" :size="15" /></button>
+            </span>
+        </div>
         <div class="ds-page" id="main-content" tabindex="-1">
             {{-- Not a modal and not floating: a banner in the page flow under the header, so it never covers a field or a button. Closing it keeps it closed for the browser session. --}}
             <div id="runtime-alert-popup" role="status" class="@if(! $showRuntimePopup) hidden @endif mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
@@ -672,6 +697,7 @@
 
             {{ $slot }}
         </div>
+        <button type="button" class="mu-only mu-commandbar" data-cmdk-open aria-haspopup="dialog"><x-icon name="search" :size="16" /><span>Search, open a page or a PC</span><kbd translate="no">Ctrl K</kbd></button>
     </main>
     </div>
 <div id="kill-switch-modal" class="modal-backdrop hidden fixed inset-0 z-[115] px-4">
@@ -1165,6 +1191,57 @@
                 try { window.localStorage.setItem(key, JSON.stringify(open)); } catch (e) { /* storage unavailable: fine */ }
             });
         });
+    })();
+</script>
+<script>
+    (function () {
+        // Classic view / Modern view (partials/theme-init applies it; partials/modern-ui draws it). The page itself is the same.
+        var home = @json(route('admin.command-center'));
+        function paint() {
+            var modern = document.documentElement.dataset.ui === 'modern';
+            document.querySelectorAll('[data-ui-toggle]').forEach(function (b) { b.setAttribute('aria-pressed', modern ? 'true' : 'false'); });
+            document.querySelectorAll('[data-mu-home-link]').forEach(function (a) { a.href = modern ? home : a.dataset.classicHref; });
+        }
+        document.addEventListener('click', function (e) {
+            var button = e.target.closest ? e.target.closest('[data-ui-toggle]') : null;
+            if (!button || typeof window.dmsApplyUi !== 'function') return;
+            e.preventDefault();
+            var next = document.documentElement.dataset.ui === 'modern' ? 'classic' : 'modern';
+            try { window.localStorage.setItem('dms-ui', next); } catch (err) { /* storage unavailable: this page only */ }
+            var run = function () { window.dmsApplyUi(next); paint(); document.dispatchEvent(new CustomEvent('dms:ui-changed', { detail: { ui: next } })); };
+            var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (document.startViewTransition && !calm) { document.startViewTransition(run); } else { run(); }
+        });
+        paint();
+        // Modern view window controls: text size (85% to 125%) and full width, kept in this browser.
+        document.addEventListener('click', function (e) {
+            var zoom = e.target.closest ? e.target.closest('[data-mu-zoom]') : null;
+            var wide = e.target.closest ? e.target.closest('[data-mu-wide]') : null;
+            if (!zoom && !wide) return;
+            var root = document.documentElement;
+            if (zoom) {
+                var now = parseFloat(getComputedStyle(root).getPropertyValue('--mu-zoom')) || 1;
+                var next = Math.min(1.25, Math.max(0.85, Math.round((now + 0.05 * parseInt(zoom.dataset.muZoom, 10)) * 100) / 100));
+                root.style.setProperty('--mu-zoom', String(next));
+                try { window.localStorage.setItem('dms.mu.zoom', String(next)); } catch (err) { /* this page only */ }
+            } else {
+                var on = root.dataset.muWide !== '1';
+                if (on) root.dataset.muWide = '1'; else delete root.dataset.muWide;
+                try { window.localStorage.setItem('dms.mu.wide', on ? '1' : '0'); } catch (err) { /* this page only */ }
+                wide.setAttribute('aria-pressed', on ? 'true' : 'false');
+            }
+        });
+        document.querySelectorAll('[data-mu-wide]').forEach(function (b) { b.setAttribute('aria-pressed', document.documentElement.dataset.muWide === '1' ? 'true' : 'false'); });
+        // Modern view clock in the top bar (the Command Center's), in the page language.
+        var clock = document.querySelector('[data-mu-clock]');
+        if (clock) {
+            var fmt = null;
+            try { fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }); } catch (err) { fmt = null; }
+            var tick = function () { if (document.documentElement.dataset.ui === 'modern' && fmt) clock.textContent = fmt.format(new Date()); };
+            tick();
+            setInterval(tick, 15000);
+            document.addEventListener('dms:ui-changed', tick);
+        }
     })();
 </script>
     @include('partials.command-palette', ['paletteEntries' => $paletteEntries])

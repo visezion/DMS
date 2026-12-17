@@ -12,6 +12,18 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Added
 
+- **Modern view.** A **Modern view** button in the top bar (and in the account and phone menus) turns the dashboard into a
+  desktop, without changing what any page does: Thomas Cole's painting *The Consummation of Empire* (1836, public domain, shipped
+  with DMS so nothing loads from outside) as the wallpaper, or the Golden hour, Night lake or own picture chosen in Command Center;
+  a thin menu bar across the top with the brand, the breadcrumb, the tray buttons and a live clock; a dock capsule on the left
+  whose icons open into the full menu when you point at it or tab into it; and each page as one dark see-through glass window
+  with a title bar (A- and A+ change the text size, the window button makes it full width, both kept in the browser) and a search
+  bar at its foot that opens the quick search. Inside the window the sections are flat panels with monospace details, consoles
+  and tinted callouts that read on any picture. The window opens with a short animation once per browser tab, page changes slide
+  the content (browsers without view transitions just load the page; reduced motion turns animation off), and phones and tablets
+  keep the drawer menu. Modern view always uses the dark theme. The classic view is unchanged and stays the default; the choice is
+  kept per browser, and **Classic view** in the same place (or in Command Center) switches back. Command Center gets the painting
+  as a fourth wallpaper.
 - **Command Center (test version).** A **Command Center** button on the Overview opens `/admin/command-center`: the Overview's live
   numbers in a dark full-screen layout with a night landscape drawn in the page (no image files, fonts or scripts from outside).
   It has a greeting with the state of DMS; a control graph with DMS in the middle and one node per area (devices online, job success
