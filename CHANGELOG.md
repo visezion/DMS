@@ -10,6 +10,8 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-17
+
 ### Added
 
 - **Join a computer to the domain from DMS.** The card **Join a computer to the domain** on the Windows sign-in service page can now join an
