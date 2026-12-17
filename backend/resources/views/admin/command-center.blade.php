@@ -105,7 +105,7 @@
     <meta name="color-scheme" content="dark" />
     <title>{{ \App\Support\Branding::title('Command Center') }}</title>
     <script>
-        (() => { let w = 'warm'; try { w = localStorage.getItem('dms.cc.wallpaper') || 'warm'; } catch (e) {} if (!['warm', 'lake', 'custom'].includes(w)) w = 'warm'; document.documentElement.dataset.ccWall = w; })();
+        (() => { try { const f = parseInt(localStorage.getItem('dms.cc.frost') || '0', 10); if (f >= 0 && f <= 100) document.documentElement.style.setProperty('--cc-frost', String(f / 100)); } catch (e) {} let w = 'warm'; try { w = localStorage.getItem('dms.cc.wallpaper') || 'warm'; } catch (e) {} if (!['warm', 'lake', 'custom'].includes(w)) w = 'warm'; document.documentElement.dataset.ccWall = w; })();
     </script>
     <style>
         :root {
@@ -418,6 +418,22 @@
         .cc-search { background: rgba(20, 20, 26, .30); }
         .cc-core { background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .24), rgba(94, 234, 212, .10) 45%, rgba(20, 20, 26, .25) 75%); }
         .cc-bar { background: rgba(0, 0, 0, .30); }
+        /* Clearest glass: almost no tint and no blur; the edge, a thin sheen and a strong text shadow mark each window. */
+        :root { --cc-glass-fill: linear-gradient(160deg, rgba(160, 160, 168, .12), rgba(60, 60, 68, .10)); --cc-glass-blur: blur(1px) saturate(110%); }
+        .cc-glass, .cc-side .cc-glass, .cc-rail { border-color: rgba(255, 255, 255, .34); border-top-color: rgba(255, 255, 255, .55);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 6px rgba(0, 0, 0, .7), 0 0 14px rgba(0, 0, 0, .45); }
+        .cc-node, .cc-dots, .cc-kv, .cc-chip { background: rgba(20, 20, 26, .14); border-color: rgba(255, 255, 255, .30); }
+        .cc-term { background: rgba(14, 14, 18, .62); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+        .cc-search { background: rgba(20, 20, 26, .22); }
+        /* Glass slider: 0 = clearest (default), 1 = fully frosted. */
+        :root { --cc-frost: 0; --cc-glass-fill: linear-gradient(160deg, rgba(160, 160, 168, calc(.12 + var(--cc-frost) * .30)), rgba(60, 60, 68, calc(.10 + var(--cc-frost) * .30)));
+            --cc-glass-blur: blur(calc(1px + var(--cc-frost) * 26px)) saturate(calc(110% + var(--cc-frost) * 50%)); }
+        .cc-glass.cc-top { z-index: 20; }
+        .cc-menu [hidden] { display: none; }
+        .cc-top .cc-glass.cc-menu { background: rgba(26, 26, 32, .94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+        .cc-menu-range { display: grid; gap: 6px; padding: 8px 10px 4px; font-size: 13px; }
+        .cc-menu-range input { width: 100%; accent-color: #5eead4; }
+        .cc-menu-range small { display: flex; justify-content: space-between; color: var(--cc-dim); font-size: 11.5px; }
     </style>
 </head>
 <body>
@@ -482,6 +498,7 @@
                     <button type="button" data-cc-wall="lake"><span class="cc-swatch cc-swatch--lake"></span> <span>Night lake</span></button>
                     <label class="cc-menu-file"><x-icon name="upload" :size="16" /> <span>Your own picture…</span><input type="file" accept="image/png,image/jpeg,image/webp" class="cc-sr" data-cc-wall-file /></label>
                     <button type="button" data-cc-wall="remove" hidden><x-icon name="trash-2" :size="16" /> <span>Remove your picture</span></button>
+                    <label class="cc-menu-range"><span>Glass</span><input type="range" min="0" max="100" step="5" value="0" data-cc-frost /><small><span>See-through</span><span>Frosted</span></small></label>
                     <p class="cc-menu-note">Your picture stays in this browser. It is not uploaded to the server.</p>
                     <p class="cc-menu-note" hidden data-cc-wall-error>This picture could not be used. Choose a PNG, JPEG or WebP image.</p>
                 </div>
@@ -727,6 +744,12 @@
         document.querySelectorAll('[data-cc-wall]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ccWall === w ? 'true' : 'false'));
     };
     applyWall(root.dataset.ccWall || 'warm');
+    const frost = document.querySelector('[data-cc-frost]');
+    if (frost) {
+        const saved = parseInt(store.get('dms.cc.frost') || '0', 10);
+        frost.value = String(saved >= 0 && saved <= 100 ? saved : 0);
+        frost.addEventListener('input', () => { root.style.setProperty('--cc-frost', String(frost.value / 100)); store.set('dms.cc.frost', frost.value); });
+    }
     wallBtn?.addEventListener('click', () => { const open = wallMenu.hidden; wallMenu.hidden = !open; wallBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); });
     document.addEventListener('click', (e) => { if (!wallMenu.hidden && !wallMenu.contains(e.target) && !wallBtn.contains(e.target)) { wallMenu.hidden = true; wallBtn.setAttribute('aria-expanded', 'false'); } });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wallMenu.hidden) { wallMenu.hidden = true; wallBtn.setAttribute('aria-expanded', 'false'); wallBtn.focus(); } });

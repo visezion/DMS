@@ -86,4 +86,7 @@ return [
     'Your picture stays in this browser. It is not uploaded to the server.' => 'Resminiz bu tarayıcıda kalır. Sunucuya yüklenmez.',
     'This picture could not be used. Choose a PNG, JPEG or WebP image.' => 'Bu resim kullanılamadı. Bir PNG, JPEG veya WebP resmi seçin.',
     'Wallpaper in Command Center: Golden hour (default), Night lake, or a picture of your own. Your picture is scaled down and kept only in your browser; it is not uploaded to the server, and other people do not see it.' => 'Komuta Merkezi’nde duvar kâğıdı: Altın saat (varsayılan), Gece gölü veya kendi resminiz. Resminiz küçültülür ve yalnızca tarayıcınızda tutulur; sunucuya yüklenmez ve başkaları onu görmez.',
+    'Glass' => 'Cam',
+    'See-through' => 'Saydam',
+    'Frosted' => 'Buzlu',
 ];
