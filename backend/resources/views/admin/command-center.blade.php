@@ -379,6 +379,34 @@
         .cc-swatch { width: 26px; height: 18px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .3); flex: none; }
         .cc-swatch--warm { background: linear-gradient(135deg, #d7b678, #a33b2f 55%, #3c6096); }
         .cc-swatch--lake { background: linear-gradient(180deg, #16244a, #b8645a 60%, #050b18); }
+
+        /* Bright clear glass: a light white frost (not smoky), less blur and a little extra light, so the wallpaper stays vivid. */
+        :root { --cc-glass-fill: linear-gradient(160deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .06) 55%, rgba(255, 255, 255, .09));
+            --cc-glass-blur: blur(14px) saturate(175%) brightness(1.14); --cc-dim: #e3e9f1; --cc-faint: #c9d2de; }
+        html[data-cc-wall="warm"] .cc-scene::after, html[data-cc-wall="custom"] .cc-scene::after { background: none; }
+        .cc-scene::after { background: radial-gradient(ellipse at 50% 40%, rgba(5, 11, 24, 0) 50%, rgba(5, 11, 24, .15) 100%); }
+        .cc-glass, .cc-side .cc-glass, .cc-rail { background: var(--cc-glass-fill); border-color: rgba(255, 255, 255, .28); border-top-color: rgba(255, 255, 255, .5); border-left-color: rgba(255, 255, 255, .38);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 1px rgba(255, 255, 255, .04);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, .55), 0 0 10px rgba(0, 0, 0, .25); }
+        .cc-glass::before { background: linear-gradient(150deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .05) 25%, rgba(255, 255, 255, 0) 45%); }
+        .cc-node, .cc-dots, .cc-kv, .cc-chip { background: rgba(255, 255, 255, .10); border-color: rgba(255, 255, 255, .24); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
+        a.cc-node:hover { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .45); }
+        .cc-term { background: rgba(12, 14, 20, .40); border-color: rgba(255, 255, 255, .22); backdrop-filter: blur(10px) saturate(150%); -webkit-backdrop-filter: blur(10px) saturate(150%); }
+        .cc-search { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .38); }
+        .cc-search input::placeholder { color: rgba(255, 255, 255, .75); }
+        .cc-core { background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .34), rgba(94, 234, 212, .12) 45%, rgba(255, 255, 255, .06) 75%); }
+        .cc-bar { background: rgba(255, 255, 255, .22); }
+        .cc-dots a { opacity: .75; }
+        .cc-glass.cc-menu { background: linear-gradient(160deg, rgba(60, 60, 70, .82), rgba(30, 30, 38, .82)); }
+        /* Readable on any wallpaper: white accents with a soft shadow, a slightly darker console. */
+        :root { --cc-glass-blur: blur(14px) saturate(135%) brightness(1.06); }
+        .cc-h svg, .cc-stat svg, .cc-brand svg, .cc-hero-icon, .cc-core svg, .cc-search svg, .cc-stream svg, .cc-more, .cc-pill small { color: #ffffff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
+        .cc-pill small { border-color: rgba(255, 255, 255, .6); background: rgba(255, 255, 255, .14); }
+        .cc-tabs button { color: rgba(255, 255, 255, .85); }
+        .cc-more { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, .45); }
+        .cc-term { background: rgba(10, 12, 18, .58); text-shadow: none; }
+        .cc-term .dim { color: #aeb9c8; }
+        .cc-live { background: rgba(0, 0, 0, .22); border-color: rgba(255, 255, 255, .3); }
     </style>
 </head>
 <body>
