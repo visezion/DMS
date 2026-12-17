@@ -40,6 +40,11 @@ The release workflow copies the section of a version into its GitHub release, so
 
 - **A new Overview page.** The Overview (`/admin`) now reads top to bottom: a header with today's date, **Refresh** and **Export report** (a CSV file with the same numbers: counts and fixed labels only, never names typed by people); a strip that says how many items need attention and names each one with a link (or that nothing does); six tiles (managed devices with how many joined in the last 30 days, online, offline, active jobs, policy compliance, security score), each opening the list it counts; **Fleet health and compliance** (a donut with the total in the middle, a one-line summary, a legend that opens the matching device list, and a group scope); **Job run activity** (stacked bars per day for 7 days with gridlines, the success rate of those days beside it, and an accessible table); **Security posture** (the security score as a gauge, the latest command signing key and rejected replay attempts); **Needs attention** with a button per item; **Quick actions**; **System health** (the problems of the last health check, with the healthy and skipped checks folded under Show more, and branch relays); **Scheduled power**; and short tables for **Recently active devices**, **Latest job runs** (job type, package and PC instead of the raw job id) and **Recent activity** (readable sentences; the agents' own job acknowledgements and results are left out, and a task that repeats is one row with a count), plus **Audit events**. Every number is live, read from the database and the DMS services when the page opens; a panel with nothing to show says so instead of inventing a figure. Offline now matches the Devices page filter (quarantined PCs are counted on their own). Narrow cards rearrange themselves (the legend goes under the donut, the success rate under the chart). Available in Turkish and English; no external images, fonts or scripts are used.
 
+### Security
+
+- **Guzzle 7.19.1.** The HTTP client the server uses for outgoing requests is updated from 7.17.5 to 7.19.1 (and PSR-7 to 2.13.8)
+  for advisory GHSA-jxpx-53gf-mvvw (a `Proxy` request header could be used as the HTTP proxy on CLI application servers).
+
 ## [0.14.0] - 2026-12-16
 
 ### Added
