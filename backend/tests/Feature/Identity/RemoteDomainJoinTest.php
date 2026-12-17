@@ -183,6 +183,21 @@ class RemoteDomainJoinTest extends TestCase
         $this->signedDevicePost($uri, ['device_id' => $pc->id, 'seal_key' => base64_encode($spki)], $pc->id, $secret)->assertStatus(409);
     }
 
+    public function test_the_join_result_never_looks_up_a_deployment_without_an_id(): void
+    {
+        // PostgreSQL refuses "" as a uuid, which aborted the result transaction and answered the PC's result with 500 forever.
+        $this->sambaConnection();
+        $pc = $this->pc();
+        $job = $this->join()->queue($pc, null, null);
+        $run = JobRun::query()->where('job_id', $job->id)->sole();
+        $queries = [];
+        DB::listen(function ($q) use (&$queries): void {
+            $queries[] = $q->sql;
+        });
+        app(\App\Services\Imaging\ImageDeploymentService::class)->onJobResult($job, $run, 'success', ['message' => 'Joined to the domain; the PC restarts.']);
+        $this->assertSame([], array_values(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'image_deployments'))));
+    }
+
     public function test_a_usb_kit_join_still_works_for_an_older_agent(): void
     {
         $this->sambaConnection();

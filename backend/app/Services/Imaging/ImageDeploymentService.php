@@ -485,7 +485,13 @@ class ImageDeploymentService
 
             return;
         }
-        $deployment = ImageDeployment::query()->find((string) ($job->payload['deployment_id'] ?? ''));
+        // A domain join from a USB kit or from DMS has no deployment: never look one up with an empty id (PostgreSQL refuses a
+        // non-uuid, the error aborts the result transaction and the PC's result is answered with 500 forever).
+        $deploymentId = (string) ($job->payload['deployment_id'] ?? '');
+        if (! \Illuminate\Support\Str::isUuid($deploymentId)) {
+            return;
+        }
+        $deployment = ImageDeployment::query()->find($deploymentId);
         if ($deployment === null || $deployment->device_id !== $run->device_id) {
             return;
         }
