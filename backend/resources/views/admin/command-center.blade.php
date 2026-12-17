@@ -478,6 +478,8 @@
         .cc-bar { background: rgba(255, 255, 255, .12); }
         .cc-live { background: rgba(0, 0, 0, .40); border-color: rgba(255, 255, 255, .16); }
         .cc-pill small { border-color: rgba(255, 255, 255, .35); background: rgba(0, 0, 0, .30); }
+        /* 80% scale on desktop screens so more fits at once; phones and tablets stay at 100%. */
+        @media (min-width: 1100px) { .cc-app { zoom: .8; min-height: 125vh; } }
         .cc-glass.cc-top { z-index: 20; }
         .cc-menu [hidden] { display: none; }
         .cc-top .cc-glass.cc-menu { background: rgba(26, 26, 32, .94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
@@ -907,12 +909,14 @@
         if (!svg || !core) return;
         const box = svg.getBoundingClientRect();
         const c = core.getBoundingClientRect();
-        const cx = c.left + c.width / 2 - box.left, cy = c.top + c.height / 2 - box.top;
+        // The page may be zoomed (80% on desktops): screen pixels from getBoundingClientRect are divided back into the SVG's own units.
+        const k = svg.clientWidth > 0 && box.width > 0 ? svg.clientWidth / box.width : 1;
+        const cx = (c.left + c.width / 2 - box.left) * k, cy = (c.top + c.height / 2 - box.top) * k;
         let out = '';
         document.querySelectorAll('[data-cc-node]').forEach((n, i) => {
             const r = n.getBoundingClientRect();
             const left = r.left + r.width / 2 < c.left + c.width / 2;
-            const x = (left ? r.right : r.left) - box.left, y = r.top + r.height / 2 - box.top;
+            const x = ((left ? r.right : r.left) - box.left) * k, y = (r.top + r.height / 2 - box.top) * k;
             const mx = (x + cx) / 2;
             const d = `M${cx.toFixed(1)} ${cy.toFixed(1)} C${mx.toFixed(1)} ${cy.toFixed(1)} ${mx.toFixed(1)} ${y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
             out += `<path d="${d}"/><path class="cc-flow" d="${d}" style="animation-delay:${(i * .35).toFixed(2)}s"/>`;
