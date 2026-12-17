@@ -15,11 +15,18 @@ The release workflow copies the section of a version into its GitHub release, so
 - **Join a computer to the domain from DMS.** The card **Join a computer to the domain** on the Windows sign-in service page can now join an
   enrolled computer without anyone going to it: choose the computer and, if you like, the OU for a new computer account, and press **Join to the
   domain**. The domain controller prepares an offline domain join for the computer's name; DMS hands it out once, encrypted to a one-time key
-  of that computer (agent 1.15.10), so no domain password and no readable join data cross the network. The agent joins and restarts the computer
+  of that computer (agent 1.15.11), so no domain password and no readable join data cross the network. The agent joins and restarts the computer
   about a minute later. Computers that are already joined, protected by DMS Freeze, have an older agent or a name the domain cannot use are
-  listed with the reason. The USB-kit join now also gets its data encrypted on agent 1.15.10. The computer must reach the domain controller as its
+  listed with the reason. The USB-kit join now also gets its data encrypted on agent 1.15.11. The computer must reach the domain controller as its
   DNS server after the restart. Status: automated tests only; not yet tried on a real PC.
 - **Video tutorials in the Docs.** Docs has a new **Video tutorials** section with 45 narrated tours (two to four minutes each), one per menu page and grouped like the menu: a player, and next to it the list with each video's title and what you will learn. **Open this page** goes to the page the video covers, and `#video-<id>` in the address opens one video directly. The help panel of a page (the question mark next to its title) now has a **Watch the video** link when that page has a video. The videos are about 720 MB, so they are not in git: copy the MP4 files into `storage/app/tutorials` on the server (on a Docker install `<install folder>/shared/storage/app/tutorials`, or set `DMS_TUTORIALS_PATH`). Until a file is there the section says how to add it and lists that video as not on this server. They stream only to signed-in people, with seeking (HTTP range requests), and only for the 45 known names. The narration is in English (recorded on a demo server with made-up data); the titles, descriptions and the section are in Turkish and English.
+
+### Fixed
+
+- **USB-kit domain join on PostgreSQL.** The result of a domain join that does not belong to a re-image (a USB-kit PC, or a join from DMS)
+  was answered with an error 500 on every try, because the server looked up a deployment with an empty id; the PC kept the result in its
+  outbox and the job stayed open. Agent 1.15.11 also writes the join data in the file format djoin expects (UTF-16 with its byte order mark);
+  agent 1.15.10 and older made djoin answer "The provisioning data is not valid: 0x57".
 
 ### Changed
 

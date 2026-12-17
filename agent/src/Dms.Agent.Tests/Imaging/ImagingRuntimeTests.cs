@@ -454,6 +454,18 @@ public sealed class ImagingRuntimeTests : IDisposable
     }
 
     [Fact]
+    public void The_domain_join_file_is_utf16_with_the_byte_order_mark_and_a_terminating_nul()
+    {
+        byte[] bytes = ImagingRunner.DomainJoinFileBytes("ARAIAMzMzMy=\n");
+
+        Assert.Equal(0xFF, bytes[0]);
+        Assert.Equal(0xFE, bytes[1]);
+        Assert.Equal(0, bytes[^1]);
+        Assert.Equal(0, bytes[^2]);
+        Assert.Equal("ARAIAMzMzMy=\0", System.Text.Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2));
+    }
+
+    [Fact]
     public async Task Domain_join_is_refused_without_fetching_the_blob_when_the_PC_is_already_in_a_domain()
     {
         _domain.Joined = true;

@@ -44,7 +44,7 @@ return [
             'While Allow legacy unsealed delivery is on, a service without a key still gets the passwords unsealed and this page shows a warning. Switch it off once the service is updated.',
             'Test the tile on a lab computer or a virtual machine first. The normal Windows password sign-in always stays available.',
             'Computers receive jobs the next time they check in. The address you enter must be one the computers can reach, not localhost.',
-            'A join from DMS needs agent 1.15.10 or newer and a thawed computer. The join data goes encrypted to that computer only, once; no domain password reaches it. After the restart the computer must reach the domain controller as its DNS server.',
+            'A join from DMS needs agent 1.15.11 or newer and a thawed computer. The join data goes encrypted to that computer only, once; no domain password reaches it. After the restart the computer must reach the domain controller as its DNS server.',
         ],
         'related' => [['Authentication activity', 'admin.identity.logon.activity'], ['Windows sign-in settings', 'admin.identity.logon.settings'], ['Integrations', 'admin.integrations.index']],
     ],

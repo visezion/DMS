@@ -42,7 +42,7 @@ class RemoteDomainJoinTest extends TestCase
         FakeSambaToolRunner::$stdout['provision'] = self::BLOB;
     }
 
-    private function pc(string $name = 'LAB-PC07', bool $joined = false, string $agent = '1.15.10'): Device
+    private function pc(string $name = 'LAB-PC07', bool $joined = false, string $agent = '1.15.11'): Device
     {
         return Device::query()->create([
             'id' => (string) Str::uuid(), 'hostname' => $name, 'os_name' => 'Windows 11', 'status' => 'online', 'last_seen_at' => now(), 'agent_version' => $agent,
@@ -89,8 +89,8 @@ class RemoteDomainJoinTest extends TestCase
         $this->assertStringContainsString('1 to 15 letters', (string) $this->join()->refusal($this->pc('A-NAME-LONGER-THAN-15')));
         $this->assertStringContainsString('not only digits', (string) $this->join()->refusal($this->pc('12345')));
         $this->assertSame('Already joined to a domain.', $this->join()->refusal($this->pc('LAB-J', joined: true)));
-        $this->assertStringContainsString('1.15.10 or newer', (string) $this->join()->refusal($this->pc('LAB-OLD', agent: '1.15.9')));
-        $this->assertStringContainsString('1.15.10 or newer', (string) $this->join()->refusal($this->pc('LAB-NOVER', agent: '')));
+        $this->assertStringContainsString('1.15.11 or newer', (string) $this->join()->refusal($this->pc('LAB-OLD', agent: '1.15.10')));
+        $this->assertStringContainsString('1.15.11 or newer', (string) $this->join()->refusal($this->pc('LAB-NOVER', agent: '')));
         $this->assertNull($this->join()->refusal($this->pc('LAB-NEW', agent: '1.16.0-rc1')));
 
         $frozen = $this->pc('LAB-FROZEN');
@@ -230,7 +230,7 @@ class RemoteDomainJoinTest extends TestCase
 
         $tr = $card($this->actingAs($admin)->withSession(['locale' => 'tr'])->get(route('admin.identity.logon.service'))->assertOk()->getContent());
         $this->assertStringContainsString('Etki alanına kat', $tr);
-        $this->assertStringContainsString('DMS\'ten katılım için ajan 1.15.10 veya daha yenisi gerekir', html_entity_decode($tr, ENT_QUOTES));
+        $this->assertStringContainsString('DMS\'ten katılım için ajan 1.15.11 veya daha yenisi gerekir', html_entity_decode($tr, ENT_QUOTES));
         $this->assertStringContainsString('yalnızca rakam olamaz', $tr);
         $this->assertStringContainsString('katılamayan bilgisayarlar (2)', $tr);
         $this->assertStringContainsString("confirm('Bu bilgisayar etki alanına katılsın mı?", html_entity_decode($tr, ENT_QUOTES));

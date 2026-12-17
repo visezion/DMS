@@ -86,7 +86,7 @@ class ImagingDeviceController extends Controller
 
     /**
      * A PC with a waiting domain_join_odj job (USB-kit PC after enrolment, or "Join to the domain" from DMS): the offline domain join
-     * blob for its name, handed out once. Agent 1.15.10+ sends a one-time P-256 public key (seal_key, base64 SPKI) and gets the blob
+     * blob for its name, handed out once. Agent 1.15.11+ sends a one-time P-256 public key (seal_key, base64 SPKI) and gets the blob
      * sealed to it (dms-odj-v1), so the machine secret never crosses the network readable. Without a key (older agent) a join started
      * from DMS is only given over HTTPS; a USB-kit join keeps working as before. The key is checked before the blob is claimed, so a bad key never uses up the job.
      */

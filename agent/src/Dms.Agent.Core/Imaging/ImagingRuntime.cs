@@ -848,8 +848,7 @@ public sealed class ImagingRunner
         string file = Path.Combine(Path.GetTempPath(), "dms-odj-" + Guid.NewGuid().ToString("N") + ".txt");
         try
         {
-            // djoin reads the blob as text written in UTF-16 (the format of its own /savefile), with a terminating NUL.
-            await File.WriteAllTextAsync(file, blob + "\0", new UnicodeEncoding(false, false), ct).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(file, DomainJoinFileBytes(blob), ct).ConfigureAwait(false);
             ProcessResult run = await _rt.Processes.RunAsync(new ProcessRequest(Path.Combine(Environment.SystemDirectory, "djoin.exe"),
                 ["/requestODJ", "/loadfile", file, "/windowspath", Environment.GetEnvironmentVariable("SystemRoot") ?? @"C:\Windows", "/localos"], TimeSpan.FromMinutes(5)), ct).ConfigureAwait(false);
             return run.Succeeded ? (true, "Joined to the domain; the PC restarts.") : (false, $"djoin failed (exit {run.ExitCode}): {(run.StandardOutput + run.StandardError).Trim()}");
@@ -859,6 +858,22 @@ public sealed class ImagingRunner
             // The ODJ blob (the PC's domain join secret) is removed whatever happened; IO and access errors are ignored.
             TryDeleteFile(file);
         }
+    }
+
+    /// <summary>
+    /// The file djoin /requestODJ /loadfile reads: the base64 blob as UTF-16LE with the byte order mark FF FE and a terminating NUL, the
+    /// format of djoin's own /savefile and of Samba's "net offlinejoin provision savefile=". Without the mark djoin refuses it with
+    /// "The provisioning data is not valid: 0x57" (seen on Windows 11 24H2).
+    /// </summary>
+    public static byte[] DomainJoinFileBytes(string blob)
+    {
+        byte[] text = new UnicodeEncoding(bigEndian: false, byteOrderMark: false).GetBytes(blob.Trim() + "\0");
+        byte[] bytes = new byte[text.Length + 2];
+        bytes[0] = 0xFF;
+        bytes[1] = 0xFE;
+        Buffer.BlockCopy(text, 0, bytes, 2, text.Length);
+
+        return bytes;
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------------------

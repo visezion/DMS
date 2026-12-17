@@ -877,7 +877,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                 <ul class="dk-list">
                     <li>The domain controller prepares the join for the computer's name (offline domain join). DMS sends it encrypted to a one-time key of that computer only, once. No domain password reaches the computer and nobody has to go to it.</li>
                     <li>The agent joins the computer at its next check-in and restarts it about a minute later. A computer that already has an account in the domain keeps it, in its OU.</li>
-                    <li>It needs agent 1.15.10 or newer, a Samba AD connection with Group Policy access, and a name of 1 to 15 letters, digits or dashes. A computer protected by DMS Freeze must be thawed first. The card lists the computers that cannot be joined now and why.</li>
+                    <li>It needs agent 1.15.11 or newer, a Samba AD connection with Group Policy access, and a name of 1 to 15 letters, digits or dashes. A computer protected by DMS Freeze must be thawed first. The card lists the computers that cannot be joined now and why.</li>
                     <li>After the restart the computer must find the domain through its DNS servers. If its network does not hand out the domain controller as DNS server, set it first (for example with a DNS rule in a policy).</li>
                 </ul>
                 <p><strong>On the computer:</strong></p>

@@ -21,13 +21,13 @@ use Illuminate\Support\Str;
  * The agent applies it with djoin /requestODJ and restarts. The blob is a secret (it holds the new machine password): it is never
  * stored, logged or put into the job.
  *
- * Refused here (and again on the PC): no usable Samba AD connection, an agent older than 1.15.10, a PC that is already joined, a PC
+ * Refused here (and again on the PC): no usable Samba AD connection, an agent older than 1.15.11, a PC that is already joined, a PC
  * that DMS Freeze protects (the join would be undone at the next restart), a name the domain cannot use, or a join already waiting.
  */
 class RemoteDomainJoin
 {
     /** The first agent that sends a one-time key for the join data and refuses on a joined or frozen PC. */
-    public const MIN_AGENT_VERSION = '1.15.10';
+    public const MIN_AGENT_VERSION = '1.15.11';
 
     public const SOURCE = 'admin';
 
