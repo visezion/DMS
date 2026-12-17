@@ -463,6 +463,21 @@
         /* Glass slider: 0 = clearest (default), 1 = fully frosted. */
         :root { --cc-frost: 0; --cc-glass-fill: linear-gradient(160deg, rgba(160, 160, 168, calc(.12 + var(--cc-frost) * .30)), rgba(60, 60, 68, calc(.10 + var(--cc-frost) * .30)));
             --cc-glass-blur: blur(calc(1px + var(--cc-frost) * 26px)) saturate(calc(110% + var(--cc-frost) * 50%)); }
+        /* Smoky black glass (not a light gray tint): the wallpaper shows through a dark window; the Glass slider adds blur and depth. */
+        :root { --cc-glass-fill: linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--cc-frost) * .30)), rgba(0, 0, 0, calc(.52 + var(--cc-frost) * .30)));
+            --cc-glass-blur: blur(calc(2px + var(--cc-frost) * 24px)) saturate(calc(115% + var(--cc-frost) * 40%)); }
+        .cc-glass, .cc-side .cc-glass, .cc-rail { border-color: rgba(255, 255, 255, .12); border-top-color: rgba(255, 255, 255, .22); border-left-color: rgba(255, 255, 255, .16);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .10); text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+        .cc-glass::before { background: linear-gradient(150deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, 0) 30%); }
+        .cc-node, .cc-dots, .cc-kv, .cc-chip { background: rgba(0, 0, 0, .30); border-color: rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
+        a.cc-node:hover { background: rgba(0, 0, 0, .45); border-color: rgba(94, 234, 212, .45); }
+        .cc-term { background: rgba(0, 0, 0, .62); border-color: rgba(255, 255, 255, .10); }
+        .cc-search { background: rgba(0, 0, 0, .40); border-color: rgba(255, 255, 255, .16); }
+        .cc-search input::placeholder { color: rgba(255, 255, 255, .55); }
+        .cc-core { background: radial-gradient(circle at 50% 35%, rgba(94, 234, 212, .16), rgba(0, 0, 0, .55) 60%, rgba(0, 0, 0, .70)); }
+        .cc-bar { background: rgba(255, 255, 255, .12); }
+        .cc-live { background: rgba(0, 0, 0, .40); border-color: rgba(255, 255, 255, .16); }
+        .cc-pill small { border-color: rgba(255, 255, 255, .35); background: rgba(0, 0, 0, .30); }
         .cc-glass.cc-top { z-index: 20; }
         .cc-menu [hidden] { display: none; }
         .cc-top .cc-glass.cc-menu { background: rgba(26, 26, 32, .94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
