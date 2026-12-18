@@ -70,6 +70,7 @@ return [
             'Enroll New Device opens the enrollment page.',
             'Search filters by hostname, mesh ID, OS or device ID. Clear removes the filter.',
             'Cards and List (the two buttons next to Search) show the devices as cards or as a compact list with Details and a menu for Re-enroll, Delete and Force Delete. The choice is kept in this browser.',
+            'In Modern view the Fleet wall is the whole page: its search, filters and page numbers sit in the wall, and the menu button on each screen offers Details, Re-enroll, Delete, Force Delete and Quick Edit, so the separate list is not shown there.',
             'Details opens the full device page.',
             'Re-enroll asks for confirmation, then revokes the device identity. The PC stops being managed and does not come back until you run the agent install command on it again, as administrator.',
             'Quick Edit lets you change the device status and Save it.',

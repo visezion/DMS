@@ -25,7 +25,15 @@ class ModernDeskDevicesTest extends TestCase
         $this->assertStringContainsString('mu-devices-tile', $html);
         $this->assertStringContainsString(route('admin.devices.show', $device->id), $html);
         $this->assertStringContainsString(route('admin.devices', ['status' => 'quarantined']), $html);
-        // The classic list, search and pagination stay.
+        // The wall holds the search form and a menu per tile with every action of the list (same routes).
+        $this->assertStringContainsString('mu-devices-filter', $html);
+        $this->assertStringContainsString('class="mu-devices-menu"', $html);
+        $this->assertStringContainsString(route('admin.devices.reenroll', $device->id), $html);
+        $this->assertStringContainsString(route('admin.devices.delete', $device->id), $html);
+        $this->assertStringContainsString(route('admin.devices.force-delete', $device->id), $html);
+        $this->assertStringContainsString(route('admin.devices.update', $device->id), $html);
+        // The classic list, search and pagination stay (hidden in the modern view).
+        $this->assertStringContainsString('devices-classic-card', $html);
         $this->assertStringContainsString('data-devices-cards', $html);
         $this->assertStringContainsString('device-toolbar-form', $html);
         // Every rule is scoped to the modern view and no CSS comment is sent.

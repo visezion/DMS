@@ -34,7 +34,8 @@ The release workflow copies the section of a version into its GitHub release, so
   and tinted callouts that read on any picture. Each app also has its own home screen, so no two look alike: Overview
   is a fleet desk (workspaces, a greeting with online and needs-attention counts, the fleet around the DMS core, a job activity
   chart, a security, jobs and logs panel with a gauge, the needs-attention list and quick tiles), Devices a wall of glowing PC
-  tiles, Rooms and network a floor plan with seat dots, Workstation Protection a vault of rings, Security a radar with a live
+  tiles that is the whole page (the title, search, filters and page numbers are in the wall, and each screen has a menu with
+  Details, Re-enroll, Delete, Force Delete and Quick Edit, so the device list below is not repeated), Rooms and network a floor plan with seat dots, Workstation Protection a vault of rings, Security a radar with a live
   feed, Software an app store with a big search, Automation a flow canvas, People and support a three-pane inbox, Records a
   timeline and Settings a set of preference tiles; the classic sections stay below them. An animation layer moves everything:
   pages turn in and out in depth, panels rise and tiles pop in, every click sends a burst of light from the pointer, folds open
