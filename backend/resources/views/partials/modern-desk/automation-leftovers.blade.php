@@ -414,8 +414,8 @@
     html[data-ui="modern"] .al-editor > form { grid-column: 1; grid-row: 1 / span 2; }
     html[data-ui="modern"] .al-editor > .al-flow { grid-column: 2; grid-row: 1; }
     html[data-ui="modern"] .al-editor > [data-action-reference] { grid-column: 2; grid-row: 2; position: static; }
-    html[data-ui="modern"] [data-workflow-form] [data-example-picker] .ds-select { border-radius: 999px; }
-    html[data-ui="modern"] [data-workflow-form] [data-workflow-definition] { min-height: 22rem; }
+    html[data-ui="modern"] .al-editor form [data-example-picker] .ds-select { border-radius: 999px; }
+    html[data-ui="modern"] .al-editor form [data-workflow-definition] { min-height: 22rem; }
 
     {{-- One workflow: recipe card --}}
     html[data-ui="modern"] .al-split { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 18px; align-items: start; }

@@ -281,7 +281,7 @@ class OverviewBoardTest extends TestCase
         $this->device('ROOM-PC-BAD', 'quarantined');
 
         $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.devices'))->assertOk()->getContent();
-        $start = strpos($html, '<nav class="mu-devices-caps"');
+        $start = strpos($html, '<nav class="mu-dv-seg"');
         $caps = substr($html, $start, strpos($html, '</nav>', $start) - $start);
         $this->assertMatchesRegularExpression('/All statuses<\/span>\s*<strong translate="no">25<\/strong>/', $caps);
         $this->assertMatchesRegularExpression('/Offline<\/span>\s*<strong translate="no">23<\/strong>/', $caps);

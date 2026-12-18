@@ -43,8 +43,11 @@ class PoliciesPageTest extends TestCase
         $html = $this->get(route('admin.policies'))->assertOk()->getContent();
 
         $row = substr($html, (int) strpos($html, '>Firewall on</a>'), 3000);
-        $this->assertStringContainsString('<span>2 groups</span>', $row);
-        $this->assertStringContainsString('<span>1 PC</span>', $row);
+        // The page has two copies of the roster: the Modern deck (first, a "groups" / "PCs" definition list) and the classic table (a "2 groups" / "1 PC" chip).
+        $this->assertMatchesRegularExpression('#<dt>groups</dt>\s*<dd[^>]*>2</dd>#', $row);
+        $this->assertMatchesRegularExpression('#<dt>PCs</dt>\s*<dd[^>]*>1</dd>#', $row);
+        $this->assertStringContainsString('<span>2 groups</span>', $html);
+        $this->assertStringContainsString('<span>1 PC</span>', $html);
         $lonely = substr($html, (int) strpos($html, '>Lonely draft</a>'), 3000);
         $this->assertStringContainsString('Not assigned yet', $lonely);
 

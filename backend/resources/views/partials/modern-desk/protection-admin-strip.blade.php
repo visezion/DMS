@@ -12,7 +12,7 @@
             <{{ $tag }} class="mu-pa-cell" @if (! empty($stat['href'])) href="{{ $stat['href'] }}" @endif data-tone="{{ $stat['tone'] ?? '' }}" style="--mu-i: {{ $i }}">
                 <span class="mu-pa-cell__label"><i class="mu-pa-dot" aria-hidden="true"></i>{{ $stat['label'] }}</span>
                 <b class="mu-pa-cell__value" translate="no">{{ $stat['value'] }}</b>
-                @if (! empty($stat['hint']))<small class="mu-pa-cell__hint">{{ $stat['hint'] }}</small>@endif
+                @if (! empty($stat['hint']))<small class="mu-pa-cell__hint" @if (preg_match('/^\d[\w.+-]*$/',(string) $stat['hint'])) translate="no" @endif>{{ $stat['hint'] }}</small>@endif
             </{{ $tag }}>
         @endforeach
     </section>

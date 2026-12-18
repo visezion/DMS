@@ -168,11 +168,13 @@ class GuiTestFindingsTest extends TestCase
     public function test_the_approvals_page_sends_own_flow_requests_to_their_page_instead_of_offering_buttons_that_fail(): void
     {
         $this->actingAs($this->makeUser(['remediation.approve']));
-        ApprovalRequest::query()->create(['id' => (string) Str::uuid(), 'request_type' => 'change_request', 'request_ref_id' => (string) Str::uuid(), 'risk_level' => 'low', 'reason' => 'Change TKT-00004: new printer', 'status' => 'pending']);
-        ApprovalRequest::query()->create(['id' => (string) Str::uuid(), 'request_type' => 'generic_check', 'request_ref_id' => (string) Str::uuid(), 'risk_level' => 'low', 'reason' => 'Generic', 'status' => 'pending']);
+        $own = ApprovalRequest::query()->create(['id' => (string) Str::uuid(), 'request_type' => 'change_request', 'request_ref_id' => (string) Str::uuid(), 'risk_level' => 'low', 'reason' => 'Change TKT-00004: new printer', 'status' => 'pending']);
+        $generic = ApprovalRequest::query()->create(['id' => (string) Str::uuid(), 'request_type' => 'generic_check', 'request_ref_id' => (string) Str::uuid(), 'risk_level' => 'low', 'reason' => 'Generic', 'status' => 'pending']);
 
         $page = $this->get(route('admin.intelligence.approvals'))->assertOk();
         $page->assertSee('Decide on the change ticket')->assertSee('Change TKT-00004: new printer');
-        $this->assertSame(1, preg_match_all('#/intelligence/approvals/[^/\']+/approve#', $page->getContent()), 'only the generic request offers Approve');
+        // The page carries a classic table and a Modern deck, so check per request instead of counting over the whole HTML.
+        $this->assertSame(0, substr_count($page->getContent(), '/intelligence/approvals/'.$own->id.'/approve'), 'an own-flow request offers no Approve');
+        $this->assertGreaterThan(0, substr_count($page->getContent(), '/intelligence/approvals/'.$generic->id.'/approve'), 'the generic request offers Approve');
     }
 }

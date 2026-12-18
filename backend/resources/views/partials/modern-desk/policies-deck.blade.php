@@ -102,6 +102,9 @@
                         <div data-n="{{ $muRow['reach']['devices'] }}"><dt>PCs</dt><dd translate="no">{{ $muRow['reach']['devices'] }}</dd></div>
                         <div data-n="{{ $muRow['versions'] }}"><dt>{{ $muRow['versions'] === 1 ? 'version' : 'versions' }}</dt><dd translate="no">{{ $muRow['versions'] }}</dd></div>
                     </dl>
+                    @if ($muReachN === 0)
+                        <p class="mu-pol__when"><span class="mu-pol__never"><x-icon name="triangle-alert" :size="13" /> <span>Not assigned yet</span></span></p>
+                    @endif
                     <p class="mu-pol__when">
                         @if ($muRow['push'])
                             <span><x-icon name="send" :size="13" /> <span>Last pushed</span> <time datetime="{{ $muRow['push']->toIso8601String() }}" title="{{ $muRow['push']->isoFormat('YYYY-MM-DD HH:mm') }}" translate="no">{{ $muRow['push']->diffForHumans() }}</time></span>
