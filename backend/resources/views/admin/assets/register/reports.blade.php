@@ -1,4 +1,7 @@
 <x-assets.page title="Asset reports" description="Counts from register and inventory" help="Counts computed from the register and from agent inventory. Use them for audits and budgeting.">
+    {{-- Modern view only: the report sheets (partials/modern-desk/asset-reports); they hide the classic blocks below. --}}
+    @include('partials.modern-desk.asset-reports')
+    <div class="space-y-5" data-reports-classic>
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-asset-report>
         <x-protection.metric label="Assets" :value="$summary['total']" :hint="$summary['managed'].' managed, '.$summary['unmanaged'].' unmanaged'" />
         @foreach (\App\Models\Assets\Asset::STATUSES as $k => $l)<x-protection.metric :label="$l" :value="$summary['by_status'][$k] ?? 0" />@endforeach
@@ -16,4 +19,5 @@
         <p class="text-sm text-slate-600">@foreach (['compliant', 'over', 'expiring', 'expired'] as $s){{ $s }}: {{ $licenceStatus[$s] ?? 0 }}@if (! $loop->last) | @endif @endforeach</p>
         <a class="mt-2 inline-block text-sm text-skyline underline" href="{{ route('admin.assets.licences') }}">Open licenses</a>
     </section>
+    </div>
 </x-assets.page>

@@ -1,7 +1,12 @@
 @include('partials.wallpaper-picture')
+@php($muMenus = \App\Support\Branding::get())
 <script>
     (function () {
         const root = document.documentElement;
+        // Modern view menus (Settings > Branding): the dock is icons only or opens on hover; the app's menu card is always
+        // open, icons only, or opens on hover. The same for everyone.
+        root.dataset.muDock = @json($muMenus['dock_mode']);
+        root.dataset.muMenu = @json($muMenus['menu_mode']);
         const read = function (k) { try { return window.localStorage.getItem(k); } catch (error) { return null; } };
 
         // View: "classic" (default) or "modern" (dark glass over a wallpaper, partials/modern-ui). Kept in this browser only.
@@ -21,15 +26,8 @@
 
             let transitions = document.getElementById('mu-view-transitions');
             if (modern) {
-                // The modern view opens on the painting unless this browser chose another Command Center wallpaper.
-                let wall = read('dms.cc.wallpaper') || 'painting';
-                if (!['painting', 'warm', 'lake', 'custom'].includes(wall)) wall = 'painting';
-                // Your own picture is kept at full quality by partials/wallpaper-picture (IndexedDB) and drawn whole, never enlarged.
-                const pictures = window.dmsWallpaper;
-                if (wall === 'custom' && !(pictures && pictures.has())) wall = 'painting';
-                root.dataset.ccWall = wall;
-                if (wall === 'custom') pictures.restore();
-                else if (pictures) pictures.clear();
+                // The wallpaper of Settings > Branding, the same for everyone (partials/wallpaper-picture).
+                if (window.dmsWallpaper) window.dmsWallpaper.apply(); else root.dataset.ccWall = 'painting';
                 // The Command Center's Glass slider (0 clear .. 100 frosted) is shared with every modern page.
                 const frost = parseInt(read('dms.cc.frost') || '0', 10);
                 root.style.setProperty('--mu-frost', String(frost >= 0 && frost <= 100 ? frost / 100 : 0));

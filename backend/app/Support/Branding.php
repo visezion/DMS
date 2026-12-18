@@ -25,6 +25,17 @@ final class Branding
     public const DEFAULT_SIDEBAR_TINT = '#FFFFFF';
     public const DEFAULT_RADIUS = 12;
 
+    /** Wallpapers of the modern view, the Command Center and the sign-in pages; "custom" is a picture uploaded in Branding. */
+    public const WALLPAPERS = ['painting', 'warm', 'lake', 'custom'];
+    public const DEFAULT_WALLPAPER = 'painting';
+
+    /** Modern view menus: the dock is icons only or opens with its names on hover; the app's menu card is always open,
+     *  icons only, or icons that open on hover. */
+    public const DOCK_MODES = ['icons', 'hover'];
+    public const DEFAULT_DOCK_MODE = 'icons';
+    public const MENU_MODES = ['open', 'icons', 'hover'];
+    public const DEFAULT_MENU_MODE = 'open';
+
     /** Surfaces text is drawn on, light and dark theme (design-system tokens --ds-surface / --ds-bg). */
     private const LIGHT_SURFACE = '#FFFFFF';
     private const DARK_SURFACE = '#111C2D';
@@ -189,6 +200,13 @@ final class Branding
         $primary = self::normalizeHex($stored['primary_color'] ?? null) ?? self::DEFAULT_PRIMARY;
         $tagline = trim((string) ($stored['project_tagline'] ?? ''));
 
+        // One wallpaper for everyone; a picture that went missing falls back to the painting.
+        $wallpaper = in_array($stored['wallpaper'] ?? null, self::WALLPAPERS, true) ? (string) $stored['wallpaper'] : self::DEFAULT_WALLPAPER;
+        $wallpaperUrl = self::assetUrl($stored['wallpaper_url'] ?? null);
+        if ($wallpaper === 'custom' && $wallpaperUrl === '') {
+            $wallpaper = self::DEFAULT_WALLPAPER;
+        }
+
         return [
             'name' => $name,
             'org_name' => $orgName,
@@ -200,6 +218,12 @@ final class Branding
             'radius' => max(0, min(32, (int) ($stored['border_radius_px'] ?? self::DEFAULT_RADIUS))),
             'logo_url' => self::assetUrl($stored['logo_url'] ?? null),
             'favicon_url' => self::assetUrl($stored['favicon_url'] ?? null),
+            'wallpaper' => $wallpaper,
+            'wallpaper_url' => $wallpaper === 'custom' ? $wallpaperUrl : '',
+            'wallpaper_width' => max(0, (int) ($stored['wallpaper_width'] ?? 0)),
+            'wallpaper_height' => max(0, (int) ($stored['wallpaper_height'] ?? 0)),
+            'dock_mode' => in_array($stored['dock_mode'] ?? null, self::DOCK_MODES, true) ? (string) $stored['dock_mode'] : self::DEFAULT_DOCK_MODE,
+            'menu_mode' => in_array($stored['menu_mode'] ?? null, self::MENU_MODES, true) ? (string) $stored['menu_mode'] : self::DEFAULT_MENU_MODE,
             'derived' => self::derive($primary),
         ];
     }

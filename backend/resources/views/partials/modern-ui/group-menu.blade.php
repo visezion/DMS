@@ -80,7 +80,13 @@
         window.__muGroupMenu = true;
         var root = document.documentElement;
         var wide = function () { return root.dataset.ui === 'modern' && window.matchMedia('(min-width: 1024px)').matches; };
-        var dockItem = function (node) { return node && node.closest ? node.closest('.ds-sidebar .ds-nav-summary, .ds-sidebar .ds-nav > ul > li > .ds-nav-link, .ds-sidebar .mu-home') : null; };
+        var dockItem = function (node) {
+            if (!node || !node.closest) { return null; }
+            var item = node.closest('.ds-sidebar .ds-nav-summary, .ds-sidebar .ds-nav > ul > li > .ds-nav-link, .ds-sidebar .mu-home');
+            {{-- The menu card shows icons only (or icons until pointed at): its icons get the same name tip. --}}
+            if (!item && root.dataset.muMenu === 'icons') { item = node.closest('.mu-groupmenu a.mu-groupmenu__item'); }
+            return item;
+        };
 
         {{-- A dock icon opens its app's home screen. --}}
         document.addEventListener('click', function (event) {
@@ -96,7 +102,7 @@
         var tip = null;
         var show = function (item) {
             if (!item || !wide()) { return; }
-            var label = item.querySelector('.ds-nav-label, .ds-nav-text');
+            var label = item.querySelector('.ds-nav-label, .ds-nav-text, .mu-groupmenu__label');
             if (!label) { return; }
             if (!tip) {
                 tip = document.createElement('div');
@@ -107,7 +113,7 @@
             var box = item.getBoundingClientRect();
             tip.textContent = label.textContent.trim();
             tip.style.top = Math.round(box.top + box.height / 2) + 'px';
-            tip.style.left = Math.round(box.left + 54) + 'px';
+            tip.style.left = Math.round(item.closest('.mu-groupmenu') ? box.right + 12 : box.left + 54) + 'px';
             tip.classList.add('is-on');
         };
         var hide = function () { if (tip) { tip.classList.remove('is-on'); } };
@@ -180,8 +186,8 @@
     {{-- ---- The card stays open on every screen: names, counts and the sub-pages of the open page are always shown. --}}
     @media (min-width: 1024px) and (hover: hover) {
         {{-- The expanded dock already shows the names, so its tip steps aside. --}}
-        html[data-ui="modern"] body.admin-layout-shell:has(.ds-sidebar:is(:hover, :focus-within)) ~ .mu-dock-tip,
-        html[data-ui="modern"] body:has(.ds-sidebar:is(:hover, :focus-within)) .mu-dock-tip { display: none; }
+        html[data-ui="modern"][data-mu-dock="hover"] body.admin-layout-shell:has(.ds-sidebar:is(:hover, :focus-within)) ~ .mu-dock-tip,
+        html[data-ui="modern"][data-mu-dock="hover"] body:has(.ds-sidebar:is(:hover, :focus-within)) .mu-dock-tip { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
         html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu,

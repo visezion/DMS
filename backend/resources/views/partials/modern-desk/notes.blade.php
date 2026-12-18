@@ -1,0 +1,443 @@
+{{--
+    Modern view, Admin Notes: "The Notebook". A hardbound notebook lying on the desk: contents on the left page, the open note written on the right
+    page, pinned notes as tab dividers on the edge. Included by admin/notes.blade.php, so it reads that view's $notes (paginated, newest and pinned
+    first) and $searchQuery. It posts to the same routes as the classic page (admin.notes.create / update / delete) with the same field names
+    (title, body, is_pinned), so every check stays in NoteController. Note text is user content and is always escaped. Shown only in the modern
+    view (.mu-only); there it replaces the classic header, number cards and board (data-notes-classic).
+--}}
+@php
+    $mnNotes = $notes->getCollection()->values();
+    $mnPinned = $mnNotes->where('is_pinned', true)->values();
+    $mnFrom = (string) old('nb_from', '');
+    $mnActive = ($mnFrom === 'new' || $mnNotes->isEmpty()) ? 'new' : ($mnNotes->contains('id', $mnFrom) ? $mnFrom : (string) $mnNotes->first()->id);
+    $mnLocale = app()->getLocale();
+    $mnDeleteText = app(\App\Support\UiTextLocalizer::class)->translatePlain('Delete this note?', $mnLocale)['text'];
+    $mnTabColors = ['#7b2d2d', '#2d5b63', '#8a6a1c', '#55355f', '#3a4b72', '#2f5a3a'];
+@endphp
+
+<section class="mu-only mu-desk-notes" data-mu-desk="notes" aria-label="Notebook">
+    <div class="mn" data-mn data-view="{{ $mnActive === 'new' && $mnNotes->isEmpty() ? 'page' : 'index' }}" data-first="{{ $mnNotes->isEmpty() ? '' : $mnNotes->first()->id }}">
+        <div class="mn-book">
+            <div class="mn-leaves">
+                <span class="mn-gutter" aria-hidden="true"></span>
+
+                {{-- LEFT PAGE: title, search, the contents --}}
+                <div class="mn-page mn-page--left" data-mn-index>
+                    <div class="mn-head">
+                        <div class="mn-head__title">
+                            <h2>Admin Notes</h2>
+                            <p>Operational notes and handovers</p>
+                        </div>
+                        <aside class="mn-sticky" aria-hidden="false">
+                            <strong translate="no">{{ $notes->total() }}</strong>
+                            <span>Notes in this book</span>
+                            <em><b translate="no">{{ $mnPinned->count() }}</b> <span>Pinned</span></em>
+                        </aside>
+                        <form class="mn-search" method="GET" action="{{ route('admin.notes') }}" role="search">
+                            <input type="text" name="q" value="{{ $searchQuery ?? '' }}" placeholder="Search title or note content..." aria-label="Search notes" autocomplete="off" />
+                            <button type="submit" class="mn-icon-btn" title="{{ \App\Support\Admin\UiText::t('Search') }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="sr-only">Search</span></button>
+                            @if (!empty($searchQuery))
+                                <a class="mn-clear" href="{{ route('admin.notes') }}">Clear</a>
+                            @endif
+                        </form>
+                        <div class="mn-contents-bar">
+                            <h3>Contents</h3>
+                            <button type="button" class="mn-new" data-mn-open="new"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> <span>New page</span></button>
+                        </div>
+                    </div>
+
+                    <div class="mn-ruled mn-index" role="list">
+                        @forelse ($mnNotes as $mnNote)
+                            <button type="button" role="listitem" class="mn-entry" data-mn-open="{{ $mnNote->id }}" aria-pressed="{{ $mnActive === (string) $mnNote->id ? 'true' : 'false' }}" style="--i: {{ $loop->index }}">
+                                <span class="mn-entry__title" translate="no">{{ $mnNote->title }}</span>
+                                <span class="mn-entry__date" translate="no">{{ $mnNote->updated_at?->locale($mnLocale)->isoFormat('D MMM YYYY') }}@if ($mnNote->author?->name) · {{ $mnNote->author->name }}@endif</span>
+                                @if ($mnNote->is_pinned)
+                                    <svg class="mn-entry__mark" viewBox="0 0 16 22" width="12" height="17" aria-hidden="true"><path d="M1 1h14v20l-7-5-7 5z" fill="currentColor"/></svg>
+                                @endif
+                            </button>
+                        @empty
+                            <div class="mn-index__none">
+                                @if (!empty($searchQuery))
+                                    <span>No notes match your search</span>
+                                    <span class="mn-index__hint">Try other words, or clear the search to see every note.</span>
+                                @else
+                                    <span>No notes yet</span>
+                                    <span class="mn-index__hint">The first page is waiting for you.</span>
+                                @endif
+                            </div>
+                        @endforelse
+                    </div>
+
+                    <div class="mn-foot mn-foot--left">
+                        @if ($notes->hasPages())
+                            @if ($notes->onFirstPage())
+                                <span class="mn-turn is-off" aria-hidden="true">&larr;</span>
+                            @else
+                                <a class="mn-turn" href="{{ $notes->previousPageUrl() }}" rel="prev" title="{{ \App\Support\Admin\UiText::t('Previous pages') }}"><span aria-hidden="true">&larr;</span><span class="sr-only">Previous pages</span></a>
+                            @endif
+                            <span class="mn-folio"><span>Page</span> <strong translate="no">{{ $notes->currentPage() }} / {{ $notes->lastPage() }}</strong></span>
+                            @if ($notes->hasMorePages())
+                                <a class="mn-turn" href="{{ $notes->nextPageUrl() }}" rel="next" title="{{ \App\Support\Admin\UiText::t('Next pages') }}"><span aria-hidden="true">&rarr;</span><span class="sr-only">Next pages</span></a>
+                            @else
+                                <span class="mn-turn is-off" aria-hidden="true">&rarr;</span>
+                            @endif
+                        @else
+                            <span class="mn-folio"><span>Page</span> <strong translate="no">1 / 1</strong></span>
+                        @endif
+                    </div>
+                </div>
+
+                {{-- RIGHT PAGE: the open note, written in place --}}
+                <div class="mn-page mn-page--right" data-mn-pages>
+                    <svg class="mn-clip" viewBox="0 0 40 110" width="34" height="94" aria-hidden="true"><path d="M26 14v62a10 10 0 0 1-20 0V22a15 15 0 0 1 30 0v56a20 20 0 0 1-40 0V30" transform="translate(2 4) scale(.92)" fill="none" stroke="#8d9099" stroke-width="3.2" stroke-linecap="round"/></svg>
+                    <span class="mn-corner" aria-hidden="true"></span>
+                    <span class="mn-flip" data-mn-flip aria-hidden="true"></span>
+
+                    @foreach ($mnNotes as $mnNote)
+                        @php
+                            $mnId = (string) $mnNote->id;
+                            $mnMine = $mnFrom === $mnId;
+                            $mnPinChecked = $mnMine ? (bool) old('is_pinned') : (bool) $mnNote->is_pinned;
+                        @endphp
+                        <article class="mn-sheet" data-mn-sheet="{{ $mnId }}" @if ($mnActive !== $mnId) hidden @endif>
+                            <span class="mn-ribbon" aria-hidden="true"></span>
+                            <form id="mn-edit-{{ $mnId }}" class="mn-form" method="POST" action="{{ route('admin.notes.update', $mnNote->id) }}" data-mn-form>
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="nb_from" value="{{ $mnId }}">
+                                <div class="mn-sheet__head">
+                                    <p class="mn-by"><span>By</span> @if ($mnNote->author?->name)<span translate="no">{{ $mnNote->author->name }}</span>@else<span>Unknown</span>@endif</p>
+                                    <p class="mn-stamp" translate="no" title="{{ \App\Support\Admin\UiText::t('Last edited') }}">{{ $mnNote->updated_at?->locale($mnLocale)->isoFormat('D MMM YYYY') }} · {{ $mnNote->updated_at?->format('H:i') }}</p>
+                                    <input class="mn-title" name="title" value="{{ $mnMine ? old('title', $mnNote->title) : $mnNote->title }}" maxlength="180" required aria-label="Title" translate="no" autocomplete="off" />
+                                    @if ($mnMine) @error('title')<p class="mn-err">{{ $message }}</p>@enderror @endif
+                                </div>
+                                <div class="mn-ruled mn-scroll">
+                                    <textarea class="mn-body" name="body" maxlength="20000" required aria-label="Note Body" translate="no" data-mn-grow>{{ $mnMine ? old('body', $mnNote->body) : $mnNote->body }}</textarea>
+                                    @if ($mnMine) @error('body')<p class="mn-err">{{ $message }}</p>@enderror @endif
+                                </div>
+                                <div class="mn-foot mn-foot--right">
+                                    <button type="button" class="mn-back" data-mn-back><span aria-hidden="true">&larr;</span> <span>Back to contents</span></button>
+                                    <label class="mn-pin"><input type="checkbox" name="is_pinned" value="1" @checked($mnPinChecked)> <span class="mn-pin__box" aria-hidden="true"></span> <span>Pin this note</span></label>
+                                    <button type="submit" class="mn-save"><span>Save changes</span></button>
+                                    <button type="submit" form="mn-del-{{ $mnId }}" class="mn-tear" data-mn-tear><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12l3-3 3 3 3-3 3 3 3-3 3 3"/><path d="M5 17h14"/></svg> <span>Tear out this page</span></button>
+                                </div>
+                            </form>
+                            <form id="mn-del-{{ $mnId }}" method="POST" action="{{ route('admin.notes.delete', $mnNote->id) }}" data-confirm-message="{{ $mnDeleteText }}">
+                                @csrf
+                                @method('DELETE')
+                            </form>
+                        </article>
+                    @endforeach
+
+                    {{-- The fresh page --}}
+                    <article class="mn-sheet mn-sheet--new" data-mn-sheet="new" @if ($mnActive !== 'new') hidden @endif>
+                        <span class="mn-ribbon" aria-hidden="true"></span>
+                        <form id="mn-create" class="mn-form" method="POST" action="{{ route('admin.notes.create') }}" data-mn-form>
+                            @csrf
+                            <input type="hidden" name="nb_from" value="new">
+                            <div class="mn-sheet__head">
+                                <p class="mn-by"><span>A fresh page</span></p>
+                                <p class="mn-stamp" translate="no" title="{{ \App\Support\Admin\UiText::t('Today') }}">{{ now()->locale($mnLocale)->isoFormat('D MMM YYYY') }}</p>
+                                <input class="mn-title" id="note-title" name="title" value="{{ $mnFrom === 'new' ? old('title') : '' }}" maxlength="180" required placeholder="Write the title here" aria-label="Title" translate="no" autocomplete="off" />
+                                @if ($mnFrom === 'new') @error('title')<p class="mn-err">{{ $message }}</p>@enderror @endif
+                            </div>
+                            <div class="mn-ruled mn-scroll">
+                                <textarea class="mn-body" id="note-body" name="body" maxlength="20000" required placeholder="Start writing here..." aria-label="Note Body" translate="no" data-mn-grow>{{ $mnFrom === 'new' ? old('body') : '' }}</textarea>
+                                @if ($mnFrom === 'new') @error('body')<p class="mn-err">{{ $message }}</p>@enderror @endif
+                            </div>
+                            <div class="mn-foot mn-foot--right">
+                                <button type="button" class="mn-back" data-mn-back><span aria-hidden="true">&larr;</span> <span>Back to contents</span></button>
+                                <label class="mn-pin"><input type="checkbox" name="is_pinned" value="1" @checked($mnFrom === 'new' && old('is_pinned'))> <span class="mn-pin__box" aria-hidden="true"></span> <span>Pin this note</span></label>
+                                <button type="submit" class="mn-save"><span>Save Note</span></button>
+                            </div>
+                        </form>
+                    </article>
+                </div>
+            </div>
+        </div>
+
+        @if ($mnPinned->isNotEmpty())
+            <nav class="mn-tabs" aria-label="Pinned">
+                @foreach ($mnPinned->take(5) as $mnTab)
+                    <button type="button" class="mn-tab" data-mn-open="{{ $mnTab->id }}" style="--c: {{ $mnTabColors[$loop->index % count($mnTabColors)] }}; --i: {{ $loop->index }}"><span translate="no">{{ $mnTab->title }}</span></button>
+                @endforeach
+            </nav>
+        @endif
+    </div>
+</section>
+
+<style>
+    {{-- The notebook replaces the classic header, number cards, create card and board. --}}
+    html[data-ui="modern"] [data-notes-classic] { display: none !important; }
+
+    html[data-ui="modern"] .mu-only.mu-desk-notes {
+        display: block !important; margin-bottom: 18px; color: #1b2347;
+        --mn-paper: #f7f0de; --mn-paper-2: #efe5cb; --mn-ink: #1b2347; --mn-ink-soft: #4a5278; --mn-rule: rgba(72, 110, 172, .3); --mn-red: rgba(190, 70, 70, .55);
+        --mn-hand: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", "Comic Neue", cursive;
+        --mn-script: "Segoe Script", "Snell Roundhand", "Brush Script MT", "Lucida Handwriting", cursive;
+    }
+    html[data-ui="modern"] .mu-desk-notes [hidden] { display: none !important; }
+    html[data-ui="modern"] .mu-desk-notes :is(h2, h3, p) { margin: 0; }
+    html[data-ui="modern"] .mu-desk-notes a:is(:link, :visited) { text-decoration: none; }
+    html[data-ui="modern"] .mu-desk-notes button { font-family: inherit; }
+
+    {{-- The desk, the leather cover and the stitching --}}
+    html[data-ui="modern"] .mn { position: relative; max-width: 1280px; margin: 6px auto 0; padding: 0 34px 0 0; perspective: 2400px; animation: mn-land .8s cubic-bezier(.2, .8, .2, 1) backwards; }
+    @keyframes mn-land { from { opacity: 0; transform: translateY(26px) rotateX(8deg); } }
+    html[data-ui="modern"] .mn-book {
+        position: relative; padding: 20px 22px 24px; border-radius: 14px 20px 20px 14px;
+        background:
+            radial-gradient(circle at 18% 12%, rgba(255, 220, 170, .14), transparent 45%),
+            radial-gradient(rgba(255, 255, 255, .05) 1px, transparent 1.4px) 0 0 / 5px 5px,
+            linear-gradient(150deg, #5a3324 0%, #3d2116 55%, #2a150e 100%);
+        box-shadow: 0 34px 70px rgba(0, 0, 0, .55), 0 10px 18px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 220, 180, .25), inset 0 -3px 6px rgba(0, 0, 0, .4);
+    }
+    html[data-ui="modern"] .mn-book::before { content: ""; position: absolute; inset: 7px; border-radius: 10px 15px 15px 10px; border: 2px dashed rgba(236, 206, 150, .45); pointer-events: none; }
+    html[data-ui="modern"] .mn-book::after { content: ""; position: absolute; top: 18%; bottom: 18%; right: -5px; width: 9px; border-radius: 0 5px 5px 0; background: linear-gradient(90deg, #22110a, #4a2a1d); box-shadow: 2px 0 4px rgba(0, 0, 0, .4); }
+
+    {{-- Two facing leaves with a stack of page edges below --}}
+    html[data-ui="modern"] .mn-leaves {
+        position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-radius: 6px;
+        height: clamp(600px, calc(100vh - 250px), 780px);
+        box-shadow: 0 1px 0 #f2eada, 0 2px 0 #cfc3a3, 0 3px 0 #f2eada, 0 4px 0 #c9bb97, 0 5px 0 #f2eada, 0 6px 0 #bcad88, 0 14px 22px rgba(0, 0, 0, .35);
+    }
+    html[data-ui="modern"] .mn-gutter { position: absolute; z-index: 6; top: 0; bottom: 0; left: 50%; width: 46px; margin-left: -23px; pointer-events: none;
+        background:
+            linear-gradient(90deg, transparent, rgba(70, 45, 15, .16) 30%, rgba(40, 24, 6, .5) 49.5%, rgba(40, 24, 6, .5) 50.5%, rgba(70, 45, 15, .16) 70%, transparent); }
+    html[data-ui="modern"] .mn-gutter::after { content: ""; position: absolute; top: 14px; bottom: 14px; left: 50%; width: 2px; margin-left: -1px; background: repeating-linear-gradient(180deg, rgba(140, 108, 56, .85) 0 10px, transparent 10px 20px); }
+
+    {{-- Paper: warm ivory with fine grain, made only with gradients --}}
+    html[data-ui="modern"] .mn-page {
+        position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; color: var(--mn-ink);
+        background:
+            radial-gradient(rgba(120, 90, 40, .05) 1px, transparent 1.3px) 0 0 / 7px 7px,
+            radial-gradient(rgba(120, 90, 40, .035) 1px, transparent 1.2px) 3px 4px / 11px 11px,
+            radial-gradient(ellipse at 50% 0, rgba(255, 255, 255, .55), transparent 60%),
+            linear-gradient(180deg, var(--mn-paper), var(--mn-paper-2));
+    }
+    html[data-ui="modern"] .mn-page--left { border-radius: 6px 0 0 6px; box-shadow: inset -34px 0 38px -28px rgba(60, 38, 10, .5), inset 3px 0 6px -3px rgba(255, 255, 255, .6); }
+    html[data-ui="modern"] .mn-page--right { border-radius: 0 6px 6px 0; box-shadow: inset 34px 0 38px -28px rgba(60, 38, 10, .5), inset -3px 0 6px -3px rgba(255, 255, 255, .6); perspective: 1800px; }
+    html[data-ui="modern"] .mn-page::before { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: 60px; width: 5px; border-left: 1px solid var(--mn-red); border-right: 1px solid rgba(190, 70, 70, .32); pointer-events: none; }
+    html[data-ui="modern"] .mn-page--right::before { left: 62px; }
+    html[data-ui="modern"] .mn-page > :not(.mn-flip, .mn-corner, .mn-clip) { position: relative; z-index: 2; }
+
+    {{-- Ruled lines (they scroll with the writing) --}}
+    html[data-ui="modern"] .mn-ruled { background: repeating-linear-gradient(180deg, transparent 0 27px, var(--mn-rule) 27px 28px) 0 0 / 100% 28px local; }
+
+    {{-- Left page --}}
+    html[data-ui="modern"] .mn-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; padding: 26px 30px 6px 84px; flex: none; }
+    html[data-ui="modern"] .mn-head__title h2 { font-family: var(--mn-script); font-weight: 700; font-size: clamp(1.8rem, 2.6vw, 2.5rem); line-height: 1.15; color: var(--mn-ink); }
+    html[data-ui="modern"] .mn-head__title p { margin-top: 4px; font-family: var(--mn-hand); font-size: 13.5px; color: var(--mn-ink-soft); }
+    html[data-ui="modern"] .mn-sticky { grid-row: 1; grid-column: 2; align-self: start; display: grid; gap: 1px; width: 128px; padding: 12px 12px 10px; text-align: center; transform: rotate(3deg); color: #4a3d0d;
+        font-family: var(--mn-hand); background: linear-gradient(180deg, #fbe98a 0%, #f6dc62 100%); box-shadow: 0 8px 12px rgba(60, 40, 0, .28), inset 0 -16px 18px -14px rgba(170, 120, 0, .35); border-radius: 2px 2px 14px 2px; }
+    html[data-ui="modern"] .mn-sticky strong { font-size: 2rem; line-height: 1; font-family: var(--mn-script); color: #3a2f05; }
+    html[data-ui="modern"] .mn-sticky span { font-size: 11.5px; line-height: 1.25; }
+    html[data-ui="modern"] .mn-sticky em { margin-top: 4px; font-style: normal; font-size: 12px; padding-top: 4px; border-top: 1px dashed rgba(74, 61, 13, .45); }
+    html[data-ui="modern"] .mn-sticky em span { font-size: 12px; }
+    html[data-ui="modern"] .mn-search { grid-column: 1 / -1; position: relative; display: flex; align-items: center; gap: 8px; }
+    html[data-ui="modern"] .mn-search input { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 12px; font-family: var(--mn-hand); font-size: 14px; color: var(--mn-ink); background: rgba(255, 255, 255, .45); border: 0; border-bottom: 2px solid rgba(27, 35, 71, .55); border-radius: 4px 4px 0 0; outline: none; transition: background .2s, border-color .2s; }
+    html[data-ui="modern"] .mn-search input::placeholder { color: #5d6690 !important; opacity: 1 !important; }
+    html[data-ui="modern"] .mn-search input:focus { background: rgba(255, 255, 255, .8); border-bottom-color: #2a3f9a; }
+    html[data-ui="modern"] .mn-icon-btn { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; color: var(--mn-ink); background: transparent; border: 1.5px solid rgba(27, 35, 71, .45); transition: background .2s, transform .2s; }
+    html[data-ui="modern"] .mn-icon-btn:hover { background: rgba(27, 35, 71, .1); transform: rotate(-8deg); }
+    html[data-ui="modern"] .mn-clear { font-family: var(--mn-hand); font-size: 13px; color: #9a2f2f !important; text-decoration: underline !important; text-underline-offset: 3px; }
+    html[data-ui="modern"] .mn-contents-bar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; padding-bottom: 4px; border-bottom: 2px double rgba(27, 35, 71, .4); }
+    html[data-ui="modern"] .mn-contents-bar h3 { font-family: var(--mn-script); font-size: 1.15rem; color: var(--mn-ink); }
+    html[data-ui="modern"] .mn-new { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; cursor: pointer; font-family: var(--mn-hand); font-size: 13px; font-weight: 700; color: #fff7e0; background: #24305f; border: 0; border-radius: 3px 10px 3px 10px; box-shadow: 0 3px 0 #131a3a, 0 6px 10px rgba(20, 30, 70, .3); transition: transform .15s, box-shadow .15s; }
+    html[data-ui="modern"] .mn-new:hover { transform: translateY(-2px) rotate(-1.5deg); box-shadow: 0 5px 0 #131a3a, 0 10px 14px rgba(20, 30, 70, .3); }
+    html[data-ui="modern"] .mn-new:active { transform: translateY(2px); box-shadow: 0 1px 0 #131a3a; }
+
+    html[data-ui="modern"] .mn-index { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 22px 0 84px; scrollbar-width: thin; scrollbar-color: rgba(27, 35, 71, .3) transparent; }
+    html[data-ui="modern"] .mn-entry { position: relative; display: grid; grid-template-rows: 28px 28px; width: 100%; padding: 0 22px 0 8px; text-align: left; cursor: pointer; color: var(--mn-ink); background: transparent; border: 0; border-radius: 3px; animation: mn-ink-in .5s ease backwards; animation-delay: calc(.25s + var(--i, 0) * 40ms); transition: background .2s, transform .2s; }
+    @keyframes mn-ink-in { from { opacity: 0; transform: translateX(-10px); } }
+    html[data-ui="modern"] .mn-entry:hover { background: rgba(255, 238, 150, .35); transform: translateX(3px); }
+    html[data-ui="modern"] .mn-entry:focus-visible { outline: 2px solid #2a3f9a; outline-offset: 1px; }
+    html[data-ui="modern"] .mn-entry[aria-pressed="true"] { background: linear-gradient(180deg, transparent 12%, rgba(255, 226, 90, .55) 12% 94%, transparent 94%); }
+    html[data-ui="modern"] .mn-entry__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mn-hand); font-size: 16px; line-height: 28px; font-weight: 700; }
+    html[data-ui="modern"] .mn-entry__date { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mn-hand); font-size: 12px; line-height: 28px; color: var(--mn-ink-soft); }
+    html[data-ui="modern"] .mn-entry__mark { position: absolute; right: 6px; top: 0; color: #b3322f; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }
+    html[data-ui="modern"] .mn-index__none { display: grid; grid-template-rows: 56px auto; padding: 0 8px; font-family: var(--mn-script); font-size: 1.15rem; line-height: 56px; color: var(--mn-ink-soft); }
+    html[data-ui="modern"] .mn-index__hint { font-family: var(--mn-hand); font-size: 13.5px; line-height: 28px; }
+
+    html[data-ui="modern"] .mn-foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 30px 18px 84px; border-top: 1px dotted rgba(27, 35, 71, .35); }
+    html[data-ui="modern"] .mn-foot--left { justify-content: space-between; }
+    html[data-ui="modern"] .mn-folio { font-family: var(--mn-hand); font-size: 13px; color: var(--mn-ink-soft); }
+    html[data-ui="modern"] .mn-folio strong { color: var(--mn-ink); }
+    html[data-ui="modern"] .mn-turn { display: grid; place-items: center; width: 34px; height: 30px; font-size: 18px; color: var(--mn-ink) !important; border: 1.5px solid rgba(27, 35, 71, .45); border-radius: 3px 10px 3px 10px; transition: background .2s, transform .2s; }
+    html[data-ui="modern"] a.mn-turn:hover { background: rgba(255, 226, 90, .6); transform: translateY(-2px); }
+    html[data-ui="modern"] .mn-turn.is-off { opacity: .28; }
+
+    {{-- Right page: the sheet --}}
+    html[data-ui="modern"] .mn-sheet { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; transform-origin: left center; }
+    html[data-ui="modern"] .mn-form { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    html[data-ui="modern"] .mn-sheet__head { position: relative; flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 26px 74px 4px 84px; border-bottom: 2px double rgba(27, 35, 71, .4); margin-bottom: 0; }
+    html[data-ui="modern"] .mn-by { font-family: var(--mn-hand); font-size: 13px; color: var(--mn-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html[data-ui="modern"] .mn-stamp { justify-self: end; padding: 3px 9px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #a8322f; border: 2px solid rgba(168, 50, 47, .75); border-radius: 4px; transform: rotate(-2.5deg); opacity: .88; mix-blend-mode: multiply; white-space: nowrap; }
+    html[data-ui="modern"] .mn-title { grid-column: 1 / -1; width: 100%; min-width: 0; height: 56px; padding: 0 4px; font-family: var(--mn-script); font-weight: 700; font-size: 1.7rem; color: var(--mn-ink); background: transparent; border: 0; outline: none; border-radius: 4px; transition: background .2s; }
+    html[data-ui="modern"] .mn-title::placeholder { color: #5f6992 !important; font-weight: 400; opacity: 1 !important; }
+    html[data-ui="modern"] .mn-title:focus { background: rgba(255, 255, 255, .45); }
+    html[data-ui="modern"] .mn-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 30px 0 84px; scrollbar-width: thin; scrollbar-color: rgba(27, 35, 71, .3) transparent; }
+    html[data-ui="modern"] .mn-body { display: block; width: 100%; min-height: 100%; padding: 0 4px; resize: none; overflow: hidden; font-family: var(--mn-hand); font-size: 16px; line-height: 28px; color: var(--mn-ink); background: transparent; border: 0; outline: none; }
+    html[data-ui="modern"] .mn-body::placeholder { color: #5f6992 !important; opacity: 1 !important; }
+    html[data-ui="modern"] .mn-body:focus { background: rgba(255, 255, 255, .22); }
+    html[data-ui="modern"] .mn-err { margin: 2px 0 0; padding: 2px 4px; font-family: var(--mn-hand); font-size: 13px; color: #a1262a; grid-column: 1 / -1; }
+    html[data-ui="modern"] .mn-foot--right { flex-wrap: wrap; row-gap: 8px; padding-right: 64px; }
+    html[data-ui="modern"] .mn-pin { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-family: var(--mn-hand); font-size: 13px; color: var(--mn-ink); }
+    html[data-ui="modern"] .mn-pin input { position: absolute; opacity: 0; pointer-events: none; }
+    html[data-ui="modern"] .mn-pin__box { width: 18px; height: 18px; border: 2px solid var(--mn-ink); border-radius: 3px; background: rgba(255, 255, 255, .5); position: relative; transition: background .2s; }
+    html[data-ui="modern"] .mn-pin input:checked + .mn-pin__box { background: #b3322f; border-color: #8a2220; }
+    html[data-ui="modern"] .mn-pin input:checked + .mn-pin__box::after { content: ""; position: absolute; left: 4px; top: 0; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(40deg); }
+    html[data-ui="modern"] .mn-pin input:focus-visible + .mn-pin__box { outline: 2px solid #2a3f9a; outline-offset: 2px; }
+    html[data-ui="modern"] .mn-save { margin-left: auto; padding: 7px 16px; cursor: pointer; font-family: var(--mn-hand); font-size: 13.5px; font-weight: 700; color: #fff7e0; background: #24305f; border: 0; border-radius: 3px 10px 3px 10px; box-shadow: 0 3px 0 #131a3a, 0 6px 10px rgba(20, 30, 70, .3); transition: transform .15s, box-shadow .15s, background .2s; }
+    html[data-ui="modern"] .mn-save:hover { transform: translateY(-2px); box-shadow: 0 5px 0 #131a3a, 0 10px 14px rgba(20, 30, 70, .3); }
+    html[data-ui="modern"] .mn-form[data-dirty] .mn-save { background: #1c4fb3; animation: mn-glow 1.8s ease-in-out infinite; }
+    @keyframes mn-glow { 50% { box-shadow: 0 3px 0 #131a3a, 0 0 0 4px rgba(28, 79, 179, .28), 0 6px 10px rgba(20, 30, 70, .3); } }
+    html[data-ui="modern"] .mn-tear { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; cursor: pointer; font-family: var(--mn-hand); font-size: 12.5px; color: #8f2326; background: transparent; border: 1.5px dashed rgba(143, 35, 38, .7); border-radius: 3px; transition: background .2s, color .2s; }
+    html[data-ui="modern"] .mn-tear:hover, html[data-ui="modern"] .mn-tear:focus-visible { background: #8f2326; color: #fff7e0; }
+    html[data-ui="modern"] .mn-sheet:has(.mn-tear:hover) .mn-title, html[data-ui="modern"] .mn-sheet:has(.mn-tear:focus-visible) .mn-title { text-decoration: line-through wavy rgba(168, 50, 47, .85) 2px; }
+    html[data-ui="modern"] .mn-sheet:has(.mn-tear:hover) .mn-body, html[data-ui="modern"] .mn-sheet:has(.mn-tear:focus-visible) .mn-body { opacity: .55; }
+    html[data-ui="modern"] .mn-sheet.is-tearing { animation: mn-rip .6s ease; }
+    @keyframes mn-rip { 15% { transform: translateX(-6px) rotate(-1deg); } 35% { transform: translateX(7px) rotate(1.2deg); } 55% { transform: translateX(-5px) rotate(-.8deg); } 75% { transform: translateX(4px) rotate(.5deg); } }
+    html[data-ui="modern"] .mn-back { display: none; }
+
+    {{-- Ribbon bookmark: drops down for a pinned note --}}
+    html[data-ui="modern"] .mn-ribbon { position: absolute; z-index: 3; top: 0; right: 30px; width: 24px; height: 0; overflow: hidden; background: linear-gradient(90deg, #8f1f22, #c63a3a 45%, #8f1f22); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%); box-shadow: 0 6px 8px rgba(0, 0, 0, .3); transition: height .55s cubic-bezier(.3, 1.4, .5, 1); pointer-events: none; }
+    html[data-ui="modern"] .mn-sheet:has(.mn-pin input:checked) .mn-ribbon { height: 92px; }
+
+    {{-- Paperclip, page corner, page turn --}}
+    html[data-ui="modern"] .mn-clip { position: absolute; z-index: 4; top: -14px; left: 22px; filter: drop-shadow(1px 3px 2px rgba(0, 0, 0, .3)); pointer-events: none; transform: rotate(-4deg); }
+    html[data-ui="modern"] .mn-corner { position: absolute; z-index: 5; right: 0; bottom: 0; width: 40px; height: 40px; pointer-events: none; background: linear-gradient(315deg, #4a2a1d 0, #4a2a1d 49%, #d9cba8 50%, #f7efd9 62%, #eadfc2 100%); border-radius: 22px 0 0 0; box-shadow: -4px -4px 8px rgba(0, 0, 0, .28); }
+    html[data-ui="modern"] .mn-flip { position: absolute; z-index: 7; inset: 0; pointer-events: none; opacity: 0; transform-origin: left center; border-radius: 0 6px 6px 0;
+        background: repeating-linear-gradient(180deg, transparent 0 27px, rgba(72, 110, 172, .22) 27px 28px), linear-gradient(90deg, #e6d9b8, #f7f0de 30%, #f2e9cf); box-shadow: 0 0 30px rgba(0, 0, 0, .4); }
+    html[data-ui="modern"] .mn-flip.is-turning { animation: mn-turn .75s cubic-bezier(.5, .1, .3, 1) forwards; }
+    @keyframes mn-turn { 0% { opacity: 1; transform: rotateY(0deg); } 72% { opacity: 1; transform: rotateY(-150deg); } 100% { opacity: 0; transform: rotateY(-178deg); } }
+
+    {{-- Tab dividers along the edge for pinned notes --}}
+    html[data-ui="modern"] .mn-tabs { position: absolute; z-index: 1; top: 96px; right: 0; display: grid; gap: 7px; justify-items: start; }
+    html[data-ui="modern"] .mn-tab { display: block; width: 34px; max-height: 128px; min-height: 70px; padding: 10px 0 10px 4px; cursor: pointer; writing-mode: vertical-rl; text-align: left; overflow: hidden; color: #fff7e0; background: linear-gradient(90deg, rgba(0, 0, 0, .25), transparent 40%), var(--c); border: 0; border-radius: 0 9px 9px 0; box-shadow: 3px 3px 6px rgba(0, 0, 0, .35); font-family: var(--mn-hand); font-size: 12.5px; font-weight: 700; transform: translateX(-6px); transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); animation: mn-tab-in .6s cubic-bezier(.3, 1.4, .5, 1) backwards; animation-delay: calc(.5s + var(--i, 0) * 90ms); }
+    html[data-ui="modern"] .mn-tab span { display: block; max-height: 108px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @keyframes mn-tab-in { from { transform: translateX(-34px); opacity: 0; } }
+    html[data-ui="modern"] .mn-tab:hover, html[data-ui="modern"] .mn-tab:focus-visible { transform: translateX(2px); outline: none; }
+
+    {{-- The dashboard paints every field dark glass with !important; the paper fields are ink on paper, so they answer with more weight. --}}
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .mu-desk-notes :is(input.mn-title, textarea.mn-body, .mn-search input):not(#mn-ink) { color: #1b2347 !important; background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; border-radius: 4px !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .mu-desk-notes .mn-search input:not(#mn-ink) { background-color: rgba(255, 255, 255, .5) !important; border-bottom-color: rgba(27, 35, 71, .55) !important; border-radius: 4px 4px 0 0 !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .mu-desk-notes :is(input.mn-title, textarea.mn-body, .mn-search input):not(#mn-ink)::placeholder { color: #5f6992 !important; opacity: 1 !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .mu-desk-notes :is(input.mn-title, textarea.mn-body):not(#mn-ink):focus { background-color: rgba(255, 255, 255, .4) !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page .mu-desk-notes .mn-search input:not(#mn-ink):focus { background-color: rgba(255, 255, 255, .85) !important; border-bottom-color: #2a3f9a !important; }
+
+    {{-- Phone and small tablets: one page at a time --}}
+    @media (max-width: 860px) {
+        html[data-ui="modern"] .mn { padding: 0; }
+        html[data-ui="modern"] .mn-book { padding: 12px 10px 14px; }
+        html[data-ui="modern"] .mn-book::before { inset: 4px; }
+        html[data-ui="modern"] .mn-leaves { grid-template-columns: minmax(0, 1fr); height: clamp(560px, calc(100vh - 190px), 820px); }
+        html[data-ui="modern"] .mn-gutter, html[data-ui="modern"] .mn-tabs { display: none; }
+        html[data-ui="modern"] .mn-page { border-radius: 6px; box-shadow: none; }
+        html[data-ui="modern"] .mn[data-view="index"] .mn-page--right { display: none; }
+        html[data-ui="modern"] .mn[data-view="page"] .mn-page--left { display: none; }
+        html[data-ui="modern"] .mn-page::before, html[data-ui="modern"] .mn-page--right::before { left: 34px; }
+        html[data-ui="modern"] .mn-head { padding: 20px 16px 6px 48px; }
+        html[data-ui="modern"] .mn-sticky { width: 104px; }
+        html[data-ui="modern"] .mn-index { padding: 0 12px 0 48px; }
+        html[data-ui="modern"] .mn-sheet__head { padding: 22px 40px 4px 48px; }
+        html[data-ui="modern"] .mn-scroll { padding: 0 14px 0 48px; }
+        html[data-ui="modern"] .mn-foot { padding: 10px 14px 14px 48px; }
+        html[data-ui="modern"] .mn-ribbon { right: 14px; }
+        html[data-ui="modern"] .mn-clip { left: 6px; }
+        html[data-ui="modern"] .mn-title { font-size: 1.2rem; }
+        html[data-ui="modern"] .mn-back { display: inline-flex; align-items: center; gap: 6px; flex: 1 0 100%; padding: 0; cursor: pointer; font-family: var(--mn-hand); font-size: 13px; color: var(--mn-ink-soft); background: transparent; border: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        html[data-ui="modern"] .mu-desk-notes, html[data-ui="modern"] .mu-desk-notes * { animation: none !important; transition: none !important; }
+        html[data-ui="modern"] .mn-flip { display: none; }
+    }
+</style>
+
+<script>
+    (function () {
+        if (document.documentElement.dataset.ui !== 'modern') { return; }
+        var root = document.querySelector('[data-mn]');
+        if (!root) { return; }
+        var sheets = Array.prototype.slice.call(root.querySelectorAll('[data-mn-sheet]'));
+        var entries = Array.prototype.slice.call(root.querySelectorAll('.mn-entry'));
+        var flip = root.querySelector('[data-mn-flip]');
+        var shown = sheets.filter(function (s) { return !s.hidden; })[0];
+        var current = shown ? shown.dataset.mnSheet : '';
+
+        function grow(t) {
+            var scroller = t.closest('.mn-scroll');
+            t.style.height = 'auto';
+            var min = scroller ? scroller.clientHeight : 0;
+            t.style.height = Math.max(t.scrollHeight, min) + 'px';
+        }
+        function growAll() { sheets.forEach(function (s) { if (!s.hidden) { s.querySelectorAll('[data-mn-grow]').forEach(grow); } }); }
+
+        function open(id, animate) {
+            var target = sheets.filter(function (s) { return s.dataset.mnSheet === id; })[0];
+            if (!target) { return; }
+            if (animate && flip && id !== current) {
+                flip.classList.remove('is-turning');
+                void flip.offsetWidth;
+                flip.classList.add('is-turning');
+            }
+            sheets.forEach(function (s) { s.hidden = s !== target; });
+            entries.forEach(function (e) { e.setAttribute('aria-pressed', e.dataset.mnOpen === id ? 'true' : 'false'); });
+            current = id;
+            root.dataset.view = 'page';
+            growAll();
+            var title = target.querySelector('.mn-title');
+            if (id === 'new' && title && window.matchMedia('(min-width: 861px)').matches) { title.focus({ preventScroll: true }); }
+        }
+        if (flip) { flip.addEventListener('animationend', function () { flip.classList.remove('is-turning'); }); }
+
+        root.addEventListener('click', function (e) {
+            var opener = e.target.closest('[data-mn-open]');
+            if (opener) { open(opener.dataset.mnOpen, true); return; }
+            if (e.target.closest('[data-mn-back]')) { root.dataset.view = 'index'; return; }
+            var tear = e.target.closest('[data-mn-tear]');
+            if (tear) {
+                var sheet = tear.closest('.mn-sheet');
+                sheet.classList.add('is-tearing');
+                setTimeout(function () { sheet.classList.remove('is-tearing'); }, 650);
+            }
+        });
+
+        root.addEventListener('input', function (e) {
+            var form = e.target.closest('[data-mn-form]');
+            if (form) { form.setAttribute('data-dirty', ''); }
+            if (e.target.matches('[data-mn-grow]')) { grow(e.target); }
+        });
+
+        // Remember which page was being written, so the notebook opens on it after saving.
+        root.addEventListener('submit', function (e) {
+            try {
+                var form = e.target;
+                if (!form.matches('[data-mn-form]')) { return; }
+                var from = form.querySelector('[name="nb_from"]');
+                if (from && from.value === 'new') {
+                    sessionStorage.setItem('mn.created', form.querySelector('[name="title"]').value.trim());
+                    sessionStorage.removeItem('mn.open');
+                } else if (from) {
+                    sessionStorage.setItem('mn.open', from.value);
+                }
+            } catch (err) {}
+        });
+
+        try {
+            var created = sessionStorage.getItem('mn.created'), saved = sessionStorage.getItem('mn.open');
+            sessionStorage.removeItem('mn.created'); sessionStorage.removeItem('mn.open');
+            if (created) {
+                var hit = sheets.filter(function (s) { var t = s.querySelector('.mn-title'); return s.dataset.mnSheet !== 'new' && t && t.value === created; })[0];
+                if (hit) { open(hit.dataset.mnSheet, false); root.dataset.view = 'index'; }
+            } else if (saved) {
+                var back = sheets.filter(function (s) { return s.dataset.mnSheet === saved; })[0];
+                if (back) { open(saved, false); root.dataset.view = 'index'; }
+            }
+        } catch (err) {}
+
+        window.addEventListener('resize', growAll);
+        if (document.fonts && document.fonts.ready) { document.fonts.ready.then(growAll); }
+        growAll();
+    })();
+</script>

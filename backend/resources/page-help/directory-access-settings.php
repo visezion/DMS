@@ -354,6 +354,8 @@ return [
             'Set the global corner radius (0 to 32 px).',
             'Upload a logo and a favicon, or tick "Remove current".',
             'Tick "Reset to default look" and press Save Branding to go back to the defaults.',
+            'Under Wallpaper, choose the picture behind the modern view, the Command Center and the sign-in page: the painting, Golden hour, Night lake, or upload your own (PNG, JPEG or WebP, at most 25 MB).',
+            'Under Menus, choose whether the dock of app icons stays icons only or opens on hover, and whether the menu of the open app is always open, icons only or opens on hover.',
             'Back to Settings.',
         ],
         'sees' => [
@@ -363,6 +365,7 @@ return [
             'Until a project name is set here, the organization name (or DMS) is used.',
             'Text and buttons are kept readable whatever colors you choose.',
             'The change applies to all administrators, so check the sign-in page after saving.',
+            'The wallpaper and the menus are the same for everyone; a picture someone chose earlier in their own browser is not kept, so upload it here.',
         ],
         'related' => [['Organization', 'admin.settings.organization'], ['All settings', 'admin.settings.all']],
     ],

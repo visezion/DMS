@@ -3,6 +3,8 @@
     // (App\Http\Controllers\Web\Dashboard\DashboardController::dashboard) and App\Services\Dashboard\ServerResources. Nothing is invented.
     $user = auth()->user();
     $can = fn (string $slug): bool => (bool) $user?->hasPermission($slug);
+    // The wallpaper link: Settings > Branding is open to super-admins only (BrandingController).
+    $ccCanBrand = $user !== null && \DB::table('role_user')->join('roles', 'roles.id', '=', 'role_user.role_id')->where('role_user.user_id', $user->id)->where('roles.slug', 'super-admin')->exists();
     $brand = $branding ?? ['name' => 'DMS', 'logo_url' => ''];
     $m = $metrics;
     $total = (int) $m['devices_total'];
@@ -141,7 +143,7 @@
     <title>{{ \App\Support\Branding::title('Command Center') }}</title>
     @include('partials.wallpaper-picture')
     <script>
-        (() => { try { const f = parseInt(localStorage.getItem('dms.cc.frost') || '0', 10); if (f >= 0 && f <= 100) document.documentElement.style.setProperty('--cc-frost', String(f / 100)); } catch (e) {} let w = 'warm'; try { w = localStorage.getItem('dms.cc.wallpaper') || 'warm'; } catch (e) {} if (!['painting', 'warm', 'lake', 'custom'].includes(w)) w = 'warm'; if (w === 'custom') { if (window.dmsWallpaper && window.dmsWallpaper.has()) window.dmsWallpaper.restore(); else w = 'warm'; } document.documentElement.dataset.ccWall = w; })();
+        (() => { try { const f = parseInt(localStorage.getItem('dms.cc.frost') || '0', 10); if (f >= 0 && f <= 100) document.documentElement.style.setProperty('--cc-frost', String(f / 100)); } catch (e) {} if (window.dmsWallpaper) window.dmsWallpaper.apply(); else document.documentElement.dataset.ccWall = 'painting'; })();
         // Command Center is the home of the modern view: the pages it opens are drawn modern too (Classic view switches back).
         try { localStorage.setItem('dms-ui', 'modern'); } catch (e) {}
     </script>
@@ -412,8 +414,8 @@
         .cc-glass.cc-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 270px; padding: 8px; display: grid; gap: 2px;
             background: linear-gradient(160deg, rgba(70, 70, 78, .78), rgba(30, 30, 36, .78)); }
         .cc-glass.cc-menu[hidden] { display: none; }
-        .cc-menu button, .cc-menu-file { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 12px; border: 0; background: none; color: var(--cc-text); font: inherit; text-align: left; cursor: pointer; }
-        .cc-menu button:hover, .cc-menu-file:hover, .cc-menu-file:focus-within, .cc-menu button[aria-pressed="true"] { background: rgba(255, 255, 255, .12); }
+        .cc-menu button, .cc-menu-file, .cc-menu-link { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 12px; border: 0; background: none; color: var(--cc-text); font: inherit; text-align: left; cursor: pointer; }
+        .cc-menu button:hover, .cc-menu-file:hover, .cc-menu-link:hover, .cc-menu-file:focus-within, .cc-menu button[aria-pressed="true"] { background: rgba(255, 255, 255, .12); }
         .cc-menu-note { margin: 6px 10px 4px; color: var(--cc-dim); font-size: 12px; line-height: 1.45; }
         .cc-swatch { width: 26px; height: 18px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .3); flex: none; }
         .cc-swatch--warm { background: linear-gradient(135deg, #d7b678, #a33b2f 55%, #3c6096); }
@@ -652,18 +654,13 @@
             <span class="cc-clock" data-cc-clock translate="no">{{ now()->locale(app()->getLocale())->isoFormat('ddd, MMM D, YYYY  HH:mm') }}</span>
             <button type="button" class="cc-btn cc-sound" aria-pressed="false" data-cc-sound-toggle title="Console sounds"><x-icon name="bell" :size="16" /> <span>Sounds</span></button>
             <div class="cc-wallpaper">
-                <button type="button" class="cc-btn" aria-haspopup="true" aria-expanded="false" aria-controls="cc-wall-menu" data-cc-wall-btn><x-icon name="palette" :size="16" /> <span>Wallpaper</span></button>
+                <button type="button" class="cc-btn" aria-haspopup="true" aria-expanded="false" aria-controls="cc-wall-menu" data-cc-wall-btn><x-icon name="palette" :size="16" /> <span>Glass</span></button>
                 <div class="cc-menu cc-glass" id="cc-wall-menu" hidden data-cc-wall-menu>
-                    <button type="button" data-cc-wall="painting"><span class="cc-swatch cc-swatch--painting"></span> <span>Painting</span></button>
-                    <button type="button" data-cc-wall="warm"><span class="cc-swatch cc-swatch--warm"></span> <span>Golden hour</span></button>
-                    <button type="button" data-cc-wall="lake"><span class="cc-swatch cc-swatch--lake"></span> <span>Night lake</span></button>
-                    <label class="cc-menu-file"><x-icon name="upload" :size="16" /> <span>Your own picture…</span><input type="file" accept="image/png,image/jpeg,image/webp" class="cc-sr" data-cc-wall-file /></label>
-                    <button type="button" data-cc-wall="remove" hidden><x-icon name="trash-2" :size="16" /> <span>Remove your picture</span></button>
                     <label class="cc-menu-range"><span>Glass</span><input type="range" min="0" max="100" step="5" value="0" data-cc-frost /><small><span>See-through</span><span>Frosted</span></small></label>
-                    <p class="cc-menu-note">Your picture stays in this browser at full quality and is shown whole, never enlarged. It is not uploaded to the server.</p>
-                    <p class="cc-menu-note" hidden data-cc-wall-busy role="status">Keeping your picture…</p>
-                    <p class="cc-menu-note" hidden data-cc-wall-error role="alert">This picture could not be used. Choose a PNG, JPEG or WebP image of at most 25 MB.</p>
-                    <p class="cc-menu-note" hidden data-cc-wall-full role="alert">This browser could not keep the picture. Free some space in the browser or choose a smaller picture.</p>
+                    <p class="cc-menu-note">The wallpaper is the same for everyone and is chosen in Settings, Branding.</p>
+                    @if ($ccCanBrand)
+                        <a class="cc-menu-link" href="{{ route('admin.settings.branding') }}#wallpaper"><x-icon name="image" :size="16" /> <span>Change the wallpaper</span></a>
+                    @endif
                 </div>
             </div>
             <a class="cc-btn" href="{{ route('admin.dashboard') }}" onclick="try { localStorage.setItem('dms-ui', 'classic'); } catch (e) {}"><x-icon name="layout-dashboard" :size="16" /> <span>Classic view</span></a>
@@ -1037,26 +1034,11 @@
 
 <script>
 (() => {
-    // Wallpaper: the painting, golden hour, night lake, or a picture of your own that stays in this browser at full quality
-    // (partials/wallpaper-picture keeps the file as it is and draws it whole, never enlarged).
+    // The wallpaper comes from Settings > Branding (partials/wallpaper-picture); this menu keeps the Glass slider of this browser.
     const root = document.documentElement;
-    const pictures = window.dmsWallpaper;
     const wallBtn = document.querySelector('[data-cc-wall-btn]');
     const wallMenu = document.querySelector('[data-cc-wall-menu]');
-    const wallFile = document.querySelector('[data-cc-wall-file]');
-    const wallRemove = document.querySelector('[data-cc-wall="remove"]');
-    const wallError = document.querySelector('[data-cc-wall-error]');
-    const wallFull = document.querySelector('[data-cc-wall-full]');
-    const wallBusy = document.querySelector('[data-cc-wall-busy]');
     const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del: (k) => { try { localStorage.removeItem(k); } catch (e) {} } };
-    const applyWall = (w) => {
-        const has = !!(pictures && pictures.has());
-        if (w === 'custom' && !has) w = 'warm';
-        root.dataset.ccWall = w;
-        wallRemove.hidden = !has;
-        document.querySelectorAll('[data-cc-wall]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ccWall === w ? 'true' : 'false'));
-    };
-    applyWall(root.dataset.ccWall || 'warm');
     const frost = document.querySelector('[data-cc-frost]');
     if (frost) {
         const saved = parseInt(store.get('dms.cc.frost') || '0', 10);
@@ -1066,22 +1048,6 @@
     wallBtn?.addEventListener('click', () => { const open = wallMenu.hidden; wallMenu.hidden = !open; wallBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); });
     document.addEventListener('click', (e) => { if (!wallMenu.hidden && !wallMenu.contains(e.target) && !wallBtn.contains(e.target)) { wallMenu.hidden = true; wallBtn.setAttribute('aria-expanded', 'false'); } });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wallMenu.hidden) { wallMenu.hidden = true; wallBtn.setAttribute('aria-expanded', 'false'); wallBtn.focus(); } });
-    wallMenu?.querySelectorAll('button[data-cc-wall]').forEach((b) => b.addEventListener('click', () => {
-        if (b.dataset.ccWall === 'remove') { store.set('dms.cc.wallpaper', 'warm'); pictures?.remove(); applyWall('warm'); return; }
-        store.set('dms.cc.wallpaper', b.dataset.ccWall); applyWall(b.dataset.ccWall);
-    }));
-    wallFile?.addEventListener('change', () => {
-        const file = wallFile.files && wallFile.files[0];
-        wallFile.value = '';
-        wallError.hidden = true; wallFull.hidden = true;
-        if (!file || !pictures) { wallError.hidden = !file; return; }
-        wallBusy.hidden = false;
-        pictures.save(file).then(() => {
-            store.set('dms.cc.wallpaper', 'custom'); applyWall('custom');
-        }).catch((e) => {
-            (e && e.message === 'storage' ? wallFull : wallError).hidden = false;
-        }).finally(() => { wallBusy.hidden = true; });
-    });
 
     // Console sounds: short square-wave blips like an old game console. Off by default; the choice is kept in this browser.
     const soundBtn = document.querySelector('[data-cc-sound-toggle]');

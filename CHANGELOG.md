@@ -22,6 +22,34 @@ The release workflow copies the section of a version into its GitHub release, so
   at the top left, or Alt+Space). 65 unit tests and a self-test that renders the sign-in page. Not yet tried by hand: the
   first-start dialog, the window menu, the keyboard shortcuts, light mode and the link hand-off. The exe is unsigned, so
   SmartScreen warns and Smart App Control blocks it.
+- **Wallpaper in Settings, Branding, saved for everyone.** The wallpaper of the modern view, the Command Center and the
+  sign-in pages is now one server setting (the painting, Golden hour, Night lake, or an uploaded PNG, JPEG or WebP picture
+  of at most 25 MB, kept exactly as uploaded and shown whole, never enlarged). Replacing or removing the picture deletes
+  the old file. The Command Center menu keeps only the Glass slider and links to Branding for super admins. Pictures that
+  were kept in each browser before are not moved to the server; upload the picture again in Branding.
+- **Menus in Settings, Branding.** The dock of app icons is now icons only by default (the name shows beside the icon you
+  point at); Branding can make it open on hover as before. The menu of the open app can be always open (the default),
+  a slim column of icons, or a column that opens on hover. Desktop only; on phones and tablets the menu stays a drawer.
+- **Sign-in page redesign: a lock screen.** A large clock with a greeting and the date over the Branding wallpaper (the
+  picture moves slightly with the pointer), and a glass panel with the brand, floating-label e-mail and password fields,
+  show password, a Caps Lock warning, the captcha, single sign-on and the language. The theme picker and the progress
+  pop-up are gone. Signing in, captcha, single sign-on, passkeys and two-step codes work exactly as before; the two-step
+  and registration pages use the same wallpaper.
+- **Power schedules, Modern view: a 24 hour dial.** One glowing ring per schedule from its wake-up to its shutdown, a
+  moving now hand, weekday chips that redraw the dial, and a details card with Open, Edit and the energy settings.
+- **Inventory and assets, Modern view: the stockroom.** A glass cabinet of drawers (devices, hardware, software,
+  deployment, register, licenses, planning, reports, data freshness) with block-stack counts and pull-open trays, and
+  Open all drawers. The classic page is unchanged.
+- **Asset reports, Modern view: reports on your desk.** Printed report sheets with a headline number and a
+  self-drawing chart each (register, kinds, warranty, age, license stamps) and a Print the desk button.
+- **Enroll devices, Modern view: motion.** Panels rise in, the three install steps light up in turn with a drawn
+  connector, the installer has a pairing pulse and the copy buttons confirm with a pop. Reduced motion turns it off.
+- **Documentation, Modern view: a docs reader.** Folding contents that remember what you have read, a reading progress
+  bar, an On this page outline, copy-link buttons on every heading, Previous and Next, and a search palette (/ or
+  Ctrl+K) that marks the matches in the results and the article. The classic page is unchanged.
+- **Admin notes, Modern view: a real notebook.** A hardbound notebook on the desk: the contents on the left page, the open
+  note written in place on the right page, pinned notes as edge tabs with a ribbon bookmark, a page-turn animation, New page
+  for a fresh sheet, and Tear out this page (asks first) to delete. The classic page is unchanged.
 - **Groups page, Modern view: orbits.** Every group is a small solar system instead of a table row: its PCs are dots on up to
   three slowly turning rings, lit while the PC is online (hover a dot for its name), with the number of PCs in the core and +N
   past 60. Each card shows how many PCs are online, the policies and packages, Open group, and a menu with Manage members and

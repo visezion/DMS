@@ -95,6 +95,82 @@
                 </div>
             </x-ui.card>
 
+            @php
+                $wallNow = in_array($branding['wallpaper'] ?? null, \App\Support\Branding::WALLPAPERS, true) ? $branding['wallpaper'] : \App\Support\Branding::DEFAULT_WALLPAPER;
+                $wallPicture = is_string($branding['wallpaper_url'] ?? null) && str_starts_with($branding['wallpaper_url'], '/uploads/') ? $branding['wallpaper_url'] : '';
+                if ($wallNow === 'custom' && $wallPicture === '') { $wallNow = \App\Support\Branding::DEFAULT_WALLPAPER; }
+                $wallChoice = old('wallpaper', $wallNow);
+            @endphp
+            <x-ui.card id="wallpaper" title="Wallpaper" icon="image" description="One wallpaper for everyone: the modern view, the Command Center and the sign-in page.">
+                <div class="brand-walls" role="radiogroup" aria-label="{{ \App\Support\Admin\UiText::t('Wallpaper') }}" data-brand-walls>
+                    @foreach (['painting' => 'Painting', 'warm' => 'Golden hour', 'lake' => 'Night lake', 'custom' => 'Your picture'] as $wallKey => $wallLabel)
+                        <label class="brand-wall" data-brand-wall="{{ $wallKey }}">
+                            <input type="radio" name="wallpaper" value="{{ $wallKey }}" class="sr-only" @checked($wallChoice === $wallKey) @disabled($wallKey === 'custom' && $wallPicture === '') />
+                            <span class="brand-wall__view brand-wall__view--{{ $wallKey }}" @if ($wallKey === 'custom' && $wallPicture !== '') style="background-image: url('{{ $wallPicture }}')" @endif>
+                                @if ($wallKey === 'custom' && $wallPicture === '')
+                                    <span class="brand-wall__empty"><x-icon name="upload" :size="18" /> <span>Upload below</span></span>
+                                @endif
+                                <span class="brand-wall__tick" aria-hidden="true"><x-icon name="check" :size="14" /></span>
+                            </span>
+                            <span class="brand-wall__name">{{ $wallLabel }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                <div class="mt-4 grid gap-3 md:grid-cols-2">
+                    <div>
+                        <label class="ds-label" for="brand-wallpaper_file">Upload a picture</label>
+                        <input id="brand-wallpaper_file" type="file" name="wallpaper_file" accept="image/png,image/jpeg,image/webp" class="ds-input mt-1 w-full text-xs @error('wallpaper_file') is-invalid @enderror" data-brand-wall-file /><x-ui.field-error name="wallpaper_file" />
+                        <p class="ds-help">PNG, JPEG or WebP, at most 25 MB. It is kept exactly as uploaded and shown whole, never enlarged.</p>
+                    </div>
+                    @if ($wallPicture !== '')
+                        <div class="flex items-end">
+                            <label class="inline-flex items-center gap-2 text-xs text-slate-700">
+                                <input type="checkbox" name="remove_wallpaper" value="1" class="rounded border-slate-300">
+                                Remove the uploaded picture (the painting comes back)
+                            </label>
+                        </div>
+                    @endif
+                </div>
+            </x-ui.card>
+
+            @php
+                $dockNow = old('dock_mode', in_array($branding['dock_mode'] ?? null, \App\Support\Branding::DOCK_MODES, true) ? $branding['dock_mode'] : \App\Support\Branding::DEFAULT_DOCK_MODE);
+                $menuNow = old('menu_mode', in_array($branding['menu_mode'] ?? null, \App\Support\Branding::MENU_MODES, true) ? $branding['menu_mode'] : \App\Support\Branding::DEFAULT_MENU_MODE);
+            @endphp
+            <x-ui.card id="menus" title="Menus" icon="panel-left" description="How the menus of the modern view open, for everyone. On phones and tablets the menu stays a drawer.">
+                <fieldset>
+                    <legend class="ds-label">Menu (the dock of app icons)</legend>
+                    <div class="brand-modes mt-2">
+                        @foreach (['icons' => ['Icons only', 'Never opens; the name shows beside an icon you point at.'], 'hover' => ['Open on hover', 'Opens with the names while you point at it.']] as $modeKey => [$modeLabel, $modeHelp])
+                            <label class="brand-mode">
+                                <input type="radio" name="dock_mode" value="{{ $modeKey }}" class="sr-only" @checked($dockNow === $modeKey) />
+                                <span class="brand-mode__view" aria-hidden="true">
+                                    <span class="brand-mode__dock brand-mode__dock--{{ $modeKey }}"><i></i><i></i><i></i><i></i></span>
+                                </span>
+                                <span class="brand-mode__name">{{ $modeLabel }}</span>
+                                <span class="brand-mode__help">{{ $modeHelp }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+                <fieldset class="mt-5">
+                    <legend class="ds-label">Submenu (the pages of the open app)</legend>
+                    <div class="brand-modes mt-2">
+                        @foreach (['open' => ['Always open', 'Names, counts and sub-pages are always shown.'], 'icons' => ['Icons only', 'A slim column of icons; the name shows beside an icon you point at.'], 'hover' => ['Open on hover', 'A slim column of icons that opens while you point at it.']] as $modeKey => [$modeLabel, $modeHelp])
+                            <label class="brand-mode">
+                                <input type="radio" name="menu_mode" value="{{ $modeKey }}" class="sr-only" @checked($menuNow === $modeKey) />
+                                <span class="brand-mode__view" aria-hidden="true">
+                                    <span class="brand-mode__dock brand-mode__dock--icons"><i></i><i></i><i></i><i></i></span>
+                                    <span class="brand-mode__card brand-mode__card--{{ $modeKey }}"><b></b><b></b><b></b></span>
+                                </span>
+                                <span class="brand-mode__name">{{ $modeLabel }}</span>
+                                <span class="brand-mode__help">{{ $modeHelp }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </fieldset>
+            </x-ui.card>
+
             <div class="flex flex-wrap items-center gap-3">
                 <x-ui.button variant="primary" type="submit" icon="save">Save Branding</x-ui.button>
                 <label class="inline-flex items-center gap-2 text-sm text-slate-700">
@@ -126,8 +202,60 @@
         </x-ui.card>
     </form>
 
+    <style>
+        .brand-walls { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+        .brand-wall { display: grid; gap: .45rem; cursor: pointer; }
+        .brand-wall:has(input:disabled) { cursor: default; }
+        .brand-wall__view { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: .85rem; border: 2px solid var(--ds-border); background: #2a2118 center / cover no-repeat; overflow: hidden; transition: transform .2s, border-color .2s, box-shadow .2s; }
+        .brand-wall:hover .brand-wall__view { transform: translateY(-2px); }
+        .brand-wall input:checked + .brand-wall__view { border-color: var(--ds-accent); box-shadow: 0 0 0 3px var(--ds-accent-soft); }
+        .brand-wall input:focus-visible + .brand-wall__view { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+        .brand-wall__view--painting { background-image: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}'); }
+        .brand-wall__view--warm { background: radial-gradient(ellipse 40% 50% at 50% 25%, rgba(246, 236, 214, .95), rgba(246, 236, 214, 0) 70%), radial-gradient(ellipse 30% 40% at 30% 65%, rgba(170, 52, 40, .9), rgba(170, 52, 40, 0) 70%), radial-gradient(ellipse 30% 40% at 68% 66%, rgba(60, 96, 150, .9), rgba(60, 96, 150, 0) 70%), linear-gradient(180deg, #7a6243 0%, #9a7a50 35%, #6e5134 70%, #3e2d1e 100%); }
+        .brand-wall__view--lake { background: radial-gradient(ellipse 50% 18% at 30% 22%, rgba(34, 211, 238, .35), rgba(34, 211, 238, 0) 70%), radial-gradient(ellipse 80% 20% at 52% 70%, rgba(255, 176, 122, .5), rgba(255, 176, 122, 0) 70%), linear-gradient(180deg, #040915 0%, #16244a 38%, #4a3263 55%, #b8645a 64%, #e59a6a 70%, #1b2440 72%, #050b18 100%); }
+        .brand-wall__view--custom { background-color: var(--ds-surface-2); }
+        .brand-wall__empty { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; color: var(--ds-text-2); }
+        .brand-wall__tick { position: absolute; top: .45rem; right: .45rem; display: none; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; color: #fff; background: var(--ds-accent-strong); }
+        .brand-wall input:checked + .brand-wall__view .brand-wall__tick { display: grid; }
+        .brand-wall__name { font-size: .875rem; font-weight: 600; color: var(--ds-text); }
+
+        .brand-modes { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+        .brand-mode { display: grid; gap: .3rem; align-content: start; cursor: pointer; }
+        .brand-mode__view { position: relative; display: flex; gap: 6px; align-items: stretch; height: 86px; padding: 8px; border-radius: .85rem; border: 2px solid var(--ds-border); background: linear-gradient(160deg, #6b5a44, #2f261c); transition: transform .2s, border-color .2s, box-shadow .2s; }
+        .brand-mode:hover .brand-mode__view { transform: translateY(-2px); }
+        .brand-mode input:checked + .brand-mode__view { border-color: var(--ds-accent); box-shadow: 0 0 0 3px var(--ds-accent-soft); }
+        .brand-mode input:focus-visible + .brand-mode__view { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+        .brand-mode__dock { display: grid; align-content: start; gap: 5px; width: 18px; padding: 4px 3px; border-radius: 7px; background: rgba(255, 255, 255, .28); }
+        .brand-mode__dock i { display: block; height: 9px; border-radius: 3px; background: rgba(255, 255, 255, .9); }
+        .brand-mode__dock--hover { width: 62px; }
+        .brand-mode__dock--hover i { width: 100%; background: linear-gradient(90deg, #fff 0 10px, rgba(255, 255, 255, .45) 10px); }
+        .brand-mode__card { display: grid; align-content: start; gap: 5px; width: 66px; padding: 5px 4px; border-radius: 7px; background: rgba(255, 255, 255, .22); }
+        .brand-mode__card b { display: block; height: 8px; border-radius: 3px; background: linear-gradient(90deg, #fff 0 9px, rgba(255, 255, 255, .45) 9px); }
+        .brand-mode__card--icons { width: 18px; }
+        .brand-mode__card--icons b { background: #fff; }
+        .brand-mode__card--hover { width: 18px; position: relative; }
+        .brand-mode__card--hover b { background: #fff; }
+        .brand-mode__card--hover::after { content: ""; position: absolute; left: 100%; top: 6px; width: 46px; height: 32px; border-radius: 0 7px 7px 0; background: repeating-linear-gradient(180deg, rgba(255, 255, 255, .45) 0 8px, transparent 8px 13px); opacity: .8; }
+        .brand-mode__name { font-size: .875rem; font-weight: 600; color: var(--ds-text); }
+        .brand-mode__help { font-size: .78rem; color: var(--ds-text-2); line-height: 1.35; }
+    </style>
     <script>
         (function () {
+            // Choosing a picture to upload selects "Your picture" and shows it at once.
+            const file = document.querySelector('[data-brand-wall-file]');
+            const custom = document.querySelector('[data-brand-wall="custom"]');
+            if (file && custom) {
+                file.addEventListener('change', function () {
+                    const chosen = file.files && file.files[0];
+                    if (!chosen || !/^image\/(png|jpeg|webp)$/.test(chosen.type)) return;
+                    const radio = custom.querySelector('input');
+                    const view = custom.querySelector('.brand-wall__view');
+                    const empty = custom.querySelector('.brand-wall__empty');
+                    radio.disabled = false; radio.checked = true;
+                    view.style.backgroundImage = 'url("' + URL.createObjectURL(chosen) + '")';
+                    if (empty) empty.remove();
+                });
+            }
             document.querySelectorAll('.brand-color-picker').forEach(function (picker) {
                 picker.addEventListener('input', function () {
                     const target = picker.getAttribute('data-target');

@@ -109,24 +109,30 @@ class ModernViewTest extends TestCase
         $this->assertStringContainsString('(min-resolution: 1.5dppx)', $html);
     }
 
-    public function test_your_own_picture_keeps_its_quality_the_card_stays_open_and_the_top_strip_stays_clear(): void
+    public function test_the_branding_wallpaper_is_drawn_whole_the_card_stays_open_and_the_top_strip_stays_clear(): void
     {
         $this->actingAs($this->makeSuperAdmin());
         $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.devices'))->assertOk()->getContent();
 
-        // Your own picture: kept as the file itself in IndexedDB (no canvas re-save to a small JPEG), drawn whole, never enlarged.
+        // The wallpaper of Settings > Branding (the painting until one is chosen), drawn whole and never enlarged; the copy
+        // older versions kept in each browser is deleted once.
         $this->assertStringContainsString('window.dmsWallpaper', $html);
-        $this->assertStringContainsString("indexedDB.open('dms-wallpaper', 1)", $html);
+        $this->assertStringContainsString('{"name":"painting","url":"","w":0,"h":0}', $html);
+        $this->assertStringContainsString("indexedDB.deleteDatabase('dms-wallpaper')", $html);
         $this->assertStringContainsString('var(--mu-wall-size, contain)', $html);
-        $this->assertStringNotContainsString("toDataURL('image/jpeg', .82)", $html);
         // The page never shows in the strip behind the floating top bar.
         $this->assertStringContainsString('<div class="mu-wall-cap" aria-hidden="true"><div class="mu-wall"></div></div>', $html);
-        // The menu card stays open: no collapsed icon column that only opens on hover.
-        $this->assertStringNotContainsString('.mu-only.mu-groupmenu:is(:hover, :focus-within)', $html);
+        // The menu card stays open by default: it only collapses to an icon column that opens on hover when Branding says so.
+        $this->assertStringContainsString('root.dataset.muMenu = "open";', $html);
+        $this->assertStringContainsString('html[data-ui="modern"][data-mu-menu="hover"] body.admin-layout-shell .mu-only.mu-groupmenu:is(:hover, :focus-within)', $html);
+        $this->assertStringNotContainsString('html[data-ui="modern"] body.admin-layout-shell .mu-only.mu-groupmenu:is(:hover, :focus-within)', $html);
 
         $cc = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
         $this->assertStringContainsString('window.dmsWallpaper', $cc);
-        $this->assertStringContainsString('Choose a PNG, JPEG or WebP image of at most 25 MB.', $cc);
+        // The wallpaper is chosen in Branding; the Command Center menu keeps the Glass slider and links there.
+        $this->assertStringContainsString('The wallpaper is the same for everyone and is chosen in Settings, Branding.', $cc);
+        $this->assertStringContainsString(route('admin.settings.branding').'#wallpaper', $cc);
+        $this->assertStringNotContainsString('data-cc-wall-file', $cc);
     }
 
     public function test_every_modern_rule_is_scoped_so_the_classic_view_is_untouched(): void

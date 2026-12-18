@@ -48,6 +48,58 @@ class SecureUploadStore
         return '/uploads/'.$kind.'/'.$name;
     }
 
+    /** Largest wallpaper picture (Settings > Branding): kept exactly as chosen, so a large photo keeps its full quality. */
+    public const WALLPAPER_MAX_BYTES = 25 * 1024 * 1024;
+
+    /** Largest side of a wallpaper picture in pixels (16K); bigger pictures cost every browser memory for nothing. */
+    public const WALLPAPER_MAX_SIDE = 16384;
+
+    /**
+     * Stores the wallpaper picture of Settings > Branding (PNG, JPEG or WebP, at most 25 MB) under the branding kind and
+     * returns its path and size in pixels. The file is kept exactly as uploaded, never re-encoded.
+     *
+     * @return array{path:string,width:int,height:int}
+     */
+    public function storeWallpaper(UploadedFile $file, string $field = 'wallpaper_file'): array
+    {
+        $message = 'Choose a PNG, JPEG or WebP picture of at most 25 MB.';
+        $mime = strtolower((string) $file->getMimeType());
+        $extension = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'][$mime] ?? null;
+        if ($extension === null || $file->getSize() > self::WALLPAPER_MAX_BYTES) {
+            throw ValidationException::withMessages([$field => $message]);
+        }
+        $info = @getimagesize((string) $file->getRealPath());
+        $width = (int) ($info[0] ?? 0);
+        $height = (int) ($info[1] ?? 0);
+        if ($width < 1 || $height < 1 || max($width, $height) > self::WALLPAPER_MAX_SIDE) {
+            throw ValidationException::withMessages([$field => $message]);
+        }
+
+        return ['path' => $this->storeImageAs($file, 'branding', 'wallpaper', $extension), 'width' => $width, 'height' => $height];
+    }
+
+    /** Deletes a picture this store kept under /uploads/branding/ (an older wallpaper); anything else is left alone. */
+    public function deleteBranding(?string $path): void
+    {
+        $file = is_string($path) && str_starts_with($path, '/uploads/branding/') ? substr($path, strlen('/uploads/branding/')) : '';
+        $found = $file !== '' ? $this->resolve('branding', $file) : null;
+        if ($found !== null) {
+            @unlink($found['path']);
+        }
+    }
+
+    private function storeImageAs(UploadedFile $file, string $kind, string $prefix, string $extension): string
+    {
+        $directory = $this->directory($kind);
+        if (! is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
+        $name = Str::slug($prefix).'-'.date('YmdHis').'-'.Str::lower(Str::random(16)).'.'.$extension;
+        $file->move($directory, $name);
+
+        return '/uploads/'.$kind.'/'.$name;
+    }
+
     public function directory(string $kind): string
     {
         return storage_path('app'.DIRECTORY_SEPARATOR.'uploads'.DIRECTORY_SEPARATOR.$kind);

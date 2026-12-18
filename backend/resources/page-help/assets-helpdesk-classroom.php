@@ -8,6 +8,7 @@ return [
             'Open Client Management, Open Hardware Inventory, Open Software Inventory and Review Install Counts jump to those pages.',
             'Open Health and Open Risk (Endpoint Intelligence box) show the health and risk pages. The box is only shown when endpoint intelligence is enabled.',
             'Software Packages, Jobs & Deployment Queue and Devices open the matching pages so you can assign software or deploy updates.',
+            'Each kind of inventory is a drawer: click one to pull it open, or use Open all drawers.',
         ],
         'sees' => [
             'Four counters: Tracked Devices (active and inactive), Hardware Snapshots (and how many were updated in the last 7 days), Software Installations (with titles and unmanaged titles) and Deployment Linked Assets.',
@@ -233,6 +234,7 @@ return [
         'actions' => [
             'Open licenses: jumps to the Software licenses page.',
             'There are no filters or forms. The page only reads data.',
+            'In the Modern view, hover a sheet to lift it; Open register and Open licenses go to the details, and Print the desk prints every sheet.',
         ],
         'sees' => [
             'Top tiles: total assets with managed and unmanaged counts, then one tile per status.',

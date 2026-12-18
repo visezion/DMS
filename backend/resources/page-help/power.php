@@ -9,6 +9,7 @@ return [
             'Open a schedule to see what it did on each PC, to turn it on or off, or to test it.',
             'Set the watts per PC, the price per kWh and a currency label to make the energy estimate match your lab.',
             'Save the BIOS administrator password, only if the BIOS of your Dell, HP or Lenovo PCs has one.',
+            'Every ring on the dial is a schedule; pick a ring or a schedule in the list to see its times and open or edit it, and use the weekday chips to see other days.',
         ],
         'sees' => [
             'Per schedule: the PCs it covers, the days, the times, the next action and the result of the last wake and shutdown.',

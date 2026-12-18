@@ -17,7 +17,7 @@
     @include('admin.auth.partials.glass')
 </head>
 <body class="ag admin-auth-register">
-    <div class="ag-wall" aria-hidden="true"></div>
+    <div class="ag-wall" aria-hidden="true"><div class="ag-wall__picture"></div></div>
 
     <main class="ag-stage">
         <section class="ag-panel ag-panel--wide" aria-labelledby="register-title">

@@ -8,9 +8,11 @@
     @endphp
     <x-ui.page-header title="Asset overview" description="Inventory across all devices" help="How many devices report inventory and what software is installed across the fleet. Use the tabs to open hardware, software and the asset register." icon="boxes" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
+    {{-- Modern view only: the stockroom of drawers (partials/modern-desk/assets); it hides the classic blocks marked data-assets-classic. --}}
+    @include('partials.modern-desk.assets')
 
 
-    <section class="ds-stats" aria-label="Asset summary">
+    <section class="ds-stats" aria-label="Asset summary" data-assets-classic>
         <x-ui.stat label="Tracked Devices" :value="$metrics['devices_total']" icon="monitor" :hint="'Active '.$metrics['devices_active'].' | inactive '.$metrics['devices_inactive']" />
         <x-ui.stat label="Hardware Snapshots" :value="$metrics['hardware_snapshots']" icon="cpu" :hint="'Updated in last 7 days: '.$metrics['hardware_snapshots_recent']" />
         <x-ui.stat label="Software Installations" :value="$metrics['software_installations_total']" icon="package" :hint="'Titles '.$metrics['software_titles_total'].' | unmanaged '.$metrics['software_unauthorized_total']" :tone="(int) $metrics['software_unauthorized_total'] > 0 ? 'warning' : null" />
@@ -18,7 +20,7 @@
     </section>
 
     @if($endpointIntelligenceEnabled)
-        <section class="rounded-2xl border border-slate-200 bg-white p-4">
+        <section class="rounded-2xl border border-slate-200 bg-white p-4" data-assets-classic>
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Endpoint Intelligence Wire</p>
@@ -47,7 +49,7 @@
         </section>
     @endif
 
-    <section class="grid gap-4 xl:grid-cols-2">
+    <section class="grid gap-4 xl:grid-cols-2" data-assets-classic>
         <article class="rounded-2xl border border-slate-200 bg-white p-4">
             <h3 class="text-base font-semibold text-slate-900">A. Track Devices</h3>
             <p class="mt-1 text-sm text-slate-600">See all registered machines and quickly identify active and inactive systems.</p>
@@ -74,7 +76,7 @@
     </section>
 
     @if (isset($assetRegisterSummary) && auth()->user()?->hasPermission('assets.view'))
-        <section class="rounded-2xl border border-slate-200 bg-white p-4" data-asset-register-card>
+        <section class="rounded-2xl border border-slate-200 bg-white p-4" data-asset-register-card data-assets-classic>
             <h3 class="text-base font-semibold text-slate-900">Asset register</h3>
             <p class="mt-1 text-sm text-slate-600">{{ $assetRegisterSummary['total'] }} asset(s): {{ $assetRegisterSummary['managed'] }} managed from inventory, {{ $assetRegisterSummary['unmanaged'] }} unmanaged. Deployed {{ $assetRegisterSummary['by_status']['deployed'] ?? 0 }}, in stock {{ $assetRegisterSummary['by_status']['in_stock'] ?? 0 }}, in repair {{ $assetRegisterSummary['by_status']['in_repair'] ?? 0 }}.</p>
             <div class="mt-3 flex flex-wrap gap-2 text-xs">
@@ -86,7 +88,7 @@
         </section>
     @endif
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4" data-assets-classic>
         <h3 class="text-base font-semibold text-slate-900">E. Link Assets to Deployment</h3>
         <p class="mt-1 text-sm text-slate-600">Assign software to specific assets, deploy updates, and control configurations through existing deployment workflows.</p>
         <div class="mt-3 flex flex-wrap gap-2">

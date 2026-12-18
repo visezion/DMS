@@ -1,18 +1,9 @@
-{{-- Sign-in pages (login, MFA, sign-up): a light frosted "widget" card with a glossy glass logo, floating over the Thomas Cole painting
-     (public domain, shipped with DMS: nothing loads from outside). All rules start with .ag so they never touch other pages. --}}
+{{-- Sign-in pages (MFA, sign-up): a light frosted "widget" card with a glossy glass logo, floating over the wallpaper of
+     Settings > Branding (admin/auth/partials/wallpaper; the painting ships with DMS, nothing loads from outside). All rules start with .ag so they never touch other pages. --}}
+@include('admin.auth.partials.wallpaper')
 <style>
     body.ag { background: #2b2319 !important; margin: 0; min-height: 100vh; min-height: 100dvh; color: #1b2130 !important; position: relative; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
     body.ag *, body.ag *::before, body.ag *::after { box-sizing: border-box; }
-
-    {{-- The painting: 2560 px for ordinary screens, the 3840 px copy for high-DPI and very wide screens. Plus a light vignette. --}}
-    .ag-wall { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: #3a2f22; }
-    .ag-wall::before { content: ""; position: absolute; inset: -2%; background: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}') center / cover no-repeat, #3a2f22; animation: ag-drift 48s ease-in-out infinite alternate; }
-    @media (min-resolution: 1.5dppx), (min-width: 2600px) {
-        .ag-wall::before { background-image: url('{{ asset('images/wallpapers/painting-cole-consummation-4k.jpg') }}'); }
-    }
-    .ag-wall::after { content: ""; position: absolute; inset: 0; background:
-        radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, .38) 100%),
-        linear-gradient(180deg, rgba(0, 0, 0, .22), rgba(0, 0, 0, 0) 35%); }
 
     .ag-stage { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4em; padding: 1.5rem 1rem;
         font-size: min(max(1rem, 100vw / 120), 1.75rem); line-height: 1.45; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
@@ -167,7 +158,7 @@
     }
     @media (max-height: 760px) { .ag-clock { display: none; } }
     @media (prefers-reduced-motion: reduce) {
-        .ag-wall::before, .ag-panel, .ag-panel::after, .ag-in, .ag-modal-card, .ag-alert--ok, .ag-logo, .ag-logo-img { animation: none !important; }
+        .ag-panel, .ag-panel::after, .ag-in, .ag-modal-card, .ag-alert--ok, .ag-logo, .ag-logo-img { animation: none !important; }
         .ag-panel::after { display: none; }
         .ag-logo, .ag-logo-img { transform: none !important; transition: none !important; }
         .ag-alert--error { animation: none !important; box-shadow: 0 0 0 2px #e0536f; }

@@ -638,6 +638,7 @@ return [
             'Use the section links at the top to jump to Quick Start, Capabilities, Intelligence Guide, Workstation Protection, Feature Guide, Admin Functions, API Reference, Security and Ops, Troubleshooting, Runbooks and the UI Update Log.',
             'Read the Admin Function Map for what each page is for.',
             'Watch a video tutorial: pick one in the list next to the player under Video tutorials. Open this page goes to the page the video covers.',
+            'In the Modern view, press / or Ctrl+K to search every section, and use the contents on the left or Previous and Next to move between sections.',
         ],
         'sees' => [
             'Quick Start steps for the backend and the agent.',
@@ -665,6 +666,7 @@ return [
             'Search filters the Notes Board. Clear removes the filter.',
             'Edit opens a small form on the note. Update saves the changes.',
             'Delete removes a note after confirmation.',
+            'In Modern view the notes are a real notebook lying on the desk: the contents on the left page, the open note on the right page, pinned notes as tabs on the edge. Write on the page itself, save with Save changes, start a fresh page with New page, and Tear out this page deletes it after asking.',
         ],
         'sees' => [
             'Notes Board with each note, its author and last update time.',

@@ -174,22 +174,23 @@
         {{-- The brand lives in the menu bar now. --}}
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar .ds-brand { display: none; }
     }
-    {{-- Mouse screens: the capsule opens beside its icons when pointed at (it overlays the page; the window does not move).
+    {{-- Mouse screens, when Settings > Branding sets the menu to open on hover (html[data-mu-dock="hover"]; the default is icons
+         only): the capsule opens beside its icons when pointed at (it overlays the page; the window does not move).
          Only the names of the dock items appear, never the sub-page lists. Touch screens keep the icon capsule and the name tip. --}}
     @media (min-width: 1024px) and (hover: hover) {
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar { transition: width .22s cubic-bezier(.4, 0, .2, 1) .12s, box-shadow .25s ease .12s; }
-        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) {
+        html[data-ui="modern"][data-mu-dock="hover"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) {
             width: 256px; z-index: 47; transition: width .42s cubic-bezier(.34, 1.56, .64, 1), box-shadow .3s ease;
             box-shadow: 0 34px 80px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 0 38px rgba(255, 255, 255, .07);
         }
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav > ul > li > .ds-nav-link, .ds-nav-summary, .mu-home) { transition: width .22s cubic-bezier(.4, 0, .2, 1) .12s, background-color .14s ease, border-color .14s ease, color .14s ease, transform .14s var(--mu-ease); }
-        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) :is(.ds-nav > ul > li > .ds-nav-link, .ds-nav-summary, .mu-home) { width: 238px; transition: width .42s cubic-bezier(.34, 1.56, .64, 1), background-color .14s ease, border-color .14s ease, color .14s ease, transform .14s var(--mu-ease); }
+        html[data-ui="modern"][data-mu-dock="hover"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) :is(.ds-nav > ul > li > .ds-nav-link, .ds-nav-summary, .mu-home) { width: 238px; transition: width .42s cubic-bezier(.34, 1.56, .64, 1), background-color .14s ease, border-color .14s ease, color .14s ease, transform .14s var(--mu-ease); }
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { opacity: 0; transform: translateX(-12px); transition: opacity .12s ease, transform .12s ease; overflow: hidden; text-overflow: ellipsis; }
-        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { opacity: 1; transform: none; transition: opacity .3s ease .12s, transform .42s var(--mu-ease) .12s; }
+        html[data-ui="modern"][data-mu-dock="hover"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { opacity: 1; transform: none; transition: opacity .3s ease .12s, transform .42s var(--mu-ease) .12s; }
         @for ($muI = 1; $muI <= 14; $muI++)
-        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) .ds-nav > ul > li:nth-child({{ $muI }}) :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { transition-delay: {{ 90 + $muI * 28 }}ms; }
+        html[data-ui="modern"][data-mu-dock="hover"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) .ds-nav > ul > li:nth-child({{ $muI }}) :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { transition-delay: {{ 90 + $muI * 28 }}ms; }
         @endfor
-        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) .mu-home :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { transition-delay: 90ms; }
+        html[data-ui="modern"][data-mu-dock="hover"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) .mu-home :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { transition-delay: 90ms; }
     }
     @media (prefers-reduced-motion: reduce) {
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { transition: none !important; }
@@ -447,6 +448,6 @@
         html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
     }
 </style>
-@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills', 'flow', 'clear-panels'] as $muArea)
+@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills', 'flow', 'clear-panels', 'menu-modes'] as $muArea)
     @include('partials.modern-ui.'.$muArea)
 @endforeach

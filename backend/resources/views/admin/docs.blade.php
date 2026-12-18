@@ -10,15 +10,21 @@
                     'It is meant to answer what changed, what is broken, and where you should drill in next.',
                     'The value of the dashboard is navigation: it should send you to Devices, Jobs, Policies, or Security Hardening to take action.',
                     'Command Center (test version, the button on Overview) shows the same live numbers in a dark full-screen layout: a control graph with one node per area (devices, jobs, policies, security, power, server health), a fleet map with one square per device, a console with the latest job runs and health checks, the activity stream, what the server has in use (processor load and memory on Linux servers, disk everywhere) and a search bar. It refreshes every minute and changes nothing. Classic view goes back to Overview.',
-                    'Wallpaper in Command Center: Golden hour (default), Night lake, or a picture of your own. Your picture is kept at full quality (only pictures larger than 7680 px are scaled down) and only in your browser; it is not uploaded to the server, and other people do not see it. It is shown whole and never enlarged: a picture smaller than the screen keeps its own size over a soft blurred copy of itself.',
+                    'Wallpaper in Command Center: the same wallpaper as the modern view and the sign-in page, chosen for everyone in Settings, Branding (the painting, Golden hour, Night lake or an uploaded picture). An uploaded picture is kept on the server exactly as uploaded and shown whole, never enlarged: a picture smaller than the screen keeps its own size over a soft blurred copy of itself. The Glass slider in the Command Center menu is still kept in your browser.',
                     'Around the DMS core in Command Center, an orbit shows each managed PC as a dot on a slowly turning ring, sorted by device group. Point at a dot to see its name and group; select it to open the device. Sounds switches soft console sounds on or off (off by default); the choice is kept in your browser.',
                     'Fleet orbit (the circle icon in the Command Center rail) opens in the same page: every PC around DMS, one sector per device group. Select a PC to see its status, group, last check-in, operating system and agent version, or a group to see its PCs; Find a PC dims the others. Classic links still open the full pages.',
-                    'Modern view (the Modern view button in the top bar) turns the dashboard into a desktop: a painting as the wallpaper (or the Command Center wallpaper you chose), the top bar as separate floating glass pieces (brand, page, clock, a long search, settings, language and account), a dock of white app icons on clear glass on the left (each opens its app\'s home screen; pointing at the dock opens it with the names), a menu card beside the window that always shows the open app\'s pages with their names, counts and the sub-pages of the open page, and each page as one dark see-through glass window with a title bar (the page scrolls inside the window and never shows behind the top bar). Inside the window each menu group is its own app, with its own title style and menu place, all in the same clear white glass (no colors except small status dots): Devices has tabs across the top, Workstation Protection a centered switch, Software and updates an icon rail, Security its menu on the right, Automation a floating tab bar at the bottom, Rooms and network a row of tiles, and People and support, Records and help and Settings each their own sidebar; the title bar shows the app\'s icon and name. The numbers of a page are one status line, and moving between pages keeps the desktop and the window still while the content, the window title and the highlight in the dock and the app menu glide to their new place. A- and A+ in the title bar change the text size and the window button makes the window wider. The pages, forms, buttons and permissions are exactly the same as in the classic view. The choices are kept in your browser; Classic view in the same place switches back.',
+                    'Modern view (the Modern view button in the top bar) turns the dashboard into a desktop: the wallpaper chosen in Settings, Branding (a painting unless it is changed), the top bar as separate floating glass pieces (brand, page, clock, a long search, settings, language and account), a dock of white app icons on clear glass on the left (each opens its app\'s home screen; the name shows beside the icon you point at, or the dock opens with the names when Branding says so), a menu card beside the window that shows the open app\'s pages with their names, counts and the sub-pages of the open page (Branding can make it a slim column of icons, or one that opens on hover), and each page as one dark see-through glass window with a title bar (the page scrolls inside the window and never shows behind the top bar). Inside the window each menu group is its own app, with its own title style and menu place, all in the same clear white glass (no colors except small status dots): Devices has tabs across the top, Workstation Protection a centered switch, Software and updates an icon rail, Security its menu on the right, Automation a floating tab bar at the bottom, Rooms and network a row of tiles, and People and support, Records and help and Settings each their own sidebar; the title bar shows the app\'s icon and name. The numbers of a page are one status line, and moving between pages keeps the desktop and the window still while the content, the window title and the highlight in the dock and the app menu glide to their new place. A- and A+ in the title bar change the text size and the window button makes the window wider. The pages, forms, buttons and permissions are exactly the same as in the classic view. The view and the text size are kept in your browser; Classic view in the same place switches back.',
                     'In Modern view every app has its own home screen: Overview is a fleet desk (workspaces on the left, a greeting with what is online and what needs attention, the fleet around the DMS core, job activity, a security, jobs and logs panel and quick tiles), Devices a wall of PC tiles that is the whole page (search, filters, page numbers and a menu on each screen are in the wall), Rooms and network a floor plan, Workstation Protection a vault of rings, Security a radar with a live feed, Software an app store, Automation a flow canvas, People and support a three-pane inbox, Records a timeline and Settings a set of preference tiles. The classic sections stay below them.',
                     'In Modern view, Groups shows every group as an orbit: its PCs are dots on up to three slowly turning rings, lit while the PC is online, with the number of PCs in the middle (more than 60 show as +N). Each card lists how many PCs are online, the policies and packages of the group, and Open group; Manage members and Delete (which asks first) are in the card menu. Search, the filter capsules and the sort work right away.',
+                    'In Modern view, Admin Notes is a hardbound notebook on the desk: the left page lists the notes (search and page turning included), the right page is the open note that you write and edit in place, pinned notes stick out as colored tabs with a ribbon bookmark, and New page gives a fresh sheet. Tear out this page deletes a note and asks first.',
+                    'In Modern view, Documentation is a docs reader: the contents on the left fold by group, mark the sections you have read and light the one you are on; the article in the middle fades in as you scroll under a reading progress bar, with a copy-link button on every heading and Previous and Next at the end of each section; On this page on the right lists the topics of the section you are reading. Press / or Ctrl+K to search every section: matches are marked in the results and in the article, the arrow keys move, Enter opens and Esc closes.',
+                    'In the Modern view, Asset reports lays your counts out as printed sheets on a desk: a big headline number and a self-drawing chart for the register, kinds, age, warranty and license compliance, with a Print the desk button.',
+                    'In Modern view, Inventory and assets opens as a stockroom: a glass cabinet with one drawer for devices, hardware, software, deployment, the asset register, licenses, planning, reports and data freshness. The face of a drawer shows its count as a row of blocks (the filled share is the active, recent, managed or deployed part); click a drawer to pull it open and see what is inside, the top software as crates, and the same links as the classic page. Open all drawers opens every one at once.',
+                    'In Modern view, Power schedules is a 24 hour dial: every schedule is a ring that glows from its wake-up to its shutdown, a hand turns with the time now, and the weekday chips redraw the dial for any day. Pick a ring or a schedule in the list to read its times, days, next action and last results; Open and Edit are on its card, and the energy estimate and its settings are under Energy and settings.',
+                    'On the Modern view, the Enroll devices page now animates: panels rise in, the three install steps light up in turn with a connector line, and buttons and copy actions respond with gentle motion (switched off when your system asks for reduced motion).',
                     'In Modern view, Software packages shows every package once, as a card with its latest version, versions, deployments and last update; Open Package opens it and the card menu (the three dots) has Delete, which asks first. The menu card beside the window is the only menu of Software and updates and also lists Policy catalog and Policy categories.',
                     'Modern view animates what you do, and each app moves its own way: Devices sweeps in like screens powering on, Workstation Protection opens like a vault door, Software fans its cards in, Security sweeps in like a radar, Automation flows left to right, People and support slides its panes in, Rooms drops its tiles into place, Records unrolls, Settings fades in and Overview zooms in from the desktop. Pages follow the menu: going down the dock comes from below, going up from above, and pages of one app slide sideways, while the dock highlight, the menu card and the window title glide along. Buttons answer in their own way (a shine on main buttons, a lift on others, a spin on icon buttons, a shake on delete), a click sends a burst of light, folds open and close smoothly, dialogs and the quick search pop in, and numbers count up. Reduced motion in your system settings turns all of it off.',
-                    'The sign-in, two-step and registration pages are a frosted glass card over the painting, with a glass DMS badge and a lock-screen clock; signing in works exactly as before (password, captcha, single sign-on, passkeys and two-step codes).',
+                    'The sign-in page is a lock screen over the Branding wallpaper: a large clock with a greeting and the date on the left, and a glass panel on the right with the brand, the e-mail and password fields (show password and a Caps Lock warning), the captcha, single sign-on and the language; the picture moves slightly with the pointer. The two-step and registration pages use the same wallpaper. Signing in works exactly as before (password, captcha, single sign-on, passkeys and two-step codes).',
                     'DMS Desktop is an optional Windows program that opens the DMS dashboard in its own window instead of a browser tab, in the modern view. Enter your DMS server address on first start (change it later with Ctrl+Shift+S); you sign in on the page as usual and stay signed in. Links to other sites open in your normal browser. Its title bar follows the Windows dark or light mode, and the server address, reload, back, forward and zoom are in the window menu (click the icon at the top left or press Alt+Space). It needs the Microsoft Edge WebView2 Runtime, which Windows 10 and 11 normally include. The program is not signed, so Windows SmartScreen warns about it and Smart App Control, when it is on, blocks it.',
                     'In Modern view each page window is the same see-through smoky glass as the Command Center windows, so the wallpaper stays sharp behind it, and the panels inside it add no darker tint; the dock, the menu card and the top bar pieces are clear glass. The Glass slider in Command Center frosts all of them together; pop-up menus and the quick search stay smoked glass so they read over the page.',
                 ],
@@ -164,6 +170,7 @@
                     'Operations controls include kill switch, retry counts, backoff, behavior detection mode, and script hash allowlist controls.',
                     'Security settings cover signature bypass rules, auth hardening, HTTPS app URL, and other trust-sensitive options.',
                     'These are high-impact controls because they affect the whole platform, not just one device or group.',
+                    'Branding also sets, for everyone, the wallpaper of the modern view, the Command Center and the sign-in page (the painting, Golden hour, Night lake or an uploaded PNG, JPEG or WebP picture of at most 25 MB, shown whole and never enlarged), and how the modern view menus open: the dock of app icons is icons only (the default; the name shows beside the icon you point at) or opens on hover, and the menu of the open app is always open (the default), icons only, or opens on hover. On phones and tablets the menu stays a drawer.',
                 ],
                 'example_title' => 'Example: freeze dispatch during maintenance',
                 'example_steps' => [
@@ -548,47 +555,6 @@
                     }
                 };
             @endphp
-            <section id="video-tutorials" class="dk-section" data-docs-section data-tutorials>
-                <p class="dk-eyebrow">Getting started</p>
-                <h2>Video tutorials</h2>
-                <p class="dk-lead">Short narrated tours of every part of DMS, two to four minutes each, in the order of the menu. They were recorded on a demo server with made-up data, so names and numbers differ from yours. The narration is in English.</p>
-                @if ($tutorialFirst === null)
-                    <x-ui.alert tone="info" class="dk-callout" data-tutorials-missing><div><strong class="dk-callout-title">The videos are not on this server yet</strong><span>The tutorial videos are large, so they are not part of the code. Copy the MP4 files into this folder on the server and reload this page:</span> <code translate="no">storage/app/tutorials</code><br><span>On a Docker install the folder is inside the shared folder of the install, for example:</span> <code translate="no">/opt/dms/shared/storage/app/tutorials</code></div></x-ui.alert>
-                @else
-                    <div class="dk-vt">
-                        <div class="dk-vt-player">
-                            <video controls preload="metadata" playsinline data-tutorial-player src="{{ route('admin.docs.video', $tutorialFirst['id']) }}"></video>
-                            <p class="dk-vt-now"><span class="dk-vt-num" translate="no" data-tutorial-now-num>{{ sprintf('%02d', $tutorialFirst['number']) }}</span> <strong data-tutorial-now-title>{{ $tutorialFirst['title'] }}</strong></p>
-                            <p class="dk-muted" style="margin:0" data-tutorial-now-intro>{{ $tutorialFirst['intro'] }}</p>
-                            <div class="dk-vt-meta">
-                                <span class="dk-muted" data-tutorial-now-section>{{ $tutorialFirst['section'] }}</span>
-                                <a href="{{ $tutorialPage($tutorialFirst) }}" data-tutorial-now-page @if ($tutorialPage($tutorialFirst) === '') hidden @endif>Open this page</a>
-                            </div>
-                        </div>
-                        <div class="dk-vt-list" data-tutorial-list>
-                            @foreach ($tutorials as $tutorialSection => $sectionVideos)
-                                <p class="dk-vt-group">{{ $tutorialSection }}</p>
-                                @foreach ($sectionVideos as $video)
-                                    <button type="button" class="dk-vt-item" id="video-{{ $video['id'] }}" data-tutorial="{{ $video['id'] }}" data-section="{{ $video['section'] }}"
-                                        data-src="{{ $video['installed'] ? route('admin.docs.video', $video['id']) : '' }}" data-page="{{ $tutorialPage($video) }}"
-                                        @if (! $video['installed']) disabled @endif @if ($video['id'] === $tutorialFirst['id']) aria-current="true" @endif>
-                                        <span class="dk-vt-num" translate="no">{{ sprintf('%02d', $video['number']) }}</span>
-                                        <span class="dk-vt-text">
-                                            <span class="dk-vt-title">{{ $video['title'] }}</span>
-                                            <span class="dk-vt-intro">{{ $video['installed'] ? $video['intro'] : 'Not on this server yet.' }}</span>
-                                        </span>
-                                    </button>
-                                @endforeach
-                            @endforeach
-                        </div>
-                    </div>
-                    @if ($tutorialInstalled->count() < $tutorialList->count())
-                        <p class="dk-muted" data-tutorials-partial>{{ $tutorialList->count() - $tutorialInstalled->count() }} of {{ $tutorialList->count() }} videos are not on this server yet.</p>
-                    @endif
-                    <p class="dk-muted">The help panel (the question mark next to a page title) links to the video of that page when there is one.</p>
-                @endif
-            </section>
-
             {{-- ===================== GETTING STARTED ===================== --}}
             {{-- setup path --}}
             <section id="setup-path" class="dk-section" data-docs-section>
@@ -669,6 +635,47 @@
                     <li><strong>Skip.</strong> An optional step you do not need can be skipped. Use Undo skip to bring it back.</li>
                 </ol>
                 <p>After the first sign-in, a banner on Overview leads you to this page. "Skip setup for now" hides the banner for you only. The page stays in the menu under Overview.</p>
+            </section>
+
+            <section id="video-tutorials" class="dk-section" data-docs-section data-tutorials>
+                <p class="dk-eyebrow">Getting started</p>
+                <h2>Video tutorials</h2>
+                <p class="dk-lead">Short narrated tours of every part of DMS, two to four minutes each, in the order of the menu. They were recorded on a demo server with made-up data, so names and numbers differ from yours. The narration is in English.</p>
+                @if ($tutorialFirst === null)
+                    <x-ui.alert tone="info" class="dk-callout" data-tutorials-missing><div><strong class="dk-callout-title">The videos are not on this server yet</strong><span>The tutorial videos are large, so they are not part of the code. Copy the MP4 files into this folder on the server and reload this page:</span> <code translate="no">storage/app/tutorials</code><br><span>On a Docker install the folder is inside the shared folder of the install, for example:</span> <code translate="no">/opt/dms/shared/storage/app/tutorials</code></div></x-ui.alert>
+                @else
+                    <div class="dk-vt">
+                        <div class="dk-vt-player">
+                            <video controls preload="metadata" playsinline data-tutorial-player src="{{ route('admin.docs.video', $tutorialFirst['id']) }}"></video>
+                            <p class="dk-vt-now"><span class="dk-vt-num" translate="no" data-tutorial-now-num>{{ sprintf('%02d', $tutorialFirst['number']) }}</span> <strong data-tutorial-now-title>{{ $tutorialFirst['title'] }}</strong></p>
+                            <p class="dk-muted" style="margin:0" data-tutorial-now-intro>{{ $tutorialFirst['intro'] }}</p>
+                            <div class="dk-vt-meta">
+                                <span class="dk-muted" data-tutorial-now-section>{{ $tutorialFirst['section'] }}</span>
+                                <a href="{{ $tutorialPage($tutorialFirst) }}" data-tutorial-now-page @if ($tutorialPage($tutorialFirst) === '') hidden @endif>Open this page</a>
+                            </div>
+                        </div>
+                        <div class="dk-vt-list" data-tutorial-list>
+                            @foreach ($tutorials as $tutorialSection => $sectionVideos)
+                                <p class="dk-vt-group">{{ $tutorialSection }}</p>
+                                @foreach ($sectionVideos as $video)
+                                    <button type="button" class="dk-vt-item" id="video-{{ $video['id'] }}" data-tutorial="{{ $video['id'] }}" data-section="{{ $video['section'] }}"
+                                        data-src="{{ $video['installed'] ? route('admin.docs.video', $video['id']) : '' }}" data-page="{{ $tutorialPage($video) }}"
+                                        @if (! $video['installed']) disabled @endif @if ($video['id'] === $tutorialFirst['id']) aria-current="true" @endif>
+                                        <span class="dk-vt-num" translate="no">{{ sprintf('%02d', $video['number']) }}</span>
+                                        <span class="dk-vt-text">
+                                            <span class="dk-vt-title">{{ $video['title'] }}</span>
+                                            <span class="dk-vt-intro">{{ $video['installed'] ? $video['intro'] : 'Not on this server yet.' }}</span>
+                                        </span>
+                                    </button>
+                                @endforeach
+                            @endforeach
+                        </div>
+                    </div>
+                    @if ($tutorialInstalled->count() < $tutorialList->count())
+                        <p class="dk-muted" data-tutorials-partial>{{ $tutorialList->count() - $tutorialInstalled->count() }} of {{ $tutorialList->count() }} videos are not on this server yet.</p>
+                    @endif
+                    <p class="dk-muted">The help panel (the question mark next to a page title) links to the video of that page when there is one.</p>
+                @endif
             </section>
 
             <section id="quick-start" class="dk-section" data-docs-section>
@@ -1820,4 +1827,6 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
         if (top) top.addEventListener('click', function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
     })();
     </script>
+    {{-- Modern view only: the docs reader (partials/modern-desk/docs): contents, article, on this page, search palette. --}}
+    @include('partials.modern-desk.docs')
 </x-admin-layout>
