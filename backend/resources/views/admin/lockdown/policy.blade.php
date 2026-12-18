@@ -6,6 +6,8 @@
     $heroIcon = $mode === 'enforce' ? 'shield-check' : ($mode === 'audit' ? 'eye' : 'app-window');
 @endphp
 <x-lockdown.page :title="$policy->name" description="Mode, audit and approvals" help="Mode, audit evidence, who approved what, and the buttons to go forward or back.">
+    @include('partials.modern-desk.lockdown-policy')
+    <div class="space-y-5" data-gl-classic>
     <x-ui.hero :tone="$heroTone" :icon="$heroIcon" :title="LockdownText::mode($mode)" :text="LockdownText::MODE_HINTS[$mode].'.'" data-policy-summary>
         <div class="flex flex-wrap items-center gap-2">
             <x-lockdown.mode-badge :mode="$mode" data-policy-mode="{{ $mode }}" />
@@ -101,4 +103,5 @@
             @endif
         </x-ui.card>
     @endif
+    </div>
 </x-lockdown.page>

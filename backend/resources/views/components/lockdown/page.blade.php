@@ -8,8 +8,8 @@
 <x-admin-layout :title="$title.' - Application control'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-lockdown-page>
-        <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="app-window" eyebrow="Application control" />
-        <x-ui.tabs label="Application control sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
+        <div data-gl-classic><x-ui.page-header :title="$title" :description="$description" :help="$help" icon="app-window" eyebrow="Application control" /></div>
+        <div data-gl-classic><x-ui.tabs label="Application control sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" /></div>
         @include('admin.lockdown.partials.flash')
         {{ $slot }}
     </div>

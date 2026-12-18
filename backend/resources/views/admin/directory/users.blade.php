@@ -3,8 +3,10 @@
         $tones = ['active' => 'success', 'suspended' => 'warning', 'disabled' => 'neutral', 'deleted' => 'danger'];
     @endphp
     @include('admin.directory.partials.subnav', ['title' => 'People', 'description' => 'End users of your organization', 'help' => 'End users of your organization. They are separate from console administrators; link a person to an administrator account on their page if needed.'])
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-users')
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-dir-classic>
         <x-ui.card>
             <form method="GET" class="grid gap-3 md:grid-cols-5" role="search">
                 <div class="md:col-span-2"><label class="ds-label" for="q">Search</label>
@@ -36,8 +38,8 @@
                         <tbody>
                         @foreach($users as $u)
                             <tr>
-                                <td><a class="text-skyline underline" href="{{ route('admin.directory.users.show', $u->id) }}">{{ $u->username }}</a></td>
-                                <td>{{ $u->display_name }}</td><td>{{ $u->department }}</td>
+                                <td><a class="text-skyline underline" translate="no" href="{{ route('admin.directory.users.show', $u->id) }}">{{ $u->username }}</a></td>
+                                <td translate="no">{{ $u->display_name }}</td><td translate="no">{{ $u->department }}</td>
                                 <td class="text-xs text-slate-600">{{ $ouPaths[$u->ou_id] ?? '' }}</td>
                                 <td><x-ui.badge :tone="$tones[$u->state] ?? 'neutral'" :label="ucfirst($u->state)" /></td>
                                 <td class="text-xs text-slate-600">{{ $u->source === 'local' ? 'DMS' : 'Directory server' }}</td>

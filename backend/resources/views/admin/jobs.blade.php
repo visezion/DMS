@@ -22,19 +22,24 @@
     @media (min-width: 1280px) { .jobs-shell .jobs-reveal { grid-template-columns: repeat(3, minmax(0, 1fr)); } .jobs-shell .jobs-reveal > .xl\:col-span-2 { grid-column: span 2 / span 2; } }
 </style>
 <div class="jobs-shell space-y-4">
+        @include('partials.modern-desk.ops-jobs')
+        <div data-ops-classic>
         <x-ui.page-header title="Jobs" description="Actions sent to devices" help="Dispatch actions to devices, watch their status and manage retries." icon="list-checks">
             <span class="ds-badge" data-tone="{{ $ops['kill_switch'] ? 'danger' : 'neutral' }}"><x-icon :name="$ops['kill_switch'] ? 'power' : 'circle-dashed'" :size="16" /><span>Kill switch: {{ $ops['kill_switch'] ? 'enabled' : 'disabled' }}</span></span>
             <span class="ds-badge" data-tone="neutral"><x-icon name="refresh-cw" :size="16" /><span>Retry: {{ $ops['max_retries'] }} attempts</span></span>
             <span class="ds-badge" data-tone="neutral"><x-icon name="clock" :size="16" /><span>Backoff: {{ $ops['base_backoff_seconds'] }}s</span></span>
             <x-ui.badge :tone="$healthLabel === 'stable' ? 'success' : ($healthLabel === 'watch' ? 'warning' : 'danger')" :label="'Health: '.$healthLabel" />
         </x-ui.page-header>
+        </div>
 
+        <div data-ops-classic>
         <x-ui.hero :tone="$ops['kill_switch'] ? 'danger' : ($failedJobs > 0 ? 'warning' : ($activeJobs > 0 ? 'accent' : 'success'))" :icon="$ops['kill_switch'] ? 'power' : ($failedJobs > 0 ? 'triangle-alert' : ($activeJobs > 0 ? 'clock' : 'circle-check'))"
             :title="$ops['kill_switch'] ? 'Job dispatch is paused' : ($failedJobs > 0 ? 'Some jobs failed' : ($activeJobs > 0 ? 'Jobs are in progress' : 'All jobs are in order'))"
             :text="$ops['kill_switch'] ? 'The kill switch is on, so no new job reaches a device. Turn it off in Operations Controls.' : ($failedJobs > 0 ? 'Open a failed job to see what went wrong, then re-run it.' : ($activeJobs > 0 ? 'Devices pick these up when they next check in.' : 'Nothing is waiting or failing right now.'))" data-jobs-summary>
         </x-ui.hero>
+        </div>
 
-        <section class="ds-stats">
+        <section class="ds-stats" data-ops-classic>
             <x-ui.stat label="Jobs in View" :value="$totalJobs" hint="Jobs that match the status filter." icon="list-checks" />
             <x-ui.stat label="Active" :value="$activeJobs" hint="Pending + running + acked." icon="clock" />
             <x-ui.stat label="Completed" :value="$completedJobs" hint="Successfully finished jobs." icon="circle-check" />
@@ -43,7 +48,8 @@
         </section>
 
         <section class="grid gap-4 xl:grid-cols-3 jobs-reveal">
-            <x-ui.card title="Queue New Job" description="Fill required fields, apply a quick template, then dispatch." icon="plus">
+            <x-ui.card title="Queue New Job" description="Fill required fields, apply a quick template, then dispatch." icon="plus" data-ops-compose aria-hidden="false">
+                <div class="mu-only ops-sheet-head"><strong>Dispatch a job</strong><button type="button" class="ops-btn ops-btn--sm" data-ops-compose-close><x-icon name="x" :size="14" /> <span>Close</span></button></div>
                 <form method="POST" action="{{ route('admin.jobs.create') }}" class="space-y-3">
                     @csrf
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -156,7 +162,7 @@
                 </form>
             </x-ui.card>
 
-            <x-ui.card title="Jobs Timeline" description="Monitor statuses, inspect details, and rerun jobs quickly." icon="list-checks" class="xl:col-span-2">
+            <x-ui.card title="Jobs Timeline" description="Monitor statuses, inspect details, and rerun jobs quickly." icon="list-checks" class="xl:col-span-2" data-ops-classic>
                 <x-slot:actions>
                         <form method="POST" action="{{ route('admin.jobs.store-clear') }}" onsubmit="return confirm('Store snapshot and clear completed jobs?');">
                             @csrf
@@ -275,7 +281,7 @@
             </x-ui.card>
         </section>
 
-        <x-ui.card title="Runtime Policy Snapshot" icon="shield-check" class="jobs-reveal">
+        <x-ui.card title="Runtime Policy Snapshot" icon="shield-check" class="jobs-reveal" data-ops-classic>
             <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
                     <p class="jobs-kv">Kill Switch</p>

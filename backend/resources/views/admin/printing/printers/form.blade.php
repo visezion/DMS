@@ -7,8 +7,9 @@
 <x-printing.page :title="$editing ? 'Edit printer' : 'Add a printer'" description="Give the printer a name and tell DMS where it is.">
     <section class="ds-card p-5">
         <form method="post" action="{{ $editing ? route('admin.printing.printers.update', ['printerId' => $printer->id]) : route('admin.printing.printers.store') }}" class="grid gap-3 sm:grid-cols-2" data-printer-form>@csrf
+            @include('partials.modern-desk.printing-printer-form')
             <label class="text-xs">Name (also the printer name on the PC)<input name="name" value="{{ $v('name') }}" required maxlength="64" class="mt-1 w-full rounded {{ $bc('name') }} text-sm"><x-printing.field-error name="name" /></label>
-            <label class="text-xs">Kind
+            <label class="text-xs" data-pk-kind-field>Kind
                 <select name="kind" class="mt-1 w-full rounded border-slate-300 text-sm" data-kind>
                     <option value="ipp" @selected($kind === 'ipp')>IPP (CUPS queue or network printer)</option>
                     <option value="smb" @selected($kind === 'smb')>Shared on a Samba or Windows print server (SMB)</option>

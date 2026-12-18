@@ -28,11 +28,13 @@
         }
     @endphp
 
-    <x-ui.page-header :title="__('ui.profile.title')" :description="__('ui.profile.account_short')" :help="__('ui.profile.account_help')" icon="user" />
+    <div data-pf-classic><x-ui.page-header :title="__('ui.profile.title')" :description="__('ui.profile.account_short')" :help="__('ui.profile.account_help')" icon="user" /></div>
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-pf-stack>
+        {{-- Modern view: the ID badge replaces the header and the hero; the cards below are the same forms. --}}
+        @include('partials.modern-desk.profile-card')
         {{-- Who you are and how well the account is protected. --}}
-        <x-ui.hero :tone="$mfaEnabled ? 'success' : 'warning'">
+        <div data-pf-classic><x-ui.hero :tone="$mfaEnabled ? 'success' : 'warning'">
             <div class="flex flex-wrap items-center gap-4">
                 @if($profileAvatarUrl !== '')
                     <img src="{{ asset(ltrim($profileAvatarUrl, '/')) }}" alt="Avatar" class="h-16 w-16 rounded-full object-cover border border-slate-200">
@@ -56,9 +58,9 @@
                     <x-ui.stat :label="__('ui.profile.time_zone')" :value="$profilePref['timezone']" icon="clock" :noTranslate="true" />
                 </div>
             </x-slot:aside>
-        </x-ui.hero>
+        </x-ui.hero></div>
 
-        <x-ui.card :title="__('ui.profile.preferences')" icon="user-cog">
+        <x-ui.card :title="__('ui.profile.preferences')" icon="user-cog" id="pf-preferences">
             <form method="POST" action="{{ route('admin.profile.update') }}" enctype="multipart/form-data" class="grid gap-4 md:grid-cols-2">
                 @csrf
                 <input type="hidden" name="_form" value="profile">
@@ -96,7 +98,7 @@
                     </label>
                 </div>
 
-                <div class="md:col-span-2 border-t border-slate-200 pt-4">
+                <div class="md:col-span-2 border-t border-slate-200 pt-4" id="pf-password">
                     <h3 class="flex items-center gap-2 text-sm font-semibold"><x-icon name="key-round" :size="16" /><span>Change password</span></h3>
                     <div class="mt-3 grid gap-4 md:grid-cols-2">
                         <div>
@@ -128,7 +130,7 @@
             </form>
         </x-ui.card>
 
-        <x-ui.card title="Multi-Factor Authentication (TOTP)" description="Protect your admin account with an authenticator app." icon="shield-check">
+        <x-ui.card title="Multi-Factor Authentication (TOTP)" description="Protect your admin account with an authenticator app." icon="shield-check" id="pf-mfa">
             <x-slot:actions>
                 <x-ui.badge :tone="$mfaEnabled ? 'success' : 'neutral'" :label="$mfaEnabled ? 'Enabled' : 'Disabled'" />
             </x-slot:actions>

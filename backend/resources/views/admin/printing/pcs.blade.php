@@ -24,10 +24,10 @@
                 <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3">PC</th><th class="py-2 pr-3">Last answer</th><th class="py-2 pr-3">What to know</th></tr></thead>
                 <tbody>
                 @foreach ($rows as $r)
-                    <tr class="border-t border-slate-100 align-top">
-                        <td class="py-2 pr-3"><a class="font-medium underline" href="{{ route('admin.devices.show', ['deviceId' => $r['device_id']]) }}" translate="no">{{ $r['hostname'] !== '' ? $r['hostname'] : $r['device_id'] }}</a></td>
+                    <tr class="border-t border-slate-100 align-top" data-state="{{ in_array($status, ['failed'], true) ? 'bad' : (in_array($status, ['partial', 'refused'], true) ? 'warn' : ($status === 'applied' ? 'on' : 'off')) }}">
+                        <td class="py-2 pr-3" data-cell="name"><a class="font-medium underline" href="{{ route('admin.devices.show', ['deviceId' => $r['device_id']]) }}" translate="no">{{ $r['hostname'] !== '' ? $r['hostname'] : $r['device_id'] }}</a></td>
                         <td class="py-2 pr-3 whitespace-nowrap">@if ($r['last_result_at'])<span translate="no">{{ \Illuminate\Support\Carbon::parse($r['last_result_at'])->format('Y-m-d H:i') }}</span>@else<span>Never</span>@endif</td>
-                        <td class="py-2 pr-3">
+                        <td class="py-2 pr-3" data-cell="more">
                             @if ($r['reason'])<p>{{ $r['reason'] }}@if ($r['agent_old']) <a class="underline" href="{{ route('admin.agent') }}">Update the agent</a>@endif</p>@endif
                             @foreach ($r['problems'] as $p)
                                 <p class="text-xs text-slate-700"><span translate="no">{{ $p['printer'] }}</span><span>:</span> <span>{{ \App\Services\Printing\PrintStatusText::status($p['status']) }}</span>@if ($p['message'])@php $msg = \App\Services\Printing\PrintStatusText::message($p['message']); @endphp<span>.</span> <span>{{ $msg }}</span>@endif</p>

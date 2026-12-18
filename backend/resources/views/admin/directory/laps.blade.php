@@ -1,8 +1,10 @@
 <x-admin-layout title="Local admin passwords" heading="Directory">
     @php $tones = ['ok' => 'success', 'pending' => 'warning', 'rotating' => 'warning', 'failed' => 'danger']; @endphp
     @include('admin.directory.partials.subnav', ['title' => 'Local administrator passwords', 'description' => 'Unique local admin passwords', 'help' => 'DMS sets a different random password for a local administrator account on each computer, keeps it encrypted, and changes it again after use. Windows LAPS cannot do this without Active Directory or Entra, so DMS does it itself.'])
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-laps')
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-dir-classic>
         <x-ui.card title="Managed accounts" icon="key-round" flush>
             @if($accounts->count() === 0)
                 <x-ui.empty icon="key-round" title="No account is managed yet." text="Choose a computer and an account name below to start managing its password." />

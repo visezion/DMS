@@ -1,10 +1,13 @@
 <x-admin-layout :title="'Deploy '.$version->image->name.' v'.$version->version" heading="Imaging">
-    <div class="space-y-5" data-imaging-deploy>
+    <div class="space-y-5" data-img-page data-imaging-deploy>
         @include('admin.imaging.partials.subnav', ['title' => 'Re-image computers', 'description' => 'Put this image version on PCs', 'icon' => 'hard-drive'])
 
+        @include('admin.imaging.partials.modern-deploy')
+
+        <div class="space-y-5" data-img-classic>
         <x-ui.alert tone="warning">
             <div>
-                <strong>{{ $version->image->name }} v{{ $version->version }}</strong> ({{ $version->wim_image_name }}, build {{ $version->os_build ?? '?' }}).
+                <strong translate="no">{{ $version->image->name }} v{{ $version->version }}</strong> (<span translate="no">{{ $version->wim_image_name }}</span>, build <span translate="no">{{ $version->os_build ?? '?' }}</span>).
                 Each PC downloads the image, restarts into WinPE and comes back with this Windows: <strong>everything on its drive C: is replaced</strong>.
                 It keeps its name, DMS record and groups, rejoins the domain by itself and re-installs the DMS agent and protection engine.
                 Data on other drives is not touched. BitLocker must be off.
@@ -16,8 +19,8 @@
         <x-ui.step :number="1" :state="$review ? 'done' : 'current'" title="Choose the computers">
         <x-ui.card icon="monitor">
             <form method="POST" action="{{ route('admin.imaging.deploy.review', $version) }}" class="grid gap-3 md:grid-cols-2" data-imaging-choose>@csrf
-                <x-ui.field label="A whole group" for="d-group"><select id="d-group" class="ds-select" name="group_id"><option value="">none</option>@foreach ($groups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach</select></x-ui.field>
-                <x-ui.field label="And/or single computers (Ctrl+click for several)" for="d-devices"><select id="d-devices" class="ds-select" name="device_ids[]" multiple size="8">@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }} ({{ __('imaging.agent_label') }} {{ $d->agent_version ?: '?' }})</option>@endforeach</select></x-ui.field>
+                <x-ui.field label="A whole group" for="d-group"><select id="d-group" class="ds-select" name="group_id"><option value="">none</option>@foreach ($groups as $g)<option value="{{ $g->id }}" translate="no">{{ $g->name }}</option>@endforeach</select></x-ui.field>
+                <x-ui.field label="And/or single computers (Ctrl+click for several)" for="d-devices"><select id="d-devices" class="ds-select" name="device_ids[]" multiple size="8">@foreach ($devices as $d)<option value="{{ $d->id }}" translate="no">{{ $d->hostname }} ({{ __('imaging.agent_label') }} {{ $d->agent_version ?: '?' }})</option>@endforeach</select></x-ui.field>
                 <div class="md:col-span-2"><x-ui.button type="submit" variant="secondary" icon="list-checks">Check these computers</x-ui.button></div>
             </form>
         </x-ui.card>
@@ -32,9 +35,9 @@
                     <tbody>
                     @foreach ($review as $r)
                         <tr data-review-device="{{ $r['device']->id }}" data-ok="{{ $r['blocker'] === null ? '1' : '0' }}">
-                            <td><strong>{{ $r['device']->hostname }}</strong></td>
+                            <td><strong translate="no">{{ $r['device']->hostname }}</strong></td>
                             <td>@if ($r['blocker'] === null)<x-ui.badge tone="success">ready</x-ui.badge>@else<x-ui.badge tone="danger">skipped</x-ui.badge><div class="text-xs text-rose-700">{{ $r['blocker'] }}</div>@endif</td>
-                            <td class="text-xs">{{ $r['pack']?->label ?? 'none (Windows drivers only)' }}</td>
+                            <td class="text-xs">@if ($r['pack'])<span translate="no">{{ $r['pack']->label }}</span>@else none (Windows drivers only) @endif</td>
                         </tr>
                     @endforeach
                     </tbody>
@@ -59,5 +62,6 @@
             @endif
         @endif
         </ol>
+        </div>
     </div>
 </x-admin-layout>

@@ -1,13 +1,16 @@
-<x-admin-layout :title="'Deployment '.($deployment->device?->hostname ?? '')" heading="Imaging">
+<x-admin-layout :title="'Deployment'" heading="Imaging">
     @php
         $timeline = [
             ['Requested', $deployment->created_at], ['Downloaded', $deployment->staged_at], ['Armed (restarting into WinPE)', $deployment->armed_at],
             ['Back and enrolled', $deployment->enrolled_at], ['Finished', $deployment->finished_at],
         ];
     @endphp
-    <div class="space-y-5" data-imaging-deployment-detail="{{ $deployment->id }}">
-        @include('admin.imaging.partials.subnav', ['title' => ($deployment->kind === 'capture' ? 'Capture of ' : 'Re-image of ').($deployment->device?->hostname ?? 'a deleted PC'), 'description' => 'Progress and the WinPE report', 'icon' => 'hard-drive'])
+    <div class="space-y-5" data-img-page data-imaging-deployment-detail="{{ $deployment->id }}">
+        @include('admin.imaging.partials.subnav', ['title' => $deployment->kind === 'capture' ? 'Capture of' : 'Re-image of', 'titleHost' => $deployment->device?->hostname ?? '—', 'description' => 'Progress and the WinPE report', 'icon' => 'hard-drive'])
 
+        @include('admin.imaging.partials.modern-deployment')
+
+        <div data-img-classic>
         <x-ui.card title="State" icon="activity">
             <div class="space-y-2 text-sm">
                 <p>@include('admin.imaging.partials.status-badge', ['status' => $deployment->status]) {{ $deployment->kind === 'capture' ? 'Capture into a new version' : $deployment->version?->image?->name.' v'.$deployment->version?->version }}@if ($deployment->pilot) (pilot)@endif</p>
@@ -26,6 +29,7 @@
                 @endif
             </div>
         </x-ui.card>
+        </div>
 
         @if (is_array($deployment->result))
             <x-ui.card title="WinPE report" icon="list-checks" :description="($deployment->result['ok'] ?? false ? 'Succeeded' : 'Failed').', attempt '.($deployment->result['attempt'] ?? 1).', runner '.($deployment->result['runner_version'] ?? '?').'. Full logs are on the PC in \\DMSRecovery\\logs.'" flush>

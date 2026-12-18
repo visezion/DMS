@@ -3,7 +3,6 @@
 // Devices page (admin.devices): cards or list view.
 return [
     'Cards and List (the two buttons next to Search) show the devices as cards or as a compact list with Details and a menu for Re-enroll, Delete and Force Delete. The choice is kept in this browser.' => 'Kartlar ve Liste (Ara’nın yanındaki iki düğme) cihazları kart olarak ya da Detaylar düğmesi ve Yeniden Kaydet, Sil ve Zorla Sil menüsü olan sade bir liste olarak gösterir. Seçim bu tarayıcıda saklanır.',
-    'In Modern view the Fleet wall is the whole page: its search, filters and page numbers sit in the wall, and the menu button on each screen offers Details, Re-enroll, Delete, Force Delete and Quick Edit, so the separate list is not shown there.' => 'Modern görünümde Filo duvarı sayfanın tamamıdır: arama, filtreler ve sayfa numaraları duvardadır; her ekrandaki menü düğmesi Ayrıntılar, Yeniden kaydet, Sil, Zorla sil ve Hızlı düzenleme sunar, bu yüzden ayrı liste orada gösterilmez.',
     'Cards or list' => 'Kartlar veya liste',
     // Device page, Network tile: "5 adapters (1 connected)" and the line shown when no adapter has a network.
     'connected' => 'bağlı',

@@ -7,6 +7,8 @@
     $canAllow = $can['audit'] || $can['enforce'];
 @endphp
 <x-lockdown.page title="Application control" description="Control which programs may run" help="Decide which programs may run on the PCs. DMS first watches without blocking, you approve the apps you need, then you turn blocking on.">
+    @include('partials.modern-desk.lockdown-index')
+    <div class="space-y-5" data-gl-classic>
     @php
         $heroTone = $dmsWarn > 0 ? 'danger' : (($byMode['enforce'] ?? 0) > 0 ? 'success' : (($byMode['audit'] ?? 0) > 0 ? 'accent' : 'neutral'));
         $heroIcon = $dmsWarn > 0 ? 'triangle-alert' : (($byMode['enforce'] ?? 0) > 0 ? 'shield-check' : (($byMode['audit'] ?? 0) > 0 ? 'eye' : 'app-window'));
@@ -41,13 +43,13 @@
                                 <p class="pr-mono break-all text-xs" style="color: var(--ds-muted)" title="{{ $app['file'] }}">{{ $app['file'] }}</p>
                             </div>
                             <div class="flex flex-wrap gap-1">
-                                <x-lockdown.badge tone="sky" icon="monitor">{{ $app['device_count'] }} {{ \Illuminate\Support\Str::plural('PC', $app['device_count']) }}</x-lockdown.badge>
+                                <x-lockdown.badge tone="sky" icon="monitor">{{ $app['device_count'] }} {{ $app['device_count'] === 1 ? 'PC' : 'PCs' }}</x-lockdown.badge>
                                 <x-lockdown.badge tone="amber">{{ $app['would_block'] }} would be blocked</x-lockdown.badge>
                                 @if ($app['blocked'] > 0)<x-lockdown.badge tone="rose" icon="ban">{{ $app['blocked'] }} blocked</x-lockdown.badge>@endif
                                 @if (! $app['sha256'])<x-lockdown.badge tone="slate" icon="info">no fingerprint</x-lockdown.badge>@endif
                             </div>
                         </div>
-                        <p class="mt-1 text-xs" style="color: var(--ds-muted)">On {{ implode(', ', $app['device_names']) }}@if ($app['device_count'] > 3) and {{ $app['device_count'] - 3 }} more @endif. @if ($app['last_seen']) Last seen {{ $app['last_seen']->diffForHumans() }}. @endif</p>
+                        <p class="mt-1 text-xs" style="color: var(--ds-muted)"><span>Seen on</span> <span translate="no">{{ implode(', ', $app['device_names']) }}</span>@if ($app['device_count'] > 3) <span>and {{ $app['device_count'] - 3 }} more</span>@endif @if ($app['last_seen'])<span>Last seen</span> <span translate="no">{{ $app['last_seen']->diffForHumans() }}</span>@endif</p>
                         @if ($app['dms_component'])
                             <x-ui.alert tone="danger" class="mt-2">This is part of DMS itself. Do not enforce until it is fixed; it cannot be allowed here.</x-ui.alert>
                         @elseif ($canAllow && count($policyOptions) > 0)
@@ -73,7 +75,7 @@
                                 @endif
                             </form>
                             @if (! $app['can_allow_hash'])
-                                <p class="mt-1 text-xs" style="color: var(--ds-muted)">This file has no fingerprint in the report, so it cannot be allowed by fingerprint.@if (! $app['can_allow_folder']) {{ $app['folder_problem'] }}@endif</p>
+                                <p class="mt-1 text-xs" style="color: var(--ds-muted)"><span>This file has no fingerprint in the report, so it cannot be allowed by fingerprint.</span>@if (! $app['can_allow_folder']) <span>{{ $app['folder_problem'] }}</span>@endif</p>
                             @endif
                         @elseif (count($policyOptions) === 0)
                             <p class="mt-2 text-xs" style="color: var(--ds-muted)">These PCs have no application control policy to add it to.</p>
@@ -107,7 +109,7 @@
                     @else
                         <ul class="mt-2 space-y-1 text-xs" style="color: var(--ds-text-2)">
                             @foreach (collect($gate['devices'])->where('ready', false)->take(5) as $d)
-                                <li><span class="font-medium" translate="no">{{ $d['hostname'] }}</span>: {{ $d['reason'] }}@if ($d['code'] === 'audit_period_not_met' && $d['audit_hours'] !== null) ({{ $d['audit_hours'] }} of {{ $d['required_hours'] }} hours)@endif</li>
+                                <li><span class="font-medium" translate="no">{{ $d['hostname'] }}</span>: <span>{{ $d['reason'] }}</span>@if ($d['code'] === 'audit_period_not_met' && $d['audit_hours'] !== null) <span>({{ $d['audit_hours'] }} of {{ $d['required_hours'] }} hours)</span>@endif</li>
                             @endforeach
                             @if ($gate['total'] === 0)<li>This policy is not assigned to a PC yet.</li>@endif
                         </ul>
@@ -159,4 +161,5 @@
 
 
     @include('admin.lockdown.partials.notes')
+    </div>
 </x-lockdown.page>

@@ -192,4 +192,6 @@
             </form>
         </x-ui.card>
     @endif
+    {{-- Modern view only: the week board restyle (partials/modern-desk/classroom-calendar). Last, so it never sits between the page's own markers. --}}
+    @include('partials.modern-desk.classroom-calendar')
 </x-classroom.page>

@@ -100,11 +100,7 @@ class DeviceController extends Controller
             return redirect()->route('admin.devices', array_merge($request->query(), ['page' => $lastPage]));
         }
 
-        return view('admin.devices', [
-            'statusFilter' => $status,
-            'sortKey' => $sort,
-            'sortDir' => $dir,
-            'devices' => $devicesQuery
+        $page = $devicesQuery
                 ->addSelect([
                     'failed_runs' => JobRun::query()
                         ->selectRaw('count(*)')
@@ -117,12 +113,44 @@ class DeviceController extends Controller
                         ->whereNotNull('next_retry_at'),
                 ])
                 ->paginate(20)
-                ->withQueryString(),
+                ->withQueryString();
+
+        return view('admin.devices', [
+            'statusFilter' => $status,
+            'sortKey' => $sort,
+            'sortDir' => $dir,
+            'devices' => $page,
+            // The group names of the devices on this page (one bounded query), for the Modern view's cards.
+            'deviceGroupNames' => $this->groupNamesFor($page->getCollection()->pluck('id')->all()),
             'searchQuery' => $search,
             // The tile shows the whole fleet, not the size of the current search or filter.
             'fleetTotal' => Device::query()->count(),
             'statusTotals' => $statusTotals,
         ]);
+    }
+
+    /**
+     * Group names per device id for a handful of devices (a page of the list, or one device page): [deviceId => [[id, name], ...]].
+     *
+     * @param  array<int,string>  $deviceIds
+     * @return array<string,array<int,array{id:string,name:string}>>
+     */
+    private function groupNamesFor(array $deviceIds): array
+    {
+        if ($deviceIds === []) {
+            return [];
+        }
+        $out = [];
+        $rows = \DB::table('device_group_memberships as m')
+            ->join('device_groups as g', 'g.id', '=', 'm.device_group_id')
+            ->whereIn('m.device_id', $deviceIds)
+            ->orderBy('g.name')
+            ->get(['m.device_id', 'g.id', 'g.name']);
+        foreach ($rows as $row) {
+            $out[(string) $row->device_id][] = ['id' => (string) $row->id, 'name' => (string) $row->name];
+        }
+
+        return $out;
     }
 
     public function enrollDevices(): View
@@ -319,6 +347,7 @@ class DeviceController extends Controller
             'effective_policies' => $effectivePolicies,
             'device_packages' => $devicePackages,
             'protection_card' => $this->workstationProtectionCard($device),
+            'device_groups' => $this->groupNamesFor([$device->id])[(string) $device->id] ?? [],
         ]);
     }
 

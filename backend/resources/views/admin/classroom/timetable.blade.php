@@ -1,4 +1,6 @@
 <x-classroom.page title="Bookings" description="Sessions by room and time" help="Sessions by room and time. When a session starts, its room profile is applied to the room's PCs; when it ends, the profile is taken off and the PCs are cleaned up. Times are in the organization's time zone, or in your browser's when none is set.">
+    {{-- Modern view only: the agenda (partials/modern-desk/classroom-timetable); it hides the classic number cards and lists. --}}
+    @include('partials.modern-desk.classroom-timetable')
     <section class="ds-stats" data-bookings-summary>
         <x-ui.stat label="Coming up" :value="$runs->count()" icon="calendar-clock" no-translate />
         <x-ui.stat label="Running now" :value="$runs->where('state', 'active')->count()" icon="play" no-translate />

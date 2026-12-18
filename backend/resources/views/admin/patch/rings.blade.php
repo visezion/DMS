@@ -4,10 +4,11 @@
     $classes = ['security' => 'Security', 'critical' => 'Critical', 'rollup' => 'Rollups', 'update' => 'Other updates', 'definition' => 'Definitions'];
 @endphp
 <x-patch.page title="Rings" description="Roll updates out in steps" help="Rings roll updates out in steps: a pilot group first, then everyone, then the PCs that must not break. Each ring has its own Windows Update settings and approval rule.">
+    @include('partials.modern-desk.ops-patch-rings')
     @foreach ($rings as $ring)
         @php $rule = $ring->auto_approve ?? []; @endphp
-        <x-ui.card data-ring-row data-ring-name="{{ $ring->name }}">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+        <x-ui.card data-ring-row data-ring-id="{{ $ring->id }}" data-ring-name="{{ $ring->name }}">
+            <div class="flex flex-wrap items-center justify-between gap-2" data-ring-head>
                 <h3 class="ds-card__title"><x-icon name="layers" :size="16" /><span translate="no">{{ $ring->name }}</span></h3>
                 <span class="flex flex-wrap gap-1">
                     <x-ui.badge tone="info" icon="layers">{{ ['pilot' => 'Pilot', 'broad' => 'Broad', 'late' => 'Late'][$ring->kind] ?? $ring->kind }}</x-ui.badge>

@@ -27,7 +27,7 @@
         --cc-cyan: #f4f4f5; --cc-cyan-soft: rgba(255, 255, 255, .10); --cc-ok: #34d399; --cc-warn: #fbbf24; --cc-bad: #fb7185; --cc-idle: #a1a1aa; --cc-r: 22px;
         --cc-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
         display: block !important; container: mu-ccboard / inline-size; margin-bottom: 22px; color: var(--cc-text); font-size: 14px; line-height: 1.45;
-        animation: mu-ccboard-in .5s cubic-bezier(.2, .8, .2, 1) both;
+        animation: mu-ccboard-in .5s cubic-bezier(.2, .8, .2, 1) backwards;
     }
     @keyframes mu-ccboard-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-ccboard a { color: inherit; text-decoration: none; }

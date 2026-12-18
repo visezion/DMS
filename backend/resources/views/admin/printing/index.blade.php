@@ -3,6 +3,8 @@
         $allDone = $setupSummary['done'] === $setupSummary['total'];
         $heroTone = ! $summary['enabled'] ? 'warning' : ((($summary['by_status']['refused'] ?? 0) + ($summary['by_status']['failed'] ?? 0)) > 0 ? 'warning' : ($allDone ? 'success' : 'accent'));
     @endphp
+    {{-- Modern view only: the paper path and the output trays (partials/modern-desk/printing-overview); they hide the two classic cards below. --}}
+    @include('partials.modern-desk.printing-overview')
     <x-ui.card title="Set up printing" icon="list-checks" data-printing-setup>
         <details @if (! $allDone) open @endif>
             <summary class="cursor-pointer text-sm">

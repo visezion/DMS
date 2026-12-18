@@ -7,10 +7,11 @@
 
 <div class="enroll-shell space-y-5">
     <x-ui.page-header title="Enroll Devices" description="Add new PCs" help="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
-    @include('admin.partials.trust-root-warning')
+    {{-- Modern view: the guided installer (partials/modern-desk/enroll-guide) replaces the blocks marked data-enroll-classic. --}}
+    <div data-enroll-classic>@include('admin.partials.trust-root-warning')</div>
 
     @if (! empty($fromNetwork))
-        <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-enroll-from-network role="note">
+        <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-enroll-classic data-enroll-from-network role="note">
             <p class="font-semibold">Enrolling <span class="font-mono">{{ $fromNetwork['ip'] }}</span>@if ($fromNetwork['mac']) (MAC <span class="font-mono">{{ $fromNetwork['mac'] }}</span>)@endif, found by network discovery.</p>
             <ol class="mt-2 list-decimal space-y-1 pl-5">
                 <li>Nothing has been sent to that device. DMS cannot push the agent onto a computer that does not run it yet.</li>
@@ -22,7 +23,7 @@
         </div>
     @endif
 
-    <section class="enroll-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section data-enroll-classic class="enroll-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
         <div class="px-5 pt-3">
             <div class="flex flex-wrap gap-4 border-b border-slate-200 text-sm">
@@ -195,7 +196,7 @@
     </section>
 
         @if($generated)
-        <section class="enroll-success-panel mt-5 rounded-2xl border border-emerald-300 bg-emerald-50 p-5 shadow-sm">
+        <section data-enroll-classic class="enroll-success-panel mt-5 rounded-2xl border border-emerald-300 bg-emerald-50 p-5 shadow-sm">
             <h3 class="font-semibold text-emerald-900">Installer Ready</h3>
             <p class="mt-1 text-sm text-emerald-800">The install bundle has been prepared. Paste the PowerShell command into the target PC, or use the CMD launcher if you need Command Prompt.</p>
             <div class="mt-4 space-y-4">
@@ -234,7 +235,7 @@
         </section>
     @endif
 
-    <section class="enroll-table-panel mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section data-enroll-classic class="enroll-table-panel mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div class="mb-3 flex items-center justify-between">
             <h3 class="text-lg font-semibold">Recent Enrollment Tokens</h3>
             <p class="text-xs text-slate-500">Latest 5 generated tokens.</p>
@@ -281,6 +282,7 @@
         </div>
     </section>
 
+    @include('partials.modern-desk.enroll-guide')
     @include('partials.modern-desk.enroll')
 
     <script>

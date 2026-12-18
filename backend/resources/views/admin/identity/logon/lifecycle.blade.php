@@ -18,6 +18,9 @@
     @endphp
     <div class="space-y-5" data-lifecycle>
         @include('admin.identity.logon.partials.subnav', ['title' => 'Account lifecycle', 'description' => 'Samba AD accounts follow OpenLDAP', 'icon' => 'user-check'])
+        @include('partials.modern-desk.directory-kit')
+        @include('partials.modern-desk.logon-lifecycle')
+        <div class="space-y-5" data-dir-classic>
 
         @if ($s['mode'] !== 'enforce')
             <x-ui.alert tone="warning" data-lifecycle-not-enforcing>
@@ -182,5 +185,6 @@
             </div>
             <div class="p-3">{{ $accounts->links() }}</div>
         </x-ui.card>
+        </div>
     </div>
 </x-admin-layout>

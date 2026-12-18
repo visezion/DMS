@@ -147,7 +147,7 @@
     {{-- The keyring repeats the mode line and the three-card chain; the drawers (trust root, code signing, forms) stay below. --}}
     html[data-ui="modern"] [data-cert-chain-classic], html[data-ui="modern"] [data-cert-mode-classic] { display: none !important; }
 
-    html[data-ui="modern"] .mu-only.mu-desk-cert { display: block !important; color: #f4f4f5; margin: 4px 0 18px; animation: mu-cert-in .5s cubic-bezier(.2, .8, .2, 1) both; }
+    html[data-ui="modern"] .mu-only.mu-desk-cert { display: block !important; color: #f4f4f5; margin: 4px 0 18px; animation: mu-cert-in .5s cubic-bezier(.2, .8, .2, 1) backwards; }
     @keyframes mu-cert-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-cert-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; text-shadow: 0 1px 8px rgba(0, 0, 0, .55); }
     html[data-ui="modern"] .mu-cert-eyebrow { margin: 0; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: #f4f4f5; font-family: var(--mu-mono, ui-monospace, monospace); }
@@ -163,7 +163,7 @@
     html[data-ui="modern"] .mu-cert-ring i {
         position: absolute; inset: 0; border-radius: 999px; border: 4px solid transparent;
         background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0)) padding-box, linear-gradient(110deg, #a1a1aa, #fafafa 30%, #71717a 55%, #e4e4e7 80%, #a1a1aa) border-box;
-        box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 2px 6px rgba(0, 0, 0, .35); animation: mu-cert-ring-in .7s cubic-bezier(.2, .8, .2, 1) both;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 2px 6px rgba(0, 0, 0, .35); animation: mu-cert-ring-in .7s cubic-bezier(.2, .8, .2, 1) backwards;
     }
     @keyframes mu-cert-ring-in { from { opacity: 0; transform: scaleX(.6); } to { opacity: 1; transform: none; } }
 
@@ -175,7 +175,7 @@
         -webkit-backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)); backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px));
         box-shadow: 0 18px 38px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .16), 0 0 26px rgba(var(--mu-c), .08);
         transform-origin: 50% -16px; text-shadow: 0 1px 6px rgba(0, 0, 0, .55);
-        animation: mu-cert-drop .7s cubic-bezier(.2, .9, .3, 1.2) both, mu-cert-swing 7s ease-in-out infinite; animation-delay: calc(var(--mu-i) * 90ms), calc(var(--mu-i) * 90ms + .8s);
+        animation: mu-cert-drop .7s cubic-bezier(.2, .9, .3, 1.2) backwards, mu-cert-swing 7s ease-in-out infinite; animation-delay: calc(var(--mu-i) * 90ms), calc(var(--mu-i) * 90ms + .8s);
     }
     html[data-ui="modern"] .mu-cert-key[data-tone="warn"] { --mu-c: 251, 191, 36; }
     html[data-ui="modern"] .mu-cert-key[data-tone="bad"] { --mu-c: 251, 113, 133; }

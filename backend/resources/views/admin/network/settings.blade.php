@@ -1,9 +1,12 @@
 <x-network.page title="Network settings" description="SNMP, vendors and integrations" help="SNMP credentials, the vendor list and optional integrations.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div class="nts-split" style="display:contents">
+    @include('partials.modern-desk.network-settings')
+    <div class="nts-panes space-y-5" style="display:contents">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm nts-pane" data-net-sheet data-nts-pane="snmp">
         <h3 class="font-semibold text-slate-900">SNMP credentials</h3>
         <p class="text-sm text-slate-600">Read-only access to switches. They are stored encrypted, sent only to the computer that reads the switch, and never shown again. Use SNMPv3 where the switch supports it: v2c sends its community in clear text on your network.</p>
         @foreach ($credentials as $c)
-            <div class="mt-2 flex items-center justify-between text-sm"><span>{{ $c->name }} ({{ $c->version }})</span>
+            <div class="mt-2 flex items-center justify-between text-sm nts-row"><span>{{ $c->name }} ({{ $c->version }})</span>
                 @if ($can['manage'])<form method="post" action="{{ route('admin.network.credentials.delete', ['credentialId' => $c->id]) }}" onsubmit="return confirm('Remove this SNMP credential?');">@csrf<x-ui.button type="submit" size="sm">Remove</x-ui.button></form>@endif</div>
         @endforeach
         @if ($can['manage'])
@@ -21,7 +24,7 @@
             </form>
         @endif
     </section>
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm nts-pane" data-net-sheet data-nts-pane="oui">
         <h3 class="font-semibold text-slate-900">Vendor names (MAC address list)</h3>
         <p class="text-sm text-slate-600">{{ $ouiCount > 0 ? $ouiCount.' vendors loaded.' : 'No list loaded: vendors show as unknown.' }} DMS does not include the IEEE list. Download <code>oui.csv</code> from standards-oui.ieee.org (free) and upload it here.</p>
         @if ($can['manage'])
@@ -30,11 +33,11 @@
             </form>
         @endif
     </section>
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm nts-pane" data-net-sheet data-nts-pane="integrations">
         <h3 class="font-semibold text-slate-900">Integrations</h3>
         <p class="text-sm text-slate-600">Optional. Set them up under <a class="underline" href="{{ route('admin.integrations.index') }}">Settings &gt; Integrations</a>. NetBox can exchange subnets and addresses; LibreNMS and Zabbix are read only.</p>
         @foreach ($integrations as $i)
-            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm"><span>{{ $i->name }} ({{ $i->connector }}) &middot; {{ $i->enabled ? 'on' : 'off' }}</span>
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm nts-row"><span>{{ $i->name }} ({{ $i->connector }}) &middot; {{ $i->enabled ? 'on' : 'off' }}</span>
                 @if ($i->connector === 'netbox' && $i->enabled && $can['manage'])<form method="post" action="{{ route('admin.network.netbox.sync') }}">@csrf<x-ui.button type="submit" size="sm">Sync with NetBox now</x-ui.button></form>@endif
                 @if (in_array($i->connector, ['librenms', 'zabbix'], true) && $i->enabled)<a class="underline" href="{{ route('admin.network.settings', ['status' => $i->id]) }}">Show device status</a>@endif</div>
         @endforeach
@@ -43,4 +46,6 @@
                 <tbody>@foreach ($monitoring as $m)<tr class="border-t border-slate-100"><td class="py-1">{{ $m['name'] }}</td><td class="font-mono">{{ $m['ip'] }}</td><td>{{ $m['status'] }}</td></tr>@endforeach</tbody></table>
         @endif
     </section>
+    </div>
+    </div>
 </x-network.page>

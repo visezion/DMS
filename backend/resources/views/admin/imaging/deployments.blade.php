@@ -1,7 +1,10 @@
 <x-admin-layout title="Image deployments" heading="Imaging">
-    <div class="space-y-5" data-imaging-deployments>
+    <div class="space-y-5" data-img-page data-imaging-deployments>
         @include('admin.imaging.partials.subnav', ['title' => 'Image deployments', 'description' => 'Re-images and captures, newest first', 'icon' => 'hard-drive'])
 
+        @include('admin.imaging.partials.modern-deployments')
+
+        <div class="space-y-5" data-img-classic>
         <section class="ds-stats" aria-label="Deployment summary">
             <x-ui.stat label="Done" :value="(int) ($counts['done'] ?? 0)" icon="circle-check" />
             <x-ui.stat label="Failed" :value="(int) ($counts['failed'] ?? 0)" icon="circle-x" :tone="(int) ($counts['failed'] ?? 0) > 0 ? 'danger' : null" />
@@ -37,5 +40,6 @@
                 <div class="p-3">{{ $deployments->links() }}</div>
             @endif
         </x-ui.card>
+        </div>
     </div>
 </x-admin-layout>

@@ -7,6 +7,7 @@
     <x-ui.page-header title="Device Executive Summary" description="Short device summary" help="A short summary of this device: health, risk and its current incident. Handy for handovers and reports." icon="file-text">
         <x-ui.button variant="secondary" icon="activity" :href="route('admin.intelligence.telemetry.device', $device->id)">Telemetry Detail</x-ui.button>
     </x-ui.page-header>
+    @include('partials.modern-desk.intelligence-shell')
 
 
     <section class="ds-stats">

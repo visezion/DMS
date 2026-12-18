@@ -50,15 +50,32 @@ class PolicyController extends Controller
         // What each listed policy reaches: assignments hang off versions, and the versions above are already tenant-scoped.
         $policyOfVersion = $versions->pluck('policy_id', 'id');
         $assignedByPolicy = [];
+        $lastPushByPolicy = [];
         if ($policyOfVersion->isNotEmpty()) {
             DB::table('policy_assignments')
                 ->whereIn('policy_version_id', $policyOfVersion->keys())
-                ->select('policy_version_id', 'target_type', 'target_id')
+                ->select('policy_version_id', 'target_type', 'target_id', 'updated_at')
                 ->get()
-                ->each(function ($row) use ($policyOfVersion, &$assignedByPolicy): void {
+                ->each(function ($row) use ($policyOfVersion, &$assignedByPolicy, &$lastPushByPolicy): void {
                     $type = $row->target_type === 'group' ? 'groups' : 'devices';
-                    $assignedByPolicy[$policyOfVersion[$row->policy_version_id]][$type][$row->target_id] = true;
+                    $pid = $policyOfVersion[$row->policy_version_id];
+                    $assignedByPolicy[$pid][$type][$row->target_id] = true;
+                    // The newest assignment change is when the policy last went out to PCs (modern view: "Last pushed").
+                    if ($row->updated_at !== null && (! isset($lastPushByPolicy[$pid]) || $row->updated_at > $lastPushByPolicy[$pid])) {
+                        $lastPushByPolicy[$pid] = $row->updated_at;
+                    }
                 });
+        }
+        // The rule type of the newest version of each listed policy (one bounded query for this page; modern view).
+        $ruleTypeByPolicy = [];
+        $latestVersionOfPolicy = $versions->groupBy('policy_id')->map(fn ($rows) => $rows->first()->id);
+        if ($latestVersionOfPolicy->isNotEmpty()) {
+            $typeOfVersion = PolicyRule::query()->whereIn('policy_version_id', $latestVersionOfPolicy->values())->orderBy('order_index')->get(['policy_version_id', 'rule_type'])->groupBy('policy_version_id')->map(fn ($rows) => (string) $rows->first()->rule_type);
+            foreach ($latestVersionOfPolicy as $pid => $vid) {
+                if (isset($typeOfVersion[$vid])) {
+                    $ruleTypeByPolicy[$pid] = $typeOfVersion[$vid];
+                }
+            }
         }
         $assignedByPolicy = array_map(fn (array $t): array => ['groups' => count($t['groups'] ?? []), 'devices' => count($t['devices'] ?? [])], $assignedByPolicy);
 
@@ -72,6 +89,8 @@ class PolicyController extends Controller
 
         return view('admin.policies', [
             'assignedByPolicy' => $assignedByPolicy,
+            'lastPushByPolicy' => $lastPushByPolicy,
+            'ruleTypeByPolicy' => $ruleTypeByPolicy,
             'totals' => $totals,
             'privilegedPolicyIds' => $privilegedPolicyIds,
             'policies' => $policies,

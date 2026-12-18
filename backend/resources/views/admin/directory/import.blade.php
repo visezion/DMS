@@ -1,7 +1,9 @@
 <x-admin-layout title="Import people" heading="Directory">
     @include('admin.directory.partials.subnav', ['title' => 'Import people from a CSV file', 'description' => 'Add people from a CSV file', 'help' => 'Preview first: nothing changes until you choose "Import". People are matched by user name; people that come from a directory server are never changed by an import.', 'icon' => 'upload'])
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-import')
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-dir-classic>
         <x-ui.card title="CSV file" icon="upload">
             <form method="POST" action="{{ route('admin.directory.users.import.run') }}" enctype="multipart/form-data" class="grid gap-4">
                 @csrf

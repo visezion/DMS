@@ -4,9 +4,12 @@
         $statusTone = ['draft' => 'neutral', 'approved' => 'success', 'retired' => 'neutral'];
         $signer = ['pca2011' => 'Microsoft 2011 CA', 'uefi2023' => 'Windows UEFI CA 2023', 'both' => '2011 and 2023 CA', 'unknown' => 'unknown'];
     @endphp
-    <div class="space-y-5" data-imaging-show="{{ $image->id }}">
+    <div class="space-y-5" data-img-page data-imaging-show="{{ $image->id }}">
         @include('admin.imaging.partials.subnav', ['title' => $image->name, 'description' => 'Versions of this Windows image', 'icon' => 'hard-drive'])
 
+        @include('admin.imaging.partials.modern-show')
+
+        <div data-img-classic>
         <x-ui.card title="Versions" icon="layers" :description="$image->architecture.' image. Only an approved version can be deployed; a new version must pass its pilot computers before every computer may get it.'" flush>
             @if ($versions->isEmpty())
                 <x-ui.empty icon="layers" title="No versions yet" text="Upload a WIM file below (or register one copied to the server), then add it as a version." />
@@ -76,8 +79,10 @@
                 </table></div>
             @endif
         </x-ui.card>
+        </div>
 
         @if ($canManage)
+            <div data-img-classic class="space-y-5">
             <x-ui.card title="Add a version" icon="plus" description="Choose a checked WIM file and the Windows edition inside it. The version starts as a draft.">
                 @if ($readyFiles->isEmpty())
                     <p class="text-sm text-slate-600">No checked image file is waiting. Upload one or register one below first.</p>
@@ -111,6 +116,8 @@
                 </x-ui.card>
             @endif
 
+            </div>
+
             <x-ui.card title="Upload a WIM file" icon="upload" description="Large files are sent in pieces and can continue after an interruption. After the upload DMS checks the file (hash, editions inside), which takes a minute or two for a big image.">
                 @include('admin.imaging.partials.uploader', ['kind' => 'image', 'accept' => '.wim', 'label' => 'WIM file (an ESD must first be exported to WIM with DISM)'])
             </x-ui.card>
@@ -129,6 +136,7 @@
                 </x-ui.card>
             @endif
 
+            <div data-img-classic>
             <x-ui.card title="Image settings" icon="settings">
                 <form method="POST" action="{{ route('admin.imaging.update', $image) }}" class="grid gap-3 md:grid-cols-2">@csrf
                     <x-ui.field label="Name" for="i-name"><input id="i-name" class="ds-input" name="name" required maxlength="120" value="{{ $image->name }}"></x-ui.field>
@@ -141,6 +149,7 @@
                     <form method="POST" action="{{ route('admin.imaging.destroy', $image) }}" class="mt-3" onsubmit="return confirm('Delete this image?')">@csrf<x-ui.button type="submit" variant="danger" icon="trash-2">Delete image</x-ui.button></form>
                 @endif
             </x-ui.card>
+            </div>
         @endif
     </div>
 </x-admin-layout>

@@ -42,6 +42,7 @@
     $printerErrors = collect($errors->getBag('default')->messages())->filter(fn ($m, $k) => str_starts_with((string) $k, 'printers'))->flatten()->unique()->values();
 @endphp
 <x-printing.page :title="$editing ? 'Print profile' : 'New print profile'" description="Which printers PCs get and how they print" :link-errors="true">
+    @include('partials.modern-desk.printing-profile-form')
     @if ($editing && $rows->isEmpty())
         <section class="ds-alert" data-tone="warning" data-profile-no-printers role="status"><x-icon name="triangle-alert" :size="16" class="mt-0.5" /><div class="min-w-0">
             <p class="font-semibold">This profile has no printers.</p>
@@ -159,7 +160,7 @@
             </div>
         </section>
 
-        <section class="ds-card p-5" data-profile-default>
+        <section class="ds-card p-5" id="pk-default" data-profile-default>
             <h3 class="ds-card__title"><x-icon name="star" :size="16" /><span>Step 3.</span> <span>Default printer (optional)</span></h3>
             <p class="mt-1 text-sm text-slate-600">The printer that is chosen first when someone prints. It is set for each person when they sign in.</p>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
@@ -205,7 +206,7 @@
     </form>
 
     @if ($editing)
-        <section class="ds-card p-5" data-profile-assignments>
+        <section class="ds-card p-5" id="pk-who" data-profile-assignments>
             <h3 class="ds-card__title"><x-icon name="users" :size="16" /><span>Step 5.</span> <span>Who gets this profile</span></h3>
             <p class="mt-1 text-sm text-slate-600" data-profile-reach>This profile reaches {{ $reach }} PC(s) now.</p>
             @foreach ($conflicts as $c)
@@ -254,7 +255,7 @@
             @endif
         </section>
 
-        <section class="ds-card p-5" data-profile-status>
+        <section class="ds-card p-5" id="pk-report" data-profile-status>
             <h3 class="ds-card__title"><x-icon name="activity" :size="16" /><span>What the PCs report</span></h3>
             @if ($states->isEmpty())
                 <p class="mt-2 text-sm text-slate-600">No PC has reported these printers yet.</p>
@@ -278,7 +279,7 @@
     @endif
 
     @if ($canEdit)
-        <section class="ds-card p-5" data-profile-tools>
+        <section class="ds-card p-5" id="pk-tools" data-profile-tools>
             <h3 class="ds-card__title"><x-icon name="wrench" :size="16" /><span>Tools</span></h3>
             <div class="mt-3 grid gap-5 lg:grid-cols-2">
                 <div data-capture>

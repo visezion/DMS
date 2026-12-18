@@ -192,7 +192,7 @@
         background: var(--mu-panel-fill);
         -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
         box-shadow: 0 18px 44px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .08);
-        animation: mu-people-slide .55s cubic-bezier(.2, .8, .2, 1) both;
+        animation: mu-people-slide .55s cubic-bezier(.2, .8, .2, 1) backwards;
     }
     html[data-ui="modern"] .mu-desk-people .mu-people-list { animation-delay: .09s; }
     html[data-ui="modern"] .mu-desk-people .mu-people-read { animation-delay: .18s; }
@@ -222,7 +222,7 @@
     html[data-ui="modern"] .mu-people-list__search:focus-within { border-color: rgba(255, 255, 255, .5); box-shadow: 0 0 0 3px rgba(255, 255, 255, .1); }
     html[data-ui="modern"] .mu-people-list__search input[type="search"] { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 14px; box-shadow: none; padding: 0; }
     html[data-ui="modern"] .mu-people-list__rows { list-style: none; margin: 0; padding: 6px 8px 10px; overflow-y: auto; flex: 1 1 auto; display: grid; gap: 4px; align-content: start; }
-    html[data-ui="modern"] .mu-people-list__rows li { animation: mu-people-row-in .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--mu-i, 0) * 45ms + .25s); }
+    html[data-ui="modern"] .mu-people-list__rows li { animation: mu-people-row-in .5s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--mu-i, 0) * 45ms + .25s); }
     @keyframes mu-people-row-in { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-people-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border-radius: 14px; border: 1px solid transparent; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .18s, border-color .18s, box-shadow .18s; }
     html[data-ui="modern"] .mu-people-row:hover { background: rgba(255, 255, 255, .06); }
@@ -262,7 +262,7 @@
 
     {{-- Reading pane --}}
     html[data-ui="modern"] .mu-people-read { overflow: auto; padding: 22px 24px; }
-    html[data-ui="modern"] .mu-people-pane { display: grid; gap: 16px; align-content: start; animation: mu-people-pane-in .42s cubic-bezier(.2, .8, .2, 1) both; }
+    html[data-ui="modern"] .mu-people-pane { display: grid; gap: 16px; align-content: start; animation: mu-people-pane-in .42s cubic-bezier(.2, .8, .2, 1) backwards; }
     html[data-ui="modern"] .mu-people-pane[hidden] { display: none; }
     @keyframes mu-people-pane-in { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-people-pane__head { display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(255, 255, 255, .1); }

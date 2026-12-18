@@ -17,8 +17,10 @@
         @endif
     </x-slot:actions>
 
+    @include('partials.modern-desk.protection-group-detail', ['totalAll' => $totalAll, 'activeStatus' => $activeStatus, 'tabUrl' => $tabUrl])
+
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <nav class="flex flex-wrap gap-2" aria-label="Filter members by status">
+        <nav class="flex flex-wrap gap-2" aria-label="Filter members by status" data-x-classic-gd>
             <a href="{{ $tabUrl(null) }}" class="pr-tab {{ $activeStatus === [] ? 'is-active' : '' }}">All <span class="text-slate-500">{{ number_format($totalAll) }}</span></a>
             @foreach (ProtectionStatus::DISPLAY_STATUSES as $statusKey)
                 <a href="{{ $tabUrl($statusKey) }}" class="pr-tab {{ $activeStatus === [$statusKey] ? 'is-active' : '' }}">{{ ProtectionFormat::statusLabel($statusKey) }} <span class="text-slate-500">{{ number_format($statusCounts[$statusKey] ?? 0) }}</span></a>

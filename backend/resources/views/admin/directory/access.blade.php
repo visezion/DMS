@@ -1,8 +1,10 @@
 <x-admin-layout title="Temporary admin rights" heading="Directory">
     @php $tones = ['requested' => 'warning', 'approved' => 'info', 'active' => 'success', 'rejected' => 'neutral', 'expired' => 'neutral', 'revoked' => 'neutral', 'revoking' => 'warning', 'failed' => 'danger']; @endphp
     @include('admin.directory.partials.subnav', ['title' => 'Temporary administrator rights', 'description' => 'Temporary admin rights on a computer', 'help' => 'Give someone administrator rights on one computer for a limited time. You confirm with your own password, the computer removes the rights on time by itself, and everything is audited. On a computer protected by DMS Freeze, a restart also takes the rights away.'])
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-access')
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-dir-classic>
         <x-ui.card title="Requests and rights" icon="clock" flush>
             @if($grants->count() === 0)
                 <x-ui.empty icon="clock" title="No requests yet." text="Use the form below to give someone administrator rights on one computer for a limited time." />

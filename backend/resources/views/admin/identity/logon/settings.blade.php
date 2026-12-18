@@ -2,6 +2,10 @@
     <div class="space-y-5" data-logon-settings>
         @include('admin.identity.logon.partials.subnav', ['title' => 'Windows sign-in', 'description' => 'Sign in to Windows with directory accounts'])
 
+        @include('partials.modern-desk.directory-kit')
+        @include('partials.modern-desk.logon-settings')
+
+        <div class="space-y-5" data-dir-classic>
         @php
             $ldapChosen = ! empty($s['ldap_connector_id']);
             $sambaChosen = ! empty($s['samba_connector_id']);
@@ -92,5 +96,6 @@
                 <div><x-ui.button variant="primary" type="submit" icon="check">Save settings</x-ui.button></div>
             @endif
         </form>
+        </div>
     </div>
 </x-admin-layout>

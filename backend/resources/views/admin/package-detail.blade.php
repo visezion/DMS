@@ -25,6 +25,18 @@
             'running', 'acked', 'dispatched' => 'info',
             default => 'neutral',
         };
+        // Modern view: how each version's installs went (success / failed / waiting PCs), from the jobs and runs already loaded.
+        $verRoll = [];
+        foreach ($deploymentJobs as $rollJob) {
+            if (! str_starts_with((string) $rollJob->job_type, 'install_')) { continue; }
+            $rollVid = (string) (($rollJob->payload ?? [])['package_version_id'] ?? '');
+            $rollRun = $runSummaryByJob[$rollJob->id] ?? null;
+            $verRoll[$rollVid] ??= ['success' => 0, 'failed' => 0, 'pending' => 0, 'jobs' => 0];
+            $verRoll[$rollVid]['jobs']++;
+            $verRoll[$rollVid]['success'] += (int) ($rollRun->success_runs ?? 0);
+            $verRoll[$rollVid]['failed'] += (int) ($rollRun->failed_runs ?? 0);
+            $verRoll[$rollVid]['pending'] += (int) ($rollRun->pending_runs ?? 0);
+        }
     @endphp
     <style>
         .pkg-page [hidden] { display: none !important; }
@@ -51,6 +63,9 @@
     </style>
 
     <div class="pkg-page space-y-6">
+        {{-- Modern view: the app-page hero and the rollout dock (the classic header, summary and counters below are hidden there). --}}
+        @include('partials.modern-desk.software-detail')
+        @include('partials.modern-desk.software-detail-sections')
         <x-ui.page-header :title="$package->name" :data-title="true" :description="$typeLabel" icon="package">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.packages')">Back to Packages</x-ui.button>
             <x-ui.button variant="primary" icon="plus" href="#add-version">Add a version</x-ui.button>
@@ -98,6 +113,24 @@
                                 <x-ui.button size="sm" variant="ghost" icon="trash-2" type="submit">Delete version</x-ui.button>
                             </form>
                         </div>
+
+                        @php $roll = $verRoll[(string) $version->id] ?? null; @endphp
+                        @if ($roll)
+                            {{-- Modern view: where this version went and how it did. --}}
+                            <div class="mu-only swd-roll" data-version-rollout>
+                                <div class="swd-roll__bar" role="img" aria-label="{{ \App\Support\Admin\UiText::t('Rollout') }}">
+                                    @if ($roll['success'] > 0)<span class="is-ok" style="flex-grow: {{ $roll['success'] }}"></span>@endif
+                                    @if ($roll['pending'] > 0)<span class="is-warn" style="flex-grow: {{ $roll['pending'] }}"></span>@endif
+                                    @if ($roll['failed'] > 0)<span class="is-bad" style="flex-grow: {{ $roll['failed'] }}"></span>@endif
+                                    @if (($roll['success'] + $roll['failed'] + $roll['pending']) === 0)<span class="is-none" style="flex-grow: 1"></span>@endif
+                                </div>
+                                <p class="swd-roll__text">
+                                    <span class="is-ok"><span>Succeeded:</span> <b translate="no">{{ $roll['success'] }}</b></span>
+                                    <span class="is-bad"><span>Failed:</span> <b translate="no">{{ $roll['failed'] }}</b></span>
+                                    <span class="is-warn"><span>Waiting:</span> <b translate="no">{{ $roll['pending'] }}</b></span>
+                                </p>
+                            </div>
+                        @endif
 
                         <dl class="pkg-facts mt-3">
                             <dt>Installer</dt>
@@ -425,7 +458,7 @@
         </x-ui.card>
 
         {{-- History: where each version went and how it did, in words. --}}
-        <x-ui.card title="Install history" description="Every install and uninstall of this package, newest first." icon="history" :flush="true">
+        <x-ui.card id="install-history" title="Install history" description="Every install and uninstall of this package, newest first." icon="history" :flush="true">
             @if ($deploymentJobs->isEmpty())
                 <div class="p-4"><x-ui.empty title="Not installed anywhere yet" text="Open Install on PCs under a version to send it to a PC, a group or every PC." icon="download" /></div>
             @else
@@ -467,7 +500,7 @@
             @endif
         </x-ui.card>
 
-        <section class="ds-card" style="border-color: var(--ds-danger-bd)">
+        <section class="ds-card pkg-danger" style="border-color: var(--ds-danger-bd)">
             <div class="ds-card__header"><div class="min-w-0"><h2 class="ds-card__title"><x-icon name="trash-2" :size="16" /><span>Delete package</span></h2><p class="ds-card__desc">Removes the package with all its versions, files and install jobs. PCs that have it get an uninstall job.</p></div>
                 <form method="POST" action="{{ route('admin.packages.delete', $package->id) }}" onsubmit="return confirm('Delete this package with all its versions, files and install jobs? PCs that have it get an uninstall job.');">
                     @csrf

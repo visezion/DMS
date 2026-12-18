@@ -18,6 +18,28 @@
         <p class="mt-1">A cron job (Linux) or Task Scheduler entry (Windows) must run <span class="pr-mono">php artisan schedule:run</span> every minute. Without it no window opens, and a window the scheduler misses is recorded as missed, never run late. This engine build also cannot lock users out during maintenance, so schedules never request it.</p>
     </section>
 
+    @php
+        $muStats = [];
+        if ($tab === 'schedules') {
+            $muRows = collect($schedules->items());
+            $muOn = $muRows->where('enabled', true)->count();
+            $muLate = $muRows->filter(fn ($r) => $r['enabled'] && ($t = ProtectionTime::parse($r['next_run_at'])) !== null && $t->lt(now()->subMinutes(5)))->count();
+            $muSoon = $muRows->filter(fn ($r) => $r['enabled'] && ProtectionTime::parse($r['next_run_at']) !== null)->sortBy(fn ($r) => ProtectionTime::parse($r['next_run_at'])->getTimestamp())->first();
+            $muSoonAt = $muSoon ? ProtectionTime::parse($muSoon['next_run_at']) : null;
+            $muStats = [
+                ['label' => 'Schedules', 'value' => number_format($schedules->total())],
+                ['label' => 'Enabled', 'value' => number_format($muOn), 'tone' => $muOn > 0 ? 'ok' : null, 'hint' => 'On this page'],
+                ['label' => 'Overdue', 'value' => number_format($muLate), 'tone' => $muLate > 0 ? 'bad' : 'ok', 'hint' => $muLate > 0 ? 'Is the scheduler running?' : null],
+                ['label' => 'Next run', 'value' => $muSoonAt ? $muSoonAt->setTimezone($appZone)->locale(app()->getLocale())->translatedFormat('j M, H:i') : 'None', 'hint' => $muSoon['name'] ?? null],
+            ];
+        } elseif ($tab === 'history') {
+            $muStats = [['label' => 'Runs', 'value' => number_format($executions->total())]];
+        } elseif ($tab === 'blackouts') {
+            $muStats = [['label' => 'Blackout periods', 'value' => number_format($blackouts->total())]];
+        }
+    @endphp
+    @include('partials.modern-desk.protection-admin-strip', ['stats' => $muStats])
+
     <nav class="flex flex-wrap gap-2" aria-label="Maintenance sections">
         @foreach ($tabs as $key => $label)
             <a href="{{ route('admin.protection.schedules', ['tab' => $key]) }}" class="pr-tab {{ $tab === $key ? 'is-active' : '' }}" data-tab="{{ $key }}">{{ $label }}</a>

@@ -178,6 +178,7 @@
         }
     </style>
 <div class="jd-shell space-y-4">
+        @include('partials.modern-desk.ops-job-detail')
         @php
             $statusBadgeTone = match ($status) {
                 'completed' => 'success',
@@ -186,6 +187,7 @@
                 default => 'warning',
             };
         @endphp
+        <div data-ops-classic>
         <x-ui.page-header :title="\App\Support\Admin\JobTypeLabel::label($job->job_type)" :description="match ((string) ($job->target_type ?? '')) { 'group' => 'Group job', 'device' => 'Device job', default => 'Job' }" :help="'Job '.$job->id.'. Shows the status of this job on each device and lets you retry or cancel it where allowed.'" icon="list-checks">
             <x-ui.badge :tone="$statusBadgeTone" :label="\App\Support\Admin\JobTypeLabel::statusLabel($job->status)" />
             @unless($isProtectionJob)
@@ -196,9 +198,10 @@
             @endunless
             <x-ui.button variant="secondary" icon="arrow-left" :href="route('admin.jobs')">Back to Jobs</x-ui.button>
         </x-ui.page-header>
+        </div>
 
         @if($protectionNoticeRuns > 0)
-            <section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 jd-reveal" id="protection-notice-banner">
+            <section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 jd-reveal jd-notice" id="protection-notice-banner">
                 <p class="font-semibold">Workstation Protection: this change will be discarded at restart.</p>
                 <p class="mt-1 text-xs">{{ $protectionNoticeRuns }} of {{ $runs->count() }} {{ \Illuminate\Support\Str::plural('run', $runs->count()) }} reported that the device was protected while this ran. Everything written to a protected volume is thrown away at the next restart, so the change will not last. Use a maintenance window to make changes that stay.
                     @if($canOpenProtection)<a href="{{ route('admin.protection.schedules', ['tab' => 'now']) }}" class="font-semibold underline">Open Maintenance Schedules</a>@endif</p>
@@ -238,12 +241,14 @@
             </section>
         @endif
 
+        <div data-ops-classic>
         <x-ui.hero :tone="$statusBadgeTone === 'info' ? 'accent' : $statusBadgeTone" :icon="['success' => 'circle-check', 'danger' => 'circle-x', 'info' => 'refresh-cw', 'warning' => 'clock'][$statusBadgeTone]"
             :title="\App\Support\Admin\JobTypeLabel::statusLabel($job->status)" :eyebrow="\App\Support\Admin\JobTypeLabel::label($job->job_type)"
             :text="$runSummary['failed'] > 0 ? 'Open a failed run below to see what went wrong.' : ($runSummary['active'] > 0 ? 'Devices pick this up when they next check in.' : ($runSummary['total'] === 0 ? 'No device has reported on this job yet.' : 'Every run has finished.'))" data-job-summary>
         </x-ui.hero>
+        </div>
 
-        <section class="ds-stats">
+        <section class="ds-stats" data-ops-classic>
             <x-ui.stat label="Target Type" :value="\App\Support\Admin\JobTypeLabel::targetTypeLabel($job->target_type)" icon="server" />
             <x-ui.stat label="Priority" :value="$job->priority" icon="layers" />
             <x-ui.stat label="Runs Total" :value="$runSummary['total']" icon="list-checks" />
@@ -252,7 +257,7 @@
         </section>
 
         <section class="grid gap-4 xl:grid-cols-3 jd-reveal">
-            <x-ui.card title="Job Metadata" icon="info" class="xl:col-span-1">
+            <x-ui.card title="Job Metadata" icon="info" class="xl:col-span-1" data-ops-classic>
                 <div class="space-y-3 text-sm">
                     @if (filled($targetName ?? null))
                         <div>
@@ -310,7 +315,7 @@
                     @endphp
 
                     <x-ui.timeline-item :tone="$runTone">
-                    <details class="jd-run-card rounded-xl border border-slate-200 bg-white p-3" {{ $isFailed ? 'open' : '' }}>
+                    <details id="run-{{ $run->id }}" class="jd-run-card rounded-xl border border-slate-200 bg-white p-3" {{ $isFailed ? 'open' : '' }}>
                         <summary class="list-none cursor-pointer">
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <div>

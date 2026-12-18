@@ -38,7 +38,20 @@
         @endif
     </x-slot:actions>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    @php
+        $muVersions = collect($policies->items())->flatMap(fn ($p) => $p['versions']);
+        $muAssigned = (int) $muVersions->sum('assigned_device_count');
+        $muApplied = (int) $muVersions->sum('applied_device_count');
+        $muIdle = $muVersions->filter(fn ($v) => empty($v['assignments']))->count();
+    @endphp
+    @include('partials.modern-desk.protection-admin-strip', ['stats' => [
+        ['label' => 'Protection policies', 'value' => number_format($policies->total())],
+        ['label' => 'Versions', 'value' => number_format($muVersions->count()), 'hint' => 'On this page'],
+        ['label' => 'Devices assigned', 'value' => number_format($muAssigned), 'hint' => 'On this page'],
+        ['label' => 'Reported it applied', 'value' => number_format($muApplied), 'tone' => $muAssigned > $muApplied ? 'warn' : ($muAssigned > 0 ? 'ok' : null), 'hint' => 'On this page'],
+        ['label' => 'Not assigned yet', 'value' => number_format($muIdle), 'tone' => $muIdle > 0 ? 'warn' : 'ok', 'hint' => 'Versions on this page'],
+    ]])
+    <section data-mu-guide class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <x-ui.section title="How a protection policy reaches a device" icon="list-checks" />
         <ol class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-3 xl:grid-cols-5">
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">1. Create.</span> Use the catalog preset <span class="font-medium">DMS Native Protection: freeze C:</span> <span class="text-[11px] text-slate-400" translate="no">workstation_protection_vhdx</span>, or <span class="font-medium">Microsoft UWF: Freeze C:</span> <span class="text-[11px] text-slate-400" translate="no">workstation_protection_baseline</span> on editions that include UWF, or add a protection rule <span class="text-[11px] text-slate-400" translate="no">workstation_protection</span> to a policy version. Exclusions that would let system changes persist are rejected.</li>
@@ -48,7 +61,7 @@
         <p class="mt-3 text-xs text-slate-500">A policy carries configuration only. It never forces a freeze or thaw on a device whose engine is already initialized, so applying it again cannot undo an operator's thaw or a running maintenance session.</p>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-provider-guide>
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-provider-guide data-mu-guide>
         <x-ui.section title="Which provider should a policy use?" icon="shield-check" />
         <p class="mt-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-provider-product><span class="font-semibold">Choose one of two providers.</span> On Windows Pro (most lab and office PCs) use DMS Native Protection <span class="text-[11px] text-slate-400" translate="no">vhdx</span>: it needs no driver certificate and no Microsoft UWF, but it is <span class="font-semibold">experimental, not production-ready and pending validation</span>, and BitLocker is not available with it. Microsoft UWF <span class="text-[11px] text-slate-400" translate="no">uwf</span> is the choice for Enterprise, Education and IoT editions, which include it.</p>
         <div class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-2">

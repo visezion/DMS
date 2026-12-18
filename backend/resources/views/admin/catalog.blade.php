@@ -37,8 +37,12 @@
         $defaultCount = $totalCatalog - $customCount;
         $ruleTypes = $catalogItems->pluck('item.rule_type')->filter()->unique()->count();
         $createRemoveMode = old('remove_mode', 'auto');
+        // The edit form's fields have no label; name each one for the eye and for screen readers.
+        $fieldHint = fn (string $text): string => 'aria-label="'.e(\App\Support\Admin\UiText::t($text)).'" placeholder="'.e(\App\Support\Admin\UiText::t($text)).'"';
     @endphp
-<div class="catalog-shell space-y-4">
+<div class="catalog-shell swp-page space-y-4">
+        {{-- Modern view: the preset shelf (its own title, counters and "New preset"; the classic header and counters are hidden there). --}}
+        @include('partials.modern-desk.software-policy-catalog')
         <x-ui.page-header title="Policy Catalog" description="Reusable policy templates" help="Create reusable rule templates for faster policy authoring, then maintain them in one place." icon="library">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
         </x-ui.page-header>
@@ -50,7 +54,7 @@
         </section>
 
         <section class="grid gap-4 lg:grid-cols-[1.05fr,1.45fr]">
-            <x-ui.card title="Create Catalog Preset" description="Build a reusable one-click policy template with apply and remove behavior." icon="plus" class="self-start">
+            <x-ui.card title="Create Catalog Preset" description="Build a reusable one-click policy template with apply and remove behavior." icon="plus" class="self-start swp-create">
                 <form method="POST" action="{{ route('admin.policies.catalog.create') }}" class="space-y-4">
                     @csrf
 
@@ -174,7 +178,7 @@
                                     <button
                                         type="button"
                                         onclick="const d=this.closest('.catalog-item')?.querySelector('.catalog-edit-shell'); if(d){d.open=!d.open;}"
-                                        class="ds-btn ds-btn--secondary ds-btn--sm"
+                                        class="ds-btn ds-btn--secondary ds-btn--sm" data-preset-edit title="{{ \App\Support\Admin\UiText::t('Edit') }}" aria-label="{{ \App\Support\Admin\UiText::t('Edit') }}"
                                     >
                                         <x-icon name="pencil" :size="16" /><span>Edit</span>
                                     </button>
@@ -182,7 +186,7 @@
                                         <form method="POST" action="{{ route('admin.policies.catalog.delete', $item['key'] ?? '') }}" onsubmit="return confirm('Remove this catalog preset?')">
                                             @csrf
                                             @method('DELETE')
-                                            <x-ui.button variant="danger" size="sm" icon="trash-2" type="submit">Delete</x-ui.button>
+                                            <x-ui.button variant="danger" size="sm" icon="trash-2" type="submit" title="{{ \App\Support\Admin\UiText::t('Delete') }}" aria-label="{{ \App\Support\Admin\UiText::t('Delete') }}">Delete</x-ui.button>
                                         </form>
                                     @endif
                                 </div>
@@ -195,16 +199,16 @@
                                     @method('PATCH')
 
                                     <div class="grid gap-3 sm:grid-cols-2">
-                                        <input name="label" value="{{ $item['label'] ?? '' }}" required class="field" />
-                                        <input name="name" value="{{ $item['name'] ?? '' }}" required class="field" />
+                                        <input name="label" value="{{ $item['label'] ?? '' }}" required class="field" {!! $fieldHint('Label') !!} />
+                                        <input name="name" value="{{ $item['name'] ?? '' }}" required class="field" {!! $fieldHint('Policy Name') !!} />
                                     </div>
 
                                     <div class="grid gap-3 sm:grid-cols-2">
-                                        <input name="slug" value="{{ $item['slug'] ?? '' }}" required class="field mono text-xs" />
-                                        <input name="category" list="policy-category-options" value="{{ $item['category'] ?? '' }}" required class="field" />
+                                        <input name="slug" value="{{ $item['slug'] ?? '' }}" required class="field mono text-xs" {!! $fieldHint('Slug') !!} />
+                                        <input name="category" list="policy-category-options" value="{{ $item['category'] ?? '' }}" required class="field" {!! $fieldHint('Category') !!} />
                                     </div>
 
-                                    <input name="description" value="{{ $item['description'] ?? '' }}" class="field" />
+                                    <input name="description" value="{{ $item['description'] ?? '' }}" class="field" {!! $fieldHint('Description') !!} />
 
                                     <div class="grid gap-3 sm:grid-cols-2">
                                         <select name="applies_to" class="field">

@@ -12,7 +12,7 @@
         <x-ui.page-header :title="$title" :description="$description" icon="activity" eyebrow="Software usage" :dataTitle="$dataTitle" />
         <x-ui.tabs label="Software usage sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route'], ['days' => $days]), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
         @if ($showPeriod)
-            <nav class="flex flex-wrap items-center gap-2 text-sm" aria-label="Period" data-period>
+            <nav class="flex flex-wrap items-center gap-2 text-sm" aria-label="Period" data-period data-su-period-classic>
                 <span class="text-slate-600">Period:</span>
                 @foreach (\App\Services\SoftwareUsage\SoftwareUsageReport::PERIODS as $p)
                     <a href="{{ route($periodRoute, $periodParams + ['days' => $p]) }}" data-period-link="{{ $p }}" @if ($p === (int) $days) aria-current="true" @endif

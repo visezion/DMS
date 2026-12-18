@@ -13,7 +13,8 @@
 {{-- The short page name (eyebrow) is the single h1; the page-header carries the main actions, the hero below it carries the state. --}}
 <x-ui.page-header :title="$eyebrow" :description="$short ?? ''" :help="trim(($title !== '' ? $title.'. ' : '').($description ?? ''))" :icon="$heroIcon">
     @foreach ($actions as $i => $action)
-        <x-ui.button :variant="$i === 0 ? 'primary' : 'secondary'" :href="$action['href'] ?? '#'">{{ $action['label'] ?? '' }}</x-ui.button>
+        {{-- Modern view: plain "Open ..." links duplicate the stage dial, so they are hidden there (data-ei-nav); real actions such as New Chat stay. --}}
+        <x-ui.button :variant="$i === 0 ? 'primary' : 'secondary'" :href="$action['href'] ?? '#'" :data-ei-nav="str_contains((string) ($action['href'] ?? ''), 'new=') ? null : 'true'">{{ $action['label'] ?? '' }}</x-ui.button>
     @endforeach
 </x-ui.page-header>
 

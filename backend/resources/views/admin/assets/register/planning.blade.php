@@ -1,5 +1,8 @@
 <x-assets.page title="Replacement planning" description="Computers due for replacement" help="Lists computers that meet the thresholds you set. DMS ships with no thresholds: a rule you leave empty is not applied. Assets without the needed data are marked unknown instead of being guessed.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    {{-- Modern view only: the forecast board (partials/modern-desk/assets-planning); it hides the classic sections marked data-apl-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.assets-planning')
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-apl-classic>
         <h3 class="text-lg font-semibold text-slate-900">Thresholds</h3>
         @if ($can['manage'])
             <form method="post" action="{{ route('admin.assets.planning.save') }}" class="mt-3 grid gap-3 md:grid-cols-3" data-planning-form>
@@ -16,7 +19,7 @@
             <p class="mt-2 text-sm text-slate-600">Only people with the Manage assets permission can change thresholds.</p>
         @endif
     </section>
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-replacement-plan>
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-replacement-plan data-apl-classic>
         @php $flagged = $plan->filter(fn ($p) => $p['reasons'] !== []); $unknown = $plan->filter(fn ($p) => $p['reasons'] === [] && $p['unknown'] !== []); @endphp
         <h3 class="text-lg font-semibold text-slate-900">Candidates ({{ $flagged->count() }})</h3>
         @if ($flagged->isEmpty())

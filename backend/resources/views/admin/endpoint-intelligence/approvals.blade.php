@@ -14,6 +14,10 @@
         'tones' => ['pending' => $pendingCount > 0 ? 'warning' : null, 'waiting_over_30_min' => $waitingLong > 0 ? 'danger' : null, 'approved_today' => 'success'],
     ])
 
+    {{-- Modern view: the decision deck (partials/modern-desk/intelligence-approvals) replaces the table card below, which stays for the classic view. --}}
+    @include('partials.modern-desk.intelligence-approvals')
+
+    <div data-ei-classic>
     <x-ui.card title="The latest 40 requests, waiting ones first" description="Approval requests" icon="user-check" flush>
         @if ($approvals->isEmpty())
             <x-ui.empty title="No approval requests yet." text="Requests appear here when a response action needs a person to decide." icon="user-check">
@@ -71,10 +75,16 @@
         <p id="approval-output" class="mx-4 mb-4 hidden rounded-xl border px-4 py-3 text-sm" role="status"></p>
     </x-ui.card>
     </div>
+    </div>
 
     <script>
         function approvalMessage(text, ok) {
             const output = document.getElementById('approval-output');
+            const modernOutput = document.querySelector('[data-approval-output]');
+            if (modernOutput) {
+                modernOutput.textContent = text;
+                modernOutput.dataset.state = ok ? 'ok' : 'bad';
+            }
             output.textContent = text;
             output.className = 'mx-4 mb-4 mt-4 rounded-xl border px-4 py-3 text-sm ' + (ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800');
         }

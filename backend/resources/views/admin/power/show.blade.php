@@ -31,6 +31,9 @@
             @if ($can['manage'])<x-ui.button icon="pencil" :href="route('admin.power.edit', ['scheduleId' => $schedule->id])">Edit</x-ui.button>@endif
         </x-ui.page-header>
 
+        {{-- Modern view only: the flight deck hero replaces the summary below (partials/modern-desk/power-show). --}}
+        @include('partials.modern-desk.power-show')
+
         {{-- The schedule at a glance: days, the two times on a day bar, the next action and the safety settings. --}}
         <section class="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm" data-power-summary>
             <div class="h-1.5" style="background: {{ $sky }}"></div>
@@ -169,7 +172,7 @@
                 @endif
             </section>
 
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-power-readiness>
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="pw-readiness" data-power-readiness>
                 <h3 class="flex items-center gap-2 font-semibold text-slate-900"><x-icon name="list-checks" :size="18" /><span>Wake-up readiness</span></h3>
                 <p class="mt-1 text-sm text-slate-600">DMS wakes PCs with Wake-on-LAN. Check reads the PCs and changes nothing. Prepare switches on what Windows needs (the network card, Fast Startup off) and, if you tick the box, Wake-on-LAN in the BIOS of Dell, HP and Lenovo business PCs. PCs with another BIOS need Wake-on-LAN switched on in the BIOS once by hand; this table shows which ones. Undo puts back what Prepare changed. Verified appears only after a PC really woke up by itself.</p>
                 @if ($wolCounts !== [])
@@ -217,7 +220,7 @@
 
         @if ($can['manage'])
             <div class="grid gap-6 lg:grid-cols-2">
-                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-power-actions>
+                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="pw-actions" data-power-actions>
                     <h3 class="flex items-center gap-2 font-semibold text-slate-900"><x-icon name="play" :size="18" /><span>Test it now</span></h3>
                     <p class="mt-1 text-sm text-slate-600">Run one action on this schedule's PCs right away, with the same safeguards: PCs with someone signed in (when that box is ticked), a running room session, a maintenance window or an update run are left alone. Both buttons need your password.</p>
                     <form method="post" class="mt-4 space-y-3">@csrf
@@ -249,7 +252,7 @@
         @endif
 
         {{-- Run history as a timeline: one node per run, the per-PC results folded inside. --}}
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-power-runs>
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="pw-runs" data-power-runs>
             <h3 class="flex items-center gap-2 font-semibold text-slate-900"><x-icon name="history" :size="18" /><span>Run history</span></h3>
             @if ($runs->isEmpty())
                 <p class="mt-2 text-sm text-slate-600">Nothing has run yet.</p>
@@ -297,7 +300,7 @@
 
         {{-- Turning the schedule off or deleting it, kept apart from the everyday actions. --}}
         @if ($can['manage'])
-            <section class="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm dark:border-rose-400/30" data-power-danger>
+            <section class="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm dark:border-rose-400/30" id="pw-danger" data-power-danger>
                 <h3 class="flex items-center gap-2 font-semibold text-rose-800 dark:text-rose-300"><x-icon name="triangle-alert" :size="18" /><span>Turn off or delete</span></h3>
                 <p class="mt-1 text-sm text-slate-600">A turned-off schedule keeps its settings and history but does nothing. Deleting removes the schedule and its history.</p>
                 <div class="mt-3 flex flex-wrap items-end gap-3">

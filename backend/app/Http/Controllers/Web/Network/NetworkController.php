@@ -77,6 +77,8 @@ class NetworkController extends Controller
     {
         return view('admin.network.switches', [
             'switches' => NetworkSwitch::query()->orderBy('name')->get(),
+            // One grouped query for the modern rack view: ports up and total per switch.
+            'portStats' => \App\Models\Network\NetworkPort::query()->selectRaw("switch_id, count(*) as total, sum(case when oper_status = 'up' then 1 else 0 end) as up")->groupBy('switch_id')->get()->keyBy('switch_id'),
             'credentials' => NetworkSnmpCredential::query()->orderBy('name')->get(['id', 'name', 'version']),
             'probes' => $this->onlineDevices(),
             'can' => $this->can($request),

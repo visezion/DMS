@@ -4,6 +4,15 @@
     $spaceTone = fn (?string $status) => match ($status) { 'attached' => 'emerald', 'detached' => 'amber', 'missing', 'error' => 'rose', default => 'slate' };
 @endphp
 <x-protection.page title="Saved-data space" description="Space for users' files" help="Space that keeps users' files across restarts on PCs whose other drives are restored. Shows what PCs report.">
+    @php
+        $muSp = collect($spaces->items());
+        $muBad = $muSp->filter(fn ($s) => in_array($s['status'] ?? null, ['missing', 'error', 'detached'], true))->count();
+    @endphp
+    @include('partials.modern-desk.protection-admin-strip', ['stats' => [
+        ['label' => 'Reported spaces', 'value' => number_format($spaces->total())],
+        ['label' => 'Attached', 'value' => number_format($muSp->where('status', 'attached')->count()), 'tone' => 'ok', 'hint' => 'On this page'],
+        ['label' => 'Needs attention', 'value' => number_format($muBad), 'tone' => $muBad > 0 ? 'warn' : 'ok', 'hint' => 'Detached, missing or error'],
+    ]])
     <section class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-persistent-notice>
         <p class="font-semibold">Persistent spaces work with the native kernel driver, on a thawed host volume.</p>
         <p class="mt-1">A persistent space is a fixed-size virtual disk (64 MiB to 1 TiB, up to 8 per volume) with a drive letter or hidden. Its contents survive restarts on a frozen volume. <strong>Creating or deleting a space changes the volume layout, so the host volume must be thawed</strong>: <span>a device whose volume is frozen refuses the change.</span> <span class="text-[11px] text-slate-400" translate="no">persistent_space_requires_thawed</span> <span>Thaw the device, change the spaces, then freeze again.</span> <span>The UWF provider does not support persistent spaces.</span> <span class="text-[11px] text-slate-400" translate="no">provider_unavailable</span> The engine also keeps its own <em>state space</em> (kind &quot;state&quot;) on a frozen system volume; it is listed here but you do not manage it.</p>

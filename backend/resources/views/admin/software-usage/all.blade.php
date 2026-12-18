@@ -1,5 +1,8 @@
 <x-software-usage.page title="All programs" description="The programs used most on your PCs" :days="$days" periodRoute="admin.software-usage.all" :periodParams="['q' => $q]">
-    <x-ui.card title="Top programs by hours" description="Every program that ran on a PC that reports usage, most hours first, with the number of PCs that used it. Programs inside the Windows folder and the DMS agent itself are left out." icon="activity">
+    {{-- Modern view only: the leaderboard (partials/modern-desk/software-usage-all); it hides the classic card marked data-suall-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.software-usage-all')
+    <x-ui.card title="Top programs by hours" description="Every program that ran on a PC that reports usage, most hours first, with the number of PCs that used it. Programs inside the Windows folder and the DMS agent itself are left out." icon="activity" data-suall-classic>
         <x-slot:actions>
             <form method="get" action="{{ route('admin.software-usage.all') }}" class="flex items-end gap-2" data-search>
                 <input type="hidden" name="days" value="{{ $days }}">

@@ -3,7 +3,10 @@
     $types = ['created' => 'sky', 'inventory' => 'violet', 'assigned' => 'emerald', 'unassigned' => 'slate', 'moved' => 'indigo', 'status' => 'amber', 'repair' => 'orange', 'maintenance' => 'orange', 'retired' => 'slate', 'disposed' => 'rose'];
 @endphp
 <x-assets.page :title="$asset->asset_tag.' '.($asset->name ? '- '.$asset->name : '')" description="Life history of this equipment" help="One record for the whole life of this equipment: what it is, who has it, where it is, what it cost and everything that happened to it.">
-    <section class="grid gap-4 lg:grid-cols-3">
+    {{-- Modern view only: the product sheet (partials/modern-desk/assets-asset); it hides the classic blocks marked data-ashow-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.assets-asset')
+    <section class="grid gap-4 lg:grid-cols-3" data-ashow-classic>
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2" data-asset-summary>
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-lg font-semibold text-slate-900">Details</h3>
@@ -71,7 +74,7 @@
         </div>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-asset-history>
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-asset-history data-ashow-classic>
         <h3 class="text-lg font-semibold text-slate-900">History</h3>
         <p class="text-xs text-slate-500">Append-only: entries cannot be edited or deleted.</p>
         <ol class="mt-3 space-y-2 text-sm">

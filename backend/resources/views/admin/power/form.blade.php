@@ -67,6 +67,9 @@
     <div class="space-y-5" data-power-form>
         <x-ui.page-header :title="$schedule->exists ? 'Edit power schedule' : 'New power schedule'" description="Choose groups or PCs, the weekdays and the times" icon="power" />
 
+        {{-- Modern view only: the live ticket above the form, and the glass skin (partials/modern-desk/power-form). --}}
+        @include('partials.modern-desk.power-form')
+
         <form method="post" action="{{ $action }}" class="pf-card">@csrf
             {{-- Name --}}
             <div class="pf-row">

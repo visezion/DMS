@@ -10,6 +10,7 @@ return [
             'Open the Service tab to see the health of the sign-in service, or the Settings tab to change how sign-in works.',
         ],
         'sees' => [
+            'In Modern view: a success ring, a drawing line chart, filter pills and a timeline of attempts; switches and steppers; the service dock; the account life track; and rule cards with their approval state.',
             'Four numbers for the chosen period: successful sign-ins, failed sign-ins, average time and the time 95 out of 100 sign-ins stay under.',
             'A bar chart of sign-ins per hour (per day for long periods), green-blue for successful and red for failed.',
             'A table with time, user, computer, action, result, reason and time taken.',
@@ -34,6 +35,7 @@ return [
             'Join a computer to the domain from DMS: choose it (and an OU for a new computer account if you like) and press Join to the domain. It joins at its next check-in and restarts about a minute later.',
         ],
         'sees' => [
+            'In Modern view: a success ring, a drawing line chart, filter pills and a timeline of attempts; switches and steppers; the service dock; the account life track; and rule cards with their approval state.',
             'Service state, version, last report time and token age.',
             'OpenLDAP servers and Samba domain controllers with reachable or failed and the answer time.',
             'The active package with its version, size and SHA-256 fingerprint.',
@@ -59,6 +61,7 @@ return [
             'Set the tile label, an optional help line, and how long sign-in records are kept. Press Save settings.',
         ],
         'sees' => [
+            'In Modern view: a success ring, a drawing line chart, filter pills and a timeline of attempts; switches and steppers; the service dock; the account life track; and rule cards with their approval state.',
             'Only selections and policies. Connection details and account passwords stay in Integrations.',
             'A read-only view if you may see but not change these settings.',
         ],
@@ -81,6 +84,7 @@ return [
             'Run now, or run past the safety limit after typing DISABLE.',
         ],
         'sees' => [
+            'In Modern view: a success ring, a drawing line chart, filter pills and a timeline of attempts; switches and steppers; the service dock; the account life track; and rule cards with their approval state.',
             'The mode, the last run and the last preview with every account they touch and why.',
             'Every AD account DMS knows, its person, its state and the last error.',
         ],
@@ -104,6 +108,7 @@ return [
             'Preview and run the changes on the Account lifecycle page.',
         ],
         'sees' => [
+            'In Modern view: a success ring, a drawing line chart, filter pills and a timeline of attempts; switches and steppers; the service dock; the account life track; and rule cards with their approval state.',
             'Every rule in priority order with what it checks, what it gives and whether it is in effect.',
             'The DMS security groups and how many members DMS added to each.',
         ],

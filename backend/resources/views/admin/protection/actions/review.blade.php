@@ -9,7 +9,10 @@
     $allSkipped = $count > 0 && $sendCount === 0;
 @endphp
 <x-protection.page :title="'Review: '.$op->label" description="Check before confirming" help="Nothing has been sent yet. Check which devices are affected and what will happen, then confirm.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-review-targets>
+    {{-- Modern view only: the confirmation sheet header (partials/modern-desk/protection-pc-review); it replaces the affected-devices card below. --}}
+    @include('partials.modern-desk.protection-pc-review')
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-review-targets data-pd-classic>
         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Affected devices</p>
         <p class="mt-2 text-4xl font-semibold text-slate-900" data-target-count>{{ number_format($count) }} <span class="text-lg font-normal text-slate-500">{{ $noun }}</span></p>
         <p class="mt-1 text-sm text-slate-600">{{ $payload['description'] }}</p>
@@ -67,7 +70,7 @@
             <a href="{{ $returnTo }}" class="pr-btn pr-btn-secondary" data-review-back>Back to the computers</a>
         </div>
     @else
-    <form method="POST" action="{{ route('admin.protection.actions.confirm', ['token' => $token]) }}" class="space-y-5" id="review-form">
+    <form method="POST" action="{{ route('admin.protection.actions.confirm', ['token' => $token]) }}" class="space-y-5 pd-plain" id="review-form">
         @csrf
 
         @if ($op->fields)

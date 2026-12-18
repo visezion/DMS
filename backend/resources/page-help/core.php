@@ -72,7 +72,6 @@ return [
             'Enroll New Device opens the enrollment page.',
             'Search filters by hostname, mesh ID, OS or device ID. Clear removes the filter.',
             'Cards and List (the two buttons next to Search) show the devices as cards or as a compact list with Details and a menu for Re-enroll, Delete and Force Delete. The choice is kept in this browser.',
-            'In Modern view the Fleet wall is the whole page: its search, filters and page numbers sit in the wall, and the menu button on each screen offers Details, Re-enroll, Delete, Force Delete and Quick Edit, so the separate list is not shown there.',
             'Details opens the full device page.',
             'Re-enroll asks for confirmation, then revokes the device identity. The PC stops being managed and does not come back until you run the agent install command on it again, as administrator.',
             'Quick Edit lets you change the device status and Save it.',
@@ -80,6 +79,7 @@ return [
             'Force Delete removes the device and its server-side records immediately, without waiting for the uninstall. It asks for your admin password.',
         ],
         'sees' => [
+            'In Modern view: in the modern view each device is a glass card with a status orb, a recency meter, its group and agent version; hover or focus a card for Details, Re-enroll, Delete, Force Delete and Quick Edit. A device page opens as an object view: a hero with live state and memory, storage and policy rings, an actions dock, and tabs for Overview, Software, Policies, Activity, Protection and Remote and power.',
             'One row per device with hostname, OS name and version, agent version and last check-in time.',
             'Status badge: Online (checked in within the last 2 minutes), Offline, Pending (enrollment not finished) or Quarantined.',
             'Summary tiles with the total, and counts that are highlighted in amber or red when something needs attention.',
@@ -112,6 +112,7 @@ return [
             'Packages On This Device: Open package goes to the package, Uninstall queues an uninstall, Re-run retries a failed deployment.',
         ],
         'sees' => [
+            'In Modern view: in the modern view each device is a glass card with a status orb, a recency meter, its group and agent version; hover or focus a card for Details, Re-enroll, Delete, Force Delete and Quick Edit. A device page opens as an object view: a hero with live state and memory, storage and policy rings, an actions dock, and tabs for Overview, Software, Policies, Activity, Protection and Remote and power.',
             'Overview: hostname, OS and version, agent version and build, status and last check-in. Device ID is shown for support.',
             'Workstation Protection panel: status, provider, requested mode, pending restart and last report, including native driver details when reported.',
             'Device Inventory: the latest hardware and software snapshot sent by the agent, with sync and snapshot times and the raw JSON.',
@@ -190,6 +191,7 @@ return [
             'Open Agent Delivery goes to the page where you build or activate a release when none is active.',
         ],
         'sees' => [
+            'In Modern view: three numbered steps (device, way, installer link), the trust-root and certificate warnings as status bars, the install command with copy buttons, and the five latest tokens as a list.',
             'Platform tabs on the left. Windows enrollment is the supported flow on this page.',
             'Active release name, and the three steps: prepare token, launch installer, verify enrollment.',
             'Installer Ready panel with the PowerShell script and the Command Prompt launcher once generated.',
@@ -218,7 +220,7 @@ return [
             'Open Group shows the group page where you manage members, policies and packages.',
             'Delete removes the group after confirmation.',
             'Use the search box to filter groups by name.',
-            'In Modern view each group is an orbit: its PCs are dots on slowly turning rings, lit while the PC is online, with the number of PCs in the middle. Open group opens it; Manage members and Delete are in the menu (the three dots) of the card.',
+            'In Modern view each group is an orbit: its PCs are dots on slowly turning rings, lit while the PC is online, with the number of PCs in the middle. Open group, Manage members and Show on orbit are quick actions on the card; Delete is in its menu (the three dots).',
             'In Modern view the Fleet orbit sits above the groups: every PC around DMS, one sector per device group, lit while it is online. Select a PC or a group to see it in the Selected panel, or type in Find a PC; Open device and Open group go to their pages.',
         ],
         'sees' => [
@@ -275,6 +277,7 @@ return [
             'Back to Groups returns to the list.',
         ],
         'sees' => [
+            'In Modern view: a ring of PCs online, whether the group is static or dynamic, counts that jump to their section, and a row of actions.',
             'Summary tiles with PC, policy, package, printer and print profile counts.',
             'PCs in this group with each device status and agent version, and whether the group is Static or a Dynamic rule.',
             'Policies of this group with the policy version and its status.',
@@ -307,6 +310,7 @@ return [
             'Archive and clear completed saves a snapshot and clears completed jobs. Archive and clear all does the same for all jobs.',
         ],
         'sees' => [
+            'In Modern view: you see jobs on a timeline, an updates readiness board, rollout rings, a release shelf for agents, and a Dispatch or Schedule button that opens the form as a side sheet.',
             'Header chips: kill switch enabled or disabled, retry attempts and backoff seconds.',
             'Jobs Timeline columns: Job, Type, Target, Status, Priority, Created, Actions.',
             'Statuses: pending, acked, running, completed, failed, not compliant, canceled, expired.',
@@ -365,9 +369,10 @@ return [
             'Search and the package type filter narrow the cards.',
             'Open Package shows versions and deployment history.',
             'Delete removes the package and all its versions, files and jobs after confirmation.',
-            'In Modern view each package is one card: Open Package opens it, and Delete is in the menu (the three dots) of the card.',
+            'In Modern view each package is one card: Open Package opens it, and Delete package is in the rollout dock of the package page, which asks first.',
         ],
         'sees' => [
+            'In Modern view: a shelf of your packages with search and type filters, a package page with its rollout dock and a rollout bar per version, the app catalog as tiles, and the import as three steps.',
             'Summary tiles: package count and publisher count.',
             'One card per package with name, publisher, type, number of versions, deployments, latest version and last update.',
             'Package types: winget, msi, exe, custom, config_file and archive_bundle (shown as color tags on the card).',
@@ -395,6 +400,7 @@ return [
             '"Another app from winget" adds any winget package id, for the whole PC or only the signed-in user.',
         ],
         'sees' => [
+            'In Modern view: a shelf of your packages with search and type filters, a package page with its rollout dock and a rollout bar per version, the app catalog as tiles, and the import as three steps.',
             'One card per app with its publisher, category, a short description and its winget id.',
             '"In your packages: open" when the app is already a package; nothing is added twice.',
             'Search results: name, winget id and latest version, up to 50 at a time. Under the search box: how many apps the catalog lists and when it was updated.',
@@ -421,6 +427,7 @@ return [
             '"Discard the download" removes the downloaded file.',
         ],
         'sees' => [
+            'In Modern view: a shelf of your packages with search and type filters, a package page with its rollout dock and a rollout bar per version, the app catalog as tiles, and the import as three steps.',
             'File name, size, SHA-256 and the recognized installer type: MSI, Inno Setup, NSIS, WiX Burn or Squirrel.',
             'Why a download could not be used, for example a ZIP archive, a page that is not an installer, or an address inside your network.',
         ],
@@ -443,6 +450,7 @@ return [
             'Delete version removes one version with its file. Delete package removes the whole package. PCs that have it get an uninstall job.',
         ],
         'sees' => [
+            'In Modern view: a shelf of your packages with search and type filters, a package page with its rollout dock and a rollout bar per version, the app catalog as tiles, and the import as three steps.',
             'Tiles: the number of versions and of successful, failed and waiting installs.',
             'Versions: for each one its installer file, its silent switches or MSI options, how DMS checks it and how it is uninstalled.',
             'Install history: when, where (a PC or a group), what, the status and how many PCs succeeded, failed or are still waiting. Details opens the job.',
@@ -473,6 +481,7 @@ return [
             'A policy with the "Privileged (runs as SYSTEM)" badge has a version that can run a free-form command on devices. It cannot be sent to a device until an administrator with the privileged execution permission confirms it with their own password on the policy page.',
         ],
         'sees' => [
+            'In Modern view: rule cards with a state lamp, the rule type, reach (groups, PCs, versions) and last pushed; on a policy, a hero with priority and reach, a section bar and a version rail; on categories, inline Add, Rename and Delete.',
             'Totals over all your policies: how many there are, how many are active, assigned and privileged.',
             'One row per policy with name, status, category, number of versions, what it is assigned to (groups and PCs, or Not assigned yet) and last update.',
             'The preset gallery: each card says what it does and whether it is for groups, PCs or both. The selected preset also says whether removing the policy sets the PCs back.',
@@ -507,6 +516,7 @@ return [
             'A privileged version assigned to many devices needs "I confirm this wide scope" on the assignment form.',
         ],
         'sees' => [
+            'In Modern view: rule cards with a state lamp, the rule type, reach (groups, PCs, versions) and last pushed; on a policy, a hero with priority and reach, a section bar and a version rail; on categories, inline Add, Rename and Delete.',
             'Summary tiles such as the category.',
             'Each version with its number, status, apply and remove details and its assignments.',
             'Remove mode: Auto (generated), JSON, or Command. This decides how the policy is undone.',
@@ -539,6 +549,7 @@ return [
             'Back to Policies returns to the policy list.',
         ],
         'sees' => [
+            'In Modern view: rule cards with a state lamp, the rule type, reach (groups, PCs, versions) and last pushed; on a policy, a hero with priority and reach, a section bar and a version rail; on categories, inline Add, Rename and Delete.',
             'Catalog Presets: both default and custom presets.',
             'Each card shows label, category, rule type, description, what it applies to and the remove mode and type.',
             'Message "No catalog presets found." when the search has no match.',
@@ -565,6 +576,7 @@ return [
             'Back to Policies returns to the policy list.',
         ],
         'sees' => [
+            'In Modern view: rule cards with a state lamp, the rule type, reach (groups, PCs, versions) and last pushed; on a policy, a hero with priority and reach, a section bar and a version rail; on categories, inline Add, Rename and Delete.',
             'Category Directory with one row per category.',
             'Usage badges for policies and presets. The color goes from gray (not used) through green (little use) to amber (5 or more uses).',
             'A hint that explains usage before you rename or delete.',
@@ -591,6 +603,7 @@ return [
             'Make Active selects the release new installs use. Delete removes a release after confirmation.',
         ],
         'sees' => [
+            'In Modern view: you see jobs on a timeline, an updates readiness board, rollout rings, a release shelf for agents, and a Dispatch or Schedule button that opens the form as a side sheet.',
             'Agent Backend Server status: not configured, running or not running, with host, port and start command.',
             'Agent Releases table: version, file, size, status (Active or Inactive), whether the build is signed (and by which certificate thumbprint) and actions.',
             'Generated Installer Bundle: script URL, download URL, one-liner and CMD script with an expiry time.',
@@ -694,6 +707,7 @@ return [
             'Read each control in the Checklist and follow the advice for any warning.',
         ],
         'sees' => [
+            'In Modern view: the gate track, apps waiting for approval, policy readiness rings, the PC wall (Application control); the GPO shelf, the change journal and the per-PC layer stack (Group Policy); the control list (Security hardening).',
             'Summary tiles with open warnings, critical and high counts, and warning pressure as a percentage.',
             'The time of the last check. The target is to keep warnings under 10 percent.',
             'Hardening Radar with three groups: Command Integrity (signed envelopes, replay checks, hash policy), Operational Containment (kill switch, retries, rollout limits) and Environment Posture (HTTPS, debug, session cookie, environment profile).',

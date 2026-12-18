@@ -14,6 +14,7 @@
     <x-ui.page-header title="Incident Timeline" description="Events in this incident" :help="$incident->title.'. The timeline lists the related findings and actions in the order they happened.'" icon="siren">
         <x-ui.button variant="secondary" icon="arrow-left" :href="route('admin.intelligence.incidents')">Open Incidents</x-ui.button>
     </x-ui.page-header>
+    @include('partials.modern-desk.intelligence-shell')
 
 
     <section class="ds-stats">

@@ -13,9 +13,10 @@
             };
         };
     @endphp
-    <x-ui.page-header :title="$titleHtml" :description="'Workflow run · '.$L::status($run->status)" help="Shows every step of this run and what became of it. Dry runs never change anything." icon="history">
+    @include('partials.modern-desk.automation-runs', ['part' => 'run'])
+    <div data-au-classic><x-ui.page-header :title="$titleHtml" :description="'Workflow run · '.$L::status($run->status)" help="Shows every step of this run and what became of it. Dry runs never change anything." icon="history">
         <x-ui.button :href="route('admin.automation.runs')">All runs</x-ui.button>
-    </x-ui.page-header>
+    </x-ui.page-header></div>
     @if (session('status'))<x-ui.alert tone="success" data-status>{{ session('status') }}</x-ui.alert>@endif
     @if ($errors->any())<x-ui.alert tone="danger" data-errors>@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
     @if ($run->dry_run)<x-ui.alert tone="info" data-dry-run>This was a dry run. Steps that would change something were only simulated; nothing was sent or changed.</x-ui.alert>@endif
@@ -35,13 +36,13 @@
         </x-ui.hero>
     @endif
 
-    <section class="ds-stats">
+    <section class="ds-stats" data-au-classic>
         <x-ui.stat label="Status" :value="$L::status($run->status)" icon="activity" :tone="$stepTone($run->status) === 'danger' ? 'danger' : ($stepTone($run->status) === 'success' ? 'success' : ($stepTone($run->status) === 'warning' ? 'warning' : null))" />
         <x-ui.stat label="Steps" :value="$steps->count()" icon="list-checks" :no-translate="true" />
         <x-ui.stat label="Devices" :value="$run->device_count" icon="laptop" :no-translate="true" />
     </section>
 
-    <x-ui.card title="Steps" icon="list-checks" data-steps>
+    <x-ui.card title="Steps" icon="list-checks" data-steps data-au-classic>
         @if ($steps->isEmpty())
             <x-ui.empty title="No step has run yet." text="Steps appear here as the run reaches them." icon="list-checks" />
         @else

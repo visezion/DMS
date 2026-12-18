@@ -59,10 +59,10 @@
                 var counter = form.querySelector('[data-pr-count]');
                 var all = form.querySelector('input[name="all_matching"]');
                 var submit = form.querySelector('[data-pr-submit]');
-                function boxes() { return form.querySelectorAll('input[name="device_ids[]"]'); }
+                function boxes() { return form.querySelectorAll('input[name="device_ids[]"]:not(:disabled)'); }
                 // The device table, and its select-all box, come after this bar in the form: they are not in the page yet
                 // when this script runs, so the box is looked up whenever it is needed, never once at load time.
-                function master() { return form.querySelector('[data-pr-select-all]'); }
+                function master() { return form.querySelector('[data-pr-select-all]:not(:disabled)'); }
                 function refresh() {
                     var n = 0;
                     boxes().forEach(function (b) { if (b.checked) { n++; } });

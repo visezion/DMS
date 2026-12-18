@@ -14,8 +14,12 @@
 <x-admin-layout :title="$title.' - Network'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-network-page>
-        <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="network" eyebrow="Network" />
-        <x-ui.tabs label="Network sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
+        {{-- Modern view: the topology node strip replaces the page header and the section tabs. --}}
+        @include('partials.modern-desk.network-kit')
+        <div class="space-y-5" data-net-classic>
+            <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="network" eyebrow="Network" />
+            <x-ui.tabs label="Network sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
+        </div>
         @if (is_string($networkError) && $networkError !== '')
             <x-ui.alert tone="danger" data-network-error><p class="font-semibold">{{ $networkError }}</p></x-ui.alert>
         @endif

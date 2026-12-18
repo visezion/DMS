@@ -2,7 +2,10 @@
     @php $rule = $group->rule ?? ['match' => 'all', 'conditions' => []]; @endphp
     @include('admin.directory.partials.subnav', ['title' => $group->name, 'description' => 'Directory group', 'help' => ($group->kind === 'dynamic' ? 'Dynamic group: members follow the rule.' : 'Static group.').' '.$effective.' person(s) in total, counting nested groups.'])
 
-    <div class="space-y-6">
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-group')
+
+    <div class="space-y-6" data-dir-classic>
         @if($readOnly)
             <x-ui.alert tone="warning"><span data-readonly-note>This group comes from {{ $sourceLabel }} and is read-only here. Membership follows the source directory.</span></x-ui.alert>
         @endif

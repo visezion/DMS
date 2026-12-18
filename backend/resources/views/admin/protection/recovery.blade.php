@@ -4,7 +4,10 @@
     $opTone = fn (?string $status) => match ($status) { 'issued' => 'emerald', 'approved' => 'sky', 'pending_approval' => 'amber', 'rejected', 'expired' => 'rose', default => 'slate' };
 @endphp
 <x-protection.page title="Recovery codes and approvals" description="Codes and approvals" help="Give a recovery code to someone locked out at a PC, and decide requests that are waiting for an admin's password.">
-    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Recovery coverage">
+    {{-- Modern view only: the key rack (partials/modern-desk/protection-pc-recovery); it replaces the five coverage tiles below. --}}
+    @include('partials.modern-desk.protection-pc-recovery')
+
+    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Recovery coverage" data-pd-classic>
         <x-protection.metric label="Devices with a recovery key" :value="number_format($coverage['devices_with_recovery_key'])" hint="Codes can be produced for these" />
         <x-protection.metric label="Engines installed" :value="number_format($coverage['engines_installed'])" />
         <x-protection.metric label="Installed without a key" :value="number_format($coverage['engines_installed_without_key'])" hint="No code possible until the key arrives" :tone="$coverage['engines_installed_without_key'] > 0 ? 'amber' : 'slate'" />
@@ -59,8 +62,8 @@
     </section>
 
     @if ($can['recovery'])
-        <section class="grid gap-5 xl:grid-cols-2">
-            <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section class="grid gap-5 xl:grid-cols-2 pd-plain">
+            <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="give-code">
                 <x-ui.section title="Give someone a recovery code" icon="key-round" />
                 <p class="mt-1 text-sm text-slate-600">The person at the device reads the 9-digit challenge from its screen. Enter it here with the purpose and a reason; you get the 10-digit response.</p>
                 <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">An emergency recovery code needs your own password below; the code is shown at once and the confirmation is audited. The response is shown once, on the next page, and is not stored anywhere. Do not refresh that page. Each request is audited with the reason and the last three digits of the challenge only.</p>

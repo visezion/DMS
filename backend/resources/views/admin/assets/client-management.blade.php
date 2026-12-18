@@ -1,8 +1,11 @@
 <x-admin-layout title="Client Management" heading="Client Management">
     <x-ui.page-header title="Client management" description="Device activity and linked assets" help="Shows device activity and which assets are linked to deployments. Use it to see what each client is doing and where an asset is used." icon="laptop" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
+    {{-- Modern view only: the roll call (partials/modern-desk/assets-clients); it hides the classic blocks marked data-acl-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.assets-clients')
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4" data-acl-classic>
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Client Operations</p>
@@ -31,7 +34,7 @@
         </div>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4" data-acl-classic>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

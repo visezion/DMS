@@ -25,9 +25,10 @@
         .group-create-form .gc-mode { display: flex; align-items: flex-start; gap: 0.5rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); padding: 0.75rem; }
     </style>
     <div class="group-create-form space-y-4">
-        <x-ui.page-header title="Create Group" description="Create a device group" help="Create the group now. You can always add more members, policies, and packages later." icon="users">
+        @include('partials.modern-desk.groups-create')
+        <div data-gc-classic><x-ui.page-header title="Create Group" description="Create a device group" help="Create the group now. You can always add more members, policies, and packages later." icon="users">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.groups')">Back to Groups</x-ui.button>
-        </x-ui.page-header>
+        </x-ui.page-header></div>
 
         <section class="ds-card"><div class="ds-card__body">
             <form method="POST" action="{{ route('admin.groups.create') }}" class="space-y-5" data-group-create-form>

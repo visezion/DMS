@@ -10,13 +10,15 @@
         $badgeTone = ['rose' => 'danger', 'amber' => 'warning', 'emerald' => 'success', 'slate' => 'neutral'][$statusTone] ?? 'neutral';
         $heroIcon = ['rose' => 'shield-alert', 'amber' => 'triangle-alert', 'emerald' => 'shield-check', 'slate' => 'refresh-cw'][$statusTone] ?? 'refresh-cw';
     @endphp
+    @include('partials.modern-desk.ops-patch-device')
+    <div data-ops-classic>
     <x-ui.hero :tone="$heroTone" data-device-card>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <x-ui.badge :tone="$badgeTone" data-device-status>{{ $statusLabel }}</x-ui.badge>
             @if ($card['protected'])<x-ui.badge tone="info" icon="lock">Protected: updates are installed only inside a patch window</x-ui.badge>@endif
         </div>
         @if ($scan)
-            <p class="mt-3 text-sm text-slate-600">Last scan {{ $scan->scanned_at?->diffForHumans() }}. Missing: {{ $scan->missing_critical }} critical, {{ $scan->missing_important }} important, {{ $scan->missing_moderate + $scan->missing_low + $scan->missing_unrated }} other.
+            <p class="mt-3 text-sm text-slate-600"><span>Last scan</span> {{ $scan->scanned_at?->diffForHumans() }}. <span>Missing: {{ $scan->missing_critical }} critical, {{ $scan->missing_important }} important, {{ $scan->missing_moderate + $scan->missing_low + $scan->missing_unrated }} other.</span>
                 @if ($scan->reboot_required) A restart is waiting. @endif</p>
             @if ($scan->last_install)<p class="mt-1 text-xs text-slate-500">Last install: {{ $scan->last_install['installed'] ?? 0 }} installed, {{ $scan->last_install['failed'] ?? 0 }} failed @if (! empty($scan->last_install['deferred'])), deferred ({{ str_replace('_', ' ', $scan->last_install['deferred']) }})@endif.</p>@endif
         @else
@@ -26,6 +28,7 @@
             <form method="post" action="{{ route('admin.patch.devices.scan', ['deviceId' => $device->id]) }}" class="mt-3">@csrf<x-ui.button variant="primary" size="sm" icon="refresh-cw" type="submit">Scan now</x-ui.button></form>
         @endif
     </x-ui.hero>
+    </div>
 
     <x-ui.card title="Missing updates" icon="list-checks" data-device-missing>
         @if (count($card['missing']) === 0)

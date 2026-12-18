@@ -128,7 +128,7 @@
 
     html[data-ui="modern"] .mu-only.mu-desk-bk {
         display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); gap: 18px; color: #f4f4f5;
-        animation: mu-bk-in .5s cubic-bezier(.2, .8, .2, 1) both; text-shadow: 0 1px 6px rgba(0, 0, 0, .55);
+        animation: mu-bk-in .5s cubic-bezier(.2, .8, .2, 1) backwards; text-shadow: 0 1px 6px rgba(0, 0, 0, .55);
     }
     @keyframes mu-bk-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-bk-stage-box, html[data-ui="modern"] .mu-bk-side {

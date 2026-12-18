@@ -14,6 +14,10 @@
     .policy-rule-form.policy-rule-form > label { margin-top: 0.35rem; }
     .policy-rule-form textarea, .policy-rule-form select, .policy-rule-form input { max-width: 100%; }
 </style>
+{{-- Modern view only: the policy as an object view (partials/modern-desk/policies-object); it hides the classic header and number cards. --}}
+    @include('partials.modern-desk.policies-object')
+
+    <div data-pd-classic>
 <x-ui.page-header :title="$policy->name" description="Policy settings and versions" help="Edit this policy's settings and manage its versions below." icon="scroll-text">
         <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
         <x-ui.button variant="primary" icon="plus" href="#publish-version">Publish New Version</x-ui.button>
@@ -28,10 +32,11 @@
         <x-ui.stat label="Versions" :value="$versions->count()" icon="history" />
         <x-ui.stat label="Priority" :value="(int) ($policy->priority ?? 50)" icon="sliders-horizontal" />
     </section>
+    </div>
 
     <div class="grid gap-4 lg:grid-cols-5">
-        <x-ui.card title="Policy Settings" icon="settings" class="policy-shell lg:col-span-3">
-            <form method="POST" action="{{ route('admin.policies.update', $policy->id) }}" class="grid gap-2">
+        <x-ui.card id="policy-settings" title="Policy Settings" icon="settings" class="policy-shell lg:col-span-3">
+            <form id="policy-settings-form" method="POST" action="{{ route('admin.policies.update', $policy->id) }}" class="grid gap-2">
                 @csrf
                 @method('PATCH')
                 <label class="text-xs text-slate-500">Policy Name</label>
@@ -571,6 +576,7 @@ C:\ProgramData\DMS\Uwf</textarea>
         </form>
     </x-ui.card>
 
+    <div id="policy-versions">
     <x-ui.section class="mt-6" title="Versions" text="Each version holds the rules and its assignments." icon="history" />
     <div class="space-y-4 mt-3">
         @forelse($versions as $version)
@@ -634,7 +640,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                     ? max(64, min(1048576, (int) $uwfConfigDefault['overlay_critical_threshold_mb']))
                     : null;
             @endphp
-            <div class="ds-card policy-shell" data-policy-version="{{ $version->version_number }}">
+            <div class="ds-card policy-shell" id="policy-version-{{ $version->version_number }}" data-policy-version="{{ $version->version_number }}">
               <div class="ds-card__body">
                 <details class="group" @if($loop->first) open @endif>
                     <summary class="list-none cursor-pointer flex items-center justify-between gap-3">
@@ -1227,8 +1233,9 @@ C:\ProgramData\DMS\Uwf</textarea>
             </x-ui.empty>
         @endforelse
     </div>
+    </div>
 
-    <x-ui.card class="mt-6" style="border-color: var(--ds-danger-bd)" title="Danger zone" description="Deleting a policy cannot be undone. Delete its versions first." icon="triangle-alert">
+    <x-ui.card id="policy-danger" class="mt-6" style="border-color: var(--ds-danger-bd)" title="Danger zone" description="Deleting a policy cannot be undone. Delete its versions first." icon="triangle-alert">
         <form method="POST" action="{{ route('admin.policies.delete', $policy->id) }}" onsubmit="return confirm('Delete this policy? Versions must be deleted first.')">
             @csrf
             @method('DELETE')

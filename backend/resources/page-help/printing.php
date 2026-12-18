@@ -12,6 +12,7 @@ return [
             'In the PaperCut card, click Refresh status or check that a username exists in PaperCut.',
         ],
         'sees' => [
+            'In Modern view: the Print Room rail switches sections; the lamp shows whether printing is on; the paper path shows the next setup step with its button; each tray opens the PCs behind that status; cards show a dot for on, off or needs attention.',
             'Tiles: how many printers exist, how many are turned on, how many assignments there are and how many PCs were refused.',
             'PCs by printer sync status: waiting, sent to the PC, done, partly done, failed or refused.',
             'A yellow note when printing is turned off.',
@@ -33,6 +34,7 @@ return [
             'Click Edit on a row to change it, choose who gets it or delete it.',
         ],
         'sees' => [
+            'In Modern view: the Print Room rail switches sections; the lamp shows whether printing is on; the paper path shows the next setup step with its button; each tray opens the PCs behind that status; cards show a dot for on, off or needs attention.',
             'One row per printer: name, kind (IPP, shared SMB or direct TCP/IP), address, location, who gets it (groups, PCs and the print profiles that contain it) and whether it is turned on.',
         ],
         'know' => [
@@ -49,6 +51,7 @@ return [
             'Fill in the fields that appear for that kind and click Save.',
         ],
         'sees' => [
+            'In Modern view: you see a nameplate or recipe card with the live name and lamp, a capsule to pick the kind or step, glass sheets for the fields, and a floating Save capsule.',
             'Only the fields the chosen kind needs. A problem is shown under its field and in a list at the top of the page.',
         ],
         'know' => [
@@ -67,6 +70,7 @@ return [
             'Delete the printer at the bottom of the page.',
         ],
         'sees' => [
+            'In Modern view: you see a nameplate or recipe card with the live name and lamp, a capsule to pick the kind or step, glass sheets for the fields, and a floating Save capsule.',
             'How many PCs the printer reaches now.',
             'The groups and PCs it is assigned to, and the print profiles that contain it.',
         ],
@@ -141,6 +145,7 @@ return [
             'For a PC refused because of an old agent, click Update the agent.',
         ],
         'sees' => [
+            'In Modern view: the Print Room rail switches sections; the lamp shows whether printing is on; the paper path shows the next setup step with its button; each tray opens the PCs behind that status; cards show a dot for on, off or needs attention.',
             'Per PC: when it last answered, why it was refused, and per printer what went wrong.',
         ],
         'know' => [
@@ -160,6 +165,7 @@ return [
             'Click Export to save a profile as a file, and Import a print profile to use one from another DMS server.',
         ],
         'sees' => [
+            'In Modern view: the Print Room rail switches sections; the lamp shows whether printing is on; the paper path shows the next setup step with its button; each tray opens the PCs behind that status; cards show a dot for on, off or needs attention.',
             'One row per profile: its printers, the groups and PCs it is given to, how many PCs it reaches, its priority and whether it is turned on.',
         ],
         'know' => [
@@ -181,6 +187,7 @@ return [
             'Save, then choose the groups and PCs that get the profile.',
         ],
         'sees' => [
+            'In Modern view: you see a nameplate or recipe card with the live name and lamp, a capsule to pick the kind or step, glass sheets for the fields, and a floating Save capsule.',
             'The numbered steps, one card per printer with its settings, and the tools to read options from a PC and upload a PrintTicket.',
         ],
         'know' => [
@@ -200,6 +207,7 @@ return [
             'Export the profile to a file, make a copy or delete it.',
         ],
         'sees' => [
+            'In Modern view: you see a nameplate or recipe card with the live name and lamp, a capsule to pick the kind or step, glass sheets for the fields, and a floating Save capsule.',
             'How many PCs the profile reaches, and where another profile wins over it.',
             'Per PC and printer: whether the printer is installed and whether its settings were applied.',
         ],

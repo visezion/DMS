@@ -1,7 +1,10 @@
 <x-admin-layout title="USB imaging kits" heading="Imaging">
-    <div class="space-y-5" data-imaging-kits>
+    <div class="space-y-5" data-img-page data-imaging-kits>
         @include('admin.imaging.partials.subnav', ['title' => 'USB imaging kits', 'description' => 'Image new or broken PCs from a stick', 'icon' => 'usb'])
 
+        @include('admin.imaging.partials.modern-kits')
+
+        <div data-img-classic class="space-y-5">
         <x-ui.alert tone="info">
             <div>
                 A kit puts an approved image on PCs that cannot re-image themselves (new, empty or broken). Build the stick on a Windows PC that has the
@@ -60,5 +63,6 @@
                 @endif
             </x-ui.card>
         @endif
+        </div>
     </div>
 </x-admin-layout>

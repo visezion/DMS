@@ -90,7 +90,7 @@
 
     html[data-ui="modern"] .mu-only.mu-desk-security {
         display: grid !important; grid-template-columns: minmax(300px, 440px) minmax(0, 1fr); gap: 20px; align-items: stretch; color: #f1f3f6;
-        animation: mu-security-in .5s cubic-bezier(.2, .8, .2, 1) both;
+        animation: mu-security-in .5s cubic-bezier(.2, .8, .2, 1) backwards;
     }
     @keyframes mu-security-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-security-radar-box, html[data-ui="modern"] .mu-security-term {
@@ -121,7 +121,7 @@
     html[data-ui="modern"] .mu-security-mid span { margin-top: 4px; font-size: 11px; color: rgba(255, 255, 255, .72); letter-spacing: .06em; text-transform: uppercase; }
     html[data-ui="modern"] .mu-security-blip {
         position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; z-index: 2; background: #fb7185;
-        box-shadow: 0 0 0 2px rgba(0, 0, 0, .25); animation: mu-security-blip-in .5s ease both, mu-security-ping 1.8s ease-out infinite 1.2s;
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, .25); animation: mu-security-blip-in .5s ease backwards, mu-security-ping 1.8s ease-out infinite 1.2s;
     }
     html[data-ui="modern"] .mu-security-blip[data-prio="high"] { background: #fbbf24; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; }
     html[data-ui="modern"] .mu-security-blip:hover { transform: scale(1.6); }

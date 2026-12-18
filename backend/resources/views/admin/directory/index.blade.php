@@ -1,7 +1,9 @@
 <x-admin-layout title="Directory" heading="Directory">
     @include('admin.directory.partials.subnav', ['title' => 'Directory', 'description' => 'People, groups and computers', 'help' => 'The people, groups and computers of your organization. DMS keeps this itself; connecting a directory server or single sign-on is optional.'])
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-index')
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-dir-classic>
         <x-ui.hero tone="{{ $sources->isEmpty() ? 'neutral' : 'success' }}" icon="contact" title="Your directory" text="Everyone and everything DMS knows about in your organization.">
             <div class="flex flex-wrap gap-2">
                 <x-ui.button variant="primary" icon="users" :href="route('admin.directory.users.index')">People</x-ui.button>

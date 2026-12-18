@@ -28,10 +28,10 @@
         </select>
     </label>
     <label class="text-xs text-slate-600">Check programs every (seconds, 2 to 60)<input class="pr-field w-full" type="number" name="enforce_interval_seconds" min="2" max="60" value="{{ $pick('enforce_interval_seconds', $profile->enforce_interval_seconds ?? 5) }}"></label>
-    <div class="space-y-1 text-sm text-slate-700 md:col-span-2">
-        <label class="flex items-center gap-2"><input type="checkbox" name="usb_block" value="1" @checked($box('usb_block', $profile->usb_block ?? false))> Block USB storage</label>
-        <label class="flex items-center gap-2"><input type="checkbox" name="block_messaging" value="1" @checked($box('block_messaging', $profile->block_messaging ?? false))> Close messaging apps</label>
-        <label class="flex items-center gap-2"><input type="checkbox" name="exam_mode" value="1" @checked($box('exam_mode', $profile->exam_mode ?? false))> Strict mode (USB, messaging, developer tools, private browsing, printing and clipboard history off)</label>
+    <div class="space-y-1 text-sm text-slate-700 md:col-span-2" data-switches>
+        <label class="flex items-center gap-2"><input type="checkbox" role="switch" name="usb_block" value="1" @checked($box('usb_block', $profile->usb_block ?? false))> Block USB storage</label>
+        <label class="flex items-center gap-2"><input type="checkbox" role="switch" name="block_messaging" value="1" @checked($box('block_messaging', $profile->block_messaging ?? false))> Close messaging apps</label>
+        <label class="flex items-center gap-2"><input type="checkbox" role="switch" name="exam_mode" value="1" @checked($box('exam_mode', $profile->exam_mode ?? false))> Strict mode (USB, messaging, developer tools, private browsing, printing and clipboard history off)</label>
     </div>
     <div class="md:col-span-2"><button class="pr-btn pr-btn-primary" type="submit">Save profile</button></div>
 </form>

@@ -31,6 +31,7 @@
             <x-ui.button variant="secondary" icon="file-text" :href="route('admin.intelligence.executive', $device->id)">Executive Summary</x-ui.button>
             <x-ui.button variant="secondary" icon="sparkles" :href="route('admin.intelligence.assistant')">AI Assistant</x-ui.button>
         </x-ui.page-header>
+        @include('partials.modern-desk.intelligence-shell')
 
         @if ($isLivePreview)
             <x-ui.alert tone="warning">

@@ -56,7 +56,7 @@
         ])
 
         <section class="grid gap-5 xl:grid-cols-[0.9fr,1.1fr]">
-            <x-ui.card title="Risk review checklist" description="What To Check" icon="list-checks">
+            <x-ui.card data-ei-classic title="Risk review checklist" description="What To Check" icon="list-checks">
                 <ol class="ds-steps">
                     <x-ui.step number="1" state="current" title="Confirm the signal is current">
                         <span>Latest risk update:</span> <span>{{ $latestRiskUpdate }}</span>

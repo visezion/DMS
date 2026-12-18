@@ -1,5 +1,6 @@
 <x-network.page title="Find an address" description="Find by IP, MAC, name or vendor" help="Search by IP address, MAC address, name or vendor. It looks through the addresses DMS has seen on the network and through the names of enrolled computers.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    @include('partials.modern-desk.network-search')
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-net-classic>
         <form method="get" action="{{ route('admin.network.search') }}" class="flex gap-2">
             <input name="q" value="{{ $term }}" placeholder="192.168.10.7, aa:bb:cc, printer, HP" class="ds-input max-w-md">
             <x-ui.button type="submit" variant="primary" size="sm">Search</x-ui.button>

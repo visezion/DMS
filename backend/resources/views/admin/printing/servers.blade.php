@@ -1,4 +1,6 @@
 <x-printing.page title="Print servers" description="Your CUPS and Samba print servers">
+    @include('partials.modern-desk.printing-servers')
+    <div data-pk-classic>
     <x-ui.card title="Servers" icon="server">
         <x-slot:actions>
             @if ($can['integrations'])
@@ -44,6 +46,7 @@
         @endif
         <p class="mt-3 text-xs text-slate-500">Turning a server off or removing it never removes printers from PCs. A server that printers still use cannot be deleted.</p>
     </x-ui.card>
+    </div>
     @include('admin.printing.partials.queues')
     @include('admin.printing.partials.server-setup')
     @include('admin.printing.partials.windows-shares')

@@ -1299,6 +1299,12 @@
                 card.querySelectorAll('a[href]').forEach(function (a) { inCard[a.pathname] = true; });
                 var repeats = Array.prototype.every.call(bar.querySelectorAll('a[href]'), function (a) { return inCard[a.pathname] === true; });
                 if (repeats) { node.classList.add('mu-same-as-card'); return; }
+                // A page whose own Modern layout already links every page of the section menu (its own segmented
+                // tabs or menu) needs no second copy, neither in the card nor beside the page.
+                var ownLinks = {};
+                pageEl.querySelectorAll('.mu-only a[href]').forEach(function (a) { if (!bar.contains(a)) ownLinks[a.pathname] = true; });
+                var ownMenu = Array.prototype.every.call(bar.querySelectorAll('a[href]'), function (a) { return ownLinks[a.pathname] === true || inCard[a.pathname] === true; });
+                if (ownMenu) { node.classList.add('mu-same-as-card'); return; }
                 // Software and updates: the card is the only menu. Pages of the section menu that the card does not list yet
                 // (for example Policy catalog) are added to the card, so the page has one menu, not two.
                 if (document.body.getAttribute('data-mu-app') === 'software') {
@@ -1315,7 +1321,33 @@
                             item.href = a.href;
                             if (active) item.setAttribute('aria-current', 'page');
                             var icon = a.querySelector('svg');
-                            if (icon) item.appendChild(icon.cloneNode(true));
+                            if (icon) {
+                                item.appendChild(icon.cloneNode(true));
+                            } else {
+                                // A section tab without its own icon still needs one: in the "icons only" menu mode
+                                // the label is hidden, and an icon-less row would be blank.
+                                var svgNs = 'http://www.w3.org/2000/svg';
+                                var fallback = document.createElementNS(svgNs, 'svg');
+                                fallback.setAttribute('viewBox', '0 0 24 24');
+                                fallback.setAttribute('width', '17');
+                                fallback.setAttribute('height', '17');
+                                fallback.setAttribute('fill', 'none');
+                                fallback.setAttribute('stroke', 'currentColor');
+                                fallback.setAttribute('stroke-width', '2');
+                                fallback.setAttribute('aria-hidden', 'true');
+                                fallback.setAttribute('focusable', 'false');
+                                fallback.setAttribute('class', 'ds-icon');
+                                [['8', ''], ['3', 'currentColor']].forEach(function (ring) {
+                                    var circle = document.createElementNS(svgNs, 'circle');
+                                    circle.setAttribute('cx', '12');
+                                    circle.setAttribute('cy', '12');
+                                    circle.setAttribute('r', ring[0]);
+                                    if (ring[1]) circle.setAttribute('fill', ring[1]);
+                                    fallback.appendChild(circle);
+                                });
+                                item.appendChild(fallback);
+                            }
+                            item.title = (a.textContent || '').replace(/\s+/g, ' ').trim();
                             var label = document.createElement('span');
                             label.className = 'mu-groupmenu__label';
                             label.textContent = (a.textContent || '').replace(/\s+/g, ' ').trim();

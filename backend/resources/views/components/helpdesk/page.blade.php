@@ -12,7 +12,8 @@
 @endphp
 <x-admin-layout :title="$title.' - Helpdesk'" :heading="$title" :title-is-data="$titleIsData">
     @include('admin.protection.partials.theme')
-    <div class="protection-shell space-y-5" data-helpdesk-page>
+    @include('partials.modern-desk.lg-forms')
+    <div class="protection-shell space-y-5 {{ request()->routeIs('admin.helpdesk.index') ? '' : 'lg-app hd-app' }}" data-helpdesk-page>
         <x-ui.page-header :title="$headerTitle" :description="$description" :help="$help" icon="life-buoy" eyebrow="Helpdesk" />
         <x-ui.tabs label="Helpdesk sections" :items="collect($tabs)->filter(fn ($t) => $u && $u->hasPermission($t[3]))->map(fn ($t) => ['label' => $t[0], 'url' => route($t[1]), 'active' => request()->routeIs(...$t[2])])->values()->all()" />
         @include('admin.helpdesk.partials.flash')

@@ -1,8 +1,11 @@
 <x-admin-layout title="Group images" heading="Imaging">
     @php $days = ['' => 'every day', 0 => 'Sunday', 1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday']; @endphp
-    <div class="space-y-5" data-imaging-assignments>
+    <div class="space-y-5" data-img-page data-imaging-assignments>
         @include('admin.imaging.partials.subnav', ['title' => 'Group images', 'description' => 'Which image each lab should run', 'icon' => 'layers'])
 
+        @include('admin.imaging.partials.modern-assignments')
+
+        <div data-img-classic class="space-y-5">
         <x-ui.alert tone="info">
             <div>Give a group (a lab) its image. The list shows which PCs run it (DMS writes a marker when it re-images a PC). With
                 <strong>automatic replacement</strong>, DMS re-images a wave of the other PCs in a weekly or daily window, with the newest version that passed its pilot (or the version you pinned).</div>
@@ -49,5 +52,6 @@
                 </form>
             </x-ui.card>
         @endif
+        </div>
     </div>
 </x-admin-layout>

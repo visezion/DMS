@@ -3,9 +3,12 @@
         // An option holds plain text only, so its words are translated here; the option itself is then left alone by the page translator.
         $statusWord = fn (?string $word): string => app(\App\Support\UiTextLocalizer::class)->translatePlain(\App\Support\AutomationLabels::status($word), app()->getLocale())['text'];
     @endphp
-    <x-ui.page-header title="AI helpers" description="Optional AI that only suggests" help="Optional. They summarize, explain and draft. They only propose: they cannot run, approve or publish anything, and they never see passwords or keys." icon="sparkles">
+    <div data-al-classic><x-ui.page-header title="AI helpers" description="Optional AI that only suggests" help="Optional. They summarize, explain and draft. They only propose: they cannot run, approve or publish anything, and they never see passwords or keys." icon="sparkles">
         <x-ui.button :href="route('admin.integrations.index')" icon="plug">AI model settings</x-ui.button>
-    </x-ui.page-header>
+    </x-ui.page-header></div>
+    {{-- Modern view: the assistant console (head, status lens, skill picker, one composer at a time, the answer as a reply). The forms stay the classic ones. --}}
+    <div class="al-wrap" style="display:contents">
+    @include('partials.modern-desk.automation-leftovers', ['part' => 'ai'])
     @if ($errors->any())<x-ui.alert tone="danger" data-errors>@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
 
     @php
@@ -13,6 +16,7 @@
         $licTone = ['green' => 'success', 'amber' => 'warning', 'red' => 'danger'];
     @endphp
     <div data-ai-status>
+        <span class="mu-only al-orb" data-mode="{{ $ai['mode'] }}"><x-icon name="sparkles" :size="22" /></span>
         <p class="mb-1 flex items-center gap-2 font-semibold"><x-icon name="sparkles" :size="16" /><span>{{ $ai['label'] }}</span></p>
         @if ($ai['mode'] === 'rule_based')
             <p class="text-sm" style="color:var(--ds-text-2)">No AI model is connected, so the helpers answer from fixed rules and templates. Add one under Settings, Integrations, "AI model" (Ollama, llama.cpp, vLLM or any OpenAI-compatible server).</p>
@@ -37,7 +41,7 @@
         </x-ui.card>
     @endif
 
-    <div class="grid gap-4 md:grid-cols-2">
+    <div class="grid gap-4 md:grid-cols-2" data-al-forms>
         <form method="post" action="{{ route('admin.automation.ai.run', 'summarise-device') }}" class="min-w-0 " data-ai-form="summarise-device">@csrf
             <x-ui.card title="Summarize a device" icon="laptop" class="h-full">
             @if ($devices->isEmpty())
@@ -82,5 +86,6 @@
                 <x-ui.button type="submit" variant="primary" class="mt-3" icon="sparkles">Create a draft</x-ui.button>
             </x-ui.card></form>
         @endif
+    </div>
     </div>
 </x-admin-layout>

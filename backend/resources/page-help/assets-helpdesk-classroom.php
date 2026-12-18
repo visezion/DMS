@@ -11,6 +11,7 @@ return [
             'Each kind of inventory is a drawer: click one to pull it open, or use Open all drawers.',
         ],
         'sees' => [
+            'Modern view: tags on a shelf (register), a product sheet with history (asset), a license wallet, spec plates (hardware), a seat rail per program and a usage timeline (Software usage).',
             'Four counters: Tracked Devices (active and inactive), Hardware Snapshots (and how many were updated in the last 7 days), Software Installations (with titles and unmanaged titles) and Deployment Linked Assets.',
             'Health Data Age, Risk Data Age and Findings Data Age: how old the latest health, risk and finding data is. Old data means the numbers on other pages may be out of date.',
             'Asset register card (only with the View assets permission): total assets, how many are managed from inventory and how many are unmanaged.',
@@ -31,6 +32,7 @@ return [
             'The tabs at the top switch to the other asset pages.',
         ],
         'sees' => [
+            'Modern view: tags on a shelf (register), a product sheet with history (asset), a license wallet, spec plates (hardware), a seat rail per program and a usage timeline (Software usage).',
             'Client column: host name, operating system, serial number and a status badge (green online, amber pending, gray anything else).',
             'CPU: model and core count, or "Not reported" when the device sent nothing.',
             'Memory: total physical memory. Storage: number of disks and total capacity.',
@@ -96,6 +98,7 @@ return [
             'Click a tag to open the asset record.',
         ],
         'sees' => [
+            'Modern view: tags on a shelf (register), a product sheet with history (asset), a license wallet, spec plates (hardware), a seat rail per program and a usage timeline (Software usage).',
             'Columns: Tag, Name, Kind, Model, Serial, Status, Assigned to, Location, Warranty ends.',
             'A sky "managed" badge next to the name means the asset is linked to an enrolled device.',
             'Status badge: green Deployed, amber In repair, gray Retired or Disposed, blue In stock.',
@@ -177,6 +180,7 @@ return [
             'New ticket for this asset (needs the Work on tickets permission): opens a helpdesk ticket linked to the asset.',
         ],
         'sees' => [
+            'Modern view: tags on a shelf (register), a product sheet with history (asset), a license wallet, spec plates (hardware), a seat rail per program and a usage timeline (Software usage).',
             'Details: status and condition, kind, make and model, serial, assigned person, location, purchase and warranty.',
             'Managed device box: the linked device, and CPU, RAM, disk, OS, BIOS and MAC addresses that the agent reported, with the time of the last inventory.',
             'Tickets: helpdesk tickets linked to this asset and their status.',
@@ -197,6 +201,7 @@ return [
             'Delete (per row): removes the license record.',
         ],
         'sees' => [
+            'Modern view: tags on a shelf (register), a product sheet with history (asset), a license wallet, spec plates (hardware), a seat rail per program and a usage timeline (Software usage).',
             'License compliance table: Software, the match text, Installed (devices), Seats, Expires, Key (only the last four characters) and State.',
             'State badges: compliant (green), more installs than seats (red, with the excess), expired (red), expiring soon (amber).',
             'Installed software: the most installed titles with publisher, device count and versions, taken from agent inventory.',
@@ -301,6 +306,7 @@ return [
             'Publish as my reply: appears on AI drafts after you have reviewed them.',
         ],
         'sees' => [
+            'In Modern view: the ticket as a conversation, with public replies as light bubbles, internal notes as dashed bubbles, the SLA clocks on top and the reply bar at the bottom.',
             'Badges: priority, status, response SLA breached, resolution SLA breached and "happened N times".',
             'Requester, assigned person and team, and First response due and Resolution due times (marked breached when late).',
             'Conversation: internal notes in amber, public replies in gray, AI drafts labelled "AI draft, not sent".',
@@ -452,6 +458,7 @@ return [
             'End session (only while a session is running): removes restrictions, signs users out and resets the PCs, after confirmation.',
         ],
         'sees' => [
+            'In Modern view: every PC of the room as a monitor tile that is lit when online, frosted with a padlock when locked and dark when offline, with the session ribbon and the controls bar.',
             'Header: the running session with its end time and an amber "strict mode" badge, or "No session is running".',
             'One card per PC: seat and host name, green online or red offline, who is signed in, Screen locked or Screen open, and the room profile.',
             'The cards refresh by themselves every 10 seconds while the page is visible.',

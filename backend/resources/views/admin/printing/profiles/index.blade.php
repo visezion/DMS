@@ -16,15 +16,15 @@
                 <tbody>
                 @foreach ($profiles as $p)
                     @php $given = $assignments->get($p->id, collect()); @endphp
-                    <tr class="border-t border-slate-100" data-profile="{{ $p->id }}">
-                        <td class="py-2 pr-3 font-medium"><a class="underline" href="{{ route('admin.printing.profiles.show', ['profileId' => $p->id]) }}" translate="no">{{ $p->name }}</a></td>
-                        <td class="py-2 pr-3">
-                            {{ (int) ($printerCounts[$p->id] ?? 0) }}
+                    <tr class="border-t border-slate-100" data-state="{{ $p->enabled ? (((int) ($printerCounts[$p->id] ?? 0)) === 0 ? 'warn' : 'on') : 'off' }}" data-profile="{{ $p->id }}">
+                        <td class="py-2 pr-3 font-medium" data-cell="name"><a class="underline" href="{{ route('admin.printing.profiles.show', ['profileId' => $p->id]) }}" translate="no">{{ $p->name }}</a></td>
+                        <td class="py-2 pr-3" data-cell="more">
+                            <span class="mu-only pr-k">Printers</span> {{ (int) ($printerCounts[$p->id] ?? 0) }}
                             @if ((int) ($printerCounts[$p->id] ?? 0) === 0)<div class="text-xs font-medium text-amber-800" data-profile-no-printers>This profile has no printers.</div>@endif
                         </td>
                         <td class="py-2 pr-3"><span>{{ $given->where('target_type', 'group')->count() }} group(s)</span>, <span>{{ $given->where('target_type', 'device')->count() }} PC(s)</span></td>
-                        <td class="py-2 pr-3">{{ (int) ($reach[$p->id] ?? 0) }}</td>
-                        <td class="py-2 pr-3">{{ $p->priority }}</td>
+                        <td class="py-2 pr-3"><span class="mu-only pr-k">PCs</span> {{ (int) ($reach[$p->id] ?? 0) }}</td>
+                        <td class="py-2 pr-3"><span class="mu-only pr-k">Priority</span> {{ $p->priority }}</td>
                         <td class="py-2 pr-3"><x-ui.badge :tone="$p->enabled ? 'success' : 'neutral'" :label="$p->enabled ? 'Turned on' : 'Turned off'" /></td>
                         <td class="py-2 text-right whitespace-nowrap">
                             <a class="underline" href="{{ route('admin.printing.profiles.show', ['profileId' => $p->id]) }}">Open</a>
@@ -45,7 +45,7 @@
         <x-ui.card title="Import a print profile" icon="upload" data-profile-import>
             <p class="text-sm text-slate-600">Use a profile exported from another DMS server or organization. You see what will happen before anything is created. The imported profile starts turned off and given to nobody.</p>
             @if (is_array($importPlan))
-                <div class="mt-3 rounded-xl border {{ $importPlan['errors'] === [] ? 'border-sky-200 bg-sky-50' : 'border-rose-200 bg-rose-50' }} p-4 text-sm" data-import-plan>
+                <div class="mt-3 rounded-xl border {{ $importPlan['errors'] === [] ? 'border-sky-200 bg-sky-50' : 'border-rose-200 bg-rose-50' }} p-4 text-sm pr-import-plan" data-import-plan>
                     @if ($importPlan['profile_name'] !== '')<p class="font-semibold"><span>Profile name:</span> <span translate="no">{{ $importPlan['profile_name'] }}</span></p>@endif
                     @if ($importPlan['errors'] !== [])<p class="font-semibold text-rose-900">This file cannot be imported:</p>@endif
                     <ul class="mt-2 space-y-1">
@@ -76,8 +76,8 @@
                 <thead><tr><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Size</th><th class="py-2 pr-3">Used by</th><th class="py-2 pr-3">Uploaded</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($ticketList as $t)
-                    <tr class="border-t border-slate-100" data-print-ticket="{{ $t['id'] }}">
-                        <td class="py-2 pr-3 font-medium" translate="no">{{ $t['name'] }}</td>
+                    <tr class="border-t border-slate-100" data-state="{{ count($t['profiles']) > 0 ? 'on' : 'off' }}" data-print-ticket="{{ $t['id'] }}">
+                        <td class="py-2 pr-3 font-medium" data-cell="name" translate="no">{{ $t['name'] }}</td>
                         <td class="py-2 pr-3 whitespace-nowrap"><span translate="no">{{ number_format($t['bytes'] / 1024, 1) }} KB</span></td>
                         <td class="py-2 pr-3">
                             @forelse ($t['profiles'] as $up)<a class="underline" href="{{ route('admin.printing.profiles.show', ['profileId' => $up['id']]) }}" translate="no">{{ $up['name'] }}</a>@if (! $loop->last)<span>,</span> @endif

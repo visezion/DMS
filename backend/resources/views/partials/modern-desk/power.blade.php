@@ -291,7 +291,7 @@
                             <x-icon name="calendar-days" :size="15" />
                             @if ($muN)
                                 @php $muNAt = $muN['at']->setTimezone($muZ); @endphp
-                                <span>Next action</span>:
+                                <span class="mu-pw-lbl">Next action</span>
                                 <span>{{ $muN['action'] === 'wake' ? 'Wake' : 'Shut down' }}</span> <span>{{ $muDayNames[(int) $muNAt->dayOfWeekIso] }}</span> <strong translate="no">{{ $muNAt->format('Y-m-d H:i') }}</strong>
                             @else
                                 <span>{{ $muS->enabled ? 'Nothing planned in the next two weeks.' : 'Turned off' }}</span>
@@ -461,6 +461,35 @@
     html[data-ui="modern"] .mu-pw-empty li { display: inline-flex; align-items: center; gap: 7px; padding: 5px 13px; border-radius: 99px; font-size: 13px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06); }
 
     @keyframes mu-pw-rise { from { opacity: 0; transform: translateY(16px); } }
+
+    {{-- Liquid glass: the surfaces, capsules and type use the shared tokens (partials/modern-ui). --}}
+    html[data-ui="modern"] .mu-desk-power { font-family: var(--lg-font); color: var(--lg-text); }
+    html[data-ui="modern"] .mu-desk-power :is(h2, h3) { letter-spacing: -.03em; }
+    html[data-ui="modern"] .mu-pw-head__title h2 { font-weight: 800; letter-spacing: -.035em; }
+    html[data-ui="modern"] :is(.mu-pw-dialbox, .mu-pw-card, .mu-pw-empty, .mu-pw-pop__box) { position: relative; isolation: isolate; background: var(--lg-fill), var(--lg-tint); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); border: 1px solid var(--lg-border); box-shadow: var(--lg-edge), var(--lg-shadow); }
+    html[data-ui="modern"] :is(.mu-pw-dialbox, .mu-pw-card, .mu-pw-empty)::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--lg-sheen); pointer-events: none; }
+    html[data-ui="modern"] .mu-pw-dialbox { border-radius: var(--lg-r-xl); }
+    html[data-ui="modern"] :is(.mu-pw-card, .mu-pw-empty) { border-radius: var(--lg-r-lg); }
+    html[data-ui="modern"] .mu-pw-pop__box { border-radius: var(--lg-r-md); }
+    html[data-ui="modern"] :is(.mu-pw-chips > li, .mu-pw-pick, .mu-pw-state) { background: var(--lg-control); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); border-color: var(--lg-border); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28); }
+    html[data-ui="modern"] .mu-pw-cta { background: var(--lg-control-on); color: var(--lg-on-light) !important; border-color: transparent; box-shadow: 0 10px 26px rgba(0, 0, 0, .28); transition: transform .35s var(--lg-spring), box-shadow .2s; }
+    html[data-ui="modern"] .mu-pw-cta:hover { background: #fff; }
+    html[data-ui="modern"] :is(.mu-pw-cta, .mu-pw-pick, .mu-pw-open, .mu-pw-edit, .mu-pw-save, .mu-pw-days button):active { transform: scale(.97); }
+    html[data-ui="modern"] :is(.mu-pw-open, .mu-pw-edit, .mu-pw-save) { background: var(--lg-control); border-color: var(--lg-border); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+    html[data-ui="modern"] .mu-pw-open { background: var(--lg-control-on); color: var(--lg-on-light) !important; border-color: transparent; }
+    html[data-ui="modern"] .mu-pw-open:hover { background: #fff; }
+    html[data-ui="modern"] .mu-pw-days { background: var(--lg-control); border-color: var(--lg-border); }
+    html[data-ui="modern"] .mu-pw-days button[aria-pressed="true"] { background: var(--lg-control-on); color: var(--lg-on-light); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+    html[data-ui="modern"] .mu-pw-days button[aria-pressed="true"] i { background: var(--lg-on-light); }
+    html[data-ui="modern"] .mu-pw-times > div { border-radius: var(--lg-r-md); border-color: var(--lg-sep); background: rgba(255, 255, 255, .07); }
+    html[data-ui="modern"] .mu-pw-times strong { font-weight: 700; letter-spacing: -.03em; }
+    html[data-ui="modern"] .mu-pw-week li[data-on="1"] { background: var(--lg-control-on); color: var(--lg-on-light); border-color: transparent; font-weight: 600; }
+    html[data-ui="modern"] .mu-pw-last { border-radius: var(--lg-r-md); border-color: var(--lg-sep); }
+    html[data-ui="modern"] .mu-pw-pop__box input { border-radius: var(--lg-r-sm); }
+    html[data-ui="modern"] .mu-pw-bad { color: var(--lg-bad); }
+    html[data-ui="modern"] .mu-pw-warn { color: var(--lg-warn); }
+    html[data-ui="modern"] .mu-pw-lbl::after { content: ":"; }
+    html[data-ui="modern"] .mu-desk-power :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
     @media (max-width: 1100px) {
         html[data-ui="modern"] .mu-pw-stage { grid-template-columns: minmax(0, 1fr); }

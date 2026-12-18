@@ -1,8 +1,11 @@
 <x-admin-layout title="Software Inventory" heading="Software Inventory">
     <x-ui.page-header title="Software inventory" description="Installed software on devices" help="Software reported by devices, and which of it is managed by DMS. Use it to find where a program is installed." icon="package" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
+    {{-- Modern view only: the app drawer (partials/modern-desk/assets-software); it hides the classic blocks marked data-asw-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.assets-software')
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4" data-asw-classic>
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Software Tracking</p>
@@ -35,7 +38,7 @@
         </div>
     </section>
 
-    <section class="grid min-w-0 gap-4 xl:grid-cols-12">
+    <section class="grid min-w-0 gap-4 xl:grid-cols-12" data-asw-classic>
         <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 xl:col-span-8">
             <h3 class="text-base font-semibold text-slate-900">Software Installation Counts</h3>
             <p class="mt-1 text-xs text-slate-500">Use install counts to compare against purchased licenses (manual process).</p>
@@ -90,7 +93,7 @@
         </aside>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4" data-asw-classic>
         <h3 class="text-base font-semibold text-slate-900">Clients with Highest Software Footprint</h3>
         <div class="mt-3 overflow-x-auto">
             <table class="min-w-full text-sm">

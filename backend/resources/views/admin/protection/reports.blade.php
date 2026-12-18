@@ -41,7 +41,14 @@
     </section>
 
 
-    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Devices needing attention">
+    @include('partials.modern-desk.protection-admin-strip', ['stats' => [
+        ['label' => 'In error', 'value' => number_format($attention['error']), 'tone' => $attention['error'] > 0 ? 'bad' : 'ok', 'hint' => 'Engine or provider failed', 'href' => route('admin.protection.devices', ['status' => 'error'])],
+        ['label' => 'Restart pending', 'value' => number_format($attention['pending_restart']), 'tone' => $attention['pending_restart'] > 0 ? 'warn' : 'ok', 'hint' => 'Current and next session differ', 'href' => route('admin.protection.devices', ['restart_required' => 1])],
+        ['label' => 'Overlay critical or full', 'value' => number_format($attention['overlay_critical_or_exhausted']), 'tone' => $attention['overlay_critical_or_exhausted'] > 0 ? 'bad' : 'ok', 'hint' => 'Needs a restart soon', 'href' => route('admin.protection.devices', ['overlay_status' => 'critical'])],
+        ['label' => 'Silent for 24 h', 'value' => number_format($attention['not_reporting_24h']), 'tone' => $attention['not_reporting_24h'] > 0 ? 'warn' : 'ok', 'hint' => 'Reported before, not since'],
+        ['label' => 'Critical events, 24 h', 'value' => number_format($attention['critical_events_24h']), 'tone' => $attention['critical_events_24h'] > 0 ? 'bad' : 'ok', 'href' => route('admin.protection.events', ['severity' => 'critical'])],
+    ]])
+    <section data-x-classic-rp class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Devices needing attention">
         <x-protection.metric label="In error" :value="number_format($attention['error'])" hint="Engine or provider failed" :tone="$attention['error'] > 0 ? 'rose' : 'slate'" :href="route('admin.protection.devices', ['status' => 'error'])" />
         <x-protection.metric label="Restart pending" :value="number_format($attention['pending_restart'])" hint="Current and next session differ" :tone="$attention['pending_restart'] > 0 ? 'amber' : 'slate'" :href="route('admin.protection.devices', ['restart_required' => 1])" />
         <x-protection.metric label="Overlay critical or full" :value="number_format($attention['overlay_critical_or_exhausted'])" hint="Needs a restart soon" :tone="$attention['overlay_critical_or_exhausted'] > 0 ? 'rose' : 'slate'" :href="route('admin.protection.devices', ['overlay_status' => 'critical'])" />

@@ -1,4 +1,4 @@
-<x-classroom.page :title="$room->name" description="Live view of this room" help="Live view of this room. Locking, messaging and sign-out apply to the PCs you tick, or to all of them when none is ticked. This console never shows screen content.">
+<x-classroom.page :title="$room->name" :title-is-data="true" description="Live view of this room" help="Live view of this room. Locking, messaging and sign-out apply to the PCs you tick, or to all of them when none is ticked. This console never shows screen content.">
     @php $s = $state; @endphp
     @php
         $devs = collect($s['devices']);
@@ -6,6 +6,8 @@
         $lockedN = $devs->where('locked', true)->count();
         $signedN = $devs->filter(fn ($d) => count($d['users']) > 0)->count();
     @endphp
+    {{-- Modern view only: the seating plan ribbon (partials/modern-desk/classroom-room); it hides the classic header and number cards. --}}
+    @include('partials.modern-desk.classroom-room')
     <x-ui.hero :tone="$run ? ($run->exam_mode ? 'warning' : 'success') : 'neutral'" :icon="$run ? ($run->exam_mode ? 'shield-check' : 'play') : 'graduation-cap'" data-room-header>
         @if ($run)
             <p class="ds-hero__title" style="margin:0"><strong translate="no">{{ $run->title }}</strong> <span>until</span> {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}
@@ -51,8 +53,8 @@
             @if ($devs->isEmpty())
                 <div class="sm:col-span-2 lg:col-span-3 xl:col-span-4"><x-ui.empty icon="monitor" title="No PCs in this room"><span>Add PCs to this room under Rooms and PCs.</span><div class="mt-3"><x-ui.button variant="secondary" icon="plus" :href="route('admin.classroom.rooms')">Rooms and PCs</x-ui.button></div></x-ui.empty></div>
             @endif
-            @foreach ($s['devices'] as $d)
-                <label class="ds-card block p-4" style="padding:1rem;cursor:pointer" data-device-card data-device-id="{{ $d['id'] }}">
+            @foreach (collect($s['devices'])->sortBy(fn ($d) => ($d['seat'] ?: '~').' '.$d['hostname'], SORT_NATURAL)->values() as $d)
+                <label class="ds-card block p-4" style="padding:1rem;cursor:pointer;--i: {{ $loop->index }}" data-device-card data-device-id="{{ $d['id'] }}" data-online="{{ $d['online'] ? 1 : 0 }}" data-locked="{{ $d['locked'] ? 1 : 0 }}" data-signed="{{ count($d['users']) > 0 ? 1 : 0 }}">
                     <span class="flex items-start justify-between gap-2">
                         <span class="text-sm font-semibold text-slate-900">@if ($controls)<input type="checkbox" name="device_ids[]" value="{{ $d['id'] }}" class="mr-2 h-6 w-6 align-middle">@endif<span translate="no">{{ $d['seat'] ? $d['seat'].' · ' : '' }}{{ $d['hostname'] }}</span></span>
                         <span data-field="online" class="text-xs {{ $d['online'] ? 'text-emerald-700' : 'text-rose-700' }}">{{ $d['online'] ? 'online' : 'offline' }}</span>
@@ -105,10 +107,22 @@
                         s.devices.forEach(function (d) {
                             var card = document.querySelector('[data-device-id="' + d.id + '"]');
                             if (!card) { return; }
+                            card.setAttribute('data-online', d.online ? '1' : '0');
+                            card.setAttribute('data-locked', d.locked ? '1' : '0');
+                            card.setAttribute('data-signed', d.users.length ? '1' : '0');
                             text(card, 'online', d.online ? label('online') : label('offline'), 'text-xs ' + (d.online ? 'text-emerald-700' : 'text-rose-700'));
                             text(card, 'users', d.users.length ? label('signed_in') + ' ' + d.users.join(', ') : label('nobody'));
                             text(card, 'state', (d.online ? (d.locked ? label('locked') : label('open')) : '') + (d.profile ? (d.online ? ' · ' : '') + label('profile') + ' ' + d.profile : ''));
                         });
+                        // The counters of the modern view's ribbon follow the same refresh.
+                        var cards = document.querySelectorAll('[data-device-card]');
+                        var n = { online: 0, locked: 0, signed: 0, total: cards.length };
+                        cards.forEach(function (c) {
+                            if (c.getAttribute('data-online') === '1') { n.online++; }
+                            if (c.getAttribute('data-locked') === '1') { n.locked++; }
+                            if (c.getAttribute('data-signed') === '1') { n.signed++; }
+                        });
+                        Object.keys(n).forEach(function (k) { var el = document.querySelector('[data-mu-room-count="' + k + '"]'); if (el) { el.textContent = n[k]; } });
                     }).catch(function () {});
             }
             setInterval(refresh, 10000);

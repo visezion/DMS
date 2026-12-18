@@ -1,4 +1,5 @@
 <x-classroom.page title="Rooms and PCs" description="Rooms and their PCs" help="A room is a set of PCs. A PC belongs to one room. You can fill a room from an existing device group (for example the Protection group of that lab).">
+    @include('partials.modern-desk.classroom-forms')
     @php $pcCount = $links->flatten(1)->count(); @endphp
     <section class="ds-stats" data-rooms-summary>
         <x-ui.stat label="Rooms" :value="$rooms->count()" icon="graduation-cap" no-translate />
@@ -8,6 +9,8 @@
         @php $members = ($links->get($room->id) ?? collect())->keyBy('device_id'); @endphp
         <x-ui.card :title="$room->name" icon="graduation-cap" dataTitle data-room-row data-room-name="{{ $room->name }}">
             <x-slot:actions><x-ui.badge tone="neutral" icon="monitor">{{ $members->count() }} PC(s)</x-ui.badge></x-slot:actions>
+            {{-- Modern view only: the seat strip of the room (partials/modern-desk/classroom-roomseats). --}}
+            @include('partials.modern-desk.classroom-roomseats')
             @if ($can['manage'])
                 @include('admin.classroom.partials.room-form', ['room' => $room, 'members' => $members, 'action' => route('admin.classroom.rooms.update', ['roomId' => $room->id])])
                 <div class="mt-4 flex items-center justify-between gap-2 rounded-xl border border-rose-300 p-3 dark:border-rose-400/30">

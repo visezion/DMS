@@ -8,6 +8,12 @@
 @endphp
 <x-protection.page title="Protection settings" description="Limits, warnings and PC password" help="Limits and warning levels, and the local password PCs ask for before someone at the keyboard can change protection.">
 
+    @include('partials.modern-desk.protection-admin-strip', ['stats' => [
+        ['label' => 'Offline after', 'value' => number_format((int) $settings['offline_after_minutes']), 'hint' => 'minutes without a check-in'],
+        ['label' => 'Maintenance at once', 'value' => number_format((int) $settings['max_maintenance_concurrency']), 'hint' => 'PCs in a window'],
+        ['label' => 'Keep events', 'value' => number_format((int) $settings['event_retention_days']), 'hint' => 'days'],
+        ['label' => 'PC password', 'value' => $password['configured'] ? 'Set' : 'Not set', 'tone' => $password['configured'] ? 'ok' : 'warn', 'hint' => 'Asked at the keyboard'],
+    ]])
     <form method="POST" action="{{ route('admin.protection.settings.update') }}" class="space-y-5">
         @csrf
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

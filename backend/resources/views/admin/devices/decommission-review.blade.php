@@ -7,13 +7,15 @@
     <x-ui.page-header title="Remove from DMS and the domain" description="Take a PC out of management" icon="monitor" eyebrow="Devices">
         <a href="{{ route('admin.devices.show', $device->id) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:border-slate-400">Back to the device</a>
     </x-ui.page-header>
-    <div class="mb-4">
+    {{-- Modern view only: the checklist (hero, blockers, timeline). The classic header, name block, blockers and plan below are hidden there. --}}
+    @include('partials.modern-desk.device-decommission', ['dcMode' => 'review'])
+    <div class="mb-4" data-dc-classic>
         <p class="text-lg font-semibold text-slate-800" translate="no">{{ $device->hostname }}</p>
         <p class="text-sm text-slate-600">This takes the PC out of management and out of the domain, step by step. Nothing is sent before you confirm below.</p>
     </div>
 
     @if ($blocked)
-        <section class="mb-4 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-900" data-decommission-blockers>
+        <section class="mb-4 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-900" data-decommission-blockers data-dc-classic>
             <p class="font-semibold">This PC cannot be removed yet</p>
             <ul class="mt-2 list-disc space-y-1 pl-5">
                 @foreach ($plan['blockers'] as $blocker)
@@ -23,7 +25,7 @@
         </section>
     @endif
 
-    <section class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-800" data-decommission-plan>
+    <section class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-800" data-decommission-plan data-dc-classic>
         <h3 class="font-semibold text-slate-900">What happens, in this order</h3>
         <p class="mt-1 text-xs text-slate-500">Each step waits until the PC confirms it. If a step fails, the run stops there and you can retry it, skip it or cancel.</p>
         <ol class="mt-3 list-decimal space-y-2 pl-5">
@@ -74,7 +76,7 @@
     </section>
 
     @if (! $blocked)
-        <form method="POST" action="{{ route('admin.devices.decommission.start', $device->id) }}" class="rounded-2xl border border-red-300 bg-white p-4 text-sm" data-decommission-form>
+        <form method="POST" action="{{ route('admin.devices.decommission.start', $device->id) }}" class="dc-form rounded-2xl border border-red-300 bg-white p-4 text-sm" data-decommission-form>
             @csrf
             @error('decommission')<p class="mb-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">{{ $message }}</p>@enderror
             <div class="grid gap-3 md:grid-cols-2">

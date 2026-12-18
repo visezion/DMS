@@ -13,7 +13,7 @@
         $dirTabItems[] = ['label' => $label, 'url' => route($route), 'active' => request()->routeIs($route === 'admin.directory.index' ? $route : preg_replace('/\.index$/', '.*', $route))];
     }
 @endphp
-<x-ui.page-header :title="$title" :description="$description ?? null" :help="$help ?? null" :icon="$icon ?? 'contact'" />
+<div data-dir-classic><x-ui.page-header :title="$title" :description="$description ?? null" :help="$help ?? null" :icon="$icon ?? 'contact'" /></div>
 <x-ui.tabs label="Directory sections" :items="$dirTabItems" />
 @if($errors->has('directory'))
     <x-ui.alert tone="danger"><span data-directory-error>{{ $errors->first('directory') }}</span></x-ui.alert>

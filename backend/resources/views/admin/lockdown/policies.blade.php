@@ -1,5 +1,7 @@
 @php use App\Services\Lockdown\LockdownText; @endphp
 <x-lockdown.page title="Policies" description="Application and USB rules" help="Application control and USB rules. Start with the audit policy: it blocks nothing.">
+    @include('partials.modern-desk.lockdown-policies')
+    <div class="space-y-5" data-gl-classic>
     @php
         $enforcing = collect($cards)->where('mode', 'enforce')->count();
         $auditing = collect($cards)->where('mode', 'audit')->count();
@@ -59,4 +61,5 @@
     </x-ui.card>
 
     @include('admin.lockdown.partials.notes')
+    </div>
 </x-lockdown.page>

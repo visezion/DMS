@@ -2,13 +2,16 @@
     <div class="space-y-5" data-gpo-setup>
         @include('admin.group-policy.partials.subnav', ['title' => 'Domain connection', 'description' => 'How DMS works in the Samba AD domain', 'icon' => 'network'])
 
-        <div class="grid gap-3 md:grid-cols-4">
+        <div class="gl-net">
+        @include('partials.modern-desk.gpo-setup')
+        <div class="gl-net__main space-y-5">
+        <div class="grid gap-3 md:grid-cols-4" data-gl-classic>
             <x-ui.stat label="samba-tool runs" :value="$channel === 'ssh' ? 'Over SSH' : 'On this server'" icon="terminal" />
             <x-ui.stat label="Changes" :value="$capability->available ? 'Possible' : 'Not yet'" :tone="$capability->available ? 'success' : 'warning'" :icon="$capability->available ? 'circle-check' : 'triangle-alert'" />
             <x-ui.stat label="Windows sign-in account" :value="$signinAccount !== '' ? 'Set' : 'Not set'" :tone="$signinAccount !== '' ? 'success' : 'warning'" icon="user-round" />
             <x-ui.stat label="Group Policy account" :value="$gpoAccount !== '' ? $gpoAccount : 'Not set'" :tone="$gpoAccount !== '' ? 'success' : 'warning'" icon="key-round" />
         </div>
-        @if ($version)<p class="text-xs text-slate-500">samba-tool: {{ $version }}</p>@endif
+        @if ($version)<p class="text-xs text-slate-500" data-gl-classic>samba-tool: {{ $version }}</p>@endif
 
         @if ($channel === 'ssh')
             <x-ui.card title="SSH host" icon="shield" description="DMS runs samba-tool on this Linux host with an SSH login you already have. Its host key is pinned, so DMS refuses any other machine at that address.">
@@ -36,16 +39,16 @@
                 </ol>
             @endif
             @if ($canSetup)
-                <form method="POST" action="{{ route('admin.gpo.setup.run') }}" class="grid gap-3 md:grid-cols-2" autocomplete="off" data-gpo-setup-form>@csrf
+                <form method="POST" action="{{ route('admin.gpo.setup.run') }}" class="grid gap-3 md:grid-cols-2" autocomplete="off" data-gpo-setup-form data-gl-setup-form>@csrf
                     <x-ui.field label="Built-in domain Administrator" for="s-user" help="The domain's Administrator account."><input id="s-user" class="ds-input" name="admin_user" required maxlength="104" value="{{ old('admin_user', 'Administrator') }}"></x-ui.field>
                     <x-ui.field label="Password" for="s-pass" help="Kept (encrypted) only when Group Policy is ticked; never logged."><input id="s-pass" type="password" class="ds-input" name="admin_password" required autocomplete="new-password"></x-ui.field>
                     <div class="md:col-span-2 space-y-2 text-sm">
-                        <label class="block"><input type="checkbox" name="gpo" value="1" checked> <strong>Group Policy</strong>: DMS keeps this Administrator login (encrypted, never shown, every use audited) to create, link, change and delete Group Policy objects. Samba writes GPO files correctly only for the built-in Administrator, so no smaller account can do this.</label>
-                        <label class="block pl-5"><input type="checkbox" name="gpo_per_session" value="1" @checked(old('gpo_per_session'))> <strong>Do not store the password: unlock per session</strong>: <span>DMS keeps only the user name. Whoever makes Group Policy changes types the Administrator password on the Group Policy pages; it is kept in that person's session for a few minutes and never stored. Re-imaging PCs (domain rejoin) then does not work.</span></label>
-                        <label class="block"><input type="checkbox" name="signin" value="1" @checked($signinAccount === '')> <strong>Windows sign-in account</strong> (<code>{{ \App\Services\GroupPolicy\Setup\SambaSetupService::SIGNIN_ACCOUNT }}</code>): @if ($managedOu)<span>creates users and resets passwords only in this OU:</span> <code>{{ $managedOu }}</code>.@else<span>creates users and resets passwords only in the managed OU.</span>@endif @if ($signinAccount !== '')<span class="text-amber-700">One is already set; running this replaces it.</span>@endif</label>
-                        <label class="block"><input type="checkbox" name="lifecycle" value="1" @checked($syncAccount === '')> <strong>Account lifecycle account</strong> (<code>{{ \App\Services\GroupPolicy\Setup\SambaSetupService::SYNC_ACCOUNT }}</code>): <span>disables, enables and moves the accounts of people who lose or regain access in OpenLDAP, only in the managed OU, and keeps the members of the role-rule groups in OU=DMS Groups. It cannot set passwords.</span> @if ($syncAccount !== '')<span class="text-amber-700">One is already set; running this replaces it.</span>@endif</label>
-                        <label class="block"><input type="checkbox" name="password_policy" value="1" @checked($policyGroup === '')> <strong>Password policy for people who sign in with DMS</strong>: <span>a fine-grained password policy, for their group only, turns complexity, history and age off, so every password OpenLDAP accepts also works in Windows. Lockout stays on and the domain's own rules do not change.</span></label>
-                        <label class="block"><input type="checkbox" name="restore_password_rules" value="1"> <strong>Restore the domain's default password rules</strong>: <span>older DMS versions turned complexity, history and age off for the whole domain. This turns them back on (complexity, history 24, minimum length 7, minimum age 1 day). Set up the password policy above first, or Organization sign-in can refuse passwords.</span></label>
+                        <label class="block"><input type="checkbox" role="switch" name="gpo" value="1" checked> <strong>Group Policy</strong>: DMS keeps this Administrator login (encrypted, never shown, every use audited) to create, link, change and delete Group Policy objects. Samba writes GPO files correctly only for the built-in Administrator, so no smaller account can do this.</label>
+                        <label class="block pl-5"><input type="checkbox" role="switch" name="gpo_per_session" value="1" @checked(old('gpo_per_session'))> <strong>Do not store the password: unlock per session</strong>: <span>DMS keeps only the user name. Whoever makes Group Policy changes types the Administrator password on the Group Policy pages; it is kept in that person's session for a few minutes and never stored. Re-imaging PCs (domain rejoin) then does not work.</span></label>
+                        <label class="block"><input type="checkbox" role="switch" name="signin" value="1" @checked($signinAccount === '')> <strong>Windows sign-in account</strong> (<code>{{ \App\Services\GroupPolicy\Setup\SambaSetupService::SIGNIN_ACCOUNT }}</code>): @if ($managedOu)<span>creates users and resets passwords only in this OU:</span> <code>{{ $managedOu }}</code>.@else<span>creates users and resets passwords only in the managed OU.</span>@endif @if ($signinAccount !== '')<span class="text-amber-700">One is already set; running this replaces it.</span>@endif</label>
+                        <label class="block"><input type="checkbox" role="switch" name="lifecycle" value="1" @checked($syncAccount === '')> <strong>Account lifecycle account</strong> (<code>{{ \App\Services\GroupPolicy\Setup\SambaSetupService::SYNC_ACCOUNT }}</code>): <span>disables, enables and moves the accounts of people who lose or regain access in OpenLDAP, only in the managed OU, and keeps the members of the role-rule groups in OU=DMS Groups. It cannot set passwords.</span> @if ($syncAccount !== '')<span class="text-amber-700">One is already set; running this replaces it.</span>@endif</label>
+                        <label class="block"><input type="checkbox" role="switch" name="password_policy" value="1" @checked($policyGroup === '')> <strong>Password policy for people who sign in with DMS</strong>: <span>a fine-grained password policy, for their group only, turns complexity, history and age off, so every password OpenLDAP accepts also works in Windows. Lockout stays on and the domain's own rules do not change.</span></label>
+                        <label class="block"><input type="checkbox" role="switch" name="restore_password_rules" value="1"> <strong>Restore the domain's default password rules</strong>: <span>older DMS versions turned complexity, history and age off for the whole domain. This turns them back on (complexity, history 24, minimum length 7, minimum age 1 day). Set up the password policy above first, or Organization sign-in can refuse passwords.</span></label>
                     </div>
                     <div class="md:col-span-2"><x-ui.button type="submit" variant="primary" icon="settings">Set up</x-ui.button> <span class="text-xs text-slate-500">Running it again repairs the rights and replaces the account passwords.</span></div>
                 </form>
@@ -74,5 +77,7 @@
         @if ($integrationUrl)
             <p class="text-sm">Domain controllers, realm, the SSH login and the other connection settings are in the <a class="underline" href="{{ $integrationUrl }}">Samba AD connection</a>.</p>
         @endif
+        </div>
+        </div>
     </div>
 </x-admin-layout>

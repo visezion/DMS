@@ -14,6 +14,8 @@
     }
 @endphp
 <x-patch.page title="Updates" description="Windows updates across PCs" help="See which PCs are missing Windows updates, decide what is approved, and patch protected PCs safely: thaw, install, check, freeze again.">
+    @include('partials.modern-desk.ops-patch-index')
+    <div data-ops-classic>
     <x-ui.hero :tone="$heroTone" :icon="$heroIcon" :title="$heroTitle" :text="$heroText" data-patch-hero>
         <div class="flex flex-wrap gap-2">
             <x-ui.button variant="primary" size="sm" icon="list-checks" :href="route('admin.patch.updates')">Review updates</x-ui.button>
@@ -21,7 +23,8 @@
         </div>
     </x-ui.hero>
 
-    <section aria-label="Counts">
+    </div>
+    <section aria-label="Counts" data-ops-classic>
         <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <x-protection.metric label="Missing critical" :value="number_format($sev['critical'])" :hint="$overview['devices_missing_critical'].' PC(s) affected'" :tone="$sev['critical'] > 0 ? 'rose' : 'emerald'" data-count="critical" />
             <x-protection.metric label="Missing important" :value="number_format($sev['important'])" hint="Rated important by Microsoft" :tone="$sev['important'] > 0 ? 'amber' : 'slate'" data-count="important" />
@@ -37,13 +40,13 @@
     </section>
 
     @if (count($suggestions) > 0)
-        <x-ui.card title="Worth a look" description="Suggestions only. Nothing is approved or run until a person does it." icon="sparkles" data-suggestions>
+        <x-ui.card title="Worth a look" description="Suggestions only. Nothing is approved or run until a person does it." icon="sparkles" data-suggestions data-ops-classic>
             <ul class="list-disc space-y-1 pl-5 text-sm">@foreach ($suggestions as $s)<li>{{ $s['text'] }}</li>@endforeach</ul>
         </x-ui.card>
     @endif
 
     @if (count($activeRuns) > 0)
-        <x-ui.card title="Patch runs in progress" icon="play" data-active-runs>
+        <x-ui.card title="Patch runs in progress" icon="play" data-active-runs data-ops-classic>
             <ul class="divide-y divide-slate-100">
                 @foreach ($activeRuns as $run)
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -55,7 +58,7 @@
         </x-ui.card>
     @endif
 
-    <x-ui.card title="PCs missing critical updates" icon="shield-alert" data-missing-critical>
+    <x-ui.card title="PCs missing critical updates" icon="shield-alert" data-missing-critical data-ops-classic>
         @if (count($critical) === 0)
             <x-ui.empty icon="shield-check" title="No scanned PC is missing a critical update" text="PCs report their updates after each scan. Scans run about once a day." data-empty-state />
         @else

@@ -1,5 +1,7 @@
-@props(['title', 'description' => null, 'help' => null])
+@props(['title', 'description' => null, 'help' => null, 'titleIsData' => false])
 @php
+    // A title that is typed data (a room name) is never translated.
+    $headerTitle = $titleIsData ? new \Illuminate\Support\HtmlString('<span translate="no">'.e($title).'</span>') : $title;
     $viewer = auth()->user();
     $tabs = [
         ['label' => 'Rooms now', 'route' => 'admin.classroom.index', 'patterns' => ['admin.classroom.index', 'admin.classroom.room*'], 'perm' => null],
@@ -14,10 +16,11 @@
     $classroomStatus = session('status');
     $classroomOffline = (int) session('classroom_note', 0);
 @endphp
-<x-admin-layout :title="$title.' - Rooms'" :heading="$title">
+<x-admin-layout :title="$title.' - Rooms'" :heading="$title" :title-is-data="$titleIsData">
     @include('admin.protection.partials.theme')
-    <div class="protection-shell space-y-5" data-classroom-page>
-        <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="graduation-cap" eyebrow="Rooms" />
+    @include('partials.modern-desk.lg-forms')
+    <div class="protection-shell space-y-5 {{ request()->routeIs('admin.classroom.index') ? '' : 'lg-app cr-app' }}" data-classroom-page>
+        <x-ui.page-header :title="$headerTitle" :description="$description" :help="$help" icon="graduation-cap" eyebrow="Rooms" />
         <x-ui.tabs label="Room sections" :items="collect($tabs)->reject(fn ($t) => $t['perm'] === 'view' && ! $canRead)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->values()->all()" />
         @if (is_array($classroomError) && ! empty($classroomError['message']))
             <x-ui.alert tone="danger" data-classroom-error data-error-code="{{ $classroomError['code'] ?? '' }}"><p class="font-semibold">{{ $classroomError['message'] }}</p></x-ui.alert>

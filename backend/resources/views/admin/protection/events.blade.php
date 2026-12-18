@@ -10,13 +10,19 @@
     $sumCritical = (int) collect($trend)->sum('critical');
 @endphp
 <x-protection.page title="History" description="What happened on your PCs" help="What happened on your PCs, newest first: restarts, maintenance, warnings and problems. Times use the application time zone.">
-    <section class="ds-stats" aria-label="Events in the last 14 days" data-events-summary>
+    @include('partials.modern-desk.protection-admin-strip', ['stats' => [
+        ['label' => 'Critical', 'value' => number_format($sumCritical), 'tone' => $sumCritical > 0 ? 'bad' : 'ok', 'hint' => 'Last 14 days', 'href' => route('admin.protection.events', ['severity' => 'critical'])],
+        ['label' => 'Warnings', 'value' => number_format($sumWarning), 'tone' => $sumWarning > 0 ? 'warn' : 'ok', 'hint' => 'Last 14 days', 'href' => route('admin.protection.events', ['severity' => 'warning'])],
+        ['label' => 'Information', 'value' => number_format($sumInfo), 'hint' => 'Last 14 days', 'href' => route('admin.protection.events', ['severity' => 'info'])],
+    ]])
+
+    <section class="ds-stats" data-x-classic-ev aria-label="Events in the last 14 days" data-events-summary>
         <x-ui.stat label="Critical" :value="number_format($sumCritical)" icon="circle-x" :tone="$sumCritical > 0 ? 'danger' : null" hint="Last 14 days" />
         <x-ui.stat label="Warnings" :value="number_format($sumWarning)" icon="triangle-alert" :tone="$sumWarning > 0 ? 'warning' : null" hint="Last 14 days" />
         <x-ui.stat label="Information" :value="number_format($sumInfo)" icon="info" hint="Last 14 days" />
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section data-x-classic-ev class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Last 14 days</p>
         <div class="mt-3 overflow-x-auto pb-1">
             <div class="pr-trend" role="img" aria-label="Protection events per day, split by severity">
@@ -78,7 +84,7 @@
         </form>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section data-x-classic-ev class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 class="flex items-center gap-2 font-semibold text-slate-900"><x-icon name="history" :size="16" /><span>Events</span></h3>
             <p class="text-xs text-slate-500">@if ($events->total() > 0)Showing {{ $events->firstItem() }}-{{ $events->lastItem() }} of {{ number_format($events->total()) }}@else No events to show @endif</p>
@@ -112,4 +118,5 @@
             <div class="mt-4">{{ $events->links('admin.protection.partials.pagination') }}</div>
         @endif
     </section>
+    @include('partials.modern-desk.protection-events')
 </x-protection.page>

@@ -16,6 +16,9 @@
     @endphp
     <div class="space-y-5" data-role-rules>
         @include('admin.identity.logon.partials.subnav', ['title' => 'Role rules', 'description' => 'OU and security groups per role in Samba AD', 'icon' => 'users'])
+        @include('partials.modern-desk.directory-kit')
+        @include('partials.modern-desk.logon-roles')
+        <div class="space-y-5" data-dir-classic>
 
         @php
             $ruleCounts = ['active' => 0, 'waiting' => 0];
@@ -201,5 +204,6 @@
                 </table>
             </div>
         </x-ui.card>
+        </div>
     </div>
 </x-admin-layout>

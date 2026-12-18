@@ -20,7 +20,9 @@
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-printing-page>
         <x-ui.page-header :title="$title" :description="$description" icon="printer" eyebrow="Printing" />
-        <x-ui.tabs label="Printing sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
+        {{-- Modern view: the sections are the rail of the Print Room (below); the classic tab row is hidden there. It sits in a details element so the layout script that moves the first tab strip of a page into the app bar leaves it alone. --}}
+        <details open data-pr-classic class="pr-classic-tabs"><summary style="display:none" aria-hidden="true"></summary><x-ui.tabs label="Printing sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" /></details>
+        @include('partials.modern-desk.printing-room', ['prTabs' => $tabs, 'prOn' => $printingSettings->enabled(), 'prPapercut' => $papercutAuthority])
         @if ($printingOff)
             <x-ui.alert tone="warning" data-printing-off>
                 Printing is turned off: nothing is sent to PCs until you turn it on.

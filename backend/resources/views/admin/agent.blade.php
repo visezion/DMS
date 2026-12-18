@@ -1,9 +1,11 @@
 <x-admin-layout title="Agent Delivery" heading="Agent Delivery and Client Install">
-    <x-ui.page-header title="Agent Delivery" description="Build and roll out the Windows agent" help="Build, upload and roll out the Windows agent, and keep one stable active release." icon="download" />
+    <div data-ops-classic><x-ui.page-header title="Agent Delivery" description="Build and roll out the Windows agent" help="Build, upload and roll out the Windows agent, and keep one stable active release." icon="download" /></div>
 
     @include('admin.partials.trust-root-warning')
 
     @php $activeAgentRelease = collect($releases)->firstWhere('is_active', true); @endphp
+    @include('partials.modern-desk.ops-agent')
+    <div data-ops-classic>
     <x-ui.hero :tone="$activeAgentRelease ? ($activeAgentRelease->signed_thumbprint ? 'success' : 'accent') : 'warning'" :icon="$activeAgentRelease ? 'circle-check' : 'triangle-alert'" eyebrow="Active release" :title="$activeAgentRelease ? $activeAgentRelease->version : 'No active release'" :data-title="(bool) $activeAgentRelease" text="Agent delivery operations for Windows endpoints. Keep one stable active release for production rollout." data-agent-hero>
         <div class="flex flex-wrap items-center gap-2">
             @if($activeAgentRelease)
@@ -21,10 +23,11 @@
             <x-ui.button variant="secondary" icon="monitor-up" :href="route('admin.enroll-devices')">Enroll devices</x-ui.button>
         </div>
     </x-ui.hero>
+    </div>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" data-ops-agent-wrap>
         <div class="p-5">
-    <div class="grid gap-4 lg:grid-cols-3">
+    <div class="grid gap-4 lg:grid-cols-3" data-ops-agent-grid>
         <div class="rounded-2xl border border-slate-200 bg-white p-4">
             <div class="mb-4 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
                 <button type="button" class="agent-tab-btn rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700" data-agent-tab="runtime">Runtime</button>
@@ -178,9 +181,9 @@
             </div>
         </div>
 
-        <div class="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 lg:col-span-2">
-            <h3 class="ds-card__title"><x-icon name="package" :size="16" /><span>Agent Releases</span></h3>
-            <div class="ds-table-wrap">
+        <div class="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 lg:col-span-2" data-ops-agent-out>
+            <h3 class="ds-card__title" data-ops-classic><x-icon name="package" :size="16" /><span>Agent Releases</span></h3>
+            <div class="ds-table-wrap" data-ops-classic>
                 <table class="ds-table">
                     <thead>
                     <tr>

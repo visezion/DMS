@@ -1,7 +1,9 @@
 <x-admin-layout title="New workflow" heading="New workflow">
-    <x-ui.page-header title="New workflow" description="Trigger, conditions and steps" help="A workflow is a trigger, optional conditions and a list of steps. It is saved as a draft: it cannot run for real until a person publishes it." icon="bot" />
+    @include('partials.modern-desk.automation-leftovers', ['part' => 'form'])
+    <div data-al-classic><x-ui.page-header title="New workflow" description="Trigger, conditions and steps" help="A workflow is a trigger, optional conditions and a list of steps. It is saved as a draft: it cannot run for real until a person publishes it." icon="bot" /></div>
     @if ($errors->any())<x-ui.alert tone="danger" data-form-errors>@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,2fr),minmax(0,1fr)]">
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,2fr),minmax(0,1fr)] al-editor">
+        @include('partials.modern-desk.automation-leftovers', ['part' => 'flow', 'alSource' => '[data-workflow-definition]', 'alEdit' => true])
         <form method="post" action="{{ route('admin.automation.workflows.store') }}" class="min-w-0 space-y-4" data-workflow-form>
             @csrf
             <input type="hidden" name="template" value="{{ $template }}" data-workflow-template>

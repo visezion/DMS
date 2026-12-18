@@ -23,7 +23,7 @@
     .ag-panel--wide { max-width: 38em; }
     .ag-panel::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%; pointer-events: none; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .6), transparent); transform: translateX(-130%) skewX(-18deg); animation: ag-sheen 1.5s ease-out .5s both; }
 
-    .ag-in { animation: ag-fade .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.3s + var(--i, 0) * 75ms); }
+    .ag-in { animation: ag-fade .7s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(.3s + var(--i, 0) * 75ms); }
 
     {{-- Head: glossy glass logo on top, gradient heading, quiet subtitle --}}
     .ag-head { display: flex; flex-direction: column; align-items: center; gap: 1em; }
@@ -58,7 +58,7 @@
     .ag-alert { display: flex; align-items: flex-start; gap: .6em; margin-top: 1.2em; padding: .7em .95em; border-radius: 1.1em; font-size: .86em; font-weight: 500; text-align: left; border: 1px solid; }
     .ag-alert svg { flex: none; margin-top: .1em; }
     .ag-alert--error { color: #8f1330; background: #ffe9ed; border-color: #f5a3b3; animation: ag-shake .55s cubic-bezier(.36, .07, .19, .97) both, ag-flash 1.4s ease-out both; }
-    .ag-alert--ok { color: #0d6139; background: #e2f8ea; border-color: #8fdcae; animation: ag-fade .6s ease both; }
+    .ag-alert--ok { color: #0d6139; background: #e2f8ea; border-color: #8fdcae; animation: ag-fade .6s ease backwards; }
 
     {{-- Fields: soft pale pills --}}
     .ag-form { margin-top: 1.5em; display: grid; gap: 1.05em; text-align: left; }

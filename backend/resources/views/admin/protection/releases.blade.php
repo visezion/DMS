@@ -12,6 +12,11 @@
         $canBuild = $engine['availability']['ok'];
         $builtHere = $activeEngine && $activeEngine->origin === \App\Services\Protection\EngineReleaseService::ORIGIN_SERVER_BUILD;
     @endphp
+    @include('partials.modern-desk.protection-admin-strip', ['stats' => [
+        ['label' => 'Engine', 'value' => $activeEngine ? $activeEngine->version : 'None', 'tone' => $buildBusy ? 'warn' : ($activeEngine ? 'ok' : 'warn'), 'hint' => $buildBusy ? 'A build is running' : ($build['status'] === 'failed' ? 'Last build failed' : null)],
+        ['label' => 'Releases', 'value' => number_format($releases->total())],
+        ['label' => 'Waiting for you', 'value' => $waitingEngine ? '1' : '0', 'tone' => $waitingEngine ? 'warn' : 'ok', 'hint' => $waitingEngine ? $waitingEngine->version : null],
+    ]])
     <section class="rounded-2xl border p-5 shadow-sm {{ $buildBusy ? 'border-sky-200 bg-sky-50' : ($activeEngine ? 'border-emerald-200 bg-emerald-50' : ($build['status'] === 'failed' ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-white')) }}" data-engine-card data-engine-state="{{ $buildBusy ? 'building' : ($activeEngine ? 'ready' : ($build['status'] === 'failed' ? 'failed' : 'missing')) }}" @if ($buildBusy) data-engine-poll="{{ route('admin.protection.releases.build-status') }}" @endif>
         @if ($buildBusy)
             <p class="flex items-center gap-2 text-base font-semibold text-sky-950"><span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-sky-300 border-t-sky-700" aria-hidden="true"></span> Building the engine @if ($build['version'])<span class="pr-mono" translate="no">{{ $build['version'] }}</span>@endif</p>

@@ -8,14 +8,15 @@
     $deniedCount = $sessions->whereIn('status', ['declined', 'failed'])->count();
 @endphp
 <x-remote.page title="Remote sessions" description="Who connected to which computer" help="Who connected to which computer, how, why, and whether the person at the computer agreed. Start a session from a computer's page.">
-    <section class="ds-stats">
+    @include('partials.modern-desk.remote-sessions')
+    <section class="ds-stats" data-rm-classic>
         <x-ui.stat label="Sessions" :value="$sessions->count()" icon="monitor-up" noTranslate />
         <x-ui.stat label="Open now" :value="$openCount" icon="activity" :tone="$openCount > 0 ? 'warning' : null" noTranslate />
         <x-ui.stat label="Waiting for approval" :value="$waitingCount" icon="clock" noTranslate />
         <x-ui.stat label="Declined" :value="$deniedCount" icon="circle-x" :tone="$deniedCount > 0 ? 'danger' : null" noTranslate />
     </section>
 
-    <x-ui.card title="Remote sessions" icon="monitor-up" flush data-remote-sessions>
+    <x-ui.card title="Remote sessions" icon="monitor-up" flush data-remote-sessions data-rm-classic>
         @if ($sessions->isEmpty())
             <x-ui.empty icon="monitor-up" title="No remote sessions yet" text="Open a computer under Devices and choose Remote support.">
                 <x-ui.button variant="primary" icon="monitor" :href="route('admin.devices')">All devices</x-ui.button>

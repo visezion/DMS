@@ -118,7 +118,7 @@
         --mu-rec-ink: #f1f5f9; --mu-rec-soft: #b6c2d0; --mu-rec-gold: rgba(255, 255, 255, .85);
         display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-bottom: 22px; color: var(--mu-rec-ink);
         font-family: Georgia, "Times New Roman", "Noto Serif", serif;
-        animation: mu-records-in .6s cubic-bezier(.2, .8, .2, 1) both;
+        animation: mu-records-in .6s cubic-bezier(.2, .8, .2, 1) backwards;
     }
     @keyframes mu-records-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-desk-records a:is(:link, :visited) { color: inherit !important; text-decoration: none; }
@@ -130,7 +130,7 @@
         background: var(--mu-panel-fill); border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .32);
         box-shadow: 0 16px 40px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .1);
         -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-        animation: mu-records-drop .6s cubic-bezier(.2, .8, .2, 1) both;
+        animation: mu-records-drop .6s cubic-bezier(.2, .8, .2, 1) backwards;
     }
     @keyframes mu-records-drop { from { opacity: 0; transform: translateY(-18px) scale(.97); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-records-capsule__mark { display: grid; place-items: center; align-self: center; width: 42px; height: 42px; border-radius: 50%; color: var(--mu-rec-gold); background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24); }

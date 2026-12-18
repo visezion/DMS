@@ -3,6 +3,9 @@
     <div class="space-y-5" data-gpo-wmi-page>
         @include('admin.group-policy.partials.subnav', ['title' => 'WMI filters', 'description' => 'Queries that decide on each PC whether a GPO applies'])
 
+        @include('partials.modern-desk.gpo-wmi')
+
+        <div data-gl-classic>
         <x-ui.card title="WMI filters in the domain" icon="sliders-horizontal" description="Each PC runs the queries of the filter linked to a GPO; when they find nothing, the PC skips that GPO. Link a filter on the GPO page (Filtering). A filter that GPOs still use cannot be deleted." flush>
             @if ($filters === [])
                 <x-ui.empty title="No WMI filters yet" text="Create one below, for example Windows 11 only." />
@@ -26,9 +29,10 @@
                 </div>
             @endif
         </x-ui.card>
+        </div>
 
         @if ($canWrite)
-            <x-ui.card title="Create a WMI filter" icon="plus" description="Up to 10 WQL queries; the GPO applies when every query finds something. Test a query on a PC first, for example in PowerShell: Get-CimInstance -Query &quot;SELECT * FROM Win32_OperatingSystem WHERE Version LIKE '10.0.2%'&quot;.">
+            <x-ui.card title="Create a WMI filter" icon="plus" :description='"Up to 10 WQL queries; the GPO applies when every query finds something. Test a query on a PC first, for example in PowerShell: Get-CimInstance -Query \"SELECT * FROM Win32_OperatingSystem WHERE Version LIKE \x2710.0.2%\x27\"."'>
                 <form method="POST" action="{{ route('admin.gpo.wmi.store') }}" class="space-y-3" data-wmi-create>@csrf
                     <div class="grid gap-3 md:grid-cols-2">
                         <x-ui.field label="Name" for="wmi-name"><input id="wmi-name" class="ds-input" name="name" required maxlength="200" value="{{ old('name') }}" placeholder="Windows 11 only"></x-ui.field>

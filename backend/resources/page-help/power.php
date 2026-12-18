@@ -60,6 +60,7 @@ return [
             'Open a run in the history to see the result for each PC.',
         ],
         'sees' => [
+            'In Modern view: relays hang from the server on a line that shows their heartbeat; a schedule page shows a 24 hour dial and a dock with Edit, Test it now, readiness, history and delete.',
             'Per PC: done, waiting for the PC, left on because someone is signed in, left alone because it was busy, already off or on, or failed with the reason.',
             'The PCs that are also in other schedules.',
             'The wake relay of each network and the Wake-on-LAN readiness of each PC: network card, Fast Startup, BIOS and the last verified wake.',

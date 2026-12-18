@@ -1,4 +1,6 @@
 <x-network.page title="Network overview" description="What the agents can see" help="What the computers running the DMS agent can see on the network. Nothing is scanned unless you turn a sweep on for a subnet.">
+    @include('partials.modern-desk.network-index')
+    <div class="space-y-5" data-net-classic>
     <section class="ds-stats" aria-label="Network summary">
         <div class="ds-stat" data-stat><p class="ds-stat__label"><x-icon name="network" :size="16" /><span>Subnets</span></p><p class="ds-stat__value" data-count-subnets>{{ $stats->count() }}</p></div>
         <div class="ds-stat" data-stat><p class="ds-stat__label"><x-icon name="globe" :size="16" /><span>Addresses seen</span></p><p class="ds-stat__value">{{ $addressCount }}</p></div>
@@ -37,4 +39,5 @@
             </x-ui.empty>
         @endforelse
     </x-ui.card>
+    </div>
 </x-network.page>
