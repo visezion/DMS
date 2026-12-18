@@ -24,7 +24,8 @@
     }
 
     // One tile per package: a gradient whose hue comes from the name, so the same app always has the same colors.
-    $muCard = function ($p) use ($versionsByPackage, $muDeployed, $muTypeLabels): array {
+    $muDeployCounts = $deploymentCountsByPackage ?? null;
+    $muCard = function ($p) use ($versionsByPackage, $muDeployed, $muTypeLabels, $muDeployCounts): array {
         $name = trim((string) $p->name);
         $words = preg_split('/[\s\-_.]+/u', $name, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $initials = count($words) > 1
@@ -45,7 +46,7 @@
             'typeLabel' => $muTypeLabels[$type] ?? \Illuminate\Support\Str::headline(str_replace('_', ' ', $type)),
             'version' => optional($versions->first())->version,
             'versions' => $versions->count(),
-            'deployments' => (int) ($muDeployed[$p->id] ?? 0),
+            'deployments' => (int) ($muDeployCounts ? $muDeployCounts->get($p->id, $muDeployed[$p->id] ?? 0) : ($muDeployed[$p->id] ?? 0)),
             'search' => strtolower(trim(implode(' ', [$p->name, $p->slug, $p->publisher, $p->package_type]))),
             'url' => route('admin.packages.show', $p->id),
             'updated' => $p->updated_at,
@@ -53,7 +54,6 @@
     };
     $muAll = $muPackages->map($muCard)->values();
     $muFeatured = $muAll->sortByDesc(fn (array $c) => $c['updated']?->getTimestamp() ?? 0)->first();
-    $muPopular = $muAll->sortBy([['deployments', 'desc'], ['versions', 'desc'], ['name', 'asc']])->take(8)->values();
 @endphp
 
 <section class="mu-only mu-desk-software" data-mu-desk="software" aria-label="App Store">
@@ -69,6 +69,7 @@
         <input type="search" id="mu-software-q" autocomplete="off" aria-label="{{ \App\Support\Admin\UiText::t('Search software by name, publisher, type, or slug') }}" placeholder="{{ \App\Support\Admin\UiText::t('Search software by name, publisher, type, or slug') }}" />
     </form>
 
+    <div class="mu-software-bar">
     {{-- Categories: the package types this page knows, as capsules (they press the page's own type chips). --}}
     <nav class="mu-software-caps" aria-label="{{ \App\Support\Admin\UiText::t('Package Type') }}">
         <button type="button" class="mu-software-cap is-active" data-mu-software-type="all"><span>All software</span> <span class="mu-software-cap__n" translate="no">{{ $muPackages->count() }}</span></button>
@@ -83,40 +84,74 @@
         <a class="mu-software-btn" href="{{ route('admin.packages.import.form') }}"><x-icon name="download" :size="17" /> <span>Import from URL</span></a>
         <button type="button" class="mu-software-btn mu-software-btn--primary" data-open-package-modal><x-icon name="plus" :size="17" /> <span>Create Package</span></button>
     </div>
+    </div>
 
-    @if ($muFeatured)
-        {{-- Featured: the package that changed most recently. --}}
-        <article class="mu-software-featured" data-mu-software-card data-type="{{ $muFeatured['type'] }}" data-search="{{ $muFeatured['search'] }}" style="--h1: {{ $muFeatured['h1'] }}; --h2: {{ $muFeatured['h2'] }}">
-            <div class="mu-software-featured__art" aria-hidden="true"><span translate="no">{{ $muFeatured['initials'] }}</span></div>
-            <div class="mu-software-featured__text">
-                <p class="mu-software-eyebrow"><x-icon name="sparkles" :size="15" /> <span>Featured</span></p>
-                <h3 translate="no">{{ $muFeatured['name'] }}</h3>
-                <p class="mu-software-pub">@if ($muFeatured['publisher'] !== '')<span translate="no">{{ $muFeatured['publisher'] }}</span>@else<span>Unknown publisher</span>@endif</p>
-                <p class="mu-software-meta">
-                    <span class="mu-software-pill" translate="no">{{ $muFeatured['typeLabel'] }}</span>
-                    <span class="mu-software-pill"><span>Latest</span> <span translate="no">{{ $muFeatured['version'] ?: '-' }}</span></span>
-                    @if ($muFeatured['updated'])<span class="mu-software-pill"><span>Updated</span> <span translate="no">{{ $muFeatured['updated']->isoFormat('YYYY-MM-DD') }}</span></span>@endif
-                </p>
-                <a class="mu-software-btn mu-software-btn--primary mu-software-open" href="{{ $muFeatured['url'] }}"><span>Open</span> <x-icon name="arrow-right" :size="16" /></a>
-            </div>
-        </article>
+    @if ($muAll->isEmpty())
+        {{-- No packages yet: one clear place to start (the buttons above do the same). --}}
+        <div class="mu-software-empty">
+            <span class="mu-software-tile" aria-hidden="true"><x-icon name="package-open" :size="40" /></span>
+            <h3>No software packages yet</h3>
+            <p>Create your first software package from the modal to start building the catalog.</p>
+        </div>
+    @else
+        @if ($muFeatured && $muAll->count() >= 6)
+            {{-- Featured: the package that changed most recently (only when the library is big enough that it helps). --}}
+            <article class="mu-software-featured" data-mu-software-card data-type="{{ $muFeatured['type'] }}" data-search="{{ $muFeatured['search'] }}" style="--h1: {{ $muFeatured['h1'] }}; --h2: {{ $muFeatured['h2'] }}">
+                <div class="mu-software-featured__art" aria-hidden="true"><span translate="no">{{ $muFeatured['initials'] }}</span></div>
+                <div class="mu-software-featured__text">
+                    <p class="mu-software-eyebrow"><x-icon name="sparkles" :size="15" /> <span>Featured</span></p>
+                    <h3 translate="no">{{ $muFeatured['name'] }}</h3>
+                    <p class="mu-software-pub">@if ($muFeatured['publisher'] !== '')<span translate="no">{{ $muFeatured['publisher'] }}</span>@else<span>Unknown publisher</span>@endif</p>
+                    <p class="mu-software-meta">
+                        <span class="mu-software-pill" translate="no">{{ $muFeatured['typeLabel'] }}</span>
+                        <span class="mu-software-pill"><span>Latest</span> <span translate="no">{{ $muFeatured['version'] ?: '-' }}</span></span>
+                        @if ($muFeatured['updated'])<span class="mu-software-pill"><span>Updated</span> <span translate="no">{{ $muFeatured['updated']->isoFormat('YYYY-MM-DD') }}</span></span>@endif
+                    </p>
+                    <a class="mu-software-btn mu-software-btn--primary mu-software-open" href="{{ $muFeatured['url'] }}"><span>Open</span> <x-icon name="arrow-right" :size="16" /></a>
+                </div>
+            </article>
+        @endif
 
-        {{-- Popular: the most deployed packages first, then the ones with the most versions. --}}
-        <div class="mu-software-head"><h3>Popular</h3><span class="mu-software-head__rule"></span></div>
-        <div class="mu-software-row">
-            @foreach ($muPopular as $muI => $c)
-                <article class="mu-software-app" data-mu-software-card data-type="{{ $c['type'] }}" data-search="{{ $c['search'] }}" style="--h1: {{ $c['h1'] }}; --h2: {{ $c['h2'] }}; --i: {{ $muI }}">
-                    <div class="mu-software-tile" aria-hidden="true"><span translate="no">{{ $c['initials'] }}</span></div>
-                    <h4 translate="no" title="{{ $c['name'] }}">{{ $c['name'] }}</h4>
-                    <p class="mu-software-pub">@if ($c['publisher'] !== '')<span translate="no">{{ $c['publisher'] }}</span>@else<span>Unknown publisher</span>@endif</p>
-                    <p class="mu-software-ver"><span translate="no">{{ $c['version'] ?: '-' }}</span> <span class="mu-software-dep"><span translate="no">{{ $c['deployments'] }}</span> <span>Deployments</span></span></p>
-                    <a class="mu-software-btn mu-software-open" href="{{ $c['url'] }}"><span>Open</span></a>
+        {{-- Every package once: one card each, with its facts, Open, and Delete in the card's menu. --}}
+        <div class="mu-software-head">
+            <h3>All software</h3>
+            <span class="mu-software-head__n"><span translate="no">{{ $packages->total() }}</span> <span>packages in library</span></span>
+            <span class="mu-software-head__rule"></span>
+        </div>
+        <div class="mu-software-grid">
+            @foreach ($muAll as $muI => $c)
+                <article class="mu-software-card" data-mu-software-card data-type="{{ $c['type'] }}" data-search="{{ $c['search'] }}" style="--h1: {{ $c['h1'] }}; --h2: {{ $c['h2'] }}; --i: {{ $muI }}">
+                    <a class="mu-software-card__main" href="{{ $c['url'] }}">
+                        <span class="mu-software-tile mu-software-tile--card" aria-hidden="true"><span translate="no">{{ $c['initials'] }}</span></span>
+                        <span class="mu-software-card__text">
+                            <strong translate="no" title="{{ $c['name'] }}">{{ $c['name'] }}</strong>
+                            <span class="mu-software-pub">@if ($c['publisher'] !== '')<span translate="no">{{ $c['publisher'] }}</span>@else<span>Unknown publisher</span>@endif</span>
+                        </span>
+                        <span class="mu-software-badge" translate="no">{{ $c['typeLabel'] }}</span>
+                    </a>
+                    <dl class="mu-software-facts">
+                        <div><dt>Latest</dt><dd translate="no">{{ $c['version'] ?: '-' }}</dd></div>
+                        <div><dt>Versions</dt><dd translate="no">{{ $c['versions'] }}</dd></div>
+                        <div><dt>Deployments</dt><dd translate="no">{{ $c['deployments'] }}</dd></div>
+                        <div><dt>Updated</dt><dd translate="no">{{ $c['updated']?->isoFormat('YYYY-MM-DD') ?? '-' }}</dd></div>
+                    </dl>
+                    <div class="mu-software-card__actions">
+                        <a class="mu-software-btn mu-software-btn--primary" href="{{ $c['url'] }}"><x-icon name="package" :size="16" /> <span>Open Package</span></a>
+                        <details class="mu-software-more">
+                            <summary title="{{ \App\Support\Admin\UiText::t('More actions') }}" aria-label="{{ \App\Support\Admin\UiText::t('More actions') }}"><x-icon name="ellipsis-vertical" :size="17" /></summary>
+                            <div class="mu-software-more__list">
+                                {{-- Presses the package's own Delete form (kept underneath), so the same confirmation appears. --}}
+                                <button type="button" class="mu-software-more__danger" data-mu-software-delete="{{ route('admin.packages.delete', $c['id']) }}"><x-icon name="trash-2" :size="16" /> <span>Delete</span></button>
+                            </div>
+                        </details>
+                    </div>
                 </article>
             @endforeach
         </div>
         <p class="mu-software-none" data-mu-software-none hidden><x-icon name="search" :size="18" /> <span>No software matches the current filter</span></p>
-
-        <div class="mu-software-head"><h3>All software</h3><span class="mu-software-head__rule"></span></div>
+        @if ($packages->hasPages())
+            <div class="mu-software-pages">{{ $packages->links() }}</div>
+        @endif
     @endif
 </section>
 
@@ -152,6 +187,18 @@
         }
         var form = root.querySelector('[data-mu-software-form]');
         if (form) form.addEventListener('submit', function (e) { e.preventDefault(); apply(); });
+        {{-- Delete in a card's menu presses that package's own Delete form (same confirmation); one menu open at a time. --}}
+        root.addEventListener('click', function (e) {
+            var del = e.target.closest ? e.target.closest('[data-mu-software-delete]') : null;
+            if (!del) return;
+            var path = new URL(del.getAttribute('data-mu-software-delete'), window.location.href).pathname;
+            var form = Array.prototype.find.call(document.querySelectorAll('.package-library form[method="POST"]'), function (f) { return new URL(f.action, window.location.href).pathname === path; });
+            if (!form) return;
+            if (form.requestSubmit) { form.requestSubmit(); } else if (!form.onsubmit || form.onsubmit() !== false) { form.submit(); }
+        });
+        var menus = Array.prototype.slice.call(root.querySelectorAll('.mu-software-more'));
+        menus.forEach(function (m) { m.addEventListener('toggle', function () { if (m.open) menus.forEach(function (o) { if (o !== m) o.open = false; }); }); });
+        document.addEventListener('click', function (e) { menus.forEach(function (m) { if (m.open && !m.contains(e.target)) m.open = false; }); });
         caps.forEach(function (cap) {
             cap.addEventListener('click', function () {
                 type = cap.dataset.muSoftwareType;
@@ -166,14 +213,16 @@
 
 <style>
     {{-- What the desk replaces is hidden in the modern view: the page header (the desk has its own title and the same buttons), the three
-         counters and the search card (the desk's search and capsules press them). The package grid with Open and Delete stays. --}}
+         counters, the search card (the desk's search and capsules press them) and the classic package grid (the desk shows every
+         package once; its Delete presses the classic Delete form, which stays in the page). --}}
     html[data-ui="modern"] .package-library > .ds-page-header,
     html[data-ui="modern"] .package-library > .ds-stats,
-    html[data-ui="modern"] .package-library > .ds-card:has(#package-catalog-search) { display: none !important; }
+    html[data-ui="modern"] .package-library > .ds-card:has(#package-catalog-search),
+    html[data-ui="modern"] .package-library > .ds-card:has(#package-catalog-grid, .ds-empty [data-open-package-modal]) { display: none !important; }
     html[data-ui="modern"] body.admin-layout-shell .mu-desk-software .mu-software-title { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     html[data-ui="modern"] body.admin-layout-shell .mu-desk-software .mu-software-search input { flex: 1 1 auto; min-width: 0; height: 100%; border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; padding: 0 !important; border-radius: 0 !important; color: #fff; font-size: 1.1rem; }
     html[data-ui="modern"] .mu-software-title { text-align: center; animation: mu-software-drop .6s cubic-bezier(.2, .8, .2, 1) backwards; }
-    html[data-ui="modern"] .mu-software-title h2 { margin: 0; font-size: 2.9rem; font-weight: 700; letter-spacing: -.02em; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, .35); }
+    html[data-ui="modern"] .mu-software-title h2 { margin: 0; font-size: 2.5rem; font-weight: 700; letter-spacing: -.02em; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, .35); }
     html[data-ui="modern"] .mu-software-title p { margin: 4px 0 0; font-size: 15px; color: #b6c2d0; }
 
     html[data-ui="modern"] .mu-only.mu-desk-software { position: relative; display: grid !important; gap: 22px; justify-items: center; margin: 0 0 26px; color: #e8eef5; }
@@ -214,23 +263,55 @@
     html[data-ui="modern"] .mu-software-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
     html[data-ui="modern"] .mu-software-pill { display: inline-flex; gap: 6px; padding: 4px 12px; border-radius: 99px; font-size: 12.5px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .2); color: #e2e8f0; }
 
-    html[data-ui="modern"] .mu-software-head { display: flex; align-items: center; gap: 16px; width: min(1180px, 100%); margin-top: 6px; }
+    html[data-ui="modern"] .mu-software-head { display: flex; align-items: baseline; gap: 14px; width: 100%; margin-top: 6px; }
     html[data-ui="modern"] .mu-software-head h3 { margin: 0; font-size: 1.5rem; font-weight: 650; color: #fff; letter-spacing: -.01em; }
     html[data-ui="modern"] .mu-software-head__rule { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255, 255, 255, .35), transparent); }
 
-    html[data-ui="modern"] .mu-software-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; width: min(1180px, 100%); }
-    html[data-ui="modern"] .mu-software-app { display: grid; justify-items: center; gap: 6px; padding: 22px 16px 18px; text-align: center; border-radius: 24px; min-width: 0; background: var(--mu-panel-fill); border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .28); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 14px 34px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .08); transition: transform .25s cubic-bezier(.2, .8, .2, 1), border-color .2s, box-shadow .25s; animation: mu-software-pop .55s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(.35s + var(--i, 0) * 70ms); }
-    @keyframes mu-software-pop { from { opacity: 0; transform: translateY(22px) scale(.9); } to { opacity: 1; transform: none; } }
-    html[data-ui="modern"] .mu-software-app:hover { transform: translateY(-6px); border-color: rgba(255, 255, 255, .4); box-shadow: 0 24px 50px rgba(0, 0, 0, .45); }
-    html[data-ui="modern"] .mu-software-tile { display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 8px; border-radius: 24px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .2); border-top-color: rgba(255, 255, 255, .38); box-shadow: 0 12px 26px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .28); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
-    html[data-ui="modern"] .mu-software-app:hover .mu-software-tile { transform: scale(1.1) rotate(-4deg); }
+    {{-- Type capsules on the left, the page actions on the right, in one row under the search. --}}
+    html[data-ui="modern"] .mu-software-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; width: 100%; }
+    html[data-ui="modern"] .mu-software-bar > * { justify-content: flex-start; }
+    html[data-ui="modern"] .mu-software-bar > .mu-software-actions { justify-content: flex-end; }
+    html[data-ui="modern"] .mu-software-head__n { display: inline-flex; gap: 5px; font-size: 13px; color: #cbd5e1; white-space: nowrap; }
+    html[data-ui="modern"] .mu-software-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; width: 100%; }
+    html[data-ui="modern"] .mu-software-card {
+        position: relative; display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px; border-radius: 22px;
+        background: var(--mu-panel-fill); border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .28);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .12);
+        animation: mu-software-pop .55s cubic-bezier(.2, .8, .2, 1) backwards calc(var(--i, 0) * 45ms + .15s);
+        transition: transform .25s cubic-bezier(.2, .8, .2, 1), border-color .25s ease, box-shadow .25s ease;
+    }
+    @keyframes mu-software-pop { from { opacity: 0; transform: translateY(22px) scale(.94); } to { opacity: 1; transform: none; } }
+    html[data-ui="modern"] .mu-software-card:hover { transform: translateY(-4px); border-color: rgba(255, 255, 255, .38); box-shadow: 0 22px 48px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .18); }
+    html[data-ui="modern"] .mu-software-card:focus-within { z-index: 3; }
+    html[data-ui="modern"] .mu-software-card__main { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 14px; color: inherit !important; text-decoration: none; }
+    html[data-ui="modern"] .mu-software-tile { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 24px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .2); border-top-color: rgba(255, 255, 255, .38); box-shadow: 0 12px 26px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .3); color: #fff; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
     html[data-ui="modern"] .mu-software-tile span { font-size: 2.1rem; font-weight: 700; color: #fff; text-shadow: 0 3px 10px rgba(0, 0, 0, .3); }
-    html[data-ui="modern"] .mu-software-app h4 { margin: 0; max-width: 100%; font-size: 1.05rem; font-weight: 650; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    html[data-ui="modern"] .mu-software-ver { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; font-size: 13px; color: #e2e8f0; max-width: 100%; }
-    html[data-ui="modern"] .mu-software-dep { display: inline-flex; justify-content: center; gap: 5px; font-size: 12px; color: #94a3b8; }
-    html[data-ui="modern"] .mu-software-open { padding: 7px 26px; margin-top: auto; }
+    html[data-ui="modern"] .mu-software-tile--card { width: 64px; height: 64px; border-radius: 18px; }
+    html[data-ui="modern"] .mu-software-tile--card span { font-size: 1.45rem; }
+    html[data-ui="modern"] .mu-software-card:hover .mu-software-tile--card { transform: scale(1.08) rotate(-4deg); }
+    html[data-ui="modern"] .mu-software-card__text { display: grid; gap: 3px; min-width: 0; }
+    html[data-ui="modern"] .mu-software-card__text strong { font-size: 1.08rem; font-weight: 650; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html[data-ui="modern"] .mu-software-badge { align-self: start; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: #e2e8f0; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .2); }
+    html[data-ui="modern"] .mu-software-facts { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.15fr) minmax(0, 1.35fr); margin: 0; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, .1); border-bottom: 1px solid rgba(255, 255, 255, .1); }
+    html[data-ui="modern"] .mu-software-facts > div { display: grid; gap: 3px; min-width: 0; padding: 0 6px; text-align: center; }
+    html[data-ui="modern"] .mu-software-facts > div + div { border-left: 1px solid rgba(255, 255, 255, .1); }
+    html[data-ui="modern"] .mu-software-facts dt { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #cbd5e1; }
+    html[data-ui="modern"] .mu-software-facts dd { margin: 0; font-size: 14px; font-weight: 650; color: #fff; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html[data-ui="modern"] .mu-software-card__actions { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+    html[data-ui="modern"] .mu-software-card__actions > .mu-software-btn { flex: 1 1 auto; }
+    html[data-ui="modern"] .mu-software-more { position: relative; flex: none; }
+    html[data-ui="modern"] .mu-software-more > summary { list-style: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; color: #f1f5f9; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .22); transition: background .2s ease, transform .2s ease; }
+    html[data-ui="modern"] .mu-software-more > summary::-webkit-details-marker { display: none; }
+    html[data-ui="modern"] .mu-software-more > summary:hover, html[data-ui="modern"] .mu-software-more[open] > summary { background: rgba(255, 255, 255, .18); transform: scale(1.06); }
+    html[data-ui="modern"] .mu-software-more__list { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 5; min-width: 180px; padding: 6px; border-radius: 14px; background: rgba(40, 44, 54, .94); border: 1px solid rgba(255, 255, 255, .2); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); animation: mu-software-drop .22s cubic-bezier(.2, .8, .2, 1); }
+    html[data-ui="modern"] .mu-software-more__danger { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 12px; border: 0; border-radius: 10px; font: inherit; font-size: 14px; color: #ffc9d2; background: transparent; cursor: pointer; }
+    html[data-ui="modern"] .mu-software-more__danger:hover, html[data-ui="modern"] .mu-software-more__danger:focus-visible { background: rgba(251, 113, 133, .16); color: #fff; }
+    html[data-ui="modern"] .mu-software-empty { display: grid; justify-items: center; gap: 10px; width: min(560px, 100%); padding: 34px 20px; text-align: center; border-radius: 24px; background: var(--mu-panel-fill); border: 1px solid rgba(255, 255, 255, .16); }
+    html[data-ui="modern"] .mu-software-empty h3 { margin: 6px 0 0; font-size: 1.3rem; color: #fff; }
+    html[data-ui="modern"] .mu-software-empty p { margin: 0; color: #dde3ea; }
+    html[data-ui="modern"] .mu-software-pages { width: 100%; }
 
-    html[data-ui="modern"] .mu-software-featured.is-off, html[data-ui="modern"] .mu-software-app.is-off { display: none; }
+    html[data-ui="modern"] .mu-software-featured.is-off, html[data-ui="modern"] .mu-software-card.is-off { display: none; }
     html[data-ui="modern"] .mu-software-none { display: flex; align-items: center; gap: 10px; margin: 0; color: #cbd5e1; }
     html[data-ui="modern"] .mu-software-none[hidden] { display: none; }
 
@@ -240,7 +321,8 @@
         html[data-ui="modern"] .mu-software-featured__art span { font-size: 3rem; }
         html[data-ui="modern"] .mu-software-featured__text { justify-items: center; }
         html[data-ui="modern"] .mu-software-meta { justify-content: center; }
-        html[data-ui="modern"] .mu-software-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        html[data-ui="modern"] .mu-software-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        html[data-ui="modern"] .mu-software-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
         html[data-ui="modern"] .mu-software-search { height: 54px; padding: 0 18px; }
     }
     @media (prefers-reduced-motion: reduce) {

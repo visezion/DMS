@@ -361,6 +361,7 @@ return [
             'Search and the package type filter narrow the cards.',
             'Open Package shows versions and deployment history.',
             'Delete removes the package and all its versions, files and jobs after confirmation.',
+            'In Modern view each package is one card: Open Package opens it, and Delete is in the menu (the three dots) of the card.',
         ],
         'sees' => [
             'Summary tiles: package count and publisher count.',

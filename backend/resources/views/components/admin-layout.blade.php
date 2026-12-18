@@ -1120,6 +1120,8 @@
 
         function extractConfirmMessage(form) {
             if (form.dataset.confirmMessage && form.dataset.confirmMessage.trim() !== '') {
+                // The window below asks instead of the browser; an inline confirm() kept for no-script use would ask twice.
+                if (/confirm\(/.test(form.getAttribute('onsubmit') || '')) form.removeAttribute('onsubmit');
                 return form.dataset.confirmMessage;
             }
             const inline = form.getAttribute('onsubmit') || '';
@@ -1284,6 +1286,34 @@
                 card.querySelectorAll('a[href]').forEach(function (a) { inCard[a.pathname] = true; });
                 var repeats = Array.prototype.every.call(bar.querySelectorAll('a[href]'), function (a) { return inCard[a.pathname] === true; });
                 if (repeats) { node.classList.add('mu-same-as-card'); return; }
+                // Software and updates: the card is the only menu. Pages of the section menu that the card does not list yet
+                // (for example Policy catalog) are added to the card, so the page has one menu, not two.
+                if (document.body.getAttribute('data-mu-app') === 'software') {
+                    var list = card.querySelector('.mu-groupmenu__list');
+                    if (list) {
+                        bar.querySelectorAll('a[href]').forEach(function (a) {
+                            if (inCard[a.pathname]) return;
+                            inCard[a.pathname] = true;
+                            var li = document.createElement('li');
+                            li.style.setProperty('--i', String(list.children.length));
+                            var item = document.createElement('a');
+                            var active = a.classList.contains('is-active') || a.getAttribute('aria-current') === 'page';
+                            item.className = 'mu-groupmenu__item' + (active ? ' is-active' : '');
+                            item.href = a.href;
+                            if (active) item.setAttribute('aria-current', 'page');
+                            var icon = a.querySelector('svg');
+                            if (icon) item.appendChild(icon.cloneNode(true));
+                            var label = document.createElement('span');
+                            label.className = 'mu-groupmenu__label';
+                            label.textContent = (a.textContent || '').replace(/\s+/g, ' ').trim();
+                            item.appendChild(label);
+                            li.appendChild(item);
+                            list.appendChild(li);
+                        });
+                        node.classList.add('mu-same-as-card');
+                        return;
+                    }
+                }
             }
             appMoved = { node: node, parent: node.parentNode, next: node.nextSibling };
             var appBody = document.createElement('div');

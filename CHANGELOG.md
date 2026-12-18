@@ -22,6 +22,13 @@ The release workflow copies the section of a version into its GitHub release, so
   at the top left, or Alt+Space). 65 unit tests and a self-test that renders the sign-in page. Not yet tried by hand: the
   first-start dialog, the window menu, the keyboard shortcuts, light mode and the link hand-off. The exe is unsigned, so
   SmartScreen warns and Smart App Control blocks it.
+- **Software packages page, Modern view.** Every package appears once, as a card with its latest version, versions,
+  deployments and last update, Open Package, and Delete in the card menu (it presses the package's own Delete form, so the
+  same confirmation appears, now in Turkish too and only once). The Popular row and the classic cards that repeated the
+  same packages are gone, Featured appears only from six packages, the type capsules and the page actions share one row,
+  and the menu card is the only menu of Software and updates (Policy catalog and Policy categories were added to it, the
+  icon rail inside the window that repeated it is gone). Delete confirmations with a data-confirm-message no longer ask
+  twice anywhere.
 - **Modern view: glass that follows the Glass slider.** Each page window is the same see-through smoky glass as the
   Command Center windows (the wallpaper stays sharp behind it at Clear); its panels and fields add no darker tint, and
   the old navy panels of the classic dark theme (Enroll devices, Groups, Policies, Categories, Catalog) and the bright
