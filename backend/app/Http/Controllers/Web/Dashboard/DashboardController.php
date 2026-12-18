@@ -80,12 +80,28 @@ class DashboardController extends Controller
     {
         $data = $this->dashboard($request)->getData();
         $user = $request->user();
-        $data['serverResources'] = $user?->hasPermission('settings.manage') ? app(\App\Services\Dashboard\ServerResources::class)->read() : null;
         $data['recentActivity'] = $user?->hasPermission('audit.read') ? app(OverviewPanels::class)->recentActivity(7) : null;
         $data['latestRuns'] = app(OverviewPanels::class)->latestRuns(9);
+        // The Orbit view: the same devices laid out by group around DMS (switched to in the page, without loading another).
+        $data['orbitView'] = $data['fleetDots'] !== null ? \App\Services\Dashboard\FleetOrbit::layout($data['fleetDots']) : null;
+
+        return view('admin.command-center', $data);
+    }
+
+    /**
+     * What the Command Center board shows beyond the Overview numbers (partials/command-center/board, on the Command Center and on
+     * the modern Overview): the server's own resources and one square per device for the fleet map and the orbit around the core.
+     *
+     * @return array{serverResources: ?array, fleetDots: ?array}
+     */
+    private function boardData(Request $request): array
+    {
+        $user = $request->user();
+        $board = [];
+        $board['serverResources'] = $user?->hasPermission('settings.manage') ? app(\App\Services\Dashboard\ServerResources::class)->read() : null;
         // Fleet map: one square per device (the first 400 by name), coloured with the same online rule as the Devices page.
         $threshold = now()->subMinutes(Device::onlineWindowMinutes());
-        $data['fleetDots'] = $user?->hasPermission('devices.read')
+        $board['fleetDots'] = $user?->hasPermission('devices.read')
             ? Device::query()->orderBy('hostname')->limit(400)->get(['id', 'hostname', 'status', 'last_seen_at', 'os_name', 'agent_version'])->map(fn (Device $d) => [
                 'id' => (string) $d->id,
                 'name' => (string) $d->hostname,
@@ -101,8 +117,8 @@ class DashboardController extends Controller
             ])->all()
             : null;
         // The orbit around the core groups the devices by their device group (the first by name when a PC is in several).
-        if ($data['fleetDots'] !== null && $data['fleetDots'] !== []) {
-            $members = \Illuminate\Support\Facades\DB::table('device_group_memberships')->whereIn('device_id', array_column($data['fleetDots'], 'id'))->get(['device_group_id', 'device_id']);
+        if ($board['fleetDots'] !== null && $board['fleetDots'] !== []) {
+            $members = \Illuminate\Support\Facades\DB::table('device_group_memberships')->whereIn('device_id', array_column($board['fleetDots'], 'id'))->get(['device_group_id', 'device_id']);
             $names = \App\Models\DeviceGroup::query()->whereIn('id', $members->pluck('device_group_id')->unique()->all())->pluck('name', 'id');
             $groupOf = [];
             foreach ($members as $row) {
@@ -111,12 +127,10 @@ class DashboardController extends Controller
                     $groupOf[$row->device_id] = [(string) $row->device_group_id, (string) $name];
                 }
             }
-            $data['fleetDots'] = array_map(fn (array $d) => $d + ['group_id' => $groupOf[$d['id']][0] ?? null, 'group' => $groupOf[$d['id']][1] ?? null], $data['fleetDots']);
+            $board['fleetDots'] = array_map(fn (array $d) => $d + ['group_id' => $groupOf[$d['id']][0] ?? null, 'group' => $groupOf[$d['id']][1] ?? null], $board['fleetDots']);
         }
-        // The Orbit view: the same devices laid out by group around DMS (switched to in the page, without loading another).
-        $data['orbitView'] = $data['fleetDots'] !== null ? \App\Services\Dashboard\FleetOrbit::layout($data['fleetDots']) : null;
 
-        return view('admin.command-center', $data);
+        return $board;
     }
 
     public function dashboard(Request $request): View
@@ -217,7 +231,7 @@ class DashboardController extends Controller
         $healthCheck = $this->healthCheckSummary();
         $can = fn (string $slug): bool => (bool) $user?->hasPermission($slug);
 
-        return view('admin.dashboard', [
+        return view('admin.dashboard', $this->boardData($request) + [
             'deviceAuthWarning' => $this->deviceAuthWarning(),
             'healthCheck' => $healthCheck,
             'growth' => $panels->growth($devicesTotal),

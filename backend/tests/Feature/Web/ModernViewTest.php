@@ -157,7 +157,8 @@ class ModernViewTest extends TestCase
             preg_match_all('/([^{};]+)\{/', $body, $selectors);
             foreach ($selectors[1] as $selector) {
                 $selector = trim($selector);
-                if ($selector === '' || str_starts_with($selector, '@media') || str_starts_with($selector, '::view-transition')) {
+                // @media and @container only wrap rules; the selectors inside them are still checked.
+                if ($selector === '' || str_starts_with($selector, '@media') || str_starts_with($selector, '@container') || str_starts_with($selector, '::view-transition')) {
                     continue;
                 }
                 foreach ($this->topLevelParts($selector) as $part) {

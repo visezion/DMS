@@ -10,6 +10,11 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+- **Overview, Modern view: the Command Center board.** The Overview window now shows the same board as Command Center
+  (areas, server resources, needs attention, the control graph around the DMS core, the fleet map, the jobs, health and
+  fleet console and the live activity stream) as glass that follows the Glass slider, with Command Center and Export report
+  buttons. Both pages draw it from one shared partial, so they always match; the board reads its numbers again every
+  minute. The classic Overview is unchanged.
 ### Added
 
 - **DMS Desktop (new, optional).** A small Windows program (`desktop/`) that shows the DMS dashboard in its own window,
@@ -47,7 +52,7 @@ The release workflow copies the section of a version into its GitHub release, so
 - **Documentation, Modern view: a docs reader.** Folding contents that remember what you have read, a reading progress
   bar, an On this page outline, copy-link buttons on every heading, Previous and Next, and a search palette (/ or
   Ctrl+K) that marks the matches in the results and the article. The classic page is unchanged.
-- **Admin notes, Modern view: a real notebook.** A hardbound notebook on the desk: the contents on the left page, the open
+- **Admin notes, Modern view: a glass notebook.** A notebook of clear glass on the desk, so the wallpaper shows through: the contents on the left page, the open
   note written in place on the right page, pinned notes as edge tabs with a ribbon bookmark, a page-turn animation, New page
   for a fresh sheet, and Tear out this page (asks first) to delete. The classic page is unchanged.
 - **Groups page, Modern view: orbits.** Every group is a small solar system instead of a table row: its PCs are dots on up to

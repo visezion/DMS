@@ -12,6 +12,7 @@ return [
             'Job run activity has a link to the Jobs page.',
             'Recent activity, System health and Scheduled power open the audit log, the health check and the power schedules.',
             'Command Center opens a test version of this page in a dark full-screen layout: the same live numbers as a control graph, a fleet map with one square per device, a console with the latest job runs and health checks, the activity stream, what the server has in use and a search bar. Classic view comes back here.',
+            'In Modern view the Overview shows the Command Center board itself in its window: areas, server resources, the control graph, the fleet map, the jobs, health and fleet console and the live activity stream, with buttons for Command Center and Export report. The board reads its numbers again every minute.',
         ],
         'sees' => [
             'Header: today’s date, Refresh and Export report. The CSV file holds counts and fixed labels only (devices, fleet health, jobs, compliance, security, job runs per day, system health), never names typed by people. Under it a strip says how many items need attention and names each one, or says that nothing does.',
@@ -666,7 +667,7 @@ return [
             'Search filters the Notes Board. Clear removes the filter.',
             'Edit opens a small form on the note. Update saves the changes.',
             'Delete removes a note after confirmation.',
-            'In Modern view the notes are a real notebook lying on the desk: the contents on the left page, the open note on the right page, pinned notes as tabs on the edge. Write on the page itself, save with Save changes, start a fresh page with New page, and Tear out this page deletes it after asking.',
+            'In Modern view the notes are a glass notebook lying on the desk: the contents on the left page, the open note on the right page, pinned notes as tabs on the edge. Write on the page itself, save with Save changes, start a fresh page with New page, and Tear out this page deletes it after asking.',
         ],
         'sees' => [
             'Notes Board with each note, its author and last update time.',
