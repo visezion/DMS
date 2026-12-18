@@ -11,19 +11,12 @@
     $muInitials = mb_strtoupper(mb_substr($muParts[0] ?? '?', 0, 1).(count($muParts) > 1 ? mb_substr(end($muParts), 0, 1) : ''));
     $muRoles = $muUser ? $muUser->roles()->pluck('name')->filter()->take(3)->implode(', ') : '';
 
-    // Deterministic colors: every category owns one gradient, picked from its key.
-    $muGradients = [
-        ['#60a5fa', '#2563eb'], ['#f472b6', '#db2777'], ['#34d399', '#059669'], ['#fbbf24', '#d97706'],
-        ['#a78bfa', '#7c3aed'], ['#fb7185', '#e11d48'], ['#22d3ee', '#0891b2'], ['#a3e635', '#65a30d'],
-        ['#fb923c', '#ea580c'], ['#94a3b8', '#475569'], ['#e879f9', '#a21caf'], ['#2dd4bf', '#0d9488'],
-    ];
     $muTiles = [];
     $muPending = false;
     foreach ($categories as $muCat) {
         if (($muCat['entries'] ?? []) === []) { $muPending = true; continue; }
-        $muG = $muGradients[crc32((string) $muCat['key']) % count($muGradients)];
         foreach ($muCat['entries'] as $muEntry) {
-            $muTiles[] = ['entry' => $muEntry, 'cat' => (string) $muCat['title'], 'g' => $muG];
+            $muTiles[] = ['entry' => $muEntry, 'cat' => (string) $muCat['title']];
         }
     }
 @endphp
@@ -54,7 +47,7 @@
         <div class="mu-settings-grid" data-mu-settings-grid>
             @foreach ($muTiles as $i => $t)
                 @php $e = $t['entry']; @endphp
-                <a class="mu-settings-tile" href="{{ $e['url'] }}" style="--i: {{ $i }}; --g1: {{ $t['g'][0] }}; --g2: {{ $t['g'][1] }}" data-mu-settings-tile data-text="{{ strtolower($e['label'].' '.$e['description'].' '.$e['keywords'].' '.$t['cat']) }}">
+                <a class="mu-settings-tile" href="{{ $e['url'] }}" style="--i: {{ $i }}" data-mu-settings-tile data-text="{{ strtolower($e['label'].' '.$e['description'].' '.$e['keywords'].' '.$t['cat']) }}">
                     <span class="mu-settings-icon"><x-icon :name="$e['icon']" :size="28" /></span>
                     <span class="mu-settings-text">
                         <strong>{{ $e['label'] }}</strong>
@@ -118,20 +111,20 @@
     @keyframes mu-settings-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
     {{-- Account card --}}
-    html[data-ui="modern"] .mu-settings-account { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 18px 22px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, .14); background: linear-gradient(160deg, rgba(40, 52, 70, .55), rgba(10, 14, 22, .6)); box-shadow: 0 16px 40px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .1); }
-    html[data-ui="modern"] .mu-settings-avatar { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-size: 1.4rem; font-weight: 700; color: #fff; background: linear-gradient(145deg, #60a5fa, #7c3aed); box-shadow: 0 8px 22px rgba(96, 120, 255, .45), inset 0 1px 0 rgba(255, 255, 255, .35); animation: mu-settings-pop .6s cubic-bezier(.3, 1.5, .5, 1) both .1s; }
+    html[data-ui="modern"] .mu-settings-account { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 18px 22px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .3); background: rgba(14, 16, 24, .5); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 16px 40px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .1); }
+    html[data-ui="modern"] .mu-settings-avatar { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-size: 1.4rem; font-weight: 700; color: #fff; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .26); box-shadow: 0 8px 22px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .3); animation: mu-settings-pop .6s cubic-bezier(.3, 1.5, .5, 1) both .1s; }
     @keyframes mu-settings-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
     html[data-ui="modern"] .mu-settings-who { display: grid; gap: 2px; min-width: 0; }
     html[data-ui="modern"] .mu-settings-who strong { font-size: 1.2rem; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     html[data-ui="modern"] .mu-settings-role { font-size: 13.5px; color: #a9b8c8; }
     html[data-ui="modern"] .mu-settings-profile { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 600; color: #f1f5f9 !important; text-decoration: none; border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .06); transition: background .18s, border-color .18s, transform .18s; }
-    html[data-ui="modern"] .mu-settings-profile:hover { background: rgba(var(--acc), .2); border-color: rgba(var(--acc), .7); transform: translateY(-1px); }
+    html[data-ui="modern"] .mu-settings-profile:hover { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .45); transform: translateY(-1px); }
     html[data-ui="modern"] .mu-settings-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 0 auto; padding: 0; font-size: 13.5px; color: #a9b8c8; }
     html[data-ui="modern"] .mu-settings-counts strong { font-size: 1.15rem; color: #fff; font-variant-numeric: tabular-nums; margin-right: 4px; }
 
     {{-- Search --}}
-    html[data-ui="modern"] .mu-settings-search { display: flex; align-items: center; gap: 14px; padding: 0 22px; height: 60px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(8, 12, 20, .55); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transition: border-color .2s, box-shadow .2s; }
-    html[data-ui="modern"] .mu-settings-search:focus-within { border-color: rgba(var(--acc), .85); box-shadow: 0 0 0 4px rgba(var(--acc), .18), 0 10px 30px rgba(0, 0, 0, .3); }
+    html[data-ui="modern"] .mu-settings-search { display: flex; align-items: center; gap: 14px; padding: 0 22px; height: 60px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .3); background: rgba(14, 16, 24, .5); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); transition: border-color .2s, box-shadow .2s; }
+    html[data-ui="modern"] .mu-settings-search:focus-within { border-color: rgba(255, 255, 255, .55); box-shadow: 0 0 0 4px rgba(255, 255, 255, .1), 0 10px 30px rgba(0, 0, 0, .3); }
     html[data-ui="modern"] .mu-settings-search .ds-icon { flex: none; color: #cbd5e1; }
     html[data-ui="modern"] .mu-settings-search input { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: #f8fafc; font: inherit; font-size: 1.15rem; }
     html[data-ui="modern"] .mu-settings-search input::placeholder { color: #8b9bb0; }
@@ -142,16 +135,16 @@
     html[data-ui="modern"] .mu-settings-tile {
         --rx: 0deg; --ry: 0deg;
         display: flex; align-items: flex-start; gap: 16px; padding: 18px; border-radius: 22px; min-width: 0;
-        color: #eef2f7 !important; text-decoration: none; border: 1px solid rgba(255, 255, 255, .13);
-        background: linear-gradient(160deg, rgba(34, 44, 60, .62), rgba(10, 14, 22, .66));
+        color: #eef2f7 !important; text-decoration: none; border: 1px solid rgba(255, 255, 255, .13); border-top-color: rgba(255, 255, 255, .28);
+        background: rgba(14, 16, 24, .5); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
         box-shadow: 0 12px 30px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .08);
         transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d;
         transition: transform .18s ease-out, border-color .2s, box-shadow .2s;
         animation: mu-settings-flip .65s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(min(var(--i), 30) * 28ms + 120ms);
     }
     @keyframes mu-settings-flip { from { opacity: 0; transform: perspective(900px) rotateX(-70deg) translateY(18px) scale(.92); } to { opacity: 1; transform: none; } }
-    html[data-ui="modern"] .mu-settings-tile:hover, html[data-ui="modern"] .mu-settings-tile:focus-visible { border-color: rgba(255, 255, 255, .38); box-shadow: 0 22px 44px rgba(0, 0, 0, .4), 0 0 26px color-mix(in srgb, var(--g1) 35%, transparent); outline: 0; }
-    html[data-ui="modern"] .mu-settings-icon { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; color: #fff; background: linear-gradient(145deg, var(--g1), var(--g2)); box-shadow: 0 8px 18px color-mix(in srgb, var(--g2) 55%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4); transform: translateZ(24px); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+    html[data-ui="modern"] .mu-settings-tile:hover, html[data-ui="modern"] .mu-settings-tile:focus-visible { border-color: rgba(255, 255, 255, .38); box-shadow: 0 22px 44px rgba(0, 0, 0, .4); outline: 0; }
+    html[data-ui="modern"] .mu-settings-icon { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; color: #fff; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); border-top-color: rgba(255, 255, 255, .4); box-shadow: 0 8px 18px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .3); transform: translateZ(24px); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
     html[data-ui="modern"] .mu-settings-tile:hover .mu-settings-icon { transform: translateZ(34px) scale(1.08) rotate(-4deg); }
     html[data-ui="modern"] .mu-settings-text { display: grid; gap: 3px; min-width: 0; }
     html[data-ui="modern"] .mu-settings-text strong { font-size: 1.02rem; color: #fff; line-height: 1.3; }

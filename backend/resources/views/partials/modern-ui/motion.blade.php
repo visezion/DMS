@@ -34,14 +34,14 @@
     html[data-ui="modern"] .mu-fx { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; overflow: hidden; }
     html[data-ui="modern"] .mu-burst { position: absolute; width: 0; height: 0; }
     html[data-ui="modern"] .mu-burst__ring {
-        position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; border-radius: 50%; border: 2px solid rgba(var(--acc, 94, 234, 212), .95);
-        box-shadow: 0 0 22px rgba(var(--acc, 94, 234, 212), .85), inset 0 0 14px rgba(var(--acc, 94, 234, 212), .55); animation: mu-ring-burst .62s cubic-bezier(.16, 1, .3, 1) forwards;
+        position: absolute; left: -44px; top: -44px; width: 88px; height: 88px; border-radius: 50%; border: 2px solid rgba(var(--acc, 232, 238, 246), .95);
+        box-shadow: 0 0 22px rgba(var(--acc, 232, 238, 246), .85), inset 0 0 14px rgba(var(--acc, 232, 238, 246), .55); animation: mu-ring-burst .62s cubic-bezier(.16, 1, .3, 1) forwards;
     }
     html[data-ui="modern"] .mu-burst__ring--2 { border-width: 1px; animation-delay: .08s; opacity: 0; animation-name: mu-ring-burst-2; }
-    html[data-ui="modern"] .mu-burst__flash { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .9), rgba(var(--acc, 94, 234, 212), .5) 40%, transparent 70%); animation: mu-flash .36s ease-out forwards; }
+    html[data-ui="modern"] .mu-burst__flash { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .9), rgba(var(--acc, 232, 238, 246), .5) 40%, transparent 70%); animation: mu-flash .36s ease-out forwards; }
     html[data-ui="modern"] .mu-burst__spark {
-        position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--acc, 94, 234, 212));
-        box-shadow: 0 0 10px rgb(var(--acc, 94, 234, 212)), 0 0 3px #fff; transform: rotate(var(--a)) translateX(4px); animation: mu-spark .6s cubic-bezier(.16, 1, .3, 1) forwards;
+        position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--acc, 232, 238, 246));
+        box-shadow: 0 0 10px rgb(var(--acc, 232, 238, 246)), 0 0 3px #fff; transform: rotate(var(--a)) translateX(4px); animation: mu-spark .6s cubic-bezier(.16, 1, .3, 1) forwards;
     }
     @keyframes mu-ring-burst { from { transform: scale(.1); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
     @keyframes mu-ring-burst-2 { from { transform: scale(.2); opacity: .8; } to { transform: scale(2.1); opacity: 0; } }

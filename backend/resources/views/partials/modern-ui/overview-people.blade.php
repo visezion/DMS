@@ -1,11 +1,11 @@
 {{-- Modern view fixes for the overview-people pages. Rules only; every selector starts with html[data-ui="modern"] body.admin-layout-shell. --}}
 <style>
     {{-- Overview charts and KPI tones: the light-theme hues vanish on glass, so use the Command Center palette. --}}
-    html[data-ui="modern"] body.admin-layout-shell .ov { --ov-good: #5eead4; --ov-warn: #fbbf24; --ov-crit: #fb7185; --ov-info: #7dd3fc; --ov-neutral: #8a93a6; --ov-grid: rgba(255, 255, 255, .10); --ov-axis: rgba(255, 255, 255, .28); --ov-track: rgba(255, 255, 255, .12); }
-    html[data-ui="modern"] body.admin-layout-shell .ov-kpi[data-c="green"] { --t: #5eead4; }
+    html[data-ui="modern"] body.admin-layout-shell .ov { --ov-good: #e8eef6; --ov-warn: #fbbf24; --ov-crit: #fb7185; --ov-info: #cfd8e4; --ov-neutral: #8a93a6; --ov-grid: rgba(255, 255, 255, .10); --ov-axis: rgba(255, 255, 255, .28); --ov-track: rgba(255, 255, 255, .12); }
+    html[data-ui="modern"] body.admin-layout-shell .ov-kpi[data-c="green"] { --t: #e8eef6; }
     html[data-ui="modern"] body.admin-layout-shell .ov-kpi[data-c="red"] { --t: #fb7185; }
     html[data-ui="modern"] body.admin-layout-shell .ov-kpi[data-c="orange"] { --t: #fbbf24; }
-    html[data-ui="modern"] body.admin-layout-shell .ov-kpi[data-c="indigo"] { --t: #a5b4fc; }
+    html[data-ui="modern"] body.admin-layout-shell .ov-kpi[data-c="indigo"] { --t: #cfd8e4; }
     html[data-ui="modern"] body.admin-layout-shell .ov-kpi[data-c="slate"] { --t: #8a93a6; }
     html[data-ui="modern"] body.admin-layout-shell .ov-kpi__value[data-tone="warning"] { color: #fbbf24; }
     html[data-ui="modern"] body.admin-layout-shell .ov-kpi__value[data-tone="danger"] { color: #fb7185; }

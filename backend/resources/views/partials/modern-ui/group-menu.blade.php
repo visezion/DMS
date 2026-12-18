@@ -174,7 +174,7 @@
     html[data-ui="modern"] .mu-dock-tip {
         position: fixed; z-index: 60; padding: 6px 12px; border-radius: 10px; pointer-events: none; white-space: nowrap; opacity: 0; transform: translate(-8px, -50%) scale(.96);
         font-size: 12.5px; font-weight: 600; color: #fff; background: rgba(14, 16, 22, .94); border: 1px solid rgba(255, 255, 255, .16);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 16px rgba(var(--acc, 94, 234, 212), .18); transition: opacity .14s ease, transform .2s var(--mu-ease, ease);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 16px rgba(var(--acc, 232, 238, 246), .18); transition: opacity .14s ease, transform .2s var(--mu-ease, ease);
     }
     html[data-ui="modern"] .mu-dock-tip.is-on { opacity: 1; transform: translate(0, -50%) scale(1); }
     {{-- ---- Collapsed by default (mouse screens): a slim glass icon column that opens into the full card when it is pointed at.

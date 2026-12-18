@@ -139,10 +139,10 @@
 
     html[data-ui="modern"] .mu-only.mu-desk-rooms {
         --mu-on: 129, 240, 190; --mu-warm: 253, 224, 140; --mu-strict: 251, 191, 36;
-        display: grid !important; gap: 18px; margin-bottom: 20px; padding: 20px; border-radius: 20px; color: #e8eef5;
-        border: 1px solid rgba(var(--acc), .3);
-        background: linear-gradient(rgba(var(--acc), .07) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(var(--acc), .07) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(165deg, rgba(10, 14, 36, .9), rgba(4, 6, 18, .94));
-        box-shadow: 0 24px 60px rgba(0, 0, 0, .45), 0 0 40px rgba(var(--acc), .1);
+        display: grid !important; gap: 18px; margin-bottom: 20px; padding: 20px; border-radius: 20px; color: #f1f3f6;
+        border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38);
+        background: rgba(34, 38, 48, .42); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .18);
         animation: mu-rooms-in .55s cubic-bezier(.2, .8, .2, 1) backwards;
     }
     @keyframes mu-rooms-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -152,62 +152,62 @@
 
     {{-- Head --}}
     html[data-ui="modern"] .mu-rooms-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    html[data-ui="modern"] .mu-rooms-head__icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; color: rgb(var(--acc)); background: rgba(var(--acc), .12); box-shadow: inset 0 0 0 1px rgba(var(--acc), .4); }
-    html[data-ui="modern"] .mu-rooms-head__text p { margin: 2px 0 0; font-size: 13.5px; color: #a9b8d0; }
+    html[data-ui="modern"] .mu-rooms-head__icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; color: #fff; background: rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 0 0 1px rgba(255, 255, 255, .16); }
+    html[data-ui="modern"] .mu-rooms-head__text p { margin: 2px 0 0; font-size: 13.5px; color: rgba(255, 255, 255, .68); }
     html[data-ui="modern"] .mu-rooms-chips { list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-    html[data-ui="modern"] .mu-rooms-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 99px; font-size: 13px; color: #d5def0; border: 1px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .04); }
-    html[data-ui="modern"] .mu-rooms-chips li[data-on="1"] { border-color: rgba(var(--mu-on), .6); box-shadow: 0 0 14px rgba(var(--mu-on), .25); }
+    html[data-ui="modern"] .mu-rooms-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 99px; font-size: 13px; color: rgba(255, 255, 255, .88); border: 1px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .04); }
+    html[data-ui="modern"] .mu-rooms-chips li[data-on="1"] { border-color: rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .1); }
     html[data-ui="modern"] .mu-rooms-chips strong { color: #fff; font-variant-numeric: tabular-nums; }
 
     {{-- The floor: rooms are blocks with thick walls --}}
     html[data-ui="modern"] .mu-rooms-floor { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 30px 22px; padding: 6px 4px 14px; }
     html[data-ui="modern"] .mu-rooms-room {
-        position: relative; display: grid; gap: 9px; align-content: start; padding: 16px 16px 20px; border-radius: 4px 4px 4px 4px; --w: 255, 255, 255; color: #e6ecf7;
-        border: 3px solid rgba(var(--w), .5); background: rgba(14, 20, 48, .7); outline: none;
-        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05), 0 12px 28px rgba(0, 0, 0, .35);
+        position: relative; display: grid; gap: 9px; align-content: start; padding: 16px 16px 20px; border-radius: 4px 4px 4px 4px; --w: 255, 255, 255; color: rgba(255, 255, 255, .92);
+        border: 2px solid rgba(var(--w), .38); border-top-color: rgba(var(--w), .6); background: rgba(255, 255, 255, .07); outline: none;
+        -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 12px 28px rgba(0, 0, 0, .25);
         animation: mu-rooms-build .7s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(.1s + var(--i, 0) * 90ms);
         transition: transform .22s, box-shadow .22s, border-color .22s;
     }
-    html[data-ui="modern"] .mu-rooms-room[data-state="live"] { --w: var(--mu-on); }
-    html[data-ui="modern"] .mu-rooms-room[data-state="strict"] { --w: var(--mu-strict); }
+    html[data-ui="modern"] .mu-rooms-room[data-state="live"] { --mu-sd: var(--mu-on); }
+    html[data-ui="modern"] .mu-rooms-room[data-state="strict"] { --mu-sd: var(--mu-strict); }
     @keyframes mu-rooms-build { from { opacity: 0; transform: scale(.88); clip-path: inset(50% 50% 50% 50%); } 70% { clip-path: inset(-20px); } to { opacity: 1; transform: none; } }
-    html[data-ui="modern"] .mu-rooms-room:is([data-state="live"], [data-state="strict"]) { background: rgba(var(--w), .07); box-shadow: 0 0 26px rgba(var(--w), .25), inset 0 0 30px rgba(var(--w), .1); }
-    html[data-ui="modern"] .mu-rooms-room__light { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 40%, rgba(var(--mu-warm), .22), transparent 70%); animation: mu-rooms-lights 1.1s ease forwards; animation-delay: calc(.5s + var(--i, 0) * 90ms); }
+    html[data-ui="modern"] .mu-rooms-room:is([data-state="live"], [data-state="strict"]) { background: rgba(255, 255, 255, .11); border-color: rgba(255, 255, 255, .55); }
+    html[data-ui="modern"] .mu-rooms-room__light { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, .1), transparent 70%); animation: mu-rooms-lights 1.1s ease forwards; animation-delay: calc(.5s + var(--i, 0) * 90ms); }
     html[data-ui="modern"] .mu-rooms-room[data-state="free"] .mu-rooms-room__light { display: none; }
     @keyframes mu-rooms-lights { 0% { opacity: 0; } 25% { opacity: 1; } 40% { opacity: .35; } 60% { opacity: 1; } 100% { opacity: .65; } }
-    html[data-ui="modern"] a.mu-rooms-room:is(:hover, :focus-visible) { transform: translateY(-5px); border-color: rgba(var(--w), .95); box-shadow: 0 18px 38px rgba(0, 0, 0, .45), 0 0 30px rgba(var(--w), .4); }
+    html[data-ui="modern"] a.mu-rooms-room:is(:hover, :focus-visible) { transform: translateY(-5px); border-color: rgba(255, 255, 255, .8); box-shadow: 0 18px 38px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .3); }
     html[data-ui="modern"] a.mu-rooms-room:focus-visible { outline: 2px solid rgb(var(--acc)); outline-offset: 3px; }
     html[data-ui="modern"] .mu-rooms-room > * { position: relative; }
     html[data-ui="modern"] .mu-rooms-room > .mu-rooms-room__light, html[data-ui="modern"] .mu-rooms-room > .mu-rooms-door { position: absolute; }
     html[data-ui="modern"] .mu-rooms-room__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     html[data-ui="modern"] .mu-rooms-room__name { font-size: 1.05rem; color: #fff; min-width: 0; overflow-wrap: anywhere; }
-    html[data-ui="modern"] .mu-rooms-room__state { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 2px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 600; border: 1px solid rgba(var(--w), .4); color: #e6ecf7; background: rgba(0, 0, 0, .25); }
-    html[data-ui="modern"] .mu-rooms-room:is([data-state="live"], [data-state="strict"]) .mu-rooms-room__state { color: rgb(var(--w)); }
-    html[data-ui="modern"] .mu-rooms-pulse { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--w)); box-shadow: 0 0 8px rgb(var(--w)); animation: mu-rooms-blink 1.3s ease-in-out infinite; }
+    html[data-ui="modern"] .mu-rooms-room__state { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 2px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 600; border: 1px solid rgba(var(--w), .4); color: rgba(255, 255, 255, .92); background: rgba(255, 255, 255, .08); }
+    html[data-ui="modern"] .mu-rooms-pulse { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--mu-sd, var(--w))); animation: mu-rooms-blink 1.3s ease-in-out infinite; }
     @keyframes mu-rooms-blink { 50% { opacity: .25; transform: scale(.7); } }
-    html[data-ui="modern"] .mu-rooms-room__where { font-size: 12.5px; color: #a9b8d0; }
+    html[data-ui="modern"] .mu-rooms-room__where { font-size: 12.5px; color: rgba(255, 255, 255, .68); }
 
     {{-- Seats --}}
-    html[data-ui="modern"] .mu-rooms-seats { display: flex; flex-wrap: wrap; gap: 7px; padding: 10px; border-radius: 8px; background: rgba(0, 0, 0, .25); border: 1px dashed rgba(255, 255, 255, .14); }
-    html[data-ui="modern"] .mu-rooms-seat { width: 15px; height: 15px; border-radius: 4px 4px 6px 6px; background: rgba(148, 163, 184, .28); border: 1px solid rgba(148, 163, 184, .45);
+    html[data-ui="modern"] .mu-rooms-seats { display: flex; flex-wrap: wrap; gap: 7px; padding: 10px; border-radius: 8px; background: rgba(255, 255, 255, .05); border: 1px dashed rgba(255, 255, 255, .14); }
+    html[data-ui="modern"] .mu-rooms-seat { width: 15px; height: 15px; border-radius: 4px 4px 6px 6px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .26);
         animation: mu-rooms-seat-in .35s ease backwards; animation-delay: calc(.4s + var(--i, 0) * 90ms + var(--s, 0) * 18ms); }
-    html[data-ui="modern"] .mu-rooms-seat[data-on="1"] { background: rgb(var(--mu-on)); border-color: rgb(var(--mu-on)); box-shadow: 0 0 9px rgba(var(--mu-on), .85); }
+    html[data-ui="modern"] .mu-rooms-seat[data-on="1"] { background: rgba(255, 255, 255, .88); border-color: #fff; }
     html[data-ui="modern"] .mu-rooms-room[data-state="live"] .mu-rooms-seat[data-on="1"], html[data-ui="modern"] .mu-rooms-room[data-state="strict"] .mu-rooms-seat[data-on="1"] { animation: mu-rooms-seat-in .35s ease backwards, mu-rooms-seat-glow 2.6s ease-in-out infinite; animation-delay: calc(.4s + var(--i, 0) * 90ms + var(--s, 0) * 18ms), calc(var(--s, 0) * -170ms); }
     @keyframes mu-rooms-seat-in { from { opacity: 0; transform: scale(.2); } }
-    @keyframes mu-rooms-seat-glow { 50% { box-shadow: 0 0 15px rgba(var(--mu-on), 1); } }
-    html[data-ui="modern"] .mu-rooms-seats__more { align-self: center; font-size: 12px; color: #a9b8d0; }
-    html[data-ui="modern"] .mu-rooms-room__count { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #cbd5e8; }
+    @keyframes mu-rooms-seat-glow { 50% { box-shadow: 0 0 8px rgba(255, 255, 255, .55); } }
+    html[data-ui="modern"] .mu-rooms-seats__more { align-self: center; font-size: 12px; color: rgba(255, 255, 255, .68); }
+    html[data-ui="modern"] .mu-rooms-room__count { display: flex; align-items: center; gap: 7px; font-size: 13px; color: rgba(255, 255, 255, .8); }
     html[data-ui="modern"] .mu-rooms-room__count strong { color: #fff; font-variant-numeric: tabular-nums; }
-    html[data-ui="modern"] .mu-rooms-room__host { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #cbd5e8; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .1); }
-    html[data-ui="modern"] .mu-rooms-room__host > .ds-icon { margin-top: 2px; flex: none; color: rgb(var(--w)); }
+    html[data-ui="modern"] .mu-rooms-room__host { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: rgba(255, 255, 255, .8); padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .1); }
+    html[data-ui="modern"] .mu-rooms-room__host > .ds-icon { margin-top: 2px; flex: none; color: rgba(255, 255, 255, .85); }
     html[data-ui="modern"] .mu-rooms-room__host strong { color: #fff; }
-    html[data-ui="modern"] .mu-rooms-room__go { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: rgb(var(--acc)); transition: gap .2s; }
+    html[data-ui="modern"] .mu-rooms-room__go { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #fff; transition: gap .2s; }
     html[data-ui="modern"] .mu-rooms-room__go--off { font-weight: 400; font-size: 12px; color: #94a3b8; }
     html[data-ui="modern"] a.mu-rooms-room:hover .mu-rooms-room__go { gap: 11px; }
 
     {{-- The door: a gap in the bottom wall; the leaf swings open when the room is built, and wider when the pointer comes close --}}
-    html[data-ui="modern"] .mu-rooms-door { left: 26px; bottom: -3px; width: 44px; height: 3px; background: #0a0f28; z-index: 2; }
-    html[data-ui="modern"] .mu-rooms-door__leaf { position: absolute; left: 0; bottom: 0; width: 44px; height: 3px; background: rgba(var(--w), .95); box-shadow: 0 0 8px rgba(var(--w), .7); transform-origin: 0 50%; transform: rotate(0deg);
+    html[data-ui="modern"] .mu-rooms-door { left: 26px; bottom: -3px; width: 44px; height: 3px; background: rgba(40, 44, 54, .9); z-index: 2; }
+    html[data-ui="modern"] .mu-rooms-door__leaf { position: absolute; left: 0; bottom: 0; width: 44px; height: 3px; background: rgba(255, 255, 255, .9); transform-origin: 0 50%; transform: rotate(0deg);
         animation: mu-rooms-door 1s cubic-bezier(.3, 1.4, .4, 1) forwards; animation-delay: calc(.7s + var(--i, 0) * 90ms); transition: transform .35s cubic-bezier(.3, 1.4, .4, 1); }
     @keyframes mu-rooms-door { from { transform: rotate(0deg); } to { transform: rotate(62deg); } }
     html[data-ui="modern"] a.mu-rooms-room:hover .mu-rooms-door__leaf { animation: none; transform: rotate(88deg); }
@@ -216,21 +216,21 @@
     html[data-ui="modern"] .mu-rooms-empty { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; align-items: center; padding: 8px 4px 14px; }
     html[data-ui="modern"] .mu-rooms-plan { width: 100%; max-width: 560px; justify-self: center; height: auto; overflow: visible; }
     html[data-ui="modern"] .mu-rooms-plan :is(rect, path) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-    html[data-ui="modern"] .mu-rooms-plan__walls :is(rect, path) { stroke: rgba(var(--acc), .95); stroke-width: 4; stroke-dasharray: 100; stroke-dashoffset: 100; filter: drop-shadow(0 0 5px rgba(var(--acc), .7)); animation: mu-rooms-draw 2.2s cubic-bezier(.5, 0, .2, 1) forwards .2s; }
+    html[data-ui="modern"] .mu-rooms-plan__walls :is(rect, path) { stroke: rgba(255, 255, 255, .85); stroke-width: 4; stroke-dasharray: 100; stroke-dashoffset: 100; animation: mu-rooms-draw 2.2s cubic-bezier(.5, 0, .2, 1) forwards .2s; }
     html[data-ui="modern"] .mu-rooms-plan__walls path { animation-delay: 1.2s; animation-duration: 1.8s; }
-    html[data-ui="modern"] .mu-rooms-plan__doors path { stroke: rgba(var(--mu-warm), .85); stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: 100; animation: mu-rooms-draw 1s ease forwards 2.6s; }
+    html[data-ui="modern"] .mu-rooms-plan__doors path { stroke: rgba(255, 255, 255, .6); stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: 100; animation: mu-rooms-draw 1s ease forwards 2.6s; }
     @keyframes mu-rooms-draw { to { stroke-dashoffset: 0; } }
-    html[data-ui="modern"] .mu-rooms-plan__seats circle { fill: rgba(var(--acc), .5); opacity: 0; animation: mu-rooms-dot 3s ease-in-out infinite; animation-delay: calc(2.6s + var(--s, 0) * 70ms); }
+    html[data-ui="modern"] .mu-rooms-plan__seats circle { fill: rgba(255, 255, 255, .5); opacity: 0; animation: mu-rooms-dot 3s ease-in-out infinite; animation-delay: calc(2.6s + var(--s, 0) * 70ms); }
     @keyframes mu-rooms-dot { 0% { opacity: 0; transform: scale(.3); } 20%, 70% { opacity: 1; } 100% { opacity: .35; } }
     html[data-ui="modern"] .mu-rooms-plan__seats circle { transform-box: fill-box; transform-origin: center; }
-    html[data-ui="modern"] .mu-rooms-plan__scan { stroke: rgba(var(--acc), .6); stroke-width: 1.5; filter: drop-shadow(0 0 6px rgba(var(--acc), .9)); animation: mu-rooms-scan 5s ease-in-out infinite 2.4s; opacity: 0; }
+    html[data-ui="modern"] .mu-rooms-plan__scan { stroke: rgba(255, 255, 255, .5); stroke-width: 1.5; animation: mu-rooms-scan 5s ease-in-out infinite 2.4s; opacity: 0; }
     @keyframes mu-rooms-scan { 0% { transform: translateX(0); opacity: 0; } 10%, 90% { opacity: 1; } 100% { transform: translateX(480px); opacity: 0; } }
     html[data-ui="modern"] .mu-rooms-empty__text { display: grid; gap: 8px; justify-items: start; animation: mu-rooms-in .6s ease backwards .5s; }
-    html[data-ui="modern"] .mu-rooms-empty__text > .ds-icon { color: rgb(var(--acc)); }
+    html[data-ui="modern"] .mu-rooms-empty__text > .ds-icon { color: #fff; }
     html[data-ui="modern"] .mu-rooms-empty__text h3 { font-size: 1.25rem; }
-    html[data-ui="modern"] .mu-rooms-empty__text p { margin: 0; color: #a9b8d0; font-size: 14px; }
-    html[data-ui="modern"] .mu-rooms-cta { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 9px 18px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--acc-on, #fff) !important; background: rgb(var(--acc)); box-shadow: 0 0 22px rgba(var(--acc), .5); transition: transform .18s, box-shadow .18s; }
-    html[data-ui="modern"] .mu-rooms-cta:hover { transform: translateY(-2px); box-shadow: 0 0 34px rgba(var(--acc), .8); }
+    html[data-ui="modern"] .mu-rooms-empty__text p { margin: 0; color: rgba(255, 255, 255, .68); font-size: 14px; }
+    html[data-ui="modern"] .mu-rooms-cta { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 9px 18px; border-radius: 99px; font-size: 14px; font-weight: 600; color: #fff !important; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .34); border-top-color: rgba(255, 255, 255, .6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); transition: transform .18s, background .18s; }
+    html[data-ui="modern"] .mu-rooms-cta:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .26); }
 
     @media (max-width: 800px) {
         html[data-ui="modern"] .mu-rooms-chips { margin-left: 0; }
