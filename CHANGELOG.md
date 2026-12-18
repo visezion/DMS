@@ -22,6 +22,11 @@ The release workflow copies the section of a version into its GitHub release, so
   at the top left, or Alt+Space). 65 unit tests and a self-test that renders the sign-in page. Not yet tried by hand: the
   first-start dialog, the window menu, the keyboard shortcuts, light mode and the link hand-off. The exe is unsigned, so
   SmartScreen warns and Smart App Control blocks it.
+- **Groups page, Modern view: orbits.** Every group is a small solar system instead of a table row: its PCs are dots on up to
+  three slowly turning rings, lit while the PC is online (hover a dot for its name), with the number of PCs in the core and +N
+  past 60. Each card shows how many PCs are online, the policies and packages, Open group, and a menu with Manage members and
+  Delete (asks first). The number cards became one line of glass chips with the PCs online now; search, filter capsules and
+  sort sit on one line. The classic page is unchanged.
 - **Modern view: no search bar at the foot of the window.** Pages end with their own content; the search in the top bar
   and Ctrl K still open the quick search. The Automation tab bar now floats at the foot of the window.
 - **Software packages page, Modern view.** Every package appears once, as a card with its latest version, versions,

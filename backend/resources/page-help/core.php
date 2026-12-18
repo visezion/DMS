@@ -216,6 +216,7 @@ return [
             'Open Group shows the group page where you manage members, policies and packages.',
             'Delete removes the group after confirmation.',
             'Use the search box to filter groups by name.',
+            'In Modern view each group is an orbit: its PCs are dots on slowly turning rings, lit while the PC is online, with the number of PCs in the middle. Open group opens it; Manage members and Delete are in the menu (the three dots) of the card.',
         ],
         'sees' => [
             'One card per group with its name, member count, policy count, package count and last update time.',
