@@ -137,9 +137,9 @@
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar {
             position: fixed; left: 14px; top: 50%; translate: 0 -50%; height: auto; max-height: calc(100vh - 72px); width: 58px; z-index: 46;
             padding: 6px 0; border-radius: 29px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
-            background: linear-gradient(180deg, rgba(22, 22, 28, .62), rgba(8, 8, 12, .70)) !important; border: 1px solid rgba(255, 255, 255, .16) !important; border-top-color: rgba(255, 255, 255, .28) !important;
-            box-shadow: 0 18px 50px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12);
-            backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
+            background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(14, 16, 24, .30)) !important; border: 1px solid rgba(255, 255, 255, .22) !important; border-top-color: rgba(255, 255, 255, .55) !important;
+            box-shadow: 0 18px 50px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35);
+            backdrop-filter: blur(28px) saturate(170%); -webkit-backdrop-filter: blur(28px) saturate(170%);
             view-transition-name: mu-sidebar;
         }
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar::-webkit-scrollbar { display: none; }
@@ -152,6 +152,26 @@
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-text, .ds-nav-label, .ds-nav-chevron) { white-space: nowrap; }
         {{-- The brand lives in the menu bar now. --}}
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar .ds-brand { display: none; }
+    }
+    {{-- Mouse screens: the capsule opens beside its icons when pointed at (it overlays the page; the window does not move).
+         Only the names of the dock items appear, never the sub-page lists. Touch screens keep the icon capsule and the name tip. --}}
+    @media (min-width: 1024px) and (hover: hover) {
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar { transition: width .22s cubic-bezier(.4, 0, .2, 1) .12s, box-shadow .25s ease .12s; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) {
+            width: 256px; z-index: 47; transition: width .42s cubic-bezier(.34, 1.56, .64, 1), box-shadow .3s ease;
+            box-shadow: 0 34px 80px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 0 38px rgba(255, 255, 255, .07);
+        }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav > ul > li > .ds-nav-link, .ds-nav-summary, .mu-home) { transition: width .22s cubic-bezier(.4, 0, .2, 1) .12s, background-color .14s ease, border-color .14s ease, color .14s ease, transform .14s var(--mu-ease); }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) :is(.ds-nav > ul > li > .ds-nav-link, .ds-nav-summary, .mu-home) { width: 238px; transition: width .42s cubic-bezier(.34, 1.56, .64, 1), background-color .14s ease, border-color .14s ease, color .14s ease, transform .14s var(--mu-ease); }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { opacity: 0; transform: translateX(-12px); transition: opacity .12s ease, transform .12s ease; overflow: hidden; text-overflow: ellipsis; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { opacity: 1; transform: none; transition: opacity .3s ease .12s, transform .42s var(--mu-ease) .12s; }
+        @for ($muI = 1; $muI <= 14; $muI++)
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) .ds-nav > ul > li:nth-child({{ $muI }}) :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { transition-delay: {{ 90 + $muI * 28 }}ms; }
+        @endfor
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) .mu-home :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { transition-delay: 90ms; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-text, .ds-nav-summary .ds-nav-label) { transition: none !important; }
     }
     html[data-ui="modern"] body.admin-layout-shell .ds-nav { padding: 2px 8px 4px; }
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-nav-link, .ds-nav-summary) {
@@ -414,6 +434,6 @@
         html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
     }
 </style>
-@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion'] as $muArea)
+@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills'] as $muArea)
     @include('partials.modern-ui.'.$muArea)
 @endforeach

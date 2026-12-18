@@ -80,9 +80,10 @@ class ModernViewTest extends TestCase
         $this->assertMatchesRegularExpression('/<span class="mu-groupmenu__label">Groups<\/span>\s*<span class="mu-groupmenu__count" translate="no">0<\/span>/', $html);
         $this->assertStringContainsString("window.location.assign(home)", $html);
 
-        // The dock never opens into the long menu any more.
+        // The dock widens to show the names when pointed at, but never opens into the long menu: the sub-page lists stay hidden.
         $css = (string) file_get_contents(resource_path('views/partials/modern-ui.blade.php'));
-        $this->assertStringNotContainsString('.ds-sidebar:is(:hover, :focus-within)', $css);
+        $this->assertStringContainsString('.ds-sidebar:is(:hover, :focus-within)', $css);
+        $this->assertStringContainsString('.ds-sidebar .ds-nav-group > ul { display: none; }', $css);
         $this->assertStringNotContainsString(':not(:hover):not(:focus-within)', $css);
 
         // Overview is the home screen: no app card there.
