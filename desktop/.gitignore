@@ -1,0 +1,6 @@
+# DMS Desktop build outputs and local NuGet cache
+.nuget/
+dist/
+src/**/bin/
+src/**/obj/
+**/TestResults/

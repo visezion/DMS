@@ -12,6 +12,13 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Added
 
+- **DMS Desktop (new, optional).** A small Windows program (`desktop/`) that shows the DMS dashboard in its own window,
+  in the modern view, instead of a browser tab. WinForms with the Microsoft Edge WebView2 control (free, part of Windows 10/11),
+  built by `desktop/build-desktop.ps1` into one self-contained exe, in English and Turkish. It asks for the server address on
+  first start (Ctrl+Shift+S changes it; nothing is hard-coded), keeps the sign-in session, opens links to other sites in the
+  default browser, never accepts a bad TLS certificate, and shows a Retry / Change server page when the server cannot be
+  reached. 64 unit tests and a self-test that renders the sign-in page. Not yet tried by hand: the first-start dialog, the
+  keyboard shortcuts and the link hand-off. The exe is unsigned, so SmartScreen warns and Smart App Control blocks it.
 - **New sign-in look.** The sign-in, two-step and registration pages are now a frosted glass card over the painting
   (shipped with DMS), with a glossy glass DMS badge, a lock-screen clock, pill buttons and a gentle entrance; an error shakes
   once (no motion when the system asks for less). Every field, single sign-on, passkey, captcha and two-step step works exactly

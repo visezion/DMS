@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Dms.Desktop.Core/Dms.Desktop.Core.csproj" />
+    <Project Path="src/Dms.Desktop.Tests/Dms.Desktop.Tests.csproj" />
+    <Project Path="src/Dms.Desktop/Dms.Desktop.csproj" />
+  </Folder>
+</Solution>

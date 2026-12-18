@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- build-desktop.ps1 passes -p:Version=..., which wins over this default (the repo VERSION file). -->
+    <Version Condition="'$(Version)' == ''">0.15.0</Version>
+  </PropertyGroup>
+</Project>

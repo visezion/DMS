@@ -87,6 +87,12 @@
     .ag-wrap:focus-within .ag-icon { color: #3f46c8; }
     .ag-input[aria-invalid="true"] { border-color: #e0536f; }
     .ag-input:-webkit-autofill, .ag-input:-webkit-autofill:hover, .ag-input:-webkit-autofill:focus { -webkit-text-fill-color: #1b2130; caret-color: #1b2130; -webkit-box-shadow: 0 0 0 100px #eef0f8 inset; transition: background-color 9999s ease-out; }
+    /* The card is light in both themes: beat the site-wide dark-theme input colors (app.css) so fields stay pale. */
+    html[data-theme] body input.ag-input.ag-input:not([type="checkbox"]):not([type="radio"]) { background: rgba(255, 255, 255, .72) !important; border-color: rgba(255, 255, 255, .95) !important; color: #1b2130 !important; }
+    html[data-theme] body input.ag-input.ag-input:not([type="checkbox"]):not([type="radio"]):hover { background: rgba(255, 255, 255, .88) !important; }
+    html[data-theme] body input.ag-input.ag-input:not([type="checkbox"]):not([type="radio"]):focus { background: #fff !important; border-color: #8f96ea !important; }
+    html[data-theme] body input.ag-input.ag-input:not([type="checkbox"]):not([type="radio"])[aria-invalid="true"] { border-color: #e0536f !important; }
+    html[data-theme] body input.ag-input.ag-input::placeholder { color: #7b8294 !important; }
     .ag-hint { margin: .5em 0 0 .5em; font-size: .76em; color: #5b6272; }
     .ag-toggle { position: absolute; right: .45em; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 2.3em; height: 2.3em; padding: 0; border-radius: 50%; cursor: pointer; color: #4a5164; background: transparent; border: 0; transition: background .2s, transform .15s; }
     .ag-toggle:hover { background: rgba(60, 70, 140, .12); color: #1b2130; }
