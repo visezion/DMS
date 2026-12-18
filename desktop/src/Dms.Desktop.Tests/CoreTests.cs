@@ -259,3 +259,17 @@ public class CommandLineTests
         Assert.Null(CommandLine.Parse(Array.Empty<string>()).Server);
     }
 }
+
+public class WindowThemeTests
+{
+    [Fact]
+    public void Dark_only_when_windows_apps_are_set_to_dark()
+    {
+        Assert.True(WindowTheme.IsDark(0));
+        Assert.False(WindowTheme.IsDark(1));
+        Assert.True(WindowTheme.IsDark(0L));
+        // Missing or odd values mean light, the Windows default.
+        Assert.False(WindowTheme.IsDark(null));
+        Assert.False(WindowTheme.IsDark("0"));
+    }
+}

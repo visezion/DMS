@@ -211,7 +211,7 @@
         display: grid !important; gap: 14px 18px; margin-bottom: 20px; color: #f1f3f6; position: relative;
         grid-template-columns: 220px minmax(0, 1fr); grid-template-areas: "head head" "side main";
         padding: 18px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38);
-        background: rgba(34, 38, 48, .42); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
+        background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
         box-shadow: 0 24px 60px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .18);
         animation: mu-devices-boot .6s cubic-bezier(.2, .8, .2, 1) backwards;
     }

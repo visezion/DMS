@@ -127,7 +127,7 @@
     {{-- Capsule --}}
     html[data-ui="modern"] .mu-records-capsule {
         display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; padding: 12px 18px 12px 16px; border-radius: 28px;
-        background: rgba(14, 16, 24, .5); border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .32);
+        background: var(--mu-panel-fill); border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .32);
         box-shadow: 0 16px 40px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .1);
         -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
         animation: mu-records-drop .6s cubic-bezier(.2, .8, .2, 1) both;
@@ -160,7 +160,7 @@
     @keyframes mu-records-flow { from { background-position: 0 0; } to { background-position: 0 220px; } }
     html[data-ui="modern"] .mu-records-river__end { grid-column: 2; justify-self: center; width: 11px; height: 11px; border-radius: 50%; background: rgba(255, 255, 255, .5); position: relative; z-index: 1; }
     html[data-ui="modern"] .mu-records-day { grid-column: 1 / -1; position: relative; z-index: 1; display: flex; justify-content: center; margin: 10px 0 4px; }
-    html[data-ui="modern"] .mu-records-day__chip { padding: 7px 24px; border-radius: 99px; font-size: 14.5px; font-style: italic; letter-spacing: .04em; color: #f1f5f9; background: rgba(14, 16, 24, .55); border: 1px solid rgba(255, 255, 255, .2); border-top-color: rgba(255, 255, 255, .36); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
+    html[data-ui="modern"] .mu-records-day__chip { padding: 7px 24px; border-radius: 99px; font-size: 14.5px; font-style: italic; letter-spacing: .04em; color: #f1f5f9; background: var(--mu-panel-fill); border: 1px solid rgba(255, 255, 255, .2); border-top-color: rgba(255, 255, 255, .36); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
     html[data-ui="modern"] .mu-records-event { position: relative; grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); }
     html[data-ui="modern"] .mu-records-event > * { grid-row: 1; }
     html[data-ui="modern"] .mu-records-event__node { grid-column: 2; grid-row: auto; justify-self: center; align-self: start; margin-top: 22px; width: 15px; height: 15px; border-radius: 50%; background: rgba(20, 22, 30, .9); border: 3px solid var(--mu-rec-gold); box-shadow: 0 0 0 4px rgba(255, 255, 255, .08); position: relative; z-index: 1; }
@@ -169,7 +169,7 @@
     html[data-ui="modern"] .mu-records-event[data-side="l"] .mu-records-event__node, html[data-ui="modern"] .mu-records-event[data-side="r"] .mu-records-event__node { grid-column: 2; }
     html[data-ui="modern"] .mu-records-card {
         position: relative; width: min(100%, 440px); padding: 15px 20px 14px; border-radius: 6px 14px 14px 6px;
-        background: rgba(14, 16, 24, .5); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+        background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
         border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .3); border-left: 3px solid rgba(255, 255, 255, .4);
         box-shadow: 0 14px 32px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .08);
         transition: transform .22s, border-color .22s, box-shadow .22s;

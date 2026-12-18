@@ -94,7 +94,7 @@
     html[data-ui="modern"] body.admin-layout-shell[data-mu-app="automation"] .mu-appbody { display: flex; flex-direction: column; }
     html[data-ui="modern"] body.admin-layout-shell[data-mu-app="devices"] .mu-appnav {
         position: sticky; top: 80px; z-index: 20; max-height: none; overflow: visible; padding: 0 18px; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, .09);
-        background: rgba(12, 12, 16, .55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        background: var(--mu-panel-fill); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
     }
     html[data-ui="modern"] body.admin-layout-shell:is([data-mu-app="devices"], [data-mu-app="protection"]) .mu-appnav { align-self: stretch; }
     html[data-ui="modern"] body.admin-layout-shell[data-mu-app="devices"] .mu-appnav__title { display: none; }

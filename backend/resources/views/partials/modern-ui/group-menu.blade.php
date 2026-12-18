@@ -122,9 +122,9 @@
         html[data-ui="modern"] body.admin-layout-shell .mu-only.mu-groupmenu {
             display: flex !important; flex-direction: column; position: fixed; left: 86px; top: 56px; z-index: 45; width: 232px; max-height: calc(100vh - 78px);
             padding: 16px 10px 12px; overflow-y: auto; scrollbar-width: none; box-sizing: border-box; border-radius: 22px;
-            background: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(14, 16, 24, .32)); border: 1px solid rgba(255, 255, 255, .22); border-top-color: rgba(255, 255, 255, .55); text-shadow: 0 1px 3px rgba(0, 0, 0, .55);
+            background: var(--mu-pane-fill); border: 1px solid rgba(255, 255, 255, .22); border-top-color: rgba(255, 255, 255, .55); text-shadow: 0 1px 3px rgba(0, 0, 0, .55);
             box-shadow: 0 24px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35);
-            backdrop-filter: blur(28px) saturate(170%); -webkit-backdrop-filter: blur(28px) saturate(170%);
+            backdrop-filter: var(--mu-pane-blur); -webkit-backdrop-filter: var(--mu-pane-blur);
             view-transition-name: mu-groupmenu; animation: mu-gm-in .55s var(--mu-ease) both;
         }
         html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu::-webkit-scrollbar { display: none; }

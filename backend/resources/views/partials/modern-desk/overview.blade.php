@@ -310,8 +310,7 @@
 </script>
 
 <style>
-    {{-- The home screen is panels on the wallpaper: the window glass gets thinner so the picture shows like a desktop. --}}
-    html[data-ui="modern"] body.admin-layout-shell[data-mu-app="home"] .ds-main::before { background: linear-gradient(180deg, rgba(4, 8, 14, .28), rgba(4, 8, 14, .45)); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+    {{-- The home screen window is the same clear glass as every page and follows the Glass slider (modern-ui tokens). --}}
     {{-- What this screen shows already is not repeated below it; everything else of the classic page stays. --}}
     html[data-ui="modern"] .ov > .ds-page-header,
     html[data-ui="modern"] .ov [data-attention-strip],
@@ -331,7 +330,7 @@
     @keyframes mu-desk-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-desk .mu-glass {
         position: relative; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38);
-        background: rgba(34, 38, 48, .42);
+        background: var(--mu-panel-fill);
         -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
         box-shadow: 0 18px 44px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .18);
     }

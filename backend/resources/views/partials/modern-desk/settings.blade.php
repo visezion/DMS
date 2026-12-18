@@ -111,7 +111,7 @@
     @keyframes mu-settings-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
     {{-- Account card --}}
-    html[data-ui="modern"] .mu-settings-account { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 18px 22px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .3); background: rgba(14, 16, 24, .5); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 16px 40px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .1); }
+    html[data-ui="modern"] .mu-settings-account { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 18px 22px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .3); background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 16px 40px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .1); }
     html[data-ui="modern"] .mu-settings-avatar { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-size: 1.4rem; font-weight: 700; color: #fff; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .26); box-shadow: 0 8px 22px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .3); animation: mu-settings-pop .6s cubic-bezier(.3, 1.5, .5, 1) both .1s; }
     @keyframes mu-settings-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
     html[data-ui="modern"] .mu-settings-who { display: grid; gap: 2px; min-width: 0; }
@@ -123,7 +123,7 @@
     html[data-ui="modern"] .mu-settings-counts strong { font-size: 1.15rem; color: #fff; font-variant-numeric: tabular-nums; margin-right: 4px; }
 
     {{-- Search --}}
-    html[data-ui="modern"] .mu-settings-search { display: flex; align-items: center; gap: 14px; padding: 0 22px; height: 60px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .3); background: rgba(14, 16, 24, .5); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); transition: border-color .2s, box-shadow .2s; }
+    html[data-ui="modern"] .mu-settings-search { display: flex; align-items: center; gap: 14px; padding: 0 22px; height: 60px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .3); background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); transition: border-color .2s, box-shadow .2s; }
     html[data-ui="modern"] .mu-settings-search:focus-within { border-color: rgba(255, 255, 255, .55); box-shadow: 0 0 0 4px rgba(255, 255, 255, .1), 0 10px 30px rgba(0, 0, 0, .3); }
     html[data-ui="modern"] .mu-settings-search .ds-icon { flex: none; color: #cbd5e1; }
     html[data-ui="modern"] .mu-settings-search input { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: #f8fafc; font: inherit; font-size: 1.15rem; }
@@ -136,7 +136,7 @@
         --rx: 0deg; --ry: 0deg;
         display: flex; align-items: flex-start; gap: 16px; padding: 18px; border-radius: 22px; min-width: 0;
         color: #eef2f7 !important; text-decoration: none; border: 1px solid rgba(255, 255, 255, .13); border-top-color: rgba(255, 255, 255, .28);
-        background: rgba(14, 16, 24, .5); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+        background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
         box-shadow: 0 12px 30px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .08);
         transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d;
         transition: transform .18s ease-out, border-color .2s, box-shadow .2s;

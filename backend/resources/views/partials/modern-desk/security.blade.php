@@ -94,7 +94,7 @@
     }
     @keyframes mu-security-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-security-radar-box, html[data-ui="modern"] .mu-security-term {
-        border-radius: 16px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38); background: rgba(34, 38, 48, .42);
+        border-radius: 16px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38); background: var(--mu-panel-fill);
         box-shadow: 0 18px 44px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .18); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
     }
     html[data-ui="modern"] .mu-security-radar-box { display: grid; gap: 16px; padding: 20px; align-content: start; }

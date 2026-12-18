@@ -189,7 +189,7 @@
     }
     html[data-ui="modern"] .mu-desk-people :is(.mu-people-boxes, .mu-people-list, .mu-people-read) {
         position: relative; min-height: 0; min-width: 0; border-radius: 20px; border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .3);
-        background: rgba(14, 16, 24, .5);
+        background: var(--mu-panel-fill);
         -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
         box-shadow: 0 18px 44px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .08);
         animation: mu-people-slide .55s cubic-bezier(.2, .8, .2, 1) both;

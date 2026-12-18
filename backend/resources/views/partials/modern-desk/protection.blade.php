@@ -104,7 +104,7 @@
     html[data-ui="modern"] .mu-protection-stage {
         display: grid; grid-template-columns: minmax(300px, 460px) minmax(0, 1fr); gap: 28px; align-items: center; justify-content: center;
         padding: 26px 30px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38);
-        background: rgba(34, 38, 48, .42);
+        background: var(--mu-panel-fill);
         box-shadow: 0 20px 50px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .18);
         -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
     }

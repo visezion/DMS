@@ -14,10 +14,10 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-topbar :is(.mu-menubar-brand, .ds-crumb, .mu-clock, .ds-search-btn, .ds-icon-btn, .ds-chip-btn, .topbar-locale-form) {
         pointer-events: auto; box-sizing: border-box; height: 34px; min-height: 34px; margin: 0; padding: 0 8px; border-radius: 999px;
         display: inline-flex; align-items: center; gap: 8px; color: #fff; font-size: 12.5px; line-height: 1; white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, .55);
-        background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(14, 16, 24, .30)) !important;
+        background: var(--mu-pane-fill) !important;
         border: 1px solid rgba(255, 255, 255, .22) !important; border-top-color: rgba(255, 255, 255, .55) !important;
         box-shadow: 0 10px 30px rgba(0, 0, 0, .30), inset 0 1px 0 rgba(255, 255, 255, .35) !important;
-        backdrop-filter: blur(28px) saturate(170%); -webkit-backdrop-filter: blur(28px) saturate(170%);
+        backdrop-filter: var(--mu-pane-blur); -webkit-backdrop-filter: var(--mu-pane-blur);
         transition: transform .18s cubic-bezier(.2, .8, .2, 1), background .18s, box-shadow .18s;
     }
     html[data-ui="modern"] body.admin-layout-shell .ds-topbar :is(.mu-menubar-brand, .ds-search-btn, .ds-icon-btn, .ds-chip-btn, .topbar-locale-form):hover {

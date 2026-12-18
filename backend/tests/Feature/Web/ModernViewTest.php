@@ -203,4 +203,21 @@ class ModernViewTest extends TestCase
         $this->assertStringContainsString('Arayın, bir sayfa veya bilgisayar açın', $html);
         $this->assertStringContainsString('Daha büyük yazı', $html);
     }
+
+    public function test_pages_dock_and_menu_card_are_one_clear_glass_that_follows_the_glass_slider(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.dashboard'))->assertOk()->getContent();
+
+        // One glass, driven by the Glass slider (--mu-frost), for the window, panels, dock, menu card and top bar pieces.
+        $this->assertStringContainsString('--mu-pane-fill: linear-gradient(180deg, rgba(255, 255, 255, calc(.12 + var(--mu-frost)', $html);
+        $this->assertStringContainsString('--mu-pane-blur: blur(calc(28px + var(--mu-frost)', $html);
+        $this->assertStringContainsString('--mu-glass-fill: var(--mu-pane-fill);', $html);
+        $this->assertStringContainsString('--ds-surface: var(--mu-panel-fill);', $html);
+        $this->assertGreaterThanOrEqual(3, substr_count($html, 'backdrop-filter: var(--mu-pane-blur);'));
+        // No dark panels left: the old smoky fills and the thin dark home-screen window are gone.
+        $this->assertStringNotContainsString('background: rgba(8, 8, 12, .55)', $html);
+        $this->assertStringNotContainsString('background: rgba(34, 38, 48, .42)', $html);
+        $this->assertStringNotContainsString('rgba(4, 8, 14, .28)', $html);
+    }
 }

@@ -51,9 +51,7 @@ internal sealed class MainForm : Form
         Text = strings["AppTitle"];
         Icon = AppIcon.Load();
         MinimumSize = new Size(640, 400);
-        BuildMenu();
         Controls.Add(_web);
-        Controls.SetChildIndex(_web, 0);
 
         StartPosition = FormStartPosition.Manual;
         ApplySavedBounds();
@@ -69,36 +67,100 @@ internal sealed class MainForm : Form
         }
     }
 
-    private void BuildMenu()
-    {
-        var menu = new MenuStrip();
-        var app = new ToolStripMenuItem(_strings["MenuApp"]);
-        app.DropDownItems.Add(Item("MenuServer", Keys.Control | Keys.Shift | Keys.S, "Ctrl+Shift+S", ChangeServer));
-        app.DropDownItems.Add(new ToolStripSeparator());
-        app.DropDownItems.Add(Item("MenuReload", Keys.F5, "F5", () => _web.CoreWebView2?.Reload()));
-        app.DropDownItems.Add(Item("MenuBack", Keys.Alt | Keys.Left, "Alt+Left", GoBack));
-        app.DropDownItems.Add(Item("MenuForward", Keys.Alt | Keys.Right, "Alt+Right", GoForward));
-        app.DropDownItems.Add(new ToolStripSeparator());
-        app.DropDownItems.Add(Item("MenuZoomIn", Keys.None, "Ctrl++", () => Zoom(+0.1)));
-        app.DropDownItems.Add(Item("MenuZoomOut", Keys.None, "Ctrl+-", () => Zoom(-0.1)));
-        app.DropDownItems.Add(Item("MenuZoomReset", Keys.None, "Ctrl+0", () => Zoom(0)));
-        app.DropDownItems.Add(new ToolStripSeparator());
-        app.DropDownItems.Add(Item("MenuExit", Keys.None, "Alt+F4", Close));
-        menu.Items.Add(app);
-        MainMenuStrip = menu;
-        Controls.Add(menu);
-    }
+    // ---- Window menu and title bar ----
 
-    private ToolStripMenuItem Item(string key, Keys shortcut, string display, Action action)
+    // The window has no menu strip: its commands are in the window menu (click the icon, right-click the title bar or
+    // press Alt+Space). Ids are multiples of 16 below 0xF000, as WM_SYSCOMMAND requires.
+    private const int WmSysCommand = 0x0112;
+    private const int WmNcActivate = 0x0086;
+    private const int MfString = 0x0000;
+    private const int MfSeparator = 0x0800;
+
+    private static readonly (int Id, string Key, string Shortcut)[] WindowMenuItems =
     {
-        var item = new ToolStripMenuItem(_strings[key]) { ShortcutKeyDisplayString = display };
-        if (shortcut != Keys.None)
+        (0x1000, "MenuServer", "Ctrl+Shift+S"),
+        (0, "", ""),
+        (0x1010, "MenuReload", "F5"),
+        (0x1020, "MenuBack", "Alt+Left"),
+        (0x1030, "MenuForward", "Alt+Right"),
+        (0, "", ""),
+        (0x1040, "MenuZoomIn", "Ctrl++"),
+        (0x1050, "MenuZoomOut", "Ctrl+-"),
+        (0x1060, "MenuZoomReset", "Ctrl+0"),
+    };
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetSystemMenu(IntPtr hwnd, bool revert);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool AppendMenu(IntPtr menu, int flags, IntPtr id, string? text);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        var menu = GetSystemMenu(Handle, false);
+        if (menu != IntPtr.Zero)
         {
-            item.ShortcutKeys = shortcut;
+            AppendMenu(menu, MfSeparator, IntPtr.Zero, null);
+            foreach (var (id, key, shortcut) in WindowMenuItems)
+            {
+                if (id == 0) { AppendMenu(menu, MfSeparator, IntPtr.Zero, null); }
+                else { AppendMenu(menu, MfString, (IntPtr)id, _strings[key] + "\t" + shortcut); }
+            }
         }
 
-        item.Click += (_, _) => action();
-        return item;
+        ApplyWindowsTheme(repaint: false);
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        base.OnHandleDestroyed(e);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WmSysCommand)
+        {
+            switch ((int)((long)m.WParam & 0xFFF0))
+            {
+                case 0x1000: ChangeServer(); return;
+                case 0x1010: HandleKeyCommand("reload"); return;
+                case 0x1020: GoBack(); return;
+                case 0x1030: GoForward(); return;
+                case 0x1040: Zoom(+0.1); return;
+                case 0x1050: Zoom(-0.1); return;
+                case 0x1060: Zoom(0); return;
+            }
+        }
+
+        base.WndProc(ref m);
+    }
+
+    // Switching Windows between dark and light mode updates the open window at once.
+    private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is Microsoft.Win32.UserPreferenceCategory.General or Microsoft.Win32.UserPreferenceCategory.Color && IsHandleCreated)
+        {
+            BeginInvoke(() => ApplyWindowsTheme(repaint: true));
+        }
+    }
+
+    private void ApplyWindowsTheme(bool repaint)
+    {
+        var dark = TitleBar.WindowsIsDark();
+        BackColor = dark ? Color.FromArgb(32, 32, 32) : Color.FromArgb(243, 243, 243);
+        _web.DefaultBackgroundColor = BackColor;
+        if (TitleBar.Apply(Handle, dark) && repaint)
+        {
+            // Windows 10 repaints the title bar only when the window's active state is sent again.
+            SendMessage(Handle, WmNcActivate, IntPtr.Zero, IntPtr.Zero);
+            SendMessage(Handle, WmNcActivate, (IntPtr)(ContainsFocus ? 1 : 0), IntPtr.Zero);
+        }
     }
 
     // ---- WebView2 setup ----

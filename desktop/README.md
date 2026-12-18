@@ -26,7 +26,7 @@ Copy the single `DMS Desktop.exe` to the PC (a file share, a software distributi
 
 ## Server address
 
-On first start the app asks for the DMS server address, for example `http://server` or `https://dms.example`. Only http and https are accepted, with no user name or password in the address; any path is dropped. To change it later use the DMS menu, "Server address...", or press Ctrl+Shift+S. An admin can preset it with a shortcut argument:
+On first start the app asks for the DMS server address, for example `http://server` or `https://dms.example`. Only http and https are accepted, with no user name or password in the address; any path is dropped. To change it later open the window menu (click the icon at the top left of the title bar or press Alt+Space), "Server address...", or press Ctrl+Shift+S. An admin can preset it with a shortcut argument:
 
 ```
 "DMS Desktop.exe" --server https://dms.example

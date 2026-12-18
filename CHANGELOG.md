@@ -17,8 +17,15 @@ The release workflow copies the section of a version into its GitHub release, so
   built by `desktop/build-desktop.ps1` into one self-contained exe, in English and Turkish. It asks for the server address on
   first start (Ctrl+Shift+S changes it; nothing is hard-coded), keeps the sign-in session, opens links to other sites in the
   default browser, never accepts a bad TLS certificate, and shows a Retry / Change server page when the server cannot be
-  reached. 64 unit tests and a self-test that renders the sign-in page. Not yet tried by hand: the first-start dialog, the
-  keyboard shortcuts and the link hand-off. The exe is unsigned, so SmartScreen warns and Smart App Control blocks it.
+  reached. Its title bar follows the Windows dark or light mode (also when it is switched while the app is open; checked
+  in dark mode), and it has no menu bar: server address, reload, back, forward and zoom are in the window menu (the icon
+  at the top left, or Alt+Space). 65 unit tests and a self-test that renders the sign-in page. Not yet tried by hand: the
+  first-start dialog, the window menu, the keyboard shortcuts, light mode and the link hand-off. The exe is unsigned, so
+  SmartScreen warns and Smart App Control blocks it.
+- **Modern view: clear glass that follows the Glass slider.** The pages, their panels and fields, the dock, the menu card
+  and the top bar pieces are now one clear glass like the menu, with no dark panels (Overview too). The Glass slider in
+  Command Center turns all of them from see-through to milky frosted together, and text keeps a soft shadow that grows
+  with the frost. Pop-up menus, help panels and the quick search stay smoked glass so they read over the page.
 - **New sign-in look.** The sign-in, two-step and registration pages are now a frosted glass card over the painting
   (shipped with DMS), with a glossy glass DMS badge, a lock-screen clock, pill buttons and a gentle entrance; an error shakes
   once (no motion when the system asks for less). Every field, single sign-on, passkey, captcha and two-step step works exactly

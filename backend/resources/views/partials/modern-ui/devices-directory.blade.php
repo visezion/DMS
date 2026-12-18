@@ -58,6 +58,6 @@
     html[data-ui="modern"] body.admin-layout-shell :is(.dk-content, .device-detail-shell) { --ds-accent-text: #eef2f8; --ds-accent-soft: rgba(232, 238, 246, .14); }
     html[data-ui="modern"] body.admin-layout-shell .dk-content a:not(.dk-start-card) { color: #eef2f8; }
     {{-- Docs table of contents sits straight on the wallpaper: give it a glass backing so the links stay readable. --}}
-    html[data-ui="modern"] body.admin-layout-shell nav.dk-nav { background: rgba(8, 8, 12, .5); border: 1px solid rgba(255, 255, 255, .13); border-radius: 18px; padding: 10px; }
+    html[data-ui="modern"] body.admin-layout-shell nav.dk-nav { background: var(--mu-panel-fill); border: 1px solid rgba(255, 255, 255, .13); border-radius: 18px; padding: 10px; }
     html[data-ui="modern"] body.admin-layout-shell .dk-content .ds-alert { border-radius: 16px; }
 </style>

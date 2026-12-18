@@ -141,7 +141,7 @@
         --mu-on: 129, 240, 190; --mu-warm: 253, 224, 140; --mu-strict: 251, 191, 36;
         display: grid !important; gap: 18px; margin-bottom: 20px; padding: 20px; border-radius: 20px; color: #f1f3f6;
         border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38);
-        background: rgba(34, 38, 48, .42); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
+        background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
         box-shadow: 0 24px 60px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .18);
         animation: mu-rooms-in .55s cubic-bezier(.2, .8, .2, 1) backwards;
     }

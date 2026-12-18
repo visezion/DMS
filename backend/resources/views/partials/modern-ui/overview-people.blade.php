@@ -30,7 +30,7 @@
     {{-- Disabled primary buttons: a dim glass button instead of a washed-out blue one. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-btn--primary:disabled,
     html[data-ui="modern"] body.admin-layout-shell .ds-btn--primary[aria-disabled="true"] {
-        background: rgba(8, 8, 12, .55) !important; border-color: rgba(255, 255, 255, .16) !important; color: #aab4c2 !important; opacity: 1; box-shadow: none;
+        background: rgba(255, 255, 255, .06) !important; border-color: rgba(255, 255, 255, .16) !important; color: #c3ccd8 !important; opacity: 1; box-shadow: none;
     }
 
 </style>
