@@ -400,6 +400,8 @@
     {{-- Page changes: the rail, top bar and wallpaper stay still; only the page moves (browsers with view transitions). --}}
     ::view-transition-group(mu-sidebar), ::view-transition-group(mu-topbar), ::view-transition-group(mu-wall) { animation: none; }
     ::view-transition-old(mu-sidebar), ::view-transition-new(mu-sidebar), ::view-transition-old(mu-topbar), ::view-transition-new(mu-topbar), ::view-transition-old(mu-wall), ::view-transition-new(mu-wall) { animation: none; mix-blend-mode: normal; }
+    {{-- The wallpaper keeps the old (already decoded) picture during a page change; the new one may not be painted yet. --}}
+    ::view-transition-new(mu-wall) { opacity: 0; }
     {{-- The dock highlight, the app's selected item and the window title move in step with the content. --}}
     ::view-transition-group(mu-dock-active), ::view-transition-group(mu-app-active), ::view-transition-group(mu-wtitle), ::view-transition-group(mu-appnav) { animation-duration: .32s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
     ::view-transition-old(mu-wtitle) { animation: mu-title-out .16s ease-in both; }
@@ -434,6 +436,6 @@
         html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
     }
 </style>
-@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills'] as $muArea)
+@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills', 'flow'] as $muArea)
     @include('partials.modern-ui.'.$muArea)
 @endforeach

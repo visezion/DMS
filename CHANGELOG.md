@@ -37,7 +37,12 @@ The release workflow copies the section of a version into its GitHub release, so
   feed, Software an app store with a big search, Automation a flow canvas, People and support a three-pane inbox, Records a
   timeline and Settings a set of preference tiles; the classic sections stay below them. An animation layer moves everything:
   pages turn in and out in depth, panels rise and tiles pop in, every click sends a burst of light from the pointer, folds open
-  and close smoothly, dialogs and the quick search pop in and numbers count up. The window opens with a short animation once per browser tab, page changes slide
+  and close smoothly, dialogs and the quick search pop in and numbers count up. Each app has its own page transition (Devices
+  sweeps in like screens powering on, Protection opens like a vault door, Software fans its cards in, Security sweeps like a
+  radar, Automation flows left to right, People slides its panes in, Rooms drops its tiles, Records unrolls, Settings fades
+  in, Overview zooms from the desktop); pages follow the menu (down the dock from below, up from above, sideways inside one
+  app) while the dock highlight, the menu card row and the window title glide along; buttons answer by type (shine, lift,
+  icon spin, a shake on delete). The window opens with a short animation once per browser tab, page changes slide
   the content while the window title and the highlight in the dock and the app menu glide to their new place, so it feels like
   one app (browsers without view transitions just load the page; reduced motion turns animation off); menu pages are fetched when
   the pointer rests on their link, so they open at once; and phones and tablets
