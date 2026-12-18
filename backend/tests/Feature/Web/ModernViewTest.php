@@ -210,9 +210,11 @@ class ModernViewTest extends TestCase
         $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.dashboard'))->assertOk()->getContent();
 
         // One glass, driven by the Glass slider (--mu-frost), for the window, panels, dock, menu card and top bar pieces.
-        $this->assertStringContainsString('--mu-pane-fill: linear-gradient(180deg, rgba(255, 255, 255, calc(.05 + var(--mu-frost)', $html);
-        $this->assertStringContainsString('--mu-pane-blur: blur(calc(10px + var(--mu-frost)', $html);
-        $this->assertStringContainsString('--mu-glass-fill: var(--mu-pane-fill);', $html);
+        $this->assertStringContainsString('--mu-pane-fill: linear-gradient(180deg, rgba(255, 255, 255, calc(.02 + var(--mu-frost)', $html);
+        $this->assertStringContainsString('--mu-pane-blur: blur(calc(4px + var(--mu-frost)', $html);
+        // The page window is the Command Center's smoky see-through glass, frosted by the same slider.
+        $this->assertStringContainsString('--mu-glass-fill: linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--mu-frost) * .30))', $html);
+        $this->assertStringContainsString('--mu-glass-blur: blur(calc(2px + var(--mu-frost) * 24px))', $html);
         $this->assertStringContainsString('--ds-surface: var(--mu-panel-fill);', $html);
         $this->assertGreaterThanOrEqual(3, substr_count($html, 'backdrop-filter: var(--mu-pane-blur);'));
         // No dark panels left: the old smoky fills and the thin dark home-screen window are gone.

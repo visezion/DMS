@@ -27,13 +27,15 @@
         --mu-teal: #eef2f8;
         --mu-teal-soft: rgba(255, 255, 255, .14);
         --mu-teal-line: rgba(255, 255, 255, .42);
-        {{-- One clear glass for the window, its panels, the dock, the menu card and the top bar pieces. The Glass slider of
-             Command Center (--mu-frost, 0 clear .. 1 frosted) turns all of them from see-through to milky frosted together. --}}
-        --mu-pane-fill: linear-gradient(180deg, rgba(255, 255, 255, calc(.05 + var(--mu-frost) * .29)), rgba(14, 16, 24, calc(.12 + var(--mu-frost) * .26)));
-        --mu-pane-blur: blur(calc(10px + var(--mu-frost) * 54px)) saturate(calc(160% - var(--mu-frost) * 40%));
-        --mu-panel-fill: rgba(255, 255, 255, calc(.03 + var(--mu-frost) * .15));
-        --mu-glass-fill: var(--mu-pane-fill);
-        --mu-glass-blur: var(--mu-pane-blur);
+        {{-- The Glass slider of Command Center (--mu-frost, 0 clear .. 1 frosted) drives every glass of the modern view.
+             The dock, the menu card and the top bar pieces: clear glass that turns milky frosted. --}}
+        --mu-pane-fill: linear-gradient(180deg, rgba(255, 255, 255, calc(.02 + var(--mu-frost) * .32)), rgba(14, 16, 24, calc(.05 + var(--mu-frost) * .33)));
+        --mu-pane-blur: blur(calc(4px + var(--mu-frost) * 60px)) saturate(calc(140% - var(--mu-frost) * 20%));
+        {{-- The page window: the same smoky see-through glass as the Command Center windows (admin/command-center, --cc-glass-fill):
+             the wallpaper stays sharp behind it at Clear, and it frosts with the slider. Panels inside it add no extra tint. --}}
+        --mu-glass-fill: linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--mu-frost) * .30)), rgba(0, 0, 0, calc(.52 + var(--mu-frost) * .30)));
+        --mu-glass-blur: blur(calc(2px + var(--mu-frost) * 24px)) saturate(calc(115% + var(--mu-frost) * 40%));
+        --mu-panel-fill: rgba(255, 255, 255, calc(.04 + var(--mu-frost) * .04));
         --mu-line: rgba(255, 255, 255, .12);
         --mu-line-top: rgba(255, 255, 255, .22);
         --mu-line-left: rgba(255, 255, 255, .16);
@@ -222,7 +224,7 @@
         backdrop-filter: var(--mu-glass-blur); -webkit-backdrop-filter: var(--mu-glass-blur);
     }
     {{-- Text keeps a soft shadow on the clear glass, stronger as the glass gets more frosted (milky white). --}}
-    html[data-ui="modern"] body.admin-layout-shell :is(.ds-main, .mu-groupmenu, .ds-sidebar) { text-shadow: 0 1px 3px rgba(0, 0, 0, calc(.5 + var(--mu-frost) * .25)); }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-main, .mu-groupmenu, .ds-sidebar) { text-shadow: 0 1px 2px rgba(0, 0, 0, .75), 0 0 8px rgba(0, 0, 0, calc(.45 - var(--mu-frost) * .2)); }
     html[data-ui="modern"] body.admin-layout-shell .ds-main :is(input, select, textarea, pre, code) { text-shadow: none; }
     html[data-ui="modern"][data-mu-wide="1"] body.admin-layout-shell .ds-main { margin: 48px 8px 8px 80px; }
     {{-- The window opens once per browser tab; after that only its contents change between pages. --}}
@@ -279,7 +281,7 @@
         background: rgba(255, 255, 255, .055) !important; border: 1px solid rgba(255, 255, 255, .14) !important; border-top-color: rgba(255, 255, 255, .26) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .14) !important;
         backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border-radius: 14px !important;
     }
-    html[data-ui="modern"] body.admin-layout-shell :is(.ds-card, .ds-hero, .ds-stat, .bg-white) :is(.ds-card, .ds-stat, .bg-white, [class*="bg-white/"]) { background: rgba(0, 0, 0, .22) !important; border-color: rgba(255, 255, 255, .08) !important; }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-card, .ds-hero, .ds-stat, .bg-white) :is(.ds-card, .ds-stat, .bg-white, [class*="bg-white/"]) { background: rgba(255, 255, 255, .05) !important; border-color: rgba(255, 255, 255, .08) !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-hero { background: rgba(255, 255, 255, .06) !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-card__header { border-bottom-color: rgba(255, 255, 255, .07); padding: 13px 18px 11px; }
     html[data-ui="modern"] body.admin-layout-shell .ds-card__title { color: #fff; font-weight: 600; font-size: 14.5px; }
@@ -348,7 +350,7 @@
         .bg-sky-50, .bg-sky-100, .bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100, .bg-cyan-50, .bg-cyan-100, [class*="bg-sky-50/"], [class*="bg-blue-50/"], [class*="bg-indigo-50/"], [class*="bg-cyan-50/"],
         .ds-alert
     ):not(.ds-card, .ds-btn, button, input, select, textarea) {
-        background-color: transparent !important; background-image: linear-gradient(var(--mu-tint), var(--mu-tint)), var(--mu-glass-fill) !important;
+        background-color: transparent !important; background-image: linear-gradient(var(--mu-tint), var(--mu-tint)), linear-gradient(var(--mu-panel-fill), var(--mu-panel-fill)) !important;
         border-color: var(--mu-tint-bd) !important; color: #f4f7fb !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
         box-shadow: inset 3px 0 0 var(--mu-tint-dot), inset 0 1px 0 rgba(255, 255, 255, .16) !important; backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
     }
@@ -458,6 +460,6 @@
         html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
     }
 </style>
-@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills', 'flow'] as $muArea)
+@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills', 'flow', 'clear-panels'] as $muArea)
     @include('partials.modern-ui.'.$muArea)
 @endforeach

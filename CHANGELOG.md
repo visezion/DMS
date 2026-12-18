@@ -22,10 +22,11 @@ The release workflow copies the section of a version into its GitHub release, so
   at the top left, or Alt+Space). 65 unit tests and a self-test that renders the sign-in page. Not yet tried by hand: the
   first-start dialog, the window menu, the keyboard shortcuts, light mode and the link hand-off. The exe is unsigned, so
   SmartScreen warns and Smart App Control blocks it.
-- **Modern view: clear glass that follows the Glass slider.** The pages, their panels and fields, the dock, the menu card
-  and the top bar pieces are now one clear glass like the menu, with no dark panels (Overview too). The Glass slider in
-  Command Center turns all of them from see-through to milky frosted together, and text keeps a soft shadow that grows
-  with the frost. Pop-up menus, help panels and the quick search stay smoked glass so they read over the page.
+- **Modern view: glass that follows the Glass slider.** Each page window is the same see-through smoky glass as the
+  Command Center windows (the wallpaper stays sharp behind it at Clear); its panels and fields add no darker tint, and
+  the old navy panels of the classic dark theme (Enroll devices, Groups, Policies, Categories, Catalog) and the bright
+  blue action buttons are gone. The dock, the menu card and the top bar pieces are very clear glass. The Glass slider in
+  Command Center frosts all of them together. Pop-up menus, help panels and the quick search stay smoked glass.
 - **New sign-in look.** The sign-in, two-step and registration pages are now a frosted glass card over the painting
   (shipped with DMS), with a glossy glass DMS badge, a lock-screen clock, pill buttons and a gentle entrance; an error shakes
   once (no motion when the system asks for less). Every field, single sign-on, passkey, captcha and two-step step works exactly

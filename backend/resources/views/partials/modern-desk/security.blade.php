@@ -115,7 +115,7 @@
     @keyframes mu-security-spin { to { transform: rotate(360deg); } }
     html[data-ui="modern"] .mu-security-mid {
         position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; text-align: center; width: 34%; aspect-ratio: 1; place-content: center;
-        border-radius: 50%; background: rgba(20, 24, 32, .5); border: 1px solid rgba(var(--mu-s), .7);
+        border-radius: 50%; background: var(--mu-panel-fill); border: 1px solid rgba(var(--mu-s), .7);
     }
     html[data-ui="modern"] .mu-security-mid strong { font-family: var(--mu-mono, ui-monospace, monospace); font-size: clamp(1.4rem, 5vw, 2.2rem); line-height: 1; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .4); }
     html[data-ui="modern"] .mu-security-mid span { margin-top: 4px; font-size: 11px; color: rgba(255, 255, 255, .72); letter-spacing: .06em; text-transform: uppercase; }
