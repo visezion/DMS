@@ -240,7 +240,7 @@
     html[data-ui="modern"] .mu-people-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
     html[data-ui="modern"] .mu-people-chip[data-tone="danger"]::before { background: #fb7185; }
     html[data-ui="modern"] .mu-people-chip[data-tone="warning"]::before { background: #fbbf24; }
-    html[data-ui="modern"] .mu-people-chip[data-tone="info"]::before { background: #7dd3fc; }
+    html[data-ui="modern"] .mu-people-chip[data-tone="info"]::before { background: #a1a1aa; }
     html[data-ui="modern"] .mu-people-chip[data-tone="success"]::before { background: #34d399; }
 
     {{-- Empty inbox: an animated tray --}}

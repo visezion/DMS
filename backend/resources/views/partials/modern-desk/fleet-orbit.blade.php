@@ -8,10 +8,12 @@
 @if (($fleetOrbit ?? null) !== null)
 @php
     $ov = $fleetOrbit;
+    $foGrey = ['#fafafa', '#c4c4cc', '#8b8b94', '#e4e4e7', '#a1a1aa', '#d4d4d8', '#71717a', '#f4f4f5', '#b4b4bc', '#9a9aa3'];
+    foreach ($ov['groups'] as $foI => $foG) { if (($foG['kind'] ?? '') === 'group') { $ov['groups'][$foI]['color'] = $foGrey[$foI % count($foGrey)]; } }
     $foBrand = (string) (\App\Support\Branding::get()['name'] ?? 'DMS');
     $ovCounts = ['on' => 0, 'off' => 0, 'pending' => 0, 'quarantined' => 0];
     foreach ($ov['devices'] as $d) { $ovCounts[$d['state']] = ($ovCounts[$d['state']] ?? 0) + 1; }
-    $ovStates = [['on', 'Online', 'var(--cc-cyan)'], ['off', 'Offline', 'var(--cc-idle)'], ['pending', 'Waiting to enroll', 'var(--cc-warn)'], ['quarantined', 'Quarantined', 'var(--cc-bad)']];
+    $ovStates = [['on', 'Online', 'var(--cc-ok)'], ['off', 'Offline', 'var(--cc-idle)'], ['pending', 'Waiting to enroll', 'var(--cc-warn)'], ['quarantined', 'Quarantined', 'var(--cc-bad)']];
     $ovSeen = function (?string $iso): string {
         if ($iso === null || $iso === '') { return ''; }
         $at = \Illuminate\Support\Carbon::parse($iso)->setTimezone(config('app.timezone'))->locale(app()->getLocale());
@@ -43,7 +45,7 @@
             @else
                 <svg class="cc-ov" viewBox="{{ $ov['viewBox'] }}" role="group" aria-label="Fleet orbit" data-cc-ov>
                     <defs>
-                        <radialGradient id="ccOvCore" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#5eead4" stop-opacity=".35" /><stop offset=".55" stop-color="#0b1a22" stop-opacity=".85" /><stop offset="1" stop-color="#000" stop-opacity=".9" /></radialGradient>
+                        <radialGradient id="ccOvCore" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#f4f4f5" stop-opacity=".35" /><stop offset=".55" stop-color="#18181b" stop-opacity=".85" /><stop offset="1" stop-color="#000" stop-opacity=".9" /></radialGradient>
                     </defs>
                     @foreach ($ovRings as $r)<circle class="cc-ov-ring" cx="{{ $ovCx }}" cy="{{ $ovCy }}" r="{{ $r }}" />@endforeach
                     <circle class="cc-ov-ring cc-ov-ring--spin" cx="{{ $ovCx }}" cy="{{ $ovCy }}" r="{{ $ov['labelRadius'] - 14 }}" />
@@ -147,7 +149,7 @@
     {{-- The Fleet orbit: smoky glass windows that follow the Glass slider (--mu-frost), the same look as the Overview board. --}}
     html[data-ui="modern"] .mu-fleetorbit {
         --cc-line: rgba(255, 255, 255, .12); --cc-line-strong: rgba(255, 255, 255, .34); --cc-text: #eef2f7; --cc-dim: #e3e9f1; --cc-faint: #c9d2de;
-        --cc-cyan: #5eead4; --cc-cyan-soft: rgba(255, 255, 255, .10); --cc-ok: #34d399; --cc-warn: #fbbf24; --cc-bad: #fb7185; --cc-idle: #8aa0bf; --cc-r: 22px;
+        --cc-cyan: #f4f4f5; --cc-cyan-soft: rgba(255, 255, 255, .10); --cc-ok: #34d399; --cc-warn: #fbbf24; --cc-bad: #fb7185; --cc-idle: #a1a1aa; --cc-r: 22px;
         container: mu-fleetorbit / inline-size; margin: 0 0 22px; color: var(--cc-text); font-size: 14px; line-height: 1.45; scroll-margin-top: 96px;
     }
     html[data-ui="modern"] .mu-fleetorbit :is(h2, h3, p, ul) { margin: 0; padding: 0; }
@@ -193,14 +195,14 @@
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-find input::placeholder { color: rgba(255, 255, 255, .5); }
     {{-- On a narrow orbit the group names would be a few pixels tall; the Groups list beside it names them. --}}
     @container mu-fleetorbit (max-width: 560px) { html[data-ui="modern"] .mu-fleetorbit .cc-ov-label { display: none; } }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-nomatch { font-size: .75rem; font-weight: 600; color: #fda4af; white-space: nowrap; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-find:has(.cc-ov-nomatch:not([hidden])) { border-color: rgba(253, 164, 175, .55); }
+    html[data-ui="modern"] .mu-fleetorbit .cc-ov-nomatch { font-size: .75rem; font-weight: 600; color: #fb7185; white-space: nowrap; }
+    html[data-ui="modern"] .mu-fleetorbit .cc-ov-find:has(.cc-ov-nomatch:not([hidden])) { border-color: rgba(251, 113, 133, .55); }
 
     {{-- The orbit itself --}}
     html[data-ui="modern"] .mu-fleetorbit .cc-ov { display: block; width: 100%; height: auto; max-height: 74vh; margin: 6px auto 0; overflow: visible; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-ring { fill: none; stroke: rgba(255, 255, 255, .055); }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-ring--hub { stroke: rgba(255, 255, 255, .14); stroke-dasharray: 3 5; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-ring--spin { stroke: rgba(94, 234, 212, .38); stroke-dasharray: 2 8; animation: mu-fo-spin 140s linear infinite; transform-origin: 500px 410px; }
+    html[data-ui="modern"] .mu-fleetorbit .cc-ov-ring--spin { stroke: rgba(255, 255, 255, .3); stroke-dasharray: 2 8; animation: mu-fo-spin 140s linear infinite; transform-origin: 500px 410px; }
     @keyframes mu-fo-spin { to { transform: rotate(360deg); } }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-spoke { fill: none; stroke: var(--c); stroke-opacity: .5; stroke-width: 1.4; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-flow { fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: .05 .95; animation: mu-fo-flow 3.4s linear infinite; }
@@ -218,19 +220,19 @@
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-d:is(:hover, .is-sel) { r: 7; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-d.is-sel { stroke: #fff; stroke-width: 2; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov .is-dim { opacity: .12; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-d.cc-od--on { fill: #5eead4; }
+    html[data-ui="modern"] .mu-fleetorbit .cc-ov-d.cc-od--on { fill: #34d399; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-d.cc-od--pending { fill: #fbbf24; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-d.cc-od--quarantined { fill: #fb7185; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-selring { fill: none; stroke: #fff; stroke-width: 1.4; opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-selring.is-on { animation: mu-fo-ping 1.6s ease-out infinite; }
     @keyframes mu-fo-ping { from { opacity: .9; transform: scale(.7); } to { opacity: 0; transform: scale(2.4); } }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-core { pointer-events: none; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-core-bg { fill: url(#ccOvCore); stroke: rgba(94, 234, 212, .75); stroke-width: 1.6; filter: drop-shadow(0 0 18px rgba(94, 234, 212, .45)); }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-core-pulse { fill: none; stroke: rgba(94, 234, 212, .55); stroke-width: 1.2; transform-box: fill-box; transform-origin: center; animation: mu-fo-breathe 4s ease-in-out infinite; }
+    html[data-ui="modern"] .mu-fleetorbit .cc-ov-core-bg { fill: url(#ccOvCore); stroke: rgba(255, 255, 255, .6); stroke-width: 1.6; filter: drop-shadow(0 0 18px rgba(255, 255, 255, .22)); }
+    html[data-ui="modern"] .mu-fleetorbit .cc-ov-core-pulse { fill: none; stroke: rgba(255, 255, 255, .4); stroke-width: 1.2; transform-box: fill-box; transform-origin: center; animation: mu-fo-breathe 4s ease-in-out infinite; }
     @keyframes mu-fo-breathe { 50% { transform: scale(1.14); opacity: .15; } }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-core-big { fill: #fff; font-size: 24px; font-weight: 800; letter-spacing: .1em; text-anchor: middle; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-core-small { fill: #cbd5e1; font-size: 11px; text-anchor: middle; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-core-num { fill: #5eead4; font-size: 15px; font-weight: 700; text-anchor: middle; font-variant-numeric: tabular-nums; }
+    html[data-ui="modern"] .mu-fleetorbit .cc-ov-core-num { fill: #f4f4f5; font-size: 15px; font-weight: 700; text-anchor: middle; font-variant-numeric: tabular-nums; }
 
     {{-- Opening: the spokes and bands draw, the hubs pop, then the PCs appear around the circle. --}}
     html[data-ui="modern"] .mu-fleetorbit .cc-ov.is-play .cc-ov-core { animation: mu-fo-pop .6s cubic-bezier(.3, 1.5, .5, 1) both; transform-box: fill-box; transform-origin: center; }
@@ -253,7 +255,7 @@
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-dl dd { margin: 0; text-align: right; word-break: break-word; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-members { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow: auto; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-members button { font: inherit; font-size: 12px; color: var(--cc-text); background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; padding: 3px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-members button:hover { border-color: rgba(94, 234, 212, .6); }
+    html[data-ui="modern"] .mu-fleetorbit .cc-ov-members button:hover { border-color: rgba(255, 255, 255, .5); }
     html[data-ui="modern"] .mu-fleetorbit :is(.cc-ov-members i, .cc-ov-sw) { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-sw { background: var(--c); box-shadow: 0 0 8px var(--c); }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-glist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 340px; overflow: auto; }
@@ -341,7 +343,7 @@
             set(group, 'name', groupName(gk));
             set(group, 'count', String(members.length));
             ['on', 'off', 'pending', 'quarantined'].forEach(function (k) { set(group, k, String(members.filter(function (d) { return d.dataset.state === k; }).length)); });
-            var colors = { on: '#5eead4', pending: '#fbbf24', quarantined: '#fb7185' };
+            var colors = { on: '#34d399', pending: '#fbbf24', quarantined: '#fb7185' };
             group.querySelector('[data-v="members"]').innerHTML = members.slice(0, 40).map(function (d) {
                 return '<li><button type="button" data-cc-ov-dev="' + esc(d.dataset.id) + '"><i style="background:' + (colors[d.dataset.state] || '#8a93a6') + '"></i>' + esc(d.dataset.name) + '</button></li>';
             }).join('');

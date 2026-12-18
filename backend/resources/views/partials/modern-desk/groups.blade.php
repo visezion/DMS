@@ -179,8 +179,8 @@
     html[data-ui="modern"] .mu-orbits-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 99px; font-size: 13px; color: rgba(255, 255, 255, .86); border: 1px solid rgba(255, 255, 255, .15); border-top-color: rgba(255, 255, 255, .3); background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
     html[data-ui="modern"] .mu-orbits-chips strong { color: #fff; font-variant-numeric: tabular-nums; }
     html[data-ui="modern"] .mu-orbits-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: rgba(255, 255, 255, .3); }
-    html[data-ui="modern"] :is(.mu-orbits-chips li[data-on="1"], .mu-orbit__live) .mu-orbits-dot:not([data-on="0"]) { background: #6ee7b7; box-shadow: 0 0 10px rgba(110, 231, 183, .8); animation: mu-orbits-beat 2.4s ease-in-out infinite; }
-    @keyframes mu-orbits-beat { 50% { box-shadow: 0 0 2px rgba(110, 231, 183, .4); } }
+    html[data-ui="modern"] :is(.mu-orbits-chips li[data-on="1"], .mu-orbit__live) .mu-orbits-dot:not([data-on="0"]) { background: #34d399; box-shadow: 0 0 10px rgba(52, 211, 153, .8); animation: mu-orbits-beat 2.4s ease-in-out infinite; }
+    @keyframes mu-orbits-beat { 50% { box-shadow: 0 0 2px rgba(52, 211, 153, .4); } }
     html[data-ui="modern"] .mu-orbits-cta { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 99px; font-size: 14px; font-weight: 600; color: #fff !important; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .34); border-top-color: rgba(255, 255, 255, .65); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 10px 26px rgba(0, 0, 0, .25); transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), background .2s; }
     html[data-ui="modern"] .mu-orbits-cta:hover { transform: translateY(-2px) scale(1.03); background: rgba(255, 255, 255, .28); }
 
@@ -254,8 +254,8 @@
     @keyframes mu-orbits-menu { from { opacity: 0; transform: translateY(6px) scale(.97); } }
     html[data-ui="modern"] .mu-orbit__menu-list :is(a, button) { display: flex; width: 100%; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 9px; font-size: 13.5px; color: #fff; background: transparent; border: 0; text-align: left; cursor: pointer; }
     html[data-ui="modern"] .mu-orbit__menu-list :is(a, button):hover { background: rgba(255, 255, 255, .12); }
-    html[data-ui="modern"] .mu-orbit__menu-list .is-danger { color: #fecaca; }
-    html[data-ui="modern"] .mu-orbit__menu-list .is-danger:hover { background: rgba(248, 113, 113, .2); }
+    html[data-ui="modern"] .mu-orbit__menu-list .is-danger { color: #fb7185; }
+    html[data-ui="modern"] .mu-orbit__menu-list .is-danger:hover { background: rgba(251, 113, 133, .16); }
     html[data-ui="modern"] .mu-orbits-none { margin: 0; padding: 30px; text-align: center; font-size: 14px; color: rgba(255, 255, 255, .7); }
 
     {{-- Empty: one lonely system and a way to start --}}

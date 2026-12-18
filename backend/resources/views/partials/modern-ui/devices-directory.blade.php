@@ -40,9 +40,9 @@
     html[data-ui="modern"] body.admin-layout-shell .dc-pill[data-tone="danger"] { background: rgba(255, 255, 255, .08); color: #ffc9d2; border-color: rgba(255, 255, 255, .22); }
     html[data-ui="modern"] body.admin-layout-shell .dc-pill[data-tone="info"] { background: rgba(255, 255, 255, .08); color: #fde9a8; border-color: rgba(255, 255, 255, .22); }
     html[data-ui="modern"] body.admin-layout-shell .dc-btn { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .18); color: #eef2f6; }
-    html[data-ui="modern"] body.admin-layout-shell .dc-btn--reenroll { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .22); color: #fde9a8; }
+    html[data-ui="modern"] body.admin-layout-shell .dc-btn--reenroll { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .22); color: #e4e4e7; }
     html[data-ui="modern"] body.admin-layout-shell .dc-btn--delete { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .22); color: #ffc9d2; }
-    html[data-ui="modern"] body.admin-layout-shell .dc-btn--force { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .3); color: #ffd1d8; }
+    html[data-ui="modern"] body.admin-layout-shell .dc-btn--force { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .3); color: #e4e4e7; }
     html[data-ui="modern"] body.admin-layout-shell .dc-edit { background: rgba(0, 0, 0, .18); border-color: rgba(255, 255, 255, .14); }
     html[data-ui="modern"] body.admin-layout-shell .dv-menu__list { background: var(--mu-solid); border-color: rgba(255, 255, 255, .16); }
 

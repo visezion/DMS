@@ -362,7 +362,7 @@ return [
             'Back to Settings.',
         ],
         'sees' => [
-            'In Modern view: pick a wallpaper from the film strip, set the name and colors, and watch the miniature desktop and sign-in screen change. Press Save Branding to apply it for everyone.',
+            'In Modern view: change the name, logo, colors, wallpaper or menus and watch the brand book and the previews of every place your brand appears change; a preview lights up when your change reaches it. Press Save Branding to apply it for everyone.',
             'The Current Assets box shows the logo and favicon in use, or says none is uploaded.',
         ],
         'know' => [

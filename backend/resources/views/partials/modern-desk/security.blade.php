@@ -158,7 +158,7 @@
     html[data-ui="modern"] .mu-security-line__state { flex: none; min-width: 5ch; font-weight: 700; }
     html[data-ui="modern"] .mu-security-line[data-state="warning"] .mu-security-line__state { color: #fb7185; animation: mu-security-blink 1.6s steps(2, jump-none) infinite 2s; }
     html[data-ui="modern"] .mu-security-line[data-state="good"] .mu-security-line__state { color: #34d399; }
-    html[data-ui="modern"] .mu-security-line[data-state="info"] .mu-security-line__state { color: #93c5fd; }
+    html[data-ui="modern"] .mu-security-line[data-state="info"] .mu-security-line__state { color: #a1a1aa; }
     @keyframes mu-security-blink { 50% { opacity: .45; } }
     html[data-ui="modern"] .mu-security-line__go { flex: none; font-size: 11.5px; color: rgba(255, 255, 255, .68); border: 1px solid rgba(255, 255, 255, .16); border-radius: 99px; padding: 0 9px; }
     html[data-ui="modern"] a.mu-security-line:hover .mu-security-line__go { color: #fff; border-color: rgba(255, 255, 255, .7); }

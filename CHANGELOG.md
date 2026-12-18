@@ -23,12 +23,19 @@ The release workflow copies the section of a version into its GitHub release, so
   resources, what needs attention, the control graph, the fleet map (with fleet health and a scope-by-group filter),
   device authentication, security posture, scheduled power, job run activity, a Jobs / Health / Devices console and the
   live activity stream, each number once; the classic Overview blocks are hidden in Modern view only.
-- **Modern view: Getting started is a mission map.** Each setup step is a waypoint on the main route (required) or a side
-  route (optional); its mission card has the same Go and Skip actions as the classic checklist.
+- **Modern view: Getting started is a transit map.** Required steps are stations on the main route and optional steps
+  branch off as side routes; the line is lit up to the first required step that is not done. A big number and one tick
+  per required step show the progress, Next up opens the next step, and the step panel beside the map has the same Go
+  and Skip actions as the classic checklist plus Previous step and Next step.
+- **Modern view is black-and-white.** Every Modern view page (and classic pages shown in it) now uses only white and
+  grays; color stays only on status marks: green for done or online, amber for a warning, red for a failure or offline.
+  The organization's brand colors still apply to the classic view, the sign-in page, e-mails and printed labels. The
+  classic view is unchanged.
 - **Modern view: every Settings page has its own design.** General is a mixing desk (posture meters, rack panels, channel
   strips with switches and faders, an unsaved-changes bar, the kill switch under a hazard guard that still asks for the
-  password and phrase); Organization is a passport that updates as you type; Branding is a design studio with a live
-  desktop and sign-in preview; Integrations is a patch bay with a hub, cables, a crosspoint routing matrix and a signal
+  password and phrase); Organization is a passport that updates as you type; Branding is a brand book (a specimen sheet
+  and live previews of the sign-in screen, browser tab, e-mails, printed labels, classic view and modern desktop, each
+  lighting up when a change reaches it); Integrations is a patch bay with a hub, cables, a crosspoint routing matrix and a signal
   log; Certificates and trust is a keyring with day gauges; Backups and recovery is a snapshot stack over a timeline with
   a schedule dial; Health check is a vital-signs monitor; Configuration history is a version tape with a red and green
   diff; Users is a badge wall; Roles are keycards; with several tenants the SaaS dashboard is a city skyline and SaaS

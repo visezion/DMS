@@ -10,9 +10,9 @@
 
     $muGroups = [
         PlainStatus::GROUP_PROTECTED => ['r' => 190, 'color' => 'rgba(255,255,255,.95)', 'dot' => '#34d399'],
-        PlainStatus::GROUP_MAINTENANCE => ['r' => 162, 'color' => 'rgba(255,255,255,.7)', 'dot' => '#38bdf8'],
+        PlainStatus::GROUP_MAINTENANCE => ['r' => 162, 'color' => 'rgba(255,255,255,.7)', 'dot' => '#d4d4d8'],
         PlainStatus::GROUP_ATTENTION => ['r' => 134, 'color' => 'rgba(255,255,255,.5)', 'dot' => '#fbbf24'],
-        PlainStatus::GROUP_OFFLINE => ['r' => 106, 'color' => 'rgba(255,255,255,.3)', 'dot' => '#94a3b8'],
+        PlainStatus::GROUP_OFFLINE => ['r' => 106, 'color' => 'rgba(255,255,255,.3)', 'dot' => '#a1a1aa'],
     ];
     $muTotal = max(0, (int) $total);
     $muTaskCount = count($tasks);

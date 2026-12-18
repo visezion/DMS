@@ -304,7 +304,7 @@
     html[data-ui="modern"] .mu-software-more > summary::-webkit-details-marker { display: none; }
     html[data-ui="modern"] .mu-software-more > summary:hover, html[data-ui="modern"] .mu-software-more[open] > summary { background: rgba(255, 255, 255, .18); transform: scale(1.06); }
     html[data-ui="modern"] .mu-software-more__list { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 5; min-width: 180px; padding: 6px; border-radius: 14px; background: rgba(40, 44, 54, .94); border: 1px solid rgba(255, 255, 255, .2); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); animation: mu-software-drop .22s cubic-bezier(.2, .8, .2, 1); }
-    html[data-ui="modern"] .mu-software-more__danger { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 12px; border: 0; border-radius: 10px; font: inherit; font-size: 14px; color: #ffc9d2; background: transparent; cursor: pointer; }
+    html[data-ui="modern"] .mu-software-more__danger { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 12px; border: 0; border-radius: 10px; font: inherit; font-size: 14px; color: #fb7185; background: transparent; cursor: pointer; }
     html[data-ui="modern"] .mu-software-more__danger:hover, html[data-ui="modern"] .mu-software-more__danger:focus-visible { background: rgba(251, 113, 133, .16); color: #fff; }
     html[data-ui="modern"] .mu-software-empty { display: grid; justify-items: center; gap: 10px; width: min(560px, 100%); padding: 34px 20px; text-align: center; border-radius: 24px; background: var(--mu-panel-fill); border: 1px solid rgba(255, 255, 255, .16); }
     html[data-ui="modern"] .mu-software-empty h3 { margin: 6px 0 0; font-size: 1.3rem; color: #fff; }

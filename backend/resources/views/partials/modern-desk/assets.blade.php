@@ -188,12 +188,12 @@
     html[data-ui="modern"] .mu-st-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 99px; font-size: 13px; color: rgba(255, 255, 255, .86); border: 1px solid rgba(255, 255, 255, .15); border-top-color: rgba(255, 255, 255, .3); background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
     html[data-ui="modern"] .mu-st-chips strong { color: #fff; font-variant-numeric: tabular-nums; }
     html[data-ui="modern"] .mu-st-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: rgba(255, 255, 255, .3); display: inline-block; }
-    html[data-ui="modern"] .mu-st-dot--on { background: #6ee7b7; box-shadow: 0 0 8px rgba(110, 231, 183, .7); }
-    html[data-ui="modern"] .mu-st-dot--warn { background: #fcd34d; box-shadow: 0 0 8px rgba(252, 211, 77, .6); }
+    html[data-ui="modern"] .mu-st-dot--on { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, .7); }
+    html[data-ui="modern"] .mu-st-dot--warn { background: #fbbf24; box-shadow: 0 0 8px rgba(251, 191, 36, .6); }
     html[data-ui="modern"] .mu-st-dot--off { background: rgba(255, 255, 255, .3); }
     html[data-ui="modern"] .mu-st-chips li:not([data-on="1"]):not([data-warn="1"]) .mu-st-dot { background: rgba(255, 255, 255, .3); box-shadow: none; }
-    html[data-ui="modern"] .mu-st-chips li[data-on="1"] .mu-st-dot { background: #6ee7b7; box-shadow: 0 0 10px rgba(110, 231, 183, .8); animation: mu-st-beat 2.4s ease-in-out infinite; }
-    @keyframes mu-st-beat { 50% { box-shadow: 0 0 2px rgba(110, 231, 183, .4); } }
+    html[data-ui="modern"] .mu-st-chips li[data-on="1"] .mu-st-dot { background: #34d399; box-shadow: 0 0 10px rgba(52, 211, 153, .8); animation: mu-st-beat 2.4s ease-in-out infinite; }
+    @keyframes mu-st-beat { 50% { box-shadow: 0 0 2px rgba(52, 211, 153, .4); } }
     html[data-ui="modern"] .mu-st-all { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 99px; font-size: 13.5px; font-weight: 600; color: #fff; cursor: pointer; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .32); border-top-color: rgba(255, 255, 255, .6); transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), background .2s; }
     html[data-ui="modern"] .mu-st-all:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .26); }
     html[data-ui="modern"] .mu-st-all [hidden] { display: none; }

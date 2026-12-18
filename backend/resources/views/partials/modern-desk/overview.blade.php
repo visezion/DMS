@@ -16,7 +16,7 @@
     html[data-ui="modern"] .ov { display: none !important; }
     html[data-ui="modern"] .mu-ccboard .cc-banner:empty, html[data-ui="modern"] .mu-ccboard .cc-banner:not(:has(*)) { display: none; }
     html[data-ui="modern"] .mu-ccboard .cc-banner { margin-bottom: 14px; }
-    html[data-ui="modern"] .mu-ccboard .cc-banner .ds-alert { margin: 0; color: var(--cc-text); border-radius: var(--cc-r); border: 1px solid rgba(94, 234, 212, .35); text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+    html[data-ui="modern"] .mu-ccboard .cc-banner .ds-alert { margin: 0; color: var(--cc-text); border-radius: var(--cc-r); border: 1px solid rgba(255, 255, 255, .3); text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
         background: linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--mu-frost, 0) * .30)), rgba(0, 0, 0, calc(.52 + var(--mu-frost, 0) * .30))); -webkit-backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)); backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)); }
     html[data-ui="modern"] .mu-ccboard .cc-banner .ds-alert[data-tone="danger"] { border-color: rgba(251, 113, 133, .5); }
     html[data-ui="modern"] .mu-ccboard .cc-banner .ds-alert :is(p, span, svg) { color: inherit; }
@@ -24,7 +24,7 @@
     {{-- The board: smoky glass windows that follow the Glass slider (--mu-frost). --}}
     html[data-ui="modern"] .mu-only.mu-ccboard {
         --cc-line: rgba(255, 255, 255, .12); --cc-line-strong: rgba(255, 255, 255, .34); --cc-text: #eef2f7; --cc-dim: #e3e9f1; --cc-faint: #c9d2de;
-        --cc-cyan: #5eead4; --cc-cyan-soft: rgba(255, 255, 255, .10); --cc-ok: #34d399; --cc-warn: #fbbf24; --cc-bad: #fb7185; --cc-idle: #8aa0bf; --cc-r: 22px;
+        --cc-cyan: #f4f4f5; --cc-cyan-soft: rgba(255, 255, 255, .10); --cc-ok: #34d399; --cc-warn: #fbbf24; --cc-bad: #fb7185; --cc-idle: #a1a1aa; --cc-r: 22px;
         --cc-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace;
         display: block !important; container: mu-ccboard / inline-size; margin-bottom: 22px; color: var(--cc-text); font-size: 14px; line-height: 1.45;
         animation: mu-ccboard-in .5s cubic-bezier(.2, .8, .2, 1) both;
@@ -74,7 +74,7 @@
     html[data-ui="modern"] .mu-ccboard .cc-meter-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; margin-bottom: 7px; }
     html[data-ui="modern"] .mu-ccboard .cc-meter-top span:last-child { color: var(--cc-dim); font-variant-numeric: tabular-nums; }
     html[data-ui="modern"] .mu-ccboard .cc-bar { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, .12); overflow: hidden; }
-    html[data-ui="modern"] .mu-ccboard .cc-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #5eead4, #a7f3d0); box-shadow: 0 0 8px rgba(94, 234, 212, .5); }
+    html[data-ui="modern"] .mu-ccboard .cc-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #34d399, #6ee7b7); box-shadow: 0 0 8px rgba(52, 211, 153, .4); }
     html[data-ui="modern"] .mu-ccboard .cc-bar--warn i { background: linear-gradient(90deg, #f59e0b, #fbbf24); box-shadow: 0 0 8px rgba(251, 191, 36, .5); }
     html[data-ui="modern"] .mu-ccboard .cc-bar--bad i { background: linear-gradient(90deg, #e11d48, #fb7185); box-shadow: 0 0 8px rgba(251, 113, 133, .5); }
     html[data-ui="modern"] .mu-ccboard .cc-attn { list-style: none; display: grid; gap: 6px; }
@@ -98,10 +98,10 @@
     html[data-ui="modern"] .mu-ccboard .cc-graph { position: relative; display: grid; grid-template-columns: 1fr 1.3fr 1fr; grid-template-rows: auto auto auto; gap: 26px 40px; align-items: center; padding: 6px 4px; }
     html[data-ui="modern"] .mu-ccboard .cc-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
     html[data-ui="modern"] .mu-ccboard .cc-wires path { fill: none; stroke: rgba(255, 255, 255, .35); stroke-width: 1.4; }
-    html[data-ui="modern"] .mu-ccboard .cc-wires path.cc-flow { stroke: rgba(94, 234, 212, .95); stroke-dasharray: 4 14; animation: mu-cc-flow 2.4s linear infinite; }
+    html[data-ui="modern"] .mu-ccboard .cc-wires path.cc-flow { stroke: rgba(255, 255, 255, .8); stroke-dasharray: 4 14; animation: mu-cc-flow 2.4s linear infinite; }
     @keyframes mu-cc-flow { to { stroke-dashoffset: -36; } }
     html[data-ui="modern"] .mu-ccboard .cc-node { position: relative; z-index: 2; display: block; padding: 13px 15px; border-radius: 14px; background: rgba(0, 0, 0, .30); border: 1px solid rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); transition: border-color .2s, box-shadow .2s, background .2s; }
-    html[data-ui="modern"] .mu-ccboard a.cc-node:hover { background: rgba(0, 0, 0, .45); border-color: rgba(94, 234, 212, .45); box-shadow: 0 0 26px rgba(56, 211, 245, .18); }
+    html[data-ui="modern"] .mu-ccboard a.cc-node:hover { background: rgba(0, 0, 0, .45); border-color: rgba(255, 255, 255, .4); box-shadow: 0 0 20px rgba(255, 255, 255, .1); }
     html[data-ui="modern"] .mu-ccboard .cc-node-top { display: flex; align-items: center; gap: 12px; }
     html[data-ui="modern"] .mu-ccboard .cc-node-title { font-weight: 600; }
     html[data-ui="modern"] .mu-ccboard .cc-node-state { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--cc-dim); margin-top: 2px; }
@@ -111,10 +111,10 @@
     html[data-ui="modern"] .mu-ccboard .cc-node-bar b { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
     html[data-ui="modern"] .mu-ccboard .cc-core {
         grid-column: 2; grid-row: 2; justify-self: center; position: relative; z-index: 1; width: 178px; height: 178px; border-radius: 50%; display: grid; place-items: center; text-align: center; overflow: visible;
-        background: radial-gradient(circle at 50% 35%, rgba(94, 234, 212, .16), rgba(0, 0, 0, .55) 60%, rgba(0, 0, 0, .70)); border: 2px solid rgba(94, 234, 212, .8);
-        box-shadow: 0 0 30px rgba(56, 211, 245, .55), 0 0 80px rgba(56, 211, 245, .25), inset 0 0 30px rgba(56, 211, 245, .25);
+        background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .1), rgba(0, 0, 0, .55) 60%, rgba(0, 0, 0, .70)); border: 2px solid rgba(255, 255, 255, .6);
+        box-shadow: 0 0 24px rgba(255, 255, 255, .22), 0 0 60px rgba(255, 255, 255, .1), inset 0 0 24px rgba(255, 255, 255, .1);
     }
-    html[data-ui="modern"] .mu-ccboard .cc-core::before { content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 1px solid rgba(56, 211, 245, .25); animation: mu-cc-pulse 3.2s ease-out infinite; }
+    html[data-ui="modern"] .mu-ccboard .cc-core::before { content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .2); animation: mu-cc-pulse 3.2s ease-out infinite; }
     @keyframes mu-cc-pulse { from { transform: scale(.92); opacity: 1; } to { transform: scale(1.18); opacity: 0; } }
     html[data-ui="modern"] .mu-ccboard .cc-core > div { position: relative; z-index: 1; }
     html[data-ui="modern"] .mu-ccboard .cc-core b { display: block; font-size: 18px; margin-top: 6px; }
@@ -128,12 +128,12 @@
     html[data-ui="modern"] .mu-ccboard .cc-n-health { grid-column: 3; grid-row: 3; }
     html[data-ui="modern"] .mu-ccboard .cc-orbit { position: absolute; left: 50%; top: 50%; width: 340px; height: 340px; transform: translate(-50%, -50%); z-index: 0; overflow: visible; }
     html[data-ui="modern"] .mu-ccboard .cc-orbit-ring { fill: none; stroke: rgba(255, 255, 255, .28); stroke-width: 1; }
-    html[data-ui="modern"] .mu-ccboard .cc-orbit-ring--dash { stroke-dasharray: 2 6; stroke: rgba(94, 234, 212, .45); animation: mu-cc-spin 90s linear infinite reverse; transform-origin: 170px 170px; }
+    html[data-ui="modern"] .mu-ccboard .cc-orbit-ring--dash { stroke-dasharray: 2 6; stroke: rgba(255, 255, 255, .4); animation: mu-cc-spin 90s linear infinite reverse; transform-origin: 170px 170px; }
     html[data-ui="modern"] .mu-ccboard .cc-orbit-spin { animation: mu-cc-spin 240s linear infinite; transform-origin: 170px 170px; }
     html[data-ui="modern"] .mu-ccboard .cc-orbit:is(:hover, :focus-within) .cc-orbit-spin { animation-play-state: paused; }
     @keyframes mu-cc-spin { to { transform: rotate(360deg); } }
-    html[data-ui="modern"] .mu-ccboard .cc-od { fill: #8a93a6; stroke: rgba(0, 0, 0, .35); stroke-width: .6; transition: r .15s; }
-    html[data-ui="modern"] .mu-ccboard .cc-od--on { fill: #5eead4; filter: drop-shadow(0 0 3px rgba(94, 234, 212, .9)); }
+    html[data-ui="modern"] .mu-ccboard .cc-od { fill: #a1a1aa; stroke: rgba(0, 0, 0, .35); stroke-width: .6; transition: r .15s; }
+    html[data-ui="modern"] .mu-ccboard .cc-od--on { fill: #34d399; filter: drop-shadow(0 0 3px rgba(52, 211, 153, .8)); }
     html[data-ui="modern"] .mu-ccboard .cc-od--pending { fill: #fbbf24; }
     html[data-ui="modern"] .mu-ccboard .cc-od--quarantined { fill: #fb7185; filter: drop-shadow(0 0 3px rgba(251, 113, 133, .9)); }
     html[data-ui="modern"] .mu-ccboard .cc-orbit a:is(:hover, :focus) .cc-od { r: 6; }
@@ -147,7 +147,7 @@
     html[data-ui="modern"] .mu-ccboard :is(.cc-dots, .cc-kv) { border-radius: 12px; background: rgba(0, 0, 0, .30); border: 1px solid rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
     html[data-ui="modern"] .mu-ccboard .cc-dots { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; min-height: 120px; padding: 12px; }
     html[data-ui="modern"] .mu-ccboard .cc-dots a { width: 14px; height: 14px; border-radius: 4px; background: var(--cc-idle); opacity: .75; transition: transform .15s; }
-    html[data-ui="modern"] .mu-ccboard .cc-dots a.on { background: #5eead4; opacity: 1; box-shadow: 0 0 8px rgba(94, 234, 212, .7); }
+    html[data-ui="modern"] .mu-ccboard .cc-dots a.on { background: #34d399; opacity: 1; box-shadow: 0 0 8px rgba(52, 211, 153, .6); }
     html[data-ui="modern"] .mu-ccboard .cc-dots a.pending { background: var(--cc-warn); opacity: .85; }
     html[data-ui="modern"] .mu-ccboard .cc-dots a.quarantined { background: var(--cc-bad); opacity: 1; }
     html[data-ui="modern"] .mu-ccboard .cc-dots a:hover { transform: scale(1.35); }
@@ -162,7 +162,7 @@
     {{-- Quick actions, the device authentication notice, notes --}}
     html[data-ui="modern"] .mu-ccboard .cc-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; }
     html[data-ui="modern"] .mu-ccboard .cc-quick a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--cc-line); background: rgba(255, 255, 255, .04); font-size: 12.5px; line-height: 1.25; }
-    html[data-ui="modern"] .mu-ccboard .cc-quick a:hover { border-color: rgba(94, 234, 212, .5); background: var(--cc-cyan-soft); }
+    html[data-ui="modern"] .mu-ccboard .cc-quick a:hover { border-color: rgba(255, 255, 255, .45); background: var(--cc-cyan-soft); }
     html[data-ui="modern"] .mu-ccboard .cc-quick svg { flex: none; color: var(--cc-cyan); }
     html[data-ui="modern"] .mu-ccboard .cc-note { margin-top: 8px; color: var(--cc-dim); font-size: 12.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
     html[data-ui="modern"] .mu-ccboard .cc-note b { color: var(--cc-text); font-weight: 600; }
@@ -182,7 +182,7 @@
     html[data-ui="modern"] .mu-ccboard .cc-ring svg { width: 100%; height: 100%; display: block; transform: rotate(-90deg); }
     html[data-ui="modern"] .mu-ccboard .cc-ring circle { fill: none; stroke-width: 15; }
     html[data-ui="modern"] .mu-ccboard .cc-ring-track { stroke: rgba(255, 255, 255, .12); }
-    html[data-ui="modern"] .mu-ccboard .cc-seg--online { stroke: #5eead4; } html[data-ui="modern"] .mu-ccboard .cc-seg--noncompliant { stroke: #fb923c; } html[data-ui="modern"] .mu-ccboard .cc-seg--offline { stroke: #8aa0bf; } html[data-ui="modern"] .mu-ccboard .cc-seg--pending { stroke: #fbbf24; } html[data-ui="modern"] .mu-ccboard .cc-seg--quarantined { stroke: #fb7185; }
+    html[data-ui="modern"] .mu-ccboard .cc-seg--online { stroke: #34d399; } html[data-ui="modern"] .mu-ccboard .cc-seg--noncompliant { stroke: #fb923c; } html[data-ui="modern"] .mu-ccboard .cc-seg--offline { stroke: #a1a1aa; } html[data-ui="modern"] .mu-ccboard .cc-seg--pending { stroke: #fbbf24; } html[data-ui="modern"] .mu-ccboard .cc-seg--quarantined { stroke: #fb7185; }
     html[data-ui="modern"] .mu-ccboard .cc-ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
     html[data-ui="modern"] .mu-ccboard .cc-ring b { font-size: 26px; font-weight: 650; }
     html[data-ui="modern"] .mu-ccboard .cc-ring span { color: var(--cc-dim); font-size: 12px; }
@@ -192,7 +192,7 @@
     html[data-ui="modern"] .mu-ccboard .cc-lg .cc-lg-n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     html[data-ui="modern"] .mu-ccboard .cc-lg b { font-variant-numeric: tabular-nums; font-weight: 600; }
     html[data-ui="modern"] .mu-ccboard .cc-lg em { font-style: normal; color: var(--cc-dim); font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
-    html[data-ui="modern"] .mu-ccboard .cc-sw--online { background: #5eead4; } html[data-ui="modern"] .mu-ccboard .cc-sw--noncompliant { background: #fb923c; } html[data-ui="modern"] .mu-ccboard .cc-sw--offline { background: #8aa0bf; } html[data-ui="modern"] .mu-ccboard .cc-sw--pending { background: #fbbf24; } html[data-ui="modern"] .mu-ccboard .cc-sw--quarantined { background: #fb7185; }
+    html[data-ui="modern"] .mu-ccboard .cc-sw--online { background: #34d399; } html[data-ui="modern"] .mu-ccboard .cc-sw--noncompliant { background: #fb923c; } html[data-ui="modern"] .mu-ccboard .cc-sw--offline { background: #a1a1aa; } html[data-ui="modern"] .mu-ccboard .cc-sw--pending { background: #fbbf24; } html[data-ui="modern"] .mu-ccboard .cc-sw--quarantined { background: #fb7185; }
 
     {{-- Security posture and scheduled power --}}
     html[data-ui="modern"] .mu-ccboard .cc-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
@@ -201,11 +201,11 @@
     html[data-ui="modern"] .mu-ccboard .cc-gauge svg { display: block; width: 100%; height: auto; }
     html[data-ui="modern"] .mu-ccboard .cc-gauge-track, html[data-ui="modern"] .mu-ccboard .cc-gauge-val { fill: none; stroke-width: 16; stroke-linecap: round; }
     html[data-ui="modern"] .mu-ccboard .cc-gauge-track { stroke: rgba(255, 255, 255, .13); }
-    html[data-ui="modern"] .mu-ccboard .cc-gauge-val--ok { stroke: #5eead4; filter: drop-shadow(0 0 5px rgba(94, 234, 212, .6)); } html[data-ui="modern"] .mu-ccboard .cc-gauge-val--warn { stroke: #fbbf24; } html[data-ui="modern"] .mu-ccboard .cc-gauge-val--bad { stroke: #fb7185; }
+    html[data-ui="modern"] .mu-ccboard .cc-gauge-val--ok { stroke: #34d399; filter: drop-shadow(0 0 5px rgba(52, 211, 153, .5)); } html[data-ui="modern"] .mu-ccboard .cc-gauge-val--warn { stroke: #fbbf24; } html[data-ui="modern"] .mu-ccboard .cc-gauge-val--bad { stroke: #fb7185; }
     html[data-ui="modern"] .mu-ccboard .cc-gauge > div { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
     html[data-ui="modern"] .mu-ccboard .cc-gauge b { font-size: 28px; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums; }
     html[data-ui="modern"] .mu-ccboard .cc-pill { display: inline-flex; align-items: center; font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(0, 0, 0, .4); }
-    html[data-ui="modern"] .mu-ccboard .cc-pill--ok { color: #5eead4; border-color: rgba(94, 234, 212, .5); } html[data-ui="modern"] .mu-ccboard .cc-pill--warn { color: #fbbf24; border-color: rgba(251, 191, 36, .5); } html[data-ui="modern"] .mu-ccboard .cc-pill--bad { color: #fb7185; border-color: rgba(251, 113, 133, .5); } html[data-ui="modern"] .mu-ccboard .cc-pill--idle { color: var(--cc-dim); }
+    html[data-ui="modern"] .mu-ccboard .cc-pill--ok { color: #34d399; border-color: rgba(52, 211, 153, .5); } html[data-ui="modern"] .mu-ccboard .cc-pill--warn { color: #fbbf24; border-color: rgba(251, 191, 36, .5); } html[data-ui="modern"] .mu-ccboard .cc-pill--bad { color: #fb7185; border-color: rgba(251, 113, 133, .5); } html[data-ui="modern"] .mu-ccboard .cc-pill--idle { color: var(--cc-dim); }
     html[data-ui="modern"] .mu-ccboard .cc-facts { list-style: none; margin-top: 12px; display: grid; gap: 8px; }
     html[data-ui="modern"] .mu-ccboard .cc-facts li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
     html[data-ui="modern"] .mu-ccboard .cc-facts li > div { display: grid; }
@@ -229,13 +229,13 @@
     html[data-ui="modern"] .mu-ccboard .cc-chart text { fill: var(--cc-text); font-size: 12px; text-shadow: none; font-variant-numeric: tabular-nums; }
     html[data-ui="modern"] .mu-ccboard .cc-chart .cc-chart-day { fill: var(--cc-dim); font-size: 11.5px; }
     html[data-ui="modern"] .mu-ccboard .cc-chart-base { stroke: rgba(255, 255, 255, .22); stroke-width: 1; }
-    html[data-ui="modern"] .mu-ccboard .cc-b-ok { fill: #5eead4; filter: drop-shadow(0 0 4px rgba(94, 234, 212, .35)); } html[data-ui="modern"] .mu-ccboard .cc-b-bad { fill: #fb7185; }
+    html[data-ui="modern"] .mu-ccboard .cc-b-ok { fill: #34d399; filter: drop-shadow(0 0 4px rgba(52, 211, 153, .3)); } html[data-ui="modern"] .mu-ccboard .cc-b-bad { fill: #fb7185; }
     html[data-ui="modern"] .mu-ccboard .cc-legend b { color: var(--cc-text); font-weight: 600; margin-left: 2px; }
     html[data-ui="modern"] .mu-ccboard .cc-audit { display: flex; align-items: baseline; gap: 8px; margin: -4px 0 8px; color: var(--cc-dim); font-size: 12.5px; }
     html[data-ui="modern"] .mu-ccboard .cc-audit b { font-size: 22px; font-weight: 650; color: var(--cc-text); font-variant-numeric: tabular-nums; }
     html[data-ui="modern"] .mu-ccboard .cc-more[hidden] { display: none; }
     html[data-ui="modern"] .mu-ccboard .cc-term a { color: #e8e8ec; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .3); text-underline-offset: 2px; }
-    html[data-ui="modern"] .mu-ccboard .cc-term a:hover { color: #5eead4; }
+    html[data-ui="modern"] .mu-ccboard .cc-term a:hover { color: #fff; }
 
     {{-- Console and activity stream --}}
     html[data-ui="modern"] .mu-ccboard .cc-tabs { display: flex; gap: 4px; margin: -4px 0 12px; border-bottom: 1px solid var(--cc-line); }

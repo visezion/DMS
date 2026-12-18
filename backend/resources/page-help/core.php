@@ -50,7 +50,7 @@ return [
             'Skip setup for now hides the banner on Overview for you. This page stays in the menu.',
         ],
         'sees' => [
-            'In Modern view: pick a planet to see why a step matters and how to finish it. The ring shows your required progress.',
+            'In Modern view: pick a station on the map to see why a step matters and how to finish it. The big number and the ticks show your required progress.',
             'Progress: required steps done, optional steps set up, and what production still needs.',
             'The next step, with why it matters and how to do it.',
             'Four parts: secure the server, connect your organization, prepare the PCs, deliver software and settings.',

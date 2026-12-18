@@ -31,7 +31,7 @@
 </section>
 
 <style>
-    html[data-ui="modern"] .mu-only.mu-desk-bd { display: block !important; margin: 4px 0 0; color: #f1f3f6; }
+    html[data-ui="modern"] .mu-only.mu-desk-bd { display: block !important; margin: 4px 0 0; color: #f4f4f5; }
     html[data-ui="modern"] .mu-desk-bd h2 { margin: 0; color: #fff; letter-spacing: -.02em; text-shadow: 0 2px 14px rgba(0, 0, 0, .45); }
 
     {{-- Title strip with the clock --}}
@@ -40,14 +40,14 @@
     html[data-ui="modern"] .mu-bdh__title h2 { font-size: clamp(2rem, 3.2vw, 2.8rem); font-weight: 700; line-height: 1.05; text-transform: uppercase; letter-spacing: .04em; }
     html[data-ui="modern"] .mu-bdh__title p { margin: 8px 0 0; font-size: 14.5px; color: rgba(255, 255, 255, .74); max-width: 60ch; }
     html[data-ui="modern"] .mu-bdh__clock { display: grid; justify-items: end; gap: 4px; }
-    html[data-ui="modern"] .mu-bdh__clock-k { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: #fbbf24; }
-    html[data-ui="modern"] .mu-bdh__clock-v { font-family: var(--mu-mono); font-size: 30px; font-weight: 700; letter-spacing: .08em; color: #fbbf24; padding: 4px 14px; border-radius: 10px; background: rgba(0, 0, 0, .62); border: 1px solid rgba(251, 191, 36, .35); box-shadow: inset 0 0 18px rgba(251, 191, 36, .12), 0 8px 22px rgba(0, 0, 0, .35); text-shadow: 0 0 12px rgba(251, 191, 36, .55); }
+    html[data-ui="modern"] .mu-bdh__clock-k { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: #f4f4f5; }
+    html[data-ui="modern"] .mu-bdh__clock-v { font-family: var(--mu-mono); font-size: 30px; font-weight: 700; letter-spacing: .08em; color: #f4f4f5; padding: 4px 14px; border-radius: 10px; background: rgba(0, 0, 0, .62); border: 1px solid rgba(255, 255, 255, .35); box-shadow: inset 0 0 18px rgba(255, 255, 255, .12), 0 8px 22px rgba(0, 0, 0, .35); text-shadow: 0 0 10px rgba(255, 255, 255, .25); }
     html[data-ui="modern"] .mu-bdh__chips { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
     html[data-ui="modern"] .mu-bdh__chips li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 99px; font-size: 13px; color: rgba(255, 255, 255, .86); border: 1px solid rgba(255, 255, 255, .15); border-top-color: rgba(255, 255, 255, .3); background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
     html[data-ui="modern"] .mu-bdh__chips strong { color: #fff; font-variant-numeric: tabular-nums; }
-    html[data-ui="modern"] .mu-bdh__chips li[data-warn="1"] { color: #fde68a; border-color: rgba(251, 191, 36, .45); }
+    html[data-ui="modern"] .mu-bdh__chips li[data-warn="1"] { color: #fbbf24; border-color: rgba(251, 191, 36, .45); }
     html[data-ui="modern"] .mu-bdh__chips i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .3); }
-    html[data-ui="modern"] .mu-bdh__chips li[data-lit="1"] i { background: #5eead4; box-shadow: 0 0 10px rgba(94, 234, 212, .85); }
+    html[data-ui="modern"] .mu-bdh__chips li[data-lit="1"] i { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, .6); }
 
     {{-- Page order: the board first, then the create and context strip, then the user assignment (only when there are tenants; with none, the create form stays first). --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page > [data-bd-board]:has([data-bd-table]) { order: 1; }
@@ -55,18 +55,18 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-page:has([data-bd-table]) > [data-bd-assign] { order: 3; }
 
     {{-- The board: a dark panel with an amber header, a frame and screws --}}
-    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-bd-board][data-bd-board] { container-type: inline-size; position: relative; border-radius: 22px !important; border: 1px solid rgba(251, 191, 36, .3) !important; background: linear-gradient(180deg, rgba(10, 12, 18, .94), rgba(4, 5, 8, .96)) !important; box-shadow: 0 26px 60px rgba(0, 0, 0, .5), inset 0 0 0 5px rgba(255, 255, 255, .03), inset 0 1px 0 rgba(255, 255, 255, .14) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; overflow: hidden; }
-    html[data-ui="modern"] [data-bd-board] .ds-card__header { border-bottom: 1px solid rgba(251, 191, 36, .25); }
-    html[data-ui="modern"] [data-bd-board] .ds-card__title { color: #fbbf24 !important; text-transform: uppercase; letter-spacing: .14em; font-size: 13px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-bd-board][data-bd-board] { container-type: inline-size; position: relative; border-radius: 22px !important; border: 1px solid rgba(255, 255, 255, .3) !important; background: linear-gradient(180deg, rgba(10, 12, 18, .94), rgba(4, 5, 8, .96)) !important; box-shadow: 0 26px 60px rgba(0, 0, 0, .5), inset 0 0 0 5px rgba(255, 255, 255, .03), inset 0 1px 0 rgba(255, 255, 255, .14) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; overflow: hidden; }
+    html[data-ui="modern"] [data-bd-board] .ds-card__header { border-bottom: 1px solid rgba(255, 255, 255, .25); }
+    html[data-ui="modern"] [data-bd-board] .ds-card__title { color: #f4f4f5 !important; text-transform: uppercase; letter-spacing: .14em; font-size: 13px; }
     html[data-ui="modern"] [data-bd-board] .ds-card__body { padding: 6px 14px 14px !important; }
     html[data-ui="modern"] [data-bd-board] .ds-table-wrap { border: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
     html[data-ui="modern"] [data-bd-table], html[data-ui="modern"] [data-bd-table] :is(thead, tbody) { display: block; width: 100%; background: none !important; }
     html[data-ui="modern"] [data-bd-table] tr { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(112px, .65fr) minmax(0, .9fr) minmax(112px, .8fr) minmax(0, 1.6fr); gap: 0 18px; align-items: start; }
-    html[data-ui="modern"] [data-bd-table] thead tr { padding: 10px 14px; border-bottom: 2px solid rgba(251, 191, 36, .45); }
-    html[data-ui="modern"] [data-bd-table] th { padding: 0 !important; background: none !important; border: 0 !important; color: #fbbf24 !important; font-family: var(--mu-mono); font-size: 11.5px !important; letter-spacing: .16em; text-transform: uppercase !important; text-align: left; }
+    html[data-ui="modern"] [data-bd-table] thead tr { padding: 10px 14px; border-bottom: 2px solid rgba(255, 255, 255, .45); }
+    html[data-ui="modern"] [data-bd-table] th { padding: 0 !important; background: none !important; border: 0 !important; color: #f4f4f5 !important; font-family: var(--mu-mono); font-size: 11.5px !important; letter-spacing: .16em; text-transform: uppercase !important; text-align: left; }
     html[data-ui="modern"] [data-bd-table] tbody tr { position: relative; padding: 16px 14px; border-bottom: 1px solid rgba(255, 255, 255, .09); animation: mu-bd-row .5s ease backwards; animation-delay: calc(.12s + var(--bd-r, 0) * 70ms); }
     @keyframes mu-bd-row { from { opacity: 0; } }
-    html[data-ui="modern"] [data-bd-table] tbody tr:target { background: rgba(251, 191, 36, .08); }
+    html[data-ui="modern"] [data-bd-table] tbody tr:target { background: rgba(255, 255, 255, .08); }
     html[data-ui="modern"] [data-bd-table] td { padding: 0 !important; border: 0 !important; background: none !important; color: #e7ecf3; min-width: 0; }
     html[data-ui="modern"] [data-bd-plain] { position: absolute !important; width: 1px; height: 1px; margin: -1px !important; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-bd-c="tenant"] p { font-family: var(--mu-mono); font-size: 11.5px; color: rgba(255, 255, 255, .55) !important; margin-top: 6px; overflow-wrap: anywhere; }
@@ -77,18 +77,18 @@
     html[data-ui="modern"] .mu-bd-flap i::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, .75); box-shadow: 0 1px 0 rgba(255, 255, 255, .08); }
     @keyframes mu-bd-flip { 0% { transform: rotateX(-90deg); opacity: 0; } 55% { transform: rotateX(18deg); opacity: 1; } 100% { transform: rotateX(0); } }
     html[data-ui="modern"] .mu-bd-flap--status i { width: 15px; height: 24px; font-size: 13px; }
-    html[data-ui="modern"] [data-bd-state="active"] .mu-bd-flap--status i { color: #5eead4; text-shadow: 0 0 8px rgba(94, 234, 212, .6); }
-    html[data-ui="modern"] [data-bd-state="hold"] .mu-bd-flap--status i { color: #fbbf24; text-shadow: 0 0 8px rgba(251, 191, 36, .5); }
+    html[data-ui="modern"] [data-bd-state="active"] .mu-bd-flap--status i { color: #34d399; text-shadow: 0 0 6px rgba(52, 211, 153, .4); }
+    html[data-ui="modern"] [data-bd-state="hold"] .mu-bd-flap--status i { color: #fbbf24; text-shadow: 0 0 6px rgba(251, 191, 36, .4); }
     html[data-ui="modern"] [data-bd-state="hold"] .mu-bd-flap:not(.mu-bd-flap--status) i { color: rgba(248, 250, 252, .6); }
 
     {{-- Usage as small counters --}}
     html[data-ui="modern"] [data-bd-c="usage"] { display: grid; gap: 4px; }
     html[data-ui="modern"] [data-bd-c="usage"] p { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 3px 0; font-size: 12px; color: rgba(255, 255, 255, .62); border-bottom: 1px dotted rgba(255, 255, 255, .14); }
-    html[data-ui="modern"] [data-bd-c="usage"] p span { min-width: 34px; text-align: center; padding: 1px 7px; border-radius: 4px; font-family: var(--mu-mono); font-size: 13px; font-weight: 700 !important; color: #fbbf24; background: rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px rgba(251, 191, 36, .25); }
+    html[data-ui="modern"] [data-bd-c="usage"] p span { min-width: 34px; text-align: center; padding: 1px 7px; border-radius: 4px; font-family: var(--mu-mono); font-size: 13px; font-weight: 700 !important; color: #f4f4f5; background: rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
 
     {{-- Gate: Switch Context, and the desk where a tenant is edited --}}
-    html[data-ui="modern"] [data-bd-c="context"] .ds-btn { border-radius: 8px; font-family: var(--mu-mono); text-transform: uppercase; letter-spacing: .06em; color: #fbbf24 !important; background: rgba(251, 191, 36, .1) !important; border: 1px solid rgba(251, 191, 36, .5) !important; }
-    html[data-ui="modern"] [data-bd-c="context"] .ds-btn:hover { background: rgba(251, 191, 36, .24) !important; }
+    html[data-ui="modern"] [data-bd-c="context"] .ds-btn { border-radius: 8px; font-family: var(--mu-mono); text-transform: uppercase; letter-spacing: .06em; color: #f4f4f5 !important; background: rgba(255, 255, 255, .1) !important; border: 1px solid rgba(255, 255, 255, .5) !important; }
+    html[data-ui="modern"] [data-bd-c="context"] .ds-btn:hover { background: rgba(255, 255, 255, .24) !important; }
     html[data-ui="modern"] [data-bd-c="manage"] form { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 8px !important; }
     html[data-ui="modern"] [data-bd-c="manage"] form > * { margin: 0 !important; }
     html[data-ui="modern"] [data-bd-c="manage"] :is(input, select) { height: 36px; border-radius: 8px !important; font-size: 13px; color: #f8fafc !important; background: rgba(255, 255, 255, .07) !important; border: 1px solid rgba(255, 255, 255, .2) !important; }
@@ -107,12 +107,12 @@
     {{-- Create Tenant and Platform Context: quieter, dark glass strips --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-bd-context] { padding: 0 !important; }
     html[data-ui="modern"] [data-bd-top] { align-items: start; }
-    html[data-ui="modern"] [data-bd-create] .ds-card__title { color: #fbbf24 !important; text-transform: uppercase; letter-spacing: .12em; font-size: 13px; }
-    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-bd-create] { border-left: 3px dashed rgba(251, 191, 36, .5) !important; }
+    html[data-ui="modern"] [data-bd-create] .ds-card__title { color: #f4f4f5 !important; text-transform: uppercase; letter-spacing: .12em; font-size: 13px; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-bd-create] { border-left: 3px dashed rgba(255, 255, 255, .5) !important; }
 
     {{-- User to tenant assignment: the same board look, lighter --}}
-    html[data-ui="modern"] [data-bd-assign] .ds-table thead th { color: #fbbf24 !important; font-family: var(--mu-mono); font-size: 11.5px !important; letter-spacing: .14em; text-transform: uppercase; }
-    html[data-ui="modern"] [data-bd-assign] .ds-card__title { color: #fbbf24 !important; text-transform: uppercase; letter-spacing: .12em; font-size: 13px; }
+    html[data-ui="modern"] [data-bd-assign] .ds-table thead th { color: #f4f4f5 !important; font-family: var(--mu-mono); font-size: 11.5px !important; letter-spacing: .14em; text-transform: uppercase; }
+    html[data-ui="modern"] [data-bd-assign] .ds-card__title { color: #f4f4f5 !important; text-transform: uppercase; letter-spacing: .12em; font-size: 13px; }
 
     @media (prefers-reduced-motion: reduce) {
         html[data-ui="modern"] .mu-bdh, html[data-ui="modern"] [data-bd-table] tbody tr, html[data-ui="modern"] .mu-bd-flap i { animation: none !important; }

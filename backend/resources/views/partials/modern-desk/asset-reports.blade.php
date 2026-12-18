@@ -192,7 +192,7 @@
     html[data-ui="modern"] [data-reports-classic] { display: none !important; }
 
     html[data-ui="modern"] .mu-only.mu-desk-areports {
-        --mu-ok: 129, 240, 190; --mu-bad: 252, 165, 165; --mu-warn: 251, 191, 36;
+        --mu-ok: 52, 211, 153; --mu-bad: 251, 113, 133; --mu-warn: 251, 191, 36;
         display: grid !important; gap: 22px; margin-bottom: 20px; padding: 22px; border-radius: 20px; color: #f1f3f6;
         border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38);
         background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);

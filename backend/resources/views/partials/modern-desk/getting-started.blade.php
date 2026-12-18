@@ -1,74 +1,81 @@
 {{--
-    Modern view, Getting started: "Mission control". The setup steps become waypoints on two glowing routes across a starfield: the main route
-    (required steps) and the side routes (optional steps). A waypoint lights up when its step is done, the next one pulses, skipped ones are
-    dimmed. Selecting a waypoint opens its glass mission card with the real actions (Go, Skip, Undo skip). A launch ring shows the required
-    progress; when everything required is done the page turns into a launch state. Included by admin/getting-started.blade.php, so it reads
-    that view's $phases, $steps, $numbers, $summary, $readiness, $next, $status, $canManage, $bannerHidden. No extra queries. Shown only in
+    Modern view, Getting started: "Mission control" as a transit map. Black-and-white; only small status marks keep a meaning color.
+    The top bar shows the required progress as one big number and a tick strip (one tick per required step), what is still missing and a
+    "Next up" shortcut. Below, a split view: on the left the transit map (one line through the parts of the setup; required steps are stations on
+    the main route, optional steps branch off as side routes; the line is lit up to the first required step that is not done), on the right a
+    sticky step panel with the real actions (Go, Skip, Undo skip, Check again) and Previous/Next. Included by admin/getting-started.blade.php, so
+    it reads that view's $phases, $steps, $numbers, $summary, $readiness, $next, $status, $canManage, $bannerHidden. No extra queries. Shown only in
     the modern view (.mu-only); there it replaces the classic block (data-gs-classic). All forms post to the same routes as the classic page.
 --}}
 @php
     $gsPhaseIcon = collect($phases)->mapWithKeys(fn ($p) => [$p['key'] => $p['icon']])->all();
     $gsPhaseTitle = collect($phases)->mapWithKeys(fn ($p) => [$p['key'] => $p['title']])->all();
     $gsState = fn (array $s): string => $s['managed'] ? 'managed' : ($s['done'] ? 'done' : (($next && $next['key'] === $s['key']) ? 'current' : ($s['skipped'] ? 'skipped' : 'todo')));
-    $gsRoutes = [
-        ['key' => 'main', 'title' => 'Main route', 'text' => 'Required steps, in order. Finish them all to be ready for production.', 'steps' => array_values(array_filter($steps, fn ($s) => ! $s['optional']))],
-        ['key' => 'side', 'title' => 'Side routes', 'text' => 'Optional steps that add more to DMS. Skip what you do not need.', 'steps' => array_values(array_filter($steps, fn ($s) => $s['optional']))],
-    ];
+    $gsStateText = fn (array $s): string => $s['managed'] ? 'Done by the server operator' : ($s['done'] ? 'Done' : ($s['skipped'] ? 'Skipped' : ($s['optional'] ? 'Not set up' : 'To do')));
     $gsLabel = [];
-    foreach ($gsRoutes as $gsR) {
-        foreach ($gsR['steps'] as $gsI => $gsS) {
-            $gsLabel[$gsS['key']] = $gsR['key'] === 'main' ? (string) ($gsI + 1) : chr(65 + $gsI);
-        }
+    $gsMainN = 0;
+    $gsSideN = 0;
+    foreach ($steps as $gsS) {
+        $gsLabel[$gsS['key']] = $gsS['optional'] ? chr(65 + ($gsSideN++ % 26)) : (string) (++$gsMainN);
+    }
+    $gsRequired = array_values(array_filter($steps, fn ($s) => ! $s['optional']));
+    // The line is lit from the start up to the first required step that is not done (or done by the operator).
+    $gsLitUntil = null;
+    foreach ($gsRequired as $gsS) {
+        if (! ($gsS['done'] || $gsS['managed'])) { $gsLitUntil = $gsS['key']; break; }
     }
     $gsLaunch = in_array($status, ['ready', 'complete'], true);
     $gsFirst = $next['key'] ?? ($steps[0]['key'] ?? null);
     $gsHeadline = $status === 'ready' ? 'Ready for production' : ($status === 'complete' ? 'Every required step is done' : ($status === 'regressed' ? 'Was ready, now needs attention' : 'Not ready for production yet'));
+    $gsOrder = array_values(array_map(fn ($s) => $s['key'], $steps));
 @endphp
 
 <section class="mu-only mu-desk-gs" data-mu-desk="getting-started" data-gs-status="{{ $status }}" data-gs-launch="{{ $gsLaunch ? 1 : 0 }}" aria-label="Getting started">
-    <div class="gs-stars" aria-hidden="true"></div>
 
-    <header class="gs-head">
-        <div class="gs-ring" data-gs-ring style="--p: {{ (int) $summary['percent'] }}">
-            <svg viewBox="0 0 120 120" focusable="false" aria-hidden="true">
-                <circle class="gs-ring__track" cx="60" cy="60" r="52" pathLength="100" />
-                <circle class="gs-ring__fill" cx="60" cy="60" r="52" pathLength="100" />
-            </svg>
-            <div class="gs-ring__inner">
-                <strong translate="no"><span data-gs-count="{{ (int) $summary['percent'] }}">{{ (int) $summary['percent'] }}</span>%</strong>
-                <span>Required</span>
-            </div>
-            <span class="gs-ring__rocket" aria-hidden="true"><x-icon :name="$gsLaunch ? 'party-popper' : 'rocket'" :size="22" /></span>
+    {{-- Top bar --}}
+    <div class="gs-top">
+        <span class="gs-top__sheen" aria-hidden="true"></span>
+        <div class="gs-big" data-gs-ring style="--p: {{ (int) $summary['percent'] }}">
+            <strong translate="no"><span data-gs-count="{{ (int) $summary['percent'] }}">{{ (int) $summary['percent'] }}</span><sup>%</sup></strong>
+            <span>Required</span>
         </div>
 
-        <div class="gs-head__text">
+        <div class="gs-top__text">
             <p class="gs-eyebrow"><x-icon name="rocket" :size="14" /> <span>Mission control</span></p>
             <h2>{{ $gsHeadline }}</h2>
-            <p class="gs-head__counts"><span>{{ $summary['required_done'] }} of {{ $summary['required_total'] }} required steps done</span> &middot; <span>{{ $summary['optional_done'] }} of {{ $summary['optional_total'] }} optional steps set up</span></p>
+            <p class="gs-top__counts"><span>{{ $summary['required_done'] }} of {{ $summary['required_total'] }} required steps done</span> &middot; <span>{{ $summary['optional_done'] }} of {{ $summary['optional_total'] }} optional steps set up</span></p>
+            <ol class="gs-ticks" aria-hidden="true">
+                @foreach ($gsRequired as $gsS)
+                    <li data-state="{{ $gsState($gsS) }}" style="--k: {{ $loop->index }}"></li>
+                @endforeach
+            </ol>
             @if ($readiness['missing'] !== [])
-                <p class="gs-head__missing">Still needed for production:</p>
-                <ul class="gs-chips" data-gs-missing>
-                    @foreach ($readiness['missing'] as $missing)
-                        <li><button type="button" class="gs-chip" data-gs-jump="{{ $missing['key'] }}"><x-icon name="arrow-right" :size="13" /><span>{{ $missing['title'] }}</span>@if ($missing['skipped'])<span class="gs-chip__note">(skipped)</span>@endif</button></li>
-                    @endforeach
-                </ul>
+                <div class="gs-missing">
+                    <p class="gs-missing__cap"><span class="gs-dot gs-dot--warn" aria-hidden="true"></span> <span>Still needed for production:</span></p>
+                    <ul class="gs-chips" data-gs-missing>
+                        @foreach ($readiness['missing'] as $missing)
+                            <li><button type="button" class="gs-chip" data-gs-jump="{{ $missing['key'] }}"><span>{{ $missing['title'] }}</span>@if ($missing['skipped'])<span class="gs-chip__note">(skipped)</span>@endif<x-icon name="arrow-right" :size="13" /></button></li>
+                        @endforeach
+                    </ul>
+                </div>
             @else
-                <p class="gs-head__missing gs-head__missing--ok">All systems go. Every required step is done.</p>
+                <p class="gs-allgo"><span class="gs-dot gs-dot--ok" aria-hidden="true"></span> <span>All systems go. Every required step is done.</span></p>
             @endif
         </div>
 
-        <ul class="gs-parts" aria-label="Parts">
-            @foreach ($phases as $phaseIndex => $phase)
-                @php $pt = count($phase['steps']); $pd = count(array_filter($phase['steps'], fn ($s) => $s['done'] || $s['managed'])); @endphp
-                <li data-full="{{ $pd === $pt ? 1 : 0 }}" style="--q: {{ $pt > 0 ? round($pd * 100 / $pt) : 0 }}">
-                    <span class="gs-parts__icon"><x-icon :name="$phase['icon']" :size="16" /></span>
-                    <span class="gs-parts__name"><small>Part {{ $phaseIndex + 1 }}</small> {{ $phase['title'] }}</span>
-                    <span class="gs-parts__n" translate="no">{{ $pd }}/{{ $pt }}</span>
-                    <span class="gs-parts__bar" aria-hidden="true"><i></i></span>
-                </li>
-            @endforeach
-        </ul>
-    </header>
+        @if ($next)
+            <div class="gs-next">
+                <p class="gs-next__cap">Next up</p>
+                <p class="gs-next__title"><span class="gs-next__n" translate="no">{{ $gsLabel[$next['key']] ?? '' }}</span> <span>{{ $next['title'] }}</span></p>
+                <div class="gs-next__btns">
+                    @if ($next['can_open'] ?? false)
+                        <a class="gs-go" data-primary="1" href="{{ $next['url'] }}"><span>{{ $next['action'] }}</span> <x-icon name="arrow-right" :size="16" /></a>
+                    @endif
+                    <button type="button" class="gs-ghost" data-gs-jump="{{ $next['key'] }}"><x-icon name="info" :size="15" /> <span>Show the step</span></button>
+                </div>
+            </div>
+        @endif
+    </div>
 
     @if ($gsLaunch)
         <div class="gs-launch" data-gs-launch-banner>
@@ -81,81 +88,110 @@
         </div>
     @endif
 
-    <div class="gs-stage" data-gs-stage>
-        <p class="gs-hint"><x-icon name="target" :size="14" /> <span>Select a waypoint to open its mission card.</span></p>
-        @foreach ($gsRoutes as $route)
-            @if ($route['steps'] !== [])
-                <div class="gs-route" data-gs-route="{{ $route['key'] }}">
-                    <div class="gs-route__label"><h3>{{ $route['title'] }}</h3><p>{{ $route['text'] }}</p></div>
-                    <ol class="gs-lane">
-                        @foreach ($route['steps'] as $s)
-                            @php $st = $gsState($s); @endphp
-                            <li class="gs-node" data-state="{{ $st }}" style="--k: {{ $loop->index }}">
-                                <button type="button" class="gs-planet" data-gs-pick="{{ $s['key'] }}" aria-controls="gs-card-{{ $s['key'] }}" aria-pressed="{{ $s['key'] === $gsFirst ? 'true' : 'false' }}">
-                                    <span class="gs-planet__orb">
-                                        @if ($st === 'done')<x-icon name="check" :size="22" />
-                                        @elseif ($st === 'skipped')<x-icon name="skip-forward" :size="20" />
-                                        @elseif ($st === 'managed')<x-icon name="shield-check" :size="20" />
-                                        @else<span translate="no">{{ $gsLabel[$s['key']] }}</span>@endif
-                                    </span>
-                                    <span class="gs-planet__name">{{ $s['title'] }}</span>
-                                    @if ($st === 'current')<span class="gs-planet__flag">You are here</span>@endif
-                                </button>
-                            </li>
-                        @endforeach
-                    </ol>
+    <div class="gs-split">
+        {{-- The transit map --}}
+        <nav class="gs-map" aria-label="Steps" data-gs-stage>
+            <div class="gs-legend">
+                <span class="gs-legend__item"><i class="gs-legend__main" aria-hidden="true"></i> <strong>Main route</strong> <span>Required steps, in order. Finish them all to be ready for production.</span></span>
+                <span class="gs-legend__item"><i class="gs-legend__side" aria-hidden="true"></i> <strong>Side routes</strong> <span>Optional steps that add more to DMS. Skip what you do not need.</span></span>
+            </div>
+            @php $gsLit = true; $gsRow = 0; @endphp
+            @foreach ($phases as $phaseIndex => $phase)
+                @php
+                    $pt = count($phase['steps']);
+                    $pd = count(array_filter($phase['steps'], fn ($s) => $s['done'] || $s['managed']));
+                @endphp
+                <div class="gs-part" data-lit="{{ $gsLit ? 1 : 0 }}" data-full="{{ $pd === $pt ? 1 : 0 }}" style="--r: {{ $gsRow++ }}">
+                    <span class="gs-part__icon"><x-icon :name="$phase['icon']" :size="15" /></span>
+                    <span class="gs-part__name"><small>Part {{ $phaseIndex + 1 }}</small> <span>{{ $phase['title'] }}</span></span>
+                    <span class="gs-part__n" translate="no">{{ $pd }}/{{ $pt }}</span>
                 </div>
-            @endif
-        @endforeach
-    </div>
+                <ol class="gs-stations">
+                    @foreach ($phase['steps'] as $s)
+                        @php
+                            $st = $gsState($s);
+                            if ($gsLitUntil !== null && $s['key'] === $gsLitUntil) { $gsLit = false; }
+                        @endphp
+                        <li class="gs-st" data-state="{{ $st }}" data-kind="{{ $s['optional'] ? 'side' : 'main' }}" data-lit="{{ ($gsLit || ($gsLitUntil === null)) ? 1 : 0 }}" style="--r: {{ $gsRow++ }}">
+                            <button type="button" class="gs-st__btn" data-gs-pick="{{ $s['key'] }}" aria-controls="gs-card-{{ $s['key'] }}" aria-pressed="{{ $s['key'] === $gsFirst ? 'true' : 'false' }}">
+                                <span class="gs-node">
+                                    @if ($st === 'done')<x-icon name="check" :size="16" />
+                                    @elseif ($st === 'skipped')<x-icon name="skip-forward" :size="14" />
+                                    @elseif ($st === 'managed')<x-icon name="shield-check" :size="14" />
+                                    @else<span translate="no">{{ $gsLabel[$s['key']] }}</span>@endif
+                                </span>
+                                <span class="gs-st__text">
+                                    <span class="gs-st__title">{{ $s['title'] }}</span>
+                                    <span class="gs-st__state"><span class="gs-dot" data-state="{{ $st }}" data-optional="{{ $s['optional'] ? 1 : 0 }}" aria-hidden="true"></span> <span>{{ $gsStateText($s) }}</span>@if ($st === 'current') <span class="gs-here">You are here</span>@endif</span>
+                                </span>
+                                <x-icon name="chevron-right" :size="16" class="gs-st__go" />
+                            </button>
+                        </li>
+                    @endforeach
+                </ol>
+            @endforeach
+            <p class="gs-hint"><x-icon name="target" :size="14" /> <span>Select a waypoint to open its mission card.</span></p>
+        </nav>
 
-    <div class="gs-cards" data-gs-cards>
-        @foreach ($steps as $s)
-            @php
-                $st = $gsState($s);
-                $stLabel = $s['managed'] ? 'Done by the server operator' : ($s['done'] ? 'Done' : ($s['skipped'] ? 'Skipped' : ($s['optional'] ? 'Not set up' : 'To do')));
-            @endphp
-            <article class="gs-card" id="gs-card-{{ $s['key'] }}" data-gs-card="{{ $s['key'] }}" data-state="{{ $st }}" @if ($s['key'] !== $gsFirst) hidden @endif>
-                <header class="gs-card__head">
-                    <span class="gs-card__orb"><x-icon :name="$gsPhaseIcon[$s['phase']] ?? 'target'" :size="20" /></span>
-                    <div class="min-w-0">
-                        <p class="gs-card__where"><span translate="no">{{ $gsLabel[$s['key']] }}</span> &middot; <span>{{ $gsPhaseTitle[$s['phase']] ?? '' }}</span></p>
-                        <h3>{{ $s['title'] }}</h3>
+        {{-- The step panel --}}
+        <div class="gs-detail" data-gs-cards>
+            @foreach ($steps as $s)
+                @php
+                    $st = $gsState($s);
+                    $gsPos = array_search($s['key'], $gsOrder, true);
+                    $gsPrev = $gsPos > 0 ? $gsOrder[$gsPos - 1] : null;
+                    $gsNext = $gsPos < count($gsOrder) - 1 ? $gsOrder[$gsPos + 1] : null;
+                @endphp
+                <article class="gs-card" id="gs-card-{{ $s['key'] }}" data-gs-card="{{ $s['key'] }}" data-state="{{ $st }}" @if ($s['key'] !== $gsFirst) hidden @endif>
+                    <div class="gs-card__head">
+                        <span class="gs-card__orb"><x-icon :name="$gsPhaseIcon[$s['phase']] ?? 'target'" :size="20" /></span>
+                        <div class="min-w-0">
+                            <p class="gs-card__where"><span translate="no">{{ $gsLabel[$s['key']] }}</span> &middot; <span>{{ $gsPhaseTitle[$s['phase']] ?? '' }}</span></p>
+                            <h3>{{ $s['title'] }}</h3>
+                        </div>
                     </div>
-                    <span class="gs-pill" data-state="{{ $st }}">{{ $stLabel }}</span>
-                    @if ($s['optional'])<span class="gs-pill gs-pill--soft"><x-icon name="circle-dashed" :size="13" /> <span>Optional</span></span>@endif
-                </header>
-
-                <p class="gs-card__now"><x-icon name="info" :size="14" /> <span>Now:</span> <span>{{ $s['detail'] }}</span>@if ($s['value']) <span translate="no">{{ $s['value'] }}</span>@endif @if ($s['when'])<span>{{ $s['when'] }}</span>@endif</p>
-
-                @unless ($s['done'] || $s['managed'])
-                    <div class="gs-card__grid">
-                        <div><h4>Why it matters</h4><p>{{ $s['why'] }}</p></div>
-                        <div><h4>How to do it</h4><p>{{ $s['how'] }}</p></div>
+                    <div class="gs-card__pills">
+                        <span class="gs-pill" data-state="{{ $st }}"><span class="gs-dot" data-state="{{ $st }}" data-optional="{{ $s['optional'] ? 1 : 0 }}" aria-hidden="true"></span> <span>{{ $gsStateText($s) }}</span></span>
+                        @if ($s['optional'])<span class="gs-pill gs-pill--soft"><x-icon name="circle-dashed" :size="13" /> <span>Optional</span></span>@endif
                     </div>
-                @endunless
 
-                @unless ($s['managed'])
-                    <div class="gs-card__actions">
-                        @if ($s['can_open'])
-                            <a class="gs-go" data-primary="{{ $st === 'current' ? 1 : 0 }}" href="{{ $s['url'] }}"><span>{{ $s['action'] }}</span> <x-icon name="arrow-right" :size="16" /></a>
-                        @else
-                            <span class="gs-ask"><span>Ask an administrator who can open</span> <strong>{{ $s['page'] }}</strong>.</span>
-                        @endif
-                        @if ($canManage && ! $s['done'])
-                            @if ($s['skipped'])
-                                <form method="POST" action="{{ route('admin.getting-started.unskip', ['step' => $s['key']]) }}">@csrf<button type="submit" class="gs-ghost"><x-icon name="rotate-ccw" :size="15" /> <span>Undo skip</span></button></form>
+                    <p class="gs-card__now"><x-icon name="info" :size="14" /> <span>Now:</span> <span>{{ $s['detail'] }}</span>@if ($s['value']) <span translate="no">{{ $s['value'] }}</span>@endif @if ($s['when'])<span>{{ $s['when'] }}</span>@endif</p>
+
+                    @unless ($s['done'] || $s['managed'])
+                        <div class="gs-card__grid">
+                            <div><h4><span class="gs-card__num" aria-hidden="true">1</span> <span>Why it matters</span></h4><p>{{ $s['why'] }}</p></div>
+                            <div><h4><span class="gs-card__num" aria-hidden="true">2</span> <span>How to do it</span></h4><p>{{ $s['how'] }}</p></div>
+                        </div>
+                    @endunless
+
+                    @unless ($s['managed'])
+                        <div class="gs-card__actions">
+                            @if ($s['can_open'])
+                                <a class="gs-go" data-primary="{{ $st === 'current' ? 1 : 0 }}" href="{{ $s['url'] }}"><span>{{ $s['action'] }}</span> <x-icon name="arrow-right" :size="16" /></a>
                             @else
-                                <form method="POST" action="{{ route('admin.getting-started.skip', ['step' => $s['key']]) }}">@csrf<button type="submit" class="gs-ghost">@if ($st === 'current')<x-icon name="skip-forward" :size="15" /> <span>Skip this step</span>@else<span>Skip</span>@endif</button></form>
+                                <span class="gs-ask"><span>Ask an administrator who can open</span> <strong>{{ $s['page'] }}</strong>.</span>
                             @endif
-                        @endif
-                        @if ($st === 'current')
-                            <a class="gs-ghost" href="{{ route('admin.getting-started') }}"><x-icon name="rotate-ccw" :size="15" /> <span>Check again</span></a>
-                        @endif
-                    </div>
-                @endunless
-            </article>
-        @endforeach
+                            @if ($canManage && ! $s['done'])
+                                @if ($s['skipped'])
+                                    <form method="POST" action="{{ route('admin.getting-started.unskip', ['step' => $s['key']]) }}">@csrf<button type="submit" class="gs-ghost"><x-icon name="rotate-ccw" :size="15" /> <span>Undo skip</span></button></form>
+                                @else
+                                    <form method="POST" action="{{ route('admin.getting-started.skip', ['step' => $s['key']]) }}">@csrf<button type="submit" class="gs-ghost">@if ($st === 'current')<x-icon name="skip-forward" :size="15" /> <span>Skip this step</span>@else<span>Skip</span>@endif</button></form>
+                                @endif
+                            @endif
+                            @if ($st === 'current')
+                                <a class="gs-ghost" href="{{ route('admin.getting-started') }}"><x-icon name="rotate-ccw" :size="15" /> <span>Check again</span></a>
+                            @endif
+                        </div>
+                    @endunless
+
+                    <footer class="gs-card__nav">
+                        @if ($gsPrev)<button type="button" class="gs-step" data-gs-jump="{{ $gsPrev }}"><x-icon name="arrow-left" :size="14" /> <span>Previous step</span></button>@else<span></span>@endif
+                        <span class="gs-card__pos" translate="no">{{ $gsPos + 1 }} / {{ count($gsOrder) }}</span>
+                        @if ($gsNext)<button type="button" class="gs-step" data-gs-jump="{{ $gsNext }}"><span>Next step</span> <x-icon name="arrow-right" :size="14" /></button>@else<span></span>@endif
+                    </footer>
+                </article>
+            @endforeach
+        </div>
     </div>
 
     <div class="gs-bottom">
@@ -164,7 +200,7 @@
                 <form method="POST" action="{{ route('admin.getting-started.production') }}" class="gs-ready__form">
                     @csrf
                     <input type="hidden" name="ready" value="0">
-                    <input id="gs-ready-modern" type="checkbox" name="ready" value="1" @checked($readiness['confirmed'] !== null) @disabled($readiness['confirmed'] === null && $readiness['missing'] !== []) onchange="this.form.submit()">
+                    <input id="gs-ready-modern" class="gs-key" type="checkbox" name="ready" value="1" @checked($readiness['confirmed'] !== null) @disabled($readiness['confirmed'] === null && $readiness['missing'] !== []) onchange="this.form.submit()">
                     <label for="gs-ready-modern">
                         <span class="gs-ready__title"><x-icon name="shield-check" :size="16" /><span>This system is ready for production</span></span>
                         <span class="gs-ready__text">
@@ -206,188 +242,199 @@
     {{-- The mission replaces the classic header, hero cards and step lists. --}}
     html[data-ui="modern"] [data-gs-classic] { display: none !important; }
 
-    html[data-ui="modern"] .mu-only.mu-desk-gs { position: relative; display: grid !important; gap: 20px; margin-bottom: 16px; color: #f1f3f6; --gs-accent: #5eead4; isolation: isolate; }
-    html[data-ui="modern"] .mu-desk-gs[data-gs-status="regressed"] { --gs-accent: #fb7185; }
-    html[data-ui="modern"] .mu-desk-gs[data-gs-status="not_ready"] { --gs-accent: #5eead4; }
+    html[data-ui="modern"] .mu-only.mu-desk-gs { position: relative; display: grid !important; gap: 18px; margin-bottom: 16px; color: #f4f4f5; isolation: isolate;
+        --gs-ok: #34d399; --gs-warn: #fbbf24; --gs-bad: #fb7185; --gs-line: 3px; --gs-x: 22px; }
     html[data-ui="modern"] .mu-desk-gs :is(h2, h3, h4, p, ul, ol) { margin: 0; }
-    html[data-ui="modern"] .mu-desk-gs :is(h2, h3, h4) { color: #fff; letter-spacing: -.02em; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); }
+    html[data-ui="modern"] .mu-desk-gs :is(h2, h3, h4) { color: #fff; letter-spacing: -.02em; }
     html[data-ui="modern"] .mu-desk-gs a:is(:link, :visited) { text-decoration: none; }
-
-    {{-- Stars drift slowly behind everything --}}
-    html[data-ui="modern"] .gs-stars { position: absolute; inset: -20px -10px; z-index: -1; pointer-events: none; opacity: .85;
-        background-image: radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 28% 72%, #cfe, transparent), radial-gradient(1.5px 1.5px at 47% 34%, #fff, transparent),
-            radial-gradient(1px 1px at 63% 81%, #fff, transparent), radial-gradient(2px 2px at 78% 22%, #bff, transparent), radial-gradient(1px 1px at 91% 58%, #fff, transparent),
-            radial-gradient(1px 1px at 6% 52%, #fff, transparent), radial-gradient(1.5px 1.5px at 38% 8%, #cfe, transparent), radial-gradient(1px 1px at 85% 90%, #fff, transparent);
-        background-size: 520px 420px; animation: gs-drift 120s linear infinite, gs-twinkle 5s ease-in-out infinite alternate; }
-    @keyframes gs-drift { to { background-position: -520px 420px; } }
-    @keyframes gs-twinkle { from { opacity: .45; } to { opacity: .95; } }
-
-    {{-- Head: launch ring, headline, parts --}}
-    html[data-ui="modern"] .gs-head { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(250px, 340px); gap: 22px 28px; align-items: center; padding: 22px 26px; border-radius: 28px;
-        border: 1px solid rgba(255, 255, 255, .15); border-top-color: rgba(255, 255, 255, .34);
-        background: linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--mu-frost, 0) * .30)), rgba(0, 0, 0, calc(.52 + var(--mu-frost, 0) * .30)));
-        -webkit-backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)); backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px));
-        box-shadow: 0 18px 44px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .14); animation: gs-rise .6s cubic-bezier(.2, .8, .2, 1) backwards; }
+    html[data-ui="modern"] .mu-desk-gs :is(.gs-top, .gs-map, .gs-card, .gs-ready, .gs-leave) {
+        border-radius: 26px; border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .3);
+        background: linear-gradient(160deg, rgba(10, 10, 12, calc(.5 + var(--mu-frost, 0) * .3)), rgba(0, 0, 0, calc(.6 + var(--mu-frost, 0) * .3)));
+        -webkit-backdrop-filter: blur(calc(4px + var(--mu-frost, 0) * 24px)); backdrop-filter: blur(calc(4px + var(--mu-frost, 0) * 24px));
+        box-shadow: 0 20px 50px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .12);
+    }
     @keyframes gs-rise { from { opacity: 0; transform: translateY(16px); } }
-    html[data-ui="modern"] .gs-ring { position: relative; width: 168px; height: 168px; }
-    html[data-ui="modern"] .gs-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
-    html[data-ui="modern"] .gs-ring__track { fill: none; stroke: rgba(255, 255, 255, .12); stroke-width: 7; }
-    html[data-ui="modern"] .gs-ring__fill { fill: none; stroke: var(--gs-accent); stroke-width: 7; stroke-linecap: round; stroke-dasharray: var(--p) 100; filter: drop-shadow(0 0 7px var(--gs-accent));
-        animation: gs-fill 1.8s cubic-bezier(.25, .9, .25, 1) backwards .3s; }
-    @keyframes gs-fill { from { stroke-dasharray: 0 100; } }
-    html[data-ui="modern"] .gs-ring__inner { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 2px; }
-    html[data-ui="modern"] .gs-ring__inner strong { font-size: 2.5rem; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 2px 14px rgba(0, 0, 0, .5); }
-    html[data-ui="modern"] .gs-ring__inner > span { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
-    html[data-ui="modern"] .gs-ring__rocket { position: absolute; left: 50%; top: -4px; width: 34px; height: 34px; margin-left: -17px; display: grid; place-items: center; border-radius: 50%;
-        color: #04251f; background: var(--gs-accent); box-shadow: 0 0 18px var(--gs-accent); transform-origin: 17px 88px; transform: rotate(calc(var(--p) * 3.6deg)); animation: gs-orbit 1.8s cubic-bezier(.25, .9, .25, 1) backwards .3s; }
-    html[data-ui="modern"] .gs-ring__rocket svg { transform: rotate(calc(var(--p) * -3.6deg)); }
-    @keyframes gs-orbit { from { transform: rotate(0deg); } }
-    html[data-ui="modern"] .gs-eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gs-accent); }
-    html[data-ui="modern"] .gs-head h2 { font-size: clamp(1.7rem, 2.8vw, 2.5rem); line-height: 1.08; margin: 4px 0 8px; }
-    html[data-ui="modern"] .gs-head__counts { font-size: 14.5px; color: rgba(255, 255, 255, .8); }
-    html[data-ui="modern"] .gs-head__missing { margin-top: 12px; font-size: 13px; font-weight: 600; color: #fde68a; }
-    html[data-ui="modern"] .gs-head__missing--ok { color: #99f6e4; }
-    html[data-ui="modern"] .gs-chips { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
-    html[data-ui="modern"] .gs-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; font-size: 12.5px; color: #fde68a; cursor: pointer; border: 1px solid rgba(251, 191, 36, .45); background: rgba(251, 191, 36, .1); transition: background .2s, transform .2s; }
-    html[data-ui="modern"] .gs-chip:hover { background: rgba(251, 191, 36, .22); transform: translateY(-1px); }
-    html[data-ui="modern"] .gs-chip__note { opacity: .7; }
-    html[data-ui="modern"] .gs-parts { list-style: none; padding: 0; display: grid; gap: 10px; }
-    html[data-ui="modern"] .gs-parts li { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
-    html[data-ui="modern"] .gs-parts__icon { grid-row: 1 / 3; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); }
-    html[data-ui="modern"] .gs-parts li[data-full="1"] .gs-parts__icon { color: #04251f; background: #5eead4; border-color: #5eead4; box-shadow: 0 0 12px rgba(94, 234, 212, .6); }
-    html[data-ui="modern"] .gs-parts__name { font-size: 13px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    html[data-ui="modern"] .gs-parts__name small { color: rgba(255, 255, 255, .55); margin-right: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
-    html[data-ui="modern"] .gs-parts__n { font-size: 12px; color: rgba(255, 255, 255, .7); font-variant-numeric: tabular-nums; }
-    html[data-ui="modern"] .gs-parts__bar { grid-column: 2 / 4; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; }
-    html[data-ui="modern"] .gs-parts__bar i { display: block; height: 100%; width: calc(var(--q) * 1%); border-radius: 4px; background: #5eead4; box-shadow: 0 0 8px rgba(94, 234, 212, .7); animation: gs-bar 1.4s cubic-bezier(.25, .9, .25, 1) backwards .5s; }
-    @keyframes gs-bar { from { width: 0; } }
+
+    {{-- Status dots: the only color on the page --}}
+    html[data-ui="modern"] .gs-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .35); vertical-align: middle; }
+    html[data-ui="modern"] .gs-dot:is([data-state="done"], [data-state="managed"], .gs-dot--ok) { background: var(--gs-ok); box-shadow: 0 0 0 3px rgba(52, 211, 153, .16); }
+    html[data-ui="modern"] .gs-dot:is([data-state="current"], [data-state="todo"][data-optional="0"], .gs-dot--warn) { background: var(--gs-warn); box-shadow: 0 0 0 3px rgba(251, 191, 36, .16); }
+    html[data-ui="modern"] .gs-dot[data-state="skipped"] { background: transparent; border: 1px dashed rgba(255, 255, 255, .55); }
+
+    {{-- Top bar: a big number, the headline, a tick per required step, the next step --}}
+    html[data-ui="modern"] .gs-top { position: relative; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(240px, 320px); gap: 20px 30px; align-items: center; padding: 24px 28px; animation: gs-rise .6s cubic-bezier(.2, .8, .2, 1) backwards; }
+    html[data-ui="modern"] .gs-top__sheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .07) 50%, transparent 65%); transform: translateX(-100%); animation: gs-sheen 9s ease-in-out infinite 1.5s; }
+    @keyframes gs-sheen { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+    html[data-ui="modern"] .gs-big { display: grid; justify-items: center; gap: 2px; min-width: 150px; padding-right: 26px; border-right: 1px solid rgba(255, 255, 255, .14); }
+    html[data-ui="modern"] .gs-big strong { display: flex; align-items: flex-start; font-size: clamp(3.6rem, 7vw, 5.6rem); line-height: .9; font-weight: 200; letter-spacing: -.06em; color: #fff; font-variant-numeric: tabular-nums; }
+    html[data-ui="modern"] .gs-big sup { font-size: .32em; font-weight: 500; letter-spacing: 0; line-height: 1; margin: .32em 0 0 4px; color: rgba(255, 255, 255, .7); }
+    html[data-ui="modern"] .gs-big > span { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+    html[data-ui="modern"] .gs-top__text { display: grid; gap: 8px; min-width: 0; }
+    html[data-ui="modern"] .gs-eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; letter-spacing: .18em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+    html[data-ui="modern"] .gs-top h2 { font-size: clamp(1.6rem, 2.6vw, 2.3rem); line-height: 1.08; }
+    html[data-ui="modern"] .mu-desk-gs[data-gs-status="regressed"] .gs-top h2::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; vertical-align: middle; background: var(--gs-bad); box-shadow: 0 0 0 4px rgba(251, 113, 133, .2); }
+    html[data-ui="modern"] .gs-top__counts { font-size: 14px; color: rgba(255, 255, 255, .72); }
+    html[data-ui="modern"] .gs-ticks { list-style: none; padding: 0; display: flex; gap: 5px; margin-top: 4px; }
+    html[data-ui="modern"] .gs-ticks li { flex: 1 1 0; max-width: 64px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); transform-origin: left; animation: gs-tick .5s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(.3s + var(--k, 0) * 60ms); }
+    @keyframes gs-tick { from { transform: scaleX(0); } }
+    html[data-ui="modern"] .gs-ticks li:is([data-state="done"], [data-state="managed"]) { background: #f4f4f5; box-shadow: 0 0 10px rgba(255, 255, 255, .35); }
+    html[data-ui="modern"] .gs-ticks li[data-state="current"] { background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1.5px #fff; animation: gs-tick .5s cubic-bezier(.2, .8, .2, 1) backwards calc(.3s + var(--k, 0) * 60ms), gs-blink 1.6s ease-in-out infinite 1.2s; }
+    @keyframes gs-blink { 50% { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); } }
+    html[data-ui="modern"] .gs-ticks li[data-state="skipped"] { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .35) 0 3px, transparent 3px 6px); }
+    html[data-ui="modern"] .gs-missing { display: grid; gap: 7px; margin-top: 6px; }
+    html[data-ui="modern"] .gs-missing__cap, html[data-ui="modern"] .gs-allgo { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #fff; }
+    html[data-ui="modern"] .gs-chips { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 7px; }
+    html[data-ui="modern"] .gs-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; font-size: 12.5px; color: #fff; cursor: pointer; border: 1px solid rgba(255, 255, 255, .26); background: rgba(255, 255, 255, .06); transition: background .2s, transform .2s, gap .2s; }
+    html[data-ui="modern"] .gs-chip:hover { background: rgba(255, 255, 255, .16); transform: translateY(-1px); gap: 9px; }
+    html[data-ui="modern"] .gs-chip__note { opacity: .6; }
+    html[data-ui="modern"] .gs-next { display: grid; gap: 10px; align-content: center; padding: 18px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .06); }
+    html[data-ui="modern"] .gs-next__cap { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+    html[data-ui="modern"] .gs-next__title { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; font-weight: 700; color: #fff; line-height: 1.2; }
+    html[data-ui="modern"] .gs-next__n { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; font-size: 14px; color: #0b0b0f; background: #f4f4f5; }
+    html[data-ui="modern"] .gs-next__btns { display: flex; flex-wrap: wrap; gap: 8px; }
 
     {{-- Launch banner --}}
-    html[data-ui="modern"] .gs-launch { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 22px; border-radius: 22px; overflow: hidden; color: #ecfeff;
-        border: 1px solid rgba(94, 234, 212, .55); background: linear-gradient(120deg, rgba(20, 184, 166, .32), rgba(8, 8, 12, .6) 60%); box-shadow: 0 0 40px rgba(94, 234, 212, .25); animation: gs-rise .7s cubic-bezier(.2, .8, .2, 1) backwards .2s; }
+    html[data-ui="modern"] .gs-launch { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 22px; border-radius: 22px; overflow: hidden; color: #fff;
+        border: 1px solid rgba(255, 255, 255, .45); background: linear-gradient(120deg, rgba(255, 255, 255, .16), rgba(10, 10, 12, .6) 60%); box-shadow: 0 0 40px rgba(255, 255, 255, .1); animation: gs-rise .7s cubic-bezier(.2, .8, .2, 1) backwards .2s; }
     html[data-ui="modern"] .gs-launch > div { display: grid; gap: 2px; min-width: 0; }
-    html[data-ui="modern"] .gs-launch strong { font-size: 1.15rem; color: #fff; }
+    html[data-ui="modern"] .gs-launch strong { font-size: 1.15rem; }
     html[data-ui="modern"] .gs-launch span { font-size: 13.5px; color: rgba(255, 255, 255, .82); }
     html[data-ui="modern"] .gs-launch__spark { position: absolute; inset: 0; pointer-events: none; }
-    html[data-ui="modern"] .gs-launch__spark i { position: absolute; bottom: -8px; left: calc(8% + var(--n, 0) * 11%); width: 5px; height: 5px; border-radius: 50%; background: #fde68a; box-shadow: 0 0 8px #fde68a; opacity: 0; animation: gs-spark 3.2s ease-out infinite; animation-delay: calc(var(--n, 0) * .35s); }
+    html[data-ui="modern"] .gs-launch__spark i { position: absolute; bottom: -8px; left: calc(8% + var(--n, 0) * 11%); width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff; opacity: 0; animation: gs-spark 3.2s ease-out infinite; animation-delay: calc(var(--n, 0) * .35s); }
     html[data-ui="modern"] .gs-launch__spark i:nth-child(1) { --n: 0; } html[data-ui="modern"] .gs-launch__spark i:nth-child(2) { --n: 1; }
     html[data-ui="modern"] .gs-launch__spark i:nth-child(3) { --n: 2; } html[data-ui="modern"] .gs-launch__spark i:nth-child(4) { --n: 3; }
     html[data-ui="modern"] .gs-launch__spark i:nth-child(5) { --n: 4; } html[data-ui="modern"] .gs-launch__spark i:nth-child(6) { --n: 5; }
     html[data-ui="modern"] .gs-launch__spark i:nth-child(7) { --n: 6; } html[data-ui="modern"] .gs-launch__spark i:nth-child(8) { --n: 7; }
     @keyframes gs-spark { 0% { opacity: 0; transform: translateY(0) scale(.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-70px) scale(1.4); } }
-    html[data-ui="modern"] .mu-desk-gs[data-gs-launch="1"] .gs-ring__fill { stroke: #5eead4; animation: gs-fill 1.8s cubic-bezier(.25, .9, .25, 1) backwards .3s, gs-glow 3s ease-in-out infinite 2s; }
-    @keyframes gs-glow { 50% { filter: drop-shadow(0 0 16px #5eead4); } }
 
-    {{-- Stage: two routes of waypoints --}}
-    html[data-ui="modern"] .gs-stage { display: grid; gap: 6px; padding: 18px 22px 24px; border-radius: 28px; border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .3);
-        background: linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--mu-frost, 0) * .30)), rgba(0, 0, 0, calc(.52 + var(--mu-frost, 0) * .30)));
-        -webkit-backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)); backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)); box-shadow: 0 18px 44px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .12);
-        animation: gs-rise .7s cubic-bezier(.2, .8, .2, 1) backwards .1s; }
-    html[data-ui="modern"] .gs-hint { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: rgba(255, 255, 255, .6); }
-    html[data-ui="modern"] .gs-route { display: grid; gap: 4px; padding-top: 10px; }
-    html[data-ui="modern"] .gs-route + .gs-route { margin-top: 10px; border-top: 1px dashed rgba(255, 255, 255, .16); }
-    html[data-ui="modern"] .gs-route__label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
-    html[data-ui="modern"] .gs-route__label h3 { font-size: 1.05rem; }
-    html[data-ui="modern"] .gs-route__label p { font-size: 12.5px; color: rgba(255, 255, 255, .62); }
-    html[data-ui="modern"] .gs-route[data-gs-route="side"] .gs-route__label h3 { color: #c4b5fd; }
-    html[data-ui="modern"] .gs-lane { list-style: none; padding: 0 0 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); row-gap: 14px; }
-    html[data-ui="modern"] .gs-node { position: relative; display: flex; justify-content: center; padding-top: 8px; animation: gs-pop .55s cubic-bezier(.3, 1.4, .5, 1) backwards; animation-delay: calc(.3s + var(--k, 0) * 70ms); }
-    html[data-ui="modern"] .gs-node:nth-child(even) { transform: translateY(20px); }
-    @keyframes gs-pop { from { opacity: 0; scale: .5; } }
-    html[data-ui="modern"] .gs-node::before { content: ""; position: absolute; left: 0; right: 0; top: 41px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .14); }
-    html[data-ui="modern"] .gs-node:first-child::before { left: 50%; }
-    html[data-ui="modern"] .gs-node:last-child::before { right: 50%; }
-    html[data-ui="modern"] .gs-node[data-state="done"]::before { background: linear-gradient(90deg, #5eead4, #5eead4); box-shadow: 0 0 10px rgba(94, 234, 212, .7); }
-    html[data-ui="modern"] .gs-node[data-state="current"]::before { background: linear-gradient(90deg, #5eead4, rgba(255, 255, 255, .14) 70%); }
-    html[data-ui="modern"] .gs-node[data-state="skipped"]::before { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .28) 0 6px, transparent 6px 12px); }
-    html[data-ui="modern"] .gs-planet { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; width: 100%; padding: 0 4px; background: none; border: 0; color: #fff; cursor: pointer; font: inherit; }
-    html[data-ui="modern"] .gs-planet__orb { position: relative; display: grid; place-items: center; width: 68px; height: 68px; margin-top: -2px; border-radius: 50%; font-size: 1.15rem; font-weight: 700; color: rgba(255, 255, 255, .9);
-        border: 1px solid rgba(255, 255, 255, .3); background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .28), rgba(60, 70, 100, .5) 60%, rgba(10, 12, 22, .85));
-        box-shadow: inset -6px -8px 14px rgba(0, 0, 0, .45), 0 6px 18px rgba(0, 0, 0, .4); transition: transform .3s cubic-bezier(.3, 1.4, .5, 1), box-shadow .3s; }
-    html[data-ui="modern"] .gs-node[data-state="done"] .gs-planet__orb { color: #04251f; border-color: #99f6e4; background: radial-gradient(circle at 32% 28%, #ccfbf1, #2dd4bf 55%, #0f766e); box-shadow: inset -6px -8px 14px rgba(0, 60, 50, .5), 0 0 24px rgba(94, 234, 212, .65); }
-    html[data-ui="modern"] .gs-node[data-state="current"] .gs-planet__orb { color: #fff; border-color: #fff; background: radial-gradient(circle at 32% 28%, #fff, #5eead4 45%, #0d9488); color: #04251f; box-shadow: 0 0 30px rgba(94, 234, 212, .9); animation: gs-pulse 2s ease-in-out infinite; }
-    html[data-ui="modern"] .gs-node[data-state="current"] .gs-planet__orb::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid rgba(94, 234, 212, .7); animation: gs-ping 2s ease-out infinite; }
-    @keyframes gs-pulse { 50% { transform: scale(1.1); } }
-    @keyframes gs-ping { from { transform: scale(.85); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
-    html[data-ui="modern"] .gs-node[data-state="skipped"] .gs-planet__orb { opacity: .55; border-style: dashed; filter: grayscale(.6); }
-    html[data-ui="modern"] .gs-node[data-state="managed"] .gs-planet__orb { opacity: .7; }
-    html[data-ui="modern"] .gs-route[data-gs-route="side"] .gs-node[data-state="todo"] .gs-planet__orb { border-color: rgba(196, 181, 253, .55); background: radial-gradient(circle at 32% 28%, rgba(221, 214, 254, .3), rgba(76, 29, 149, .45) 60%, rgba(10, 12, 22, .85)); }
-    html[data-ui="modern"] .gs-planet:hover .gs-planet__orb, html[data-ui="modern"] .gs-planet:focus-visible .gs-planet__orb { transform: scale(1.12); }
-    html[data-ui="modern"] .gs-planet:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 16px; }
-    html[data-ui="modern"] .gs-planet[aria-pressed="true"] .gs-planet__orb { outline: 2px solid #fff; outline-offset: 3px; }
-    html[data-ui="modern"] .gs-planet[aria-pressed="true"] .gs-planet__name { transform: translateY(5px); }
-    html[data-ui="modern"] .gs-planet__name { font-size: 12.5px; line-height: 1.25; text-align: center; color: rgba(255, 255, 255, .88); text-shadow: 0 1px 8px rgba(0, 0, 0, .7); overflow-wrap: anywhere; }
-    html[data-ui="modern"] .gs-node[data-state="skipped"] .gs-planet__name { color: rgba(255, 255, 255, .5); }
-    html[data-ui="modern"] .gs-planet__flag { position: absolute; top: -12px; padding: 1px 9px; border-radius: 99px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #04251f; background: #5eead4; box-shadow: 0 0 12px rgba(94, 234, 212, .8); white-space: nowrap; }
+    {{-- Split: map and panel --}}
+    html[data-ui="modern"] .gs-split { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
 
-    {{-- Mission card --}}
-    html[data-ui="modern"] .gs-card { display: grid; gap: 14px; padding: 22px 26px; border-radius: 26px; border: 1px solid rgba(255, 255, 255, .18); border-top-color: rgba(255, 255, 255, .38);
-        background: linear-gradient(160deg, rgba(8, 8, 12, calc(.5 + var(--mu-frost, 0) * .26)), rgba(0, 0, 0, calc(.6 + var(--mu-frost, 0) * .26)));
-        -webkit-backdrop-filter: blur(calc(4px + var(--mu-frost, 0) * 24px)); backdrop-filter: blur(calc(4px + var(--mu-frost, 0) * 24px)); box-shadow: 0 22px 54px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .16);
-        animation: gs-card .45s cubic-bezier(.2, .9, .3, 1.1); }
+    {{-- The transit map: one line; stations on it; optional steps branch off to the right --}}
+    html[data-ui="modern"] .gs-map { position: relative; display: grid; padding: 18px 16px 18px 18px; animation: gs-rise .7s cubic-bezier(.2, .8, .2, 1) backwards .1s;
+        background-image: radial-gradient(rgba(255, 255, 255, .06) 1px, transparent 1.2px), linear-gradient(160deg, rgba(10, 10, 12, calc(.5 + var(--mu-frost, 0) * .3)), rgba(0, 0, 0, calc(.6 + var(--mu-frost, 0) * .3)));
+        background-size: 18px 18px, auto; }
+    html[data-ui="modern"] .gs-legend { display: grid; gap: 6px; padding: 0 4px 14px; margin-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+    html[data-ui="modern"] .gs-legend__item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: rgba(255, 255, 255, .58); }
+    html[data-ui="modern"] .gs-legend__item strong { font-size: 12.5px; color: #fff; }
+    html[data-ui="modern"] .gs-legend__main { display: inline-block; width: 26px; height: 4px; border-radius: 2px; background: #f4f4f5; }
+    html[data-ui="modern"] .gs-legend__side { display: inline-block; width: 26px; height: 0; border-top: 2px dashed rgba(255, 255, 255, .6); }
+
+    html[data-ui="modern"] .gs-part, html[data-ui="modern"] .gs-st { position: relative; animation: gs-in .5s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(.2s + var(--r, 0) * 40ms); }
+    @keyframes gs-in { from { opacity: 0; transform: translateX(-10px); } }
+    {{-- The line segment of each row, drawn at x = --gs-x --}}
+    html[data-ui="modern"] :is(.gs-part, .gs-st)::before { content: ""; position: absolute; left: calc(var(--gs-x) - var(--gs-line) / 2); top: 0; bottom: 0; width: var(--gs-line); background: rgba(255, 255, 255, .3); transform-origin: top; animation: gs-draw .45s ease-out backwards; animation-delay: calc(.25s + var(--r, 0) * 40ms); }
+    html[data-ui="modern"] :is(.gs-part, .gs-st)[data-lit="1"]::before { background: #f4f4f5; box-shadow: 0 0 10px rgba(255, 255, 255, .35); }
+    @keyframes gs-draw { from { transform: scaleY(0); } }
+    html[data-ui="modern"] .gs-map > .gs-part:first-of-type::before { top: 50%; }
+    html[data-ui="modern"] .gs-map > .gs-stations:last-of-type > .gs-st:last-child::before { bottom: 50%; }
+
+    html[data-ui="modern"] .gs-part { display: grid; grid-template-columns: calc(var(--gs-x) * 2) minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 14px 4px 8px 0; }
+    html[data-ui="modern"] .gs-part__icon { position: relative; z-index: 1; display: grid; place-items: center; justify-self: center; width: 30px; height: 30px; border-radius: 9px; color: #fff; background: #18181b; border: 1px solid rgba(255, 255, 255, .3); }
+    html[data-ui="modern"] .gs-part[data-full="1"] .gs-part__icon { color: #0b0b0f; background: #f4f4f5; border-color: #fff; }
+    html[data-ui="modern"] .gs-part__name { font-size: 13px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html[data-ui="modern"] .gs-part__name small { margin-right: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .5); }
+    html[data-ui="modern"] .gs-part__n { padding: 1px 9px; border-radius: 99px; font-size: 11.5px; color: rgba(255, 255, 255, .75); border: 1px solid rgba(255, 255, 255, .18); font-variant-numeric: tabular-nums; }
+
+    html[data-ui="modern"] .gs-stations { list-style: none; padding: 0; display: grid; }
+    html[data-ui="modern"] .gs-st__btn { position: relative; display: grid; grid-template-columns: calc(var(--gs-x) * 2) minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 6px 10px 6px 0; border: 0; border-radius: 16px;
+        background: none; color: #fff; text-align: left; font: inherit; cursor: pointer; transition: background .2s; }
+    html[data-ui="modern"] .gs-st[data-kind="side"] .gs-st__btn { grid-template-columns: calc(var(--gs-x) * 2 + 26px) minmax(0, 1fr) auto; }
+    html[data-ui="modern"] .gs-st__btn:hover { background: rgba(255, 255, 255, .05); }
+    html[data-ui="modern"] .gs-st__btn[aria-pressed="true"] { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
+    html[data-ui="modern"] .gs-st__btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    {{-- A side station: a dashed branch from the main line to its own node --}}
+    html[data-ui="modern"] .gs-st[data-kind="side"]::after { content: ""; position: absolute; left: calc(var(--gs-x) - 1px); top: 4px; width: 30px; height: calc(50% - 4px); border-left: 2px dashed rgba(255, 255, 255, .5); border-bottom: 2px dashed rgba(255, 255, 255, .5); border-bottom-left-radius: 14px; pointer-events: none; }
+    html[data-ui="modern"] .gs-node { position: relative; z-index: 1; display: grid; place-items: center; justify-self: center; width: 34px; height: 34px; border-radius: 50%; font-size: 13px; font-weight: 700; color: #fff;
+        border: 2px solid rgba(255, 255, 255, .55); background: #111113; transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); }
+    html[data-ui="modern"] .gs-st[data-kind="side"] .gs-node { justify-self: end; width: 28px; height: 28px; font-size: 11.5px; border-style: dashed; border-width: 1.5px; }
+    html[data-ui="modern"] .gs-st:is([data-state="done"]) .gs-node { color: #0b0b0f; background: #f4f4f5; border: 2px solid #fff; box-shadow: 0 0 14px rgba(255, 255, 255, .35); }
+    html[data-ui="modern"] .gs-st[data-state="current"] .gs-node { color: #0b0b0f; background: #fff; border-color: #fff; box-shadow: 0 0 0 5px rgba(255, 255, 255, .16), 0 0 22px rgba(255, 255, 255, .5); }
+    html[data-ui="modern"] .gs-st[data-state="current"] .gs-node::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .7); animation: gs-ping 2s ease-out infinite; }
+    @keyframes gs-ping { from { transform: scale(.8); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+    html[data-ui="modern"] .gs-st[data-state="skipped"] .gs-node { opacity: .55; border-style: dashed; }
+    html[data-ui="modern"] .gs-st[data-state="managed"] .gs-node { opacity: .75; }
+    html[data-ui="modern"] .gs-st__btn:hover .gs-node, html[data-ui="modern"] .gs-st__btn[aria-pressed="true"] .gs-node { transform: scale(1.12); }
+    html[data-ui="modern"] .gs-st__text { display: grid; gap: 2px; min-width: 0; }
+    html[data-ui="modern"] .gs-st__title { font-size: 14.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+    html[data-ui="modern"] .gs-st[data-state="skipped"] .gs-st__title { color: rgba(255, 255, 255, .5); text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, .3); }
+    html[data-ui="modern"] .gs-st__state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: rgba(255, 255, 255, .6); }
+    html[data-ui="modern"] .gs-here { padding: 0 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #0b0b0f; background: #fff; }
+    html[data-ui="modern"] .gs-st__go { opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s; color: rgba(255, 255, 255, .7); }
+    html[data-ui="modern"] .gs-st__btn:is(:hover, [aria-pressed="true"]) .gs-st__go { opacity: 1; transform: none; }
+    html[data-ui="modern"] .gs-hint { display: flex; align-items: center; gap: 8px; padding: 14px 4px 0; font-size: 12px; color: rgba(255, 255, 255, .5); }
+
+    {{-- The step panel --}}
+    html[data-ui="modern"] .gs-detail { position: sticky; top: 72px; min-width: 0; }
+    html[data-ui="modern"] .gs-card { display: grid; gap: 16px; padding: 24px 28px; animation: gs-card .4s cubic-bezier(.2, .9, .3, 1.05); }
     html[data-ui="modern"] .gs-card[hidden] { display: none; }
-    @keyframes gs-card { from { opacity: 0; transform: translateY(14px) scale(.98); } }
-    html[data-ui="modern"] .gs-card[data-state="current"] { border-color: rgba(94, 234, 212, .5); box-shadow: 0 22px 54px rgba(0, 0, 0, .36), 0 0 36px rgba(94, 234, 212, .2); }
-    html[data-ui="modern"] .gs-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-    html[data-ui="modern"] .gs-card__head > div { flex: 1 1 220px; }
-    html[data-ui="modern"] .gs-card__orb { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: #5eead4; background: rgba(94, 234, 212, .12); border: 1px solid rgba(94, 234, 212, .35); }
-    html[data-ui="modern"] .gs-card__where { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
-    html[data-ui="modern"] .gs-card h3 { font-size: 1.5rem; line-height: 1.15; }
-    html[data-ui="modern"] .gs-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 13px; border-radius: 99px; font-size: 12.5px; font-weight: 600; color: #fff; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .1); }
-    html[data-ui="modern"] .gs-pill[data-state="done"] { color: #99f6e4; border-color: rgba(94, 234, 212, .5); background: rgba(94, 234, 212, .14); }
-    html[data-ui="modern"] .gs-pill[data-state="current"], html[data-ui="modern"] .gs-pill[data-state="todo"] { color: #fde68a; border-color: rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .12); }
-    html[data-ui="modern"] .gs-pill[data-state="skipped"], html[data-ui="modern"] .gs-pill[data-state="managed"] { color: #cbd5e1; }
-    html[data-ui="modern"] .gs-pill--soft { color: #ddd6fe; border-color: rgba(196, 181, 253, .4); background: rgba(196, 181, 253, .1); font-weight: 500; }
-    html[data-ui="modern"] .gs-card__now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: rgba(255, 255, 255, .85); }
-    html[data-ui="modern"] .gs-card__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-    html[data-ui="modern"] .gs-card__grid > div { padding: 14px 16px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05); }
-    html[data-ui="modern"] .gs-card__grid h4 { margin-bottom: 4px; font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: #5eead4; }
-    html[data-ui="modern"] .gs-card__grid p { font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, .88); }
+    @keyframes gs-card { from { opacity: 0; transform: translateX(18px); } }
+    html[data-ui="modern"] .gs-card[data-state="current"] { border-color: rgba(255, 255, 255, .45); box-shadow: 0 20px 50px rgba(0, 0, 0, .34), 0 0 0 1px rgba(255, 255, 255, .1), 0 0 40px rgba(255, 255, 255, .08); }
+    html[data-ui="modern"] .gs-card__head { display: flex; align-items: center; gap: 14px; }
+    html[data-ui="modern"] .gs-card__orb { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 16px; color: #0b0b0f; background: #f4f4f5; box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
+    html[data-ui="modern"] .gs-card__where { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+    html[data-ui="modern"] .gs-card h3 { font-size: clamp(1.4rem, 2.2vw, 1.9rem); line-height: 1.12; }
+    html[data-ui="modern"] .gs-card__pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    html[data-ui="modern"] .gs-pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 13px; border-radius: 99px; font-size: 12.5px; font-weight: 600; color: #fff; border: 1px solid rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .07); }
+    html[data-ui="modern"] .gs-pill--soft { font-weight: 500; color: rgba(255, 255, 255, .8); border-style: dashed; }
+    html[data-ui="modern"] .gs-card__now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 14px; border-radius: 14px; font-size: 14px; color: rgba(255, 255, 255, .86); background: rgba(255, 255, 255, .05); border-left: 3px solid rgba(255, 255, 255, .6); }
+    html[data-ui="modern"] .gs-card__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    html[data-ui="modern"] .gs-card__grid > div { display: grid; gap: 6px; align-content: start; padding: 16px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .04); }
+    html[data-ui="modern"] .gs-card__grid h4 { display: flex; align-items: center; gap: 8px; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .75); }
+    html[data-ui="modern"] .gs-card__num { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; letter-spacing: 0; color: #0b0b0f; background: rgba(255, 255, 255, .85); }
+    html[data-ui="modern"] .gs-card__grid p { font-size: 14px; line-height: 1.55; color: rgba(255, 255, 255, .88); }
     html[data-ui="modern"] .gs-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     html[data-ui="modern"] .gs-card__actions form { margin: 0; }
     html[data-ui="modern"] .gs-ask { font-size: 14px; color: rgba(255, 255, 255, .8); }
+    html[data-ui="modern"] .gs-card__nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .1); }
+    html[data-ui="modern"] .gs-card__nav > :last-child { justify-self: end; }
+    html[data-ui="modern"] .gs-card__pos { font-size: 12px; color: rgba(255, 255, 255, .5); font-variant-numeric: tabular-nums; }
+    html[data-ui="modern"] .gs-step { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 10px; font: inherit; font-size: 13px; color: rgba(255, 255, 255, .8); background: none; cursor: pointer; transition: background .2s, color .2s; }
+    html[data-ui="modern"] .gs-step:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+    html[data-ui="modern"] .gs-step:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-    html[data-ui="modern"] .gs-go { display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; border-radius: 99px; font-size: 14.5px; font-weight: 700; color: #fff !important; border: 1px solid rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .16); transition: gap .2s, transform .2s, background .2s; }
-    html[data-ui="modern"] .gs-go[data-primary="1"] { color: #04251f !important; border-color: #99f6e4; background: linear-gradient(135deg, #99f6e4, #2dd4bf); box-shadow: 0 0 26px rgba(94, 234, 212, .55); animation: gs-glowbtn 2.4s ease-in-out infinite; }
-    @keyframes gs-glowbtn { 50% { box-shadow: 0 0 42px rgba(94, 234, 212, .85); } }
+    html[data-ui="modern"] .gs-go { display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; border-radius: 99px; font-size: 14.5px; font-weight: 700; color: #fff !important; border: 1px solid rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .12); transition: gap .2s, transform .2s, background .2s; }
+    html[data-ui="modern"] .gs-go[data-primary="1"] { color: #0b0b0f !important; border-color: #fff; background: linear-gradient(180deg, #ffffff, #d4d4d8); box-shadow: 0 8px 26px rgba(255, 255, 255, .18); }
     html[data-ui="modern"] .gs-go:hover { gap: 13px; transform: translateY(-2px); }
-    html[data-ui="modern"] .gs-ghost { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border-radius: 99px; font-size: 13.5px; color: #fff !important; cursor: pointer; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .06); transition: background .2s, transform .2s; }
-    html[data-ui="modern"] .gs-ghost:hover { background: rgba(255, 255, 255, .16); transform: translateY(-1px); }
+    html[data-ui="modern"] .gs-ghost { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border-radius: 99px; font: inherit; font-size: 13.5px; color: #fff !important; cursor: pointer; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .05); transition: background .2s, transform .2s; }
+    html[data-ui="modern"] .gs-ghost:hover { background: rgba(255, 255, 255, .14); transform: translateY(-1px); }
 
-    {{-- Bottom: production sign-off and leaving --}}
+    {{-- Bottom: production sign-off as a key switch, and leaving --}}
     html[data-ui="modern"] .gs-bottom { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px; }
-    html[data-ui="modern"] :is(.gs-ready, .gs-leave) { padding: 18px 22px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .3);
-        background: linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--mu-frost, 0) * .30)), rgba(0, 0, 0, calc(.52 + var(--mu-frost, 0) * .30)));
-        -webkit-backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)); backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)); }
-    html[data-ui="modern"] .gs-ready__form { display: flex; align-items: flex-start; gap: 14px; margin: 0; }
-    html[data-ui="modern"] .gs-ready__form input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin-top: 2px; accent-color: #2dd4bf; cursor: pointer; }
-    html[data-ui="modern"] .gs-ready__form input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
+    html[data-ui="modern"] :is(.gs-ready, .gs-leave) { padding: 18px 22px; border-radius: 22px; }
+    html[data-ui="modern"] .gs-ready__form { display: flex; align-items: flex-start; gap: 16px; margin: 0; }
+    html[data-ui="modern"] .gs-key { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 52px; height: 30px; margin: 2px 0 0; border-radius: 99px; cursor: pointer; border: 1px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .1); transition: background .25s, border-color .25s; }
+    html[data-ui="modern"] .gs-key::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, .8); box-shadow: 0 2px 6px rgba(0, 0, 0, .4); transition: transform .25s cubic-bezier(.3, 1.4, .5, 1), background .25s; }
+    html[data-ui="modern"] .gs-key:checked { background: #f4f4f5; border-color: #fff; }
+    html[data-ui="modern"] .gs-key:checked::after { transform: translateX(22px); background: #0b0b0f; }
+    html[data-ui="modern"] .gs-key:disabled { cursor: not-allowed; opacity: .4; }
+    html[data-ui="modern"] .gs-key:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
     html[data-ui="modern"] .gs-ready__form label { display: grid; gap: 3px; min-width: 0; }
     html[data-ui="modern"] .gs-ready__title { display: flex; align-items: center; gap: 7px; font-weight: 700; color: #fff; }
-    html[data-ui="modern"] .gs-ready__text { font-size: 13.5px; color: rgba(255, 255, 255, .78); }
+    html[data-ui="modern"] .gs-ready__text { font-size: 13.5px; color: rgba(255, 255, 255, .75); }
     html[data-ui="modern"] .gs-ready__bad { display: block; color: #fecdd3; }
     html[data-ui="modern"] .gs-leave { display: grid; gap: 12px; align-content: space-between; }
     html[data-ui="modern"] .gs-leave h3 { font-size: 1.05rem; margin-bottom: 3px; }
-    html[data-ui="modern"] .gs-leave p { font-size: 13.5px; color: rgba(255, 255, 255, .75); }
+    html[data-ui="modern"] .gs-leave p { font-size: 13.5px; color: rgba(255, 255, 255, .72); }
     html[data-ui="modern"] .gs-leave__btns { display: flex; flex-wrap: wrap; gap: 8px; }
     html[data-ui="modern"] .gs-leave__btns form { margin: 0; }
 
-    @media (max-width: 1100px) {
-        html[data-ui="modern"] .gs-head { grid-template-columns: auto minmax(0, 1fr); }
-        html[data-ui="modern"] .gs-parts { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    @media (max-width: 1180px) {
+        html[data-ui="modern"] .gs-top { grid-template-columns: auto minmax(0, 1fr); }
+        html[data-ui="modern"] .gs-next { grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+    }
+    @media (max-width: 900px) {
+        html[data-ui="modern"] .gs-split { grid-template-columns: minmax(0, 1fr); }
+        html[data-ui="modern"] .gs-detail { position: static; }
     }
     @media (max-width: 640px) {
-        html[data-ui="modern"] .gs-head { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 18px; }
-        html[data-ui="modern"] .gs-head__text .gs-chips { justify-content: center; }
-        html[data-ui="modern"] .gs-parts { width: 100%; text-align: left; }
-        html[data-ui="modern"] .gs-lane { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
-        html[data-ui="modern"] .gs-planet__orb { width: 58px; height: 58px; }
-        html[data-ui="modern"] .gs-node::before { top: 36px; }
-        html[data-ui="modern"] .gs-stage, html[data-ui="modern"] .gs-card { padding-left: 16px; padding-right: 16px; }
+        html[data-ui="modern"] .gs-top { grid-template-columns: minmax(0, 1fr); padding: 18px; }
+        html[data-ui="modern"] .gs-big { justify-items: start; padding: 0 0 14px; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, .14); }
+        html[data-ui="modern"] .gs-next { grid-template-columns: minmax(0, 1fr); }
+        html[data-ui="modern"] .gs-card { padding: 18px; }
     }
     @media (prefers-reduced-motion: reduce) {
-        html[data-ui="modern"] .mu-desk-gs, html[data-ui="modern"] .mu-desk-gs * { animation: none !important; transition: none !important; }
-        html[data-ui="modern"] .gs-ring__rocket { transform: rotate(calc(var(--p) * 3.6deg)); }
+        html[data-ui="modern"] .mu-desk-gs, html[data-ui="modern"] .mu-desk-gs *, html[data-ui="modern"] .mu-desk-gs *::before, html[data-ui="modern"] .mu-desk-gs *::after { animation: none !important; transition: none !important; }
     }
 </style>
 
@@ -397,23 +444,29 @@
         if (!root) { return; }
         var picks = Array.prototype.slice.call(root.querySelectorAll('[data-gs-pick]'));
         var cards = Array.prototype.slice.call(root.querySelectorAll('[data-gs-card]'));
+        var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         function select(key, scroll) {
             picks.forEach(function (p) { p.setAttribute('aria-pressed', p.getAttribute('data-gs-pick') === key ? 'true' : 'false'); });
             cards.forEach(function (c) { c.hidden = c.getAttribute('data-gs-card') !== key; });
             if (scroll) {
                 var card = root.querySelector('[data-gs-card="' + key + '"]');
-                if (card && card.scrollIntoView) { card.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }); }
+                if (card && card.scrollIntoView) { card.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' }); }
             }
         }
         picks.forEach(function (p, i) {
             p.addEventListener('click', function () { select(p.getAttribute('data-gs-pick'), true); });
             p.addEventListener('keydown', function (e) {
-                var to = e.key === 'ArrowRight' ? i + 1 : (e.key === 'ArrowLeft' ? i - 1 : null);
+                var to = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? i + 1 : ((e.key === 'ArrowUp' || e.key === 'ArrowLeft') ? i - 1 : null);
                 if (to !== null && picks[to]) { e.preventDefault(); picks[to].focus(); select(picks[to].getAttribute('data-gs-pick'), false); }
             });
         });
         root.querySelectorAll('[data-gs-jump]').forEach(function (b) {
-            b.addEventListener('click', function () { select(b.getAttribute('data-gs-jump'), true); });
+            b.addEventListener('click', function () {
+                var key = b.getAttribute('data-gs-jump');
+                select(key, true);
+                var pick = root.querySelector('[data-gs-pick="' + key + '"]');
+                if (pick && b.closest('.gs-card__nav')) { pick.focus({ preventScroll: true }); }
+            });
         });
         // Skip and Undo skip reload the page: open the same card again afterwards (kept for that one reload only).
         root.querySelectorAll('[data-gs-card] form').forEach(function (f) {
@@ -424,14 +477,14 @@
             sessionStorage.removeItem('dms.gs.pick');
             if (keep && root.querySelector('[data-gs-card="' + keep.replace(/[^a-z0-9_-]/gi, '') + '"]')) { select(keep, true); }
         } catch (e) {}
-        // The percent counts up while the ring fills.
+        // The big number counts up.
         var n = root.querySelector('[data-gs-count]');
-        if (n && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (n && !calm) {
             var target = parseInt(n.getAttribute('data-gs-count'), 10) || 0, t0 = null;
             n.textContent = '0';
             var tick = function (t) {
                 if (t0 === null) { t0 = t; }
-                var k = Math.min((t - t0 - 300) / 1800, 1);
+                var k = Math.min((t - t0 - 200) / 1400, 1);
                 n.textContent = String(Math.round(target * (1 - Math.pow(1 - Math.max(k, 0), 3))));
                 if (k < 1) { requestAnimationFrame(tick); }
             };

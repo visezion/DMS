@@ -13,4 +13,7 @@ return [
     'How to do it' => 'Nasıl yapılır',
     'Launch complete' => 'Fırlatma tamam',
     'All systems go. Every required step is done.' => 'Tüm sistemler hazır. Her zorunlu adım tamam.',
+    'Next up' => 'Sıradaki',
+    'Show the step' => 'Adımı göster',
+    'Previous step' => 'Önceki adım',
 ];

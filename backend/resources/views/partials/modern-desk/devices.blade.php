@@ -213,7 +213,7 @@
     html[data-ui="modern"] body.admin-layout-shell[data-mu-app="devices"] .ds-stats { display: none !important; }
 
     html[data-ui="modern"] .mu-only.mu-desk-devices {
-        --mu-on: 52, 211, 153; --mu-off: 124, 141, 163; --mu-pen: 251, 191, 36; --mu-qua: 251, 113, 133;
+        --mu-on: 52, 211, 153; --mu-off: 161, 161, 170; --mu-pen: 251, 191, 36; --mu-qua: 251, 113, 133;
         display: grid !important; gap: 14px 18px; margin-bottom: 20px; color: #f1f3f6; position: relative;
         grid-template-columns: 220px minmax(0, 1fr); grid-template-areas: "head head" "side main";
         padding: 18px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38);

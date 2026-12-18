@@ -232,11 +232,11 @@
     html[data-ui="modern"] .mu-automation-lane__line { position: absolute; left: 0; right: 0; top: 20px; height: 2px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .3), transparent); }
     html[data-ui="modern"] .mu-automation-lane__none { position: relative; font-size: 14px; color: #94a3b8; padding-top: 8px; }
     html[data-ui="modern"] .mu-automation-lane__track.is-empty { min-height: 50px; }
-    html[data-ui="modern"] .mu-automation-pulse { position: relative; flex: 1 1 0; min-width: 96px; display: grid; justify-items: center; gap: 2px; text-align: center; text-decoration: none; color: #e2e8f0 !important; --tone: 148, 163, 184; animation: mu-automation-node-in .5s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--r, 0) * 70ms + .3s); }
+    html[data-ui="modern"] .mu-automation-pulse { position: relative; flex: 1 1 0; min-width: 96px; display: grid; justify-items: center; gap: 2px; text-align: center; text-decoration: none; color: #e2e8f0 !important; --tone: 161, 161, 170; animation: mu-automation-node-in .5s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--r, 0) * 70ms + .3s); }
     html[data-ui="modern"] .mu-automation-pulse[data-tone="ok"] { --tone: 52, 211, 153; }
     html[data-ui="modern"] .mu-automation-pulse[data-tone="bad"] { --tone: 251, 113, 133; }
     html[data-ui="modern"] .mu-automation-pulse[data-tone="wait"] { --tone: 251, 191, 36; }
-    html[data-ui="modern"] .mu-automation-pulse[data-tone="live"] { --tone: 96, 165, 250; }
+    html[data-ui="modern"] .mu-automation-pulse[data-tone="live"] { --tone: 244, 244, 245; }
     html[data-ui="modern"] .mu-automation-pulse__dot { position: relative; width: 11px; height: 11px; margin: 3px 0 8px; border-radius: 50%; background: rgb(var(--tone)); transition: transform .2s; }
     html[data-ui="modern"] .mu-automation-pulse__dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid rgba(var(--tone), .8); opacity: 0; animation: mu-automation-ring 2.4s ease-out infinite; animation-delay: calc(var(--r, 0) * 260ms); }
     html[data-ui="modern"] .mu-automation-pulse[data-tone="idle"] .mu-automation-pulse__dot::after { display: none; }

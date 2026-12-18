@@ -12,7 +12,7 @@
     $mnActive = ($mnFrom === 'new' || $mnNotes->isEmpty()) ? 'new' : ($mnNotes->contains('id', $mnFrom) ? $mnFrom : (string) $mnNotes->first()->id);
     $mnLocale = app()->getLocale();
     $mnDeleteText = app(\App\Support\UiTextLocalizer::class)->translatePlain('Delete this note?', $mnLocale)['text'];
-    $mnTabColors = ['#7b2d2d', '#2d5b63', '#8a6a1c', '#55355f', '#3a4b72', '#2f5a3a'];
+    $mnTabColors = ['#3f3f46', '#52525b', '#46464d', '#5a5a62', '#3a3a40', '#4b4b53'];
 @endphp
 
 <section class="mu-only mu-desk-notes" data-mu-desk="notes" aria-label="Notebook">
@@ -240,7 +240,7 @@
     html[data-ui="modern"] .mn-search input:focus { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .5); }
     html[data-ui="modern"] .mn-icon-btn { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; color: var(--mn-ink); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .28); box-shadow: var(--mn-hi); transition: background .2s, transform .2s; }
     html[data-ui="modern"] .mn-icon-btn:hover { background: rgba(255, 255, 255, .18); transform: rotate(-8deg); }
-    html[data-ui="modern"] .mn-clear { font-size: 13px; color: rgba(255, 190, 190, .95) !important; text-decoration: underline !important; text-underline-offset: 3px; }
+    html[data-ui="modern"] .mn-clear { font-size: 13px; color: rgba(255, 255, 255, .8) !important; text-decoration: underline !important; text-underline-offset: 3px; }
     html[data-ui="modern"] .mn-contents-bar { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, .22); box-shadow: 0 1px 0 rgba(255, 255, 255, .06); }
     html[data-ui="modern"] .mn-contents-bar h3 { font-family: var(--mn-script); font-size: 1.15rem; color: var(--mn-ink); }
     html[data-ui="modern"] .mn-new { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; cursor: pointer; font-size: 13px; font-weight: 700; color: #fff; background: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .1)); border: 1px solid rgba(255, 255, 255, .35); border-top-color: rgba(255, 255, 255, .55); border-radius: 999px; box-shadow: 0 6px 14px rgba(0, 0, 0, .25), var(--mn-hi); transition: transform .15s, background .2s; }
@@ -276,7 +276,7 @@
     html[data-ui="modern"] .mn-title { grid-column: 1 / -1; width: 100%; min-width: 0; height: 56px; padding: 0 4px; font-family: var(--mn-script); font-weight: 700; font-size: 1.7rem; color: var(--mn-ink); background: transparent; border: 0; outline: none; border-radius: 8px; transition: background .2s; }
     html[data-ui="modern"] .mn-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 30px 0 84px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
     html[data-ui="modern"] .mn-body { display: block; width: 100%; min-height: 100%; padding: 0 4px; resize: none; overflow: hidden; font-family: inherit; font-size: 15.5px; line-height: 28px; color: var(--mn-ink); background: transparent; border: 0; outline: none; }
-    html[data-ui="modern"] .mn-err { margin: 2px 0 0; padding: 2px 4px; font-size: 13px; color: #ffb4b4; grid-column: 1 / -1; }
+    html[data-ui="modern"] .mn-err { margin: 2px 0 0; padding: 2px 4px; font-size: 13px; color: #fb7185; grid-column: 1 / -1; }
     html[data-ui="modern"] .mn-foot--right { flex-wrap: wrap; row-gap: 8px; padding-right: 64px; }
     html[data-ui="modern"] .mn-pin { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--mn-ink); }
     html[data-ui="modern"] .mn-pin input { position: absolute; opacity: 0; pointer-events: none; }
@@ -288,9 +288,9 @@
     html[data-ui="modern"] .mn-save:hover { transform: translateY(-2px); background: linear-gradient(180deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .16)); }
     html[data-ui="modern"] .mn-form[data-dirty] .mn-save { background: linear-gradient(180deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .2)); animation: mn-glow 1.8s ease-in-out infinite; }
     @keyframes mn-glow { 50% { box-shadow: 0 6px 14px rgba(0, 0, 0, .25), 0 0 0 4px rgba(255, 255, 255, .2), var(--mn-hi); } }
-    html[data-ui="modern"] .mn-tear { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; cursor: pointer; font-size: 12.5px; color: #ffc4c4; background: rgba(255, 90, 90, .06); border: 1px dashed rgba(255, 150, 150, .6); border-radius: 999px; transition: background .2s, color .2s; }
-    html[data-ui="modern"] .mn-tear:hover, html[data-ui="modern"] .mn-tear:focus-visible { background: rgba(255, 90, 90, .35); color: #fff; }
-    html[data-ui="modern"] .mn-sheet:has(.mn-tear:hover) .mn-title, html[data-ui="modern"] .mn-sheet:has(.mn-tear:focus-visible) .mn-title { text-decoration: line-through wavy rgba(255, 160, 160, .85) 2px; }
+    html[data-ui="modern"] .mn-tear { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; cursor: pointer; font-size: 12.5px; color: #e4e4e7; background: rgba(255, 255, 255, .06); border: 1px dashed rgba(255, 255, 255, .4); border-radius: 999px; transition: background .2s, color .2s; }
+    html[data-ui="modern"] .mn-tear:hover, html[data-ui="modern"] .mn-tear:focus-visible { background: rgba(255, 255, 255, .22); color: #fff; }
+    html[data-ui="modern"] .mn-sheet:has(.mn-tear:hover) .mn-title, html[data-ui="modern"] .mn-sheet:has(.mn-tear:focus-visible) .mn-title { text-decoration: line-through wavy rgba(255, 255, 255, .7) 2px; }
     html[data-ui="modern"] .mn-sheet:has(.mn-tear:hover) .mn-body, html[data-ui="modern"] .mn-sheet:has(.mn-tear:focus-visible) .mn-body { opacity: .55; }
     html[data-ui="modern"] .mn-sheet.is-tearing { animation: mn-rip .6s ease; }
     @keyframes mn-rip { 15% { transform: translateX(-6px) rotate(-1deg); } 35% { transform: translateX(7px) rotate(1.2deg); } 55% { transform: translateX(-5px) rotate(-.8deg); } 75% { transform: translateX(4px) rotate(.5deg); } }

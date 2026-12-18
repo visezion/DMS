@@ -147,29 +147,29 @@
     {{-- The keyring repeats the mode line and the three-card chain; the drawers (trust root, code signing, forms) stay below. --}}
     html[data-ui="modern"] [data-cert-chain-classic], html[data-ui="modern"] [data-cert-mode-classic] { display: none !important; }
 
-    html[data-ui="modern"] .mu-only.mu-desk-cert { display: block !important; color: #f1f3f6; margin: 4px 0 18px; animation: mu-cert-in .5s cubic-bezier(.2, .8, .2, 1) both; }
+    html[data-ui="modern"] .mu-only.mu-desk-cert { display: block !important; color: #f4f4f5; margin: 4px 0 18px; animation: mu-cert-in .5s cubic-bezier(.2, .8, .2, 1) both; }
     @keyframes mu-cert-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
     html[data-ui="modern"] .mu-cert-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; text-shadow: 0 1px 8px rgba(0, 0, 0, .55); }
-    html[data-ui="modern"] .mu-cert-eyebrow { margin: 0; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: #5eead4; font-family: var(--mu-mono, ui-monospace, monospace); }
+    html[data-ui="modern"] .mu-cert-eyebrow { margin: 0; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: #f4f4f5; font-family: var(--mu-mono, ui-monospace, monospace); }
     html[data-ui="modern"] .mu-cert-mode { margin: 4px 0 0; font-size: 14px; color: rgba(255, 255, 255, .78); }
     html[data-ui="modern"] .mu-cert-mode strong { color: #fff; }
     html[data-ui="modern"] a.mu-cert-dl:is(:link, :visited) {
-        color: #0b1d1a !important; background: #5eead4; border-radius: 99px; padding: 7px 16px; font-size: 13px; font-weight: 600; text-decoration: none; text-shadow: none;
-        box-shadow: 0 0 0 0 rgba(94, 234, 212, .5); animation: mu-cert-pulse 2.6s ease-out infinite;
+        color: #0b0b0f !important; background: #f4f4f5; border-radius: 99px; padding: 7px 16px; font-size: 13px; font-weight: 600; text-decoration: none; text-shadow: none;
+        box-shadow: 0 0 0 0 rgba(255, 255, 255, .5); animation: mu-cert-pulse 2.6s ease-out infinite;
     }
-    @keyframes mu-cert-pulse { 70% { box-shadow: 0 0 0 12px rgba(94, 234, 212, 0); } 100% { box-shadow: 0 0 0 0 rgba(94, 234, 212, 0); } }
+    @keyframes mu-cert-pulse { 70% { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); } }
 
     html[data-ui="modern"] .mu-cert-ring { position: relative; height: 34px; margin: 0 4% -20px; z-index: 1; pointer-events: none; }
     html[data-ui="modern"] .mu-cert-ring i {
         position: absolute; inset: 0; border-radius: 999px; border: 4px solid transparent;
-        background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0)) padding-box, linear-gradient(110deg, #8aa0bf, #f4f7fb 30%, #7d8da6 55%, #e9eef6 80%, #8aa0bf) border-box;
+        background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0)) padding-box, linear-gradient(110deg, #a1a1aa, #fafafa 30%, #71717a 55%, #e4e4e7 80%, #a1a1aa) border-box;
         box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 2px 6px rgba(0, 0, 0, .35); animation: mu-cert-ring-in .7s cubic-bezier(.2, .8, .2, 1) both;
     }
     @keyframes mu-cert-ring-in { from { opacity: 0; transform: scaleX(.6); } to { opacity: 1; transform: none; } }
 
     html[data-ui="modern"] .mu-cert-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 14px; padding-top: 22px; position: relative; z-index: 2; }
     html[data-ui="modern"] .mu-cert-key {
-        --mu-c: 94, 234, 212; position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; padding: 26px 14px 16px; border-radius: 18px; min-width: 0;
+        --mu-c: 52, 211, 153; position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; padding: 26px 14px 16px; border-radius: 18px; min-width: 0;
         border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(var(--mu-c), .7);
         background: linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--mu-frost, 0) * .30)), rgba(0, 0, 0, calc(.52 + var(--mu-frost, 0) * .30)));
         -webkit-backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)); backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px));
@@ -184,7 +184,7 @@
     @keyframes mu-cert-swing { 0%, 100% { transform: rotate(-1.1deg); } 50% { transform: rotate(1.1deg); } }
     html[data-ui="modern"] .mu-cert-key:hover { animation-play-state: running, paused; transform: translateY(-3px); }
     html[data-ui="modern"] .mu-cert-hook {
-        position: absolute; top: -20px; left: 50%; width: 22px; height: 30px; margin-left: -11px; border-radius: 50%; border: 4px solid #cbd5e4; border-bottom-color: transparent; box-shadow: 0 2px 4px rgba(0, 0, 0, .4);
+        position: absolute; top: -20px; left: 50%; width: 22px; height: 30px; margin-left: -11px; border-radius: 50%; border: 4px solid #d4d4d8; border-bottom-color: transparent; box-shadow: 0 2px 4px rgba(0, 0, 0, .4);
     }
 
     html[data-ui="modern"] .mu-cert-gauge { position: relative; width: 104px; aspect-ratio: 1; }
@@ -219,23 +219,23 @@
     html[data-ui="modern"] .mu-cert-lane { display: flex; align-items: center; flex-wrap: wrap; gap: 0; padding: 6px 0; }
     html[data-ui="modern"] .mu-cert-lane + .mu-cert-lane { border-top: 1px dashed rgba(255, 255, 255, .12); }
     html[data-ui="modern"] .mu-cert-lane__title { flex: 0 0 112px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .6); font-family: var(--mu-mono, ui-monospace, monospace); }
-    html[data-ui="modern"] .mu-cert-node { --mu-c: 94, 234, 212; display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 99px; font-size: 12.5px; color: #fff; border: 1px solid rgba(var(--mu-c), .55); background: rgba(var(--mu-c), .1); }
+    html[data-ui="modern"] .mu-cert-node { --mu-c: 52, 211, 153; display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 99px; font-size: 12.5px; color: #fff; border: 1px solid rgba(var(--mu-c), .55); background: rgba(var(--mu-c), .1); }
     html[data-ui="modern"] .mu-cert-node[data-tone="warn"] { --mu-c: 251, 191, 36; }
     html[data-ui="modern"] .mu-cert-node[data-tone="bad"] { --mu-c: 251, 113, 133; }
     html[data-ui="modern"] .mu-cert-node[data-tone="idle"] { --mu-c: 138, 160, 191; }
     html[data-ui="modern"] .mu-cert-node i { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--mu-c)); box-shadow: 0 0 7px rgb(var(--mu-c)); }
     html[data-ui="modern"] .mu-cert-node b { font-family: var(--mu-mono, ui-monospace, monospace); color: rgb(var(--mu-c)); }
     html[data-ui="modern"] .mu-cert-link {
-        flex: 0 1 44px; min-width: 18px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, rgba(94, 234, 212, .15), rgba(94, 234, 212, .95), rgba(94, 234, 212, .15)); background-size: 200% 100%;
+        flex: 0 1 44px; min-width: 18px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .95), rgba(255, 255, 255, .15)); background-size: 200% 100%;
         animation: mu-cert-flow 2.4s linear infinite;
     }
     @keyframes mu-cert-flow { to { background-position: -200% 0; } }
 
     {{-- The drawers: the classic cards and forms below the keyring, restyled as vault drawers. --}}
-    html[data-ui="modern"] #trust-root, html[data-ui="modern"] #code-signing { border-left: 3px solid rgba(94, 234, 212, .7) !important; scroll-margin-top: 80px; }
+    html[data-ui="modern"] #trust-root, html[data-ui="modern"] #code-signing { border-left: 3px solid rgba(255, 255, 255, .7) !important; scroll-margin-top: 80px; }
     html[data-ui="modern"] #mu-cert-renew, html[data-ui="modern"] #mu-cert-mtls { scroll-margin-top: 80px; }
     html[data-ui="modern"] #trust-root:target, html[data-ui="modern"] #code-signing:target, html[data-ui="modern"] #mu-cert-renew:target, html[data-ui="modern"] #mu-cert-mtls:target { animation: mu-cert-target 1.6s ease-out; }
-    @keyframes mu-cert-target { 0% { box-shadow: 0 0 0 0 rgba(94, 234, 212, .8); } 100% { box-shadow: 0 0 0 22px rgba(94, 234, 212, 0); } }
+    @keyframes mu-cert-target { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .8); } 100% { box-shadow: 0 0 0 22px rgba(255, 255, 255, 0); } }
 
     @media (max-width: 720px) {
         html[data-ui="modern"] .mu-cert-ring { display: none; }

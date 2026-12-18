@@ -45,7 +45,7 @@
     {{-- Hidden in the modern view: the classic hero, the Gallery/Table tools and the table view (the badges are the gallery; edit and delete live on them). --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-classic], html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-bar], html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-table] { display: none !important; }
 
-    html[data-ui="modern"] .mu-only.mu-desk-ub { display: block !important; margin: 4px 0 6px; color: #f1f3f6; }
+    html[data-ui="modern"] .mu-only.mu-desk-ub { display: block !important; margin: 4px 0 6px; color: #f4f4f5; }
     html[data-ui="modern"] .mu-desk-ub h2 { margin: 0; color: #fff; letter-spacing: -.02em; text-shadow: 0 2px 14px rgba(0, 0, 0, .45); }
     html[data-ui="modern"] .mu-desk-ub a:is(:link, :visited) { text-decoration: none; }
 
@@ -53,13 +53,13 @@
     html[data-ui="modern"] .mu-ubh { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 8px 22px; align-items: center; padding: 4px 4px 0; animation: mu-ub-rise .6s cubic-bezier(.2, .8, .2, 1) backwards; }
     html[data-ui="modern"] .mu-ubh__art { width: 96px; height: 120px; overflow: visible; }
     html[data-ui="modern"] .mu-ubh__swing { transform-box: view-box; transform-origin: 60px 0; animation: mu-ub-pendulum 5.5s ease-in-out infinite; }
-    html[data-ui="modern"] .mu-ubh__strap { fill: #2dd4bf; opacity: .9; }
-    html[data-ui="modern"] .mu-ubh__clip { fill: #cbd5e1; }
+    html[data-ui="modern"] .mu-ubh__strap { fill: #d4d4d8; opacity: .9; }
+    html[data-ui="modern"] .mu-ubh__clip { fill: #d4d4d8; }
     html[data-ui="modern"] .mu-ubh__card { fill: rgba(255, 255, 255, .12); stroke: rgba(255, 255, 255, .55); stroke-width: 1.5; }
     html[data-ui="modern"] .mu-ubh__slot { fill: rgba(0, 0, 0, .55); }
-    html[data-ui="modern"] .mu-ubh__face { fill: rgba(94, 234, 212, .35); stroke: rgba(255, 255, 255, .7); stroke-width: 1.5; }
+    html[data-ui="modern"] .mu-ubh__face { fill: rgba(255, 255, 255, .35); stroke: rgba(255, 255, 255, .7); stroke-width: 1.5; }
     html[data-ui="modern"] .mu-ubh__line { fill: rgba(255, 255, 255, .4); }
-    html[data-ui="modern"] .mu-ubh__led { fill: #5eead4; filter: drop-shadow(0 0 4px #5eead4); animation: mu-ub-blink 2.6s ease-in-out infinite; }
+    html[data-ui="modern"] .mu-ubh__led { fill: #f4f4f5; filter: drop-shadow(0 0 4px #f4f4f5); animation: mu-ub-blink 2.6s ease-in-out infinite; }
     @keyframes mu-ub-pendulum { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
     @keyframes mu-ub-blink { 50% { opacity: .35; } }
     @keyframes mu-ub-rise { from { opacity: 0; transform: translateY(14px); } }
@@ -67,14 +67,14 @@
     html[data-ui="modern"] .mu-ubh__title p { margin: 8px 0 0; font-size: 14.5px; color: rgba(255, 255, 255, .74); max-width: 52ch; }
     html[data-ui="modern"] .mu-ubh__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
     html[data-ui="modern"] :is(.mu-ubh__cta, .mu-ubh__ghost) { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 99px; font-size: 14px; font-weight: 600; cursor: pointer; color: #fff !important; border: 1px solid rgba(255, 255, 255, .34); border-top-color: rgba(255, 255, 255, .65); background: rgba(255, 255, 255, .12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 10px 26px rgba(0, 0, 0, .25); transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), background .2s; }
-    html[data-ui="modern"] .mu-ubh__cta { background: linear-gradient(135deg, rgba(45, 212, 191, .55), rgba(20, 184, 166, .35)); border-color: rgba(94, 234, 212, .6); }
+    html[data-ui="modern"] .mu-ubh__cta { background: linear-gradient(135deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .35)); border-color: rgba(255, 255, 255, .6); }
     html[data-ui="modern"] :is(.mu-ubh__cta, .mu-ubh__ghost):hover { transform: translateY(-2px) scale(1.03); background: rgba(255, 255, 255, .26); }
     html[data-ui="modern"] .mu-ubh__chips { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
     html[data-ui="modern"] .mu-ubh__chips li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 99px; font-size: 13px; color: rgba(255, 255, 255, .86); border: 1px solid rgba(255, 255, 255, .15); border-top-color: rgba(255, 255, 255, .3); background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
     html[data-ui="modern"] .mu-ubh__chips strong { color: #fff; font-variant-numeric: tabular-nums; }
     html[data-ui="modern"] .mu-ubh__chips li[data-warn="1"] { color: #fde68a; border-color: rgba(251, 191, 36, .45); }
     html[data-ui="modern"] .mu-ubh__chips i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .3); }
-    html[data-ui="modern"] .mu-ubh__chips li[data-lit="1"] i { background: #5eead4; box-shadow: 0 0 10px rgba(94, 234, 212, .85); animation: mu-ub-blink 2.6s ease-in-out infinite; }
+    html[data-ui="modern"] .mu-ubh__chips li[data-lit="1"] i { background: #34d399; box-shadow: 0 0 10px rgba(52, 211, 153, .85); animation: mu-ub-blink 2.6s ease-in-out infinite; }
 
     {{-- The wall --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-wall][data-ub-wall] { background: none !important; background-color: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin-top: 6px !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
@@ -85,7 +85,7 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub] {
         position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; align-content: start; padding: 30px 18px 18px; border-radius: 26px !important; color: #fff;
         border: 1px solid rgba(255, 255, 255, .2); border-top-color: rgba(255, 255, 255, .45);
-        background: linear-gradient(180deg, hsla(var(--ub-h), 85%, 62%, .26), transparent 150px), linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--mu-frost, 0) * .30)), rgba(0, 0, 0, calc(.52 + var(--mu-frost, 0) * .30))) !important;
+        background: linear-gradient(180deg, hsla(var(--ub-h), 0%, 62%, .26), transparent 150px), linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--mu-frost, 0) * .30)), rgba(0, 0, 0, calc(.52 + var(--mu-frost, 0) * .30))) !important;
         -webkit-backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)); backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px));
         box-shadow: 0 22px 46px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .22);
         transform-origin: 50% -70px; transform: perspective(900px) rotateX(var(--ub-rx, 0deg)) rotateY(var(--ub-ry, 0deg));
@@ -95,17 +95,17 @@
     }
     @keyframes mu-ub-swing { 0%, 100% { rotate: -.8deg; } 50% { rotate: .8deg; } }
     @keyframes mu-ub-drop { from { opacity: 0; translate: 0 -40px; } }
-    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub]:hover { animation: mu-ub-drop .01s backwards; rotate: 0deg; transition-duration: .12s, .3s, .5s; box-shadow: 0 34px 60px rgba(0, 0, 0, .5), 0 0 0 1px rgba(94, 234, 212, .25), inset 0 1px 0 rgba(255, 255, 255, .3); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub]:hover { animation: mu-ub-drop .01s backwards; rotate: 0deg; transition-duration: .12s, .3s, .5s; box-shadow: 0 34px 60px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .25), inset 0 1px 0 rgba(255, 255, 255, .3); }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub] > :not(.mu-ub-glare, .mu-ub-holo, .mu-ub-mfa, svg) { margin: 0 !important; }
 
     {{-- Lanyard: a ring, the strap in the user's own color (gray when the account is inactive), and a metal clip --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub]::before {
         content: ""; position: absolute; left: 0; right: 0; top: -72px; height: 90px; pointer-events: none; z-index: -1;
         background:
-            linear-gradient(#f1f5f9, #94a3b8) 50% 68px / 22px 13px no-repeat,
+            linear-gradient(#f4f4f5, #a1a1aa) 50% 68px / 22px 13px no-repeat,
             repeating-linear-gradient(135deg, rgba(255, 255, 255, .16) 0 5px, transparent 5px 10px) 50% 14px / 18px 56px no-repeat,
-            linear-gradient(90deg, hsl(var(--ub-h), 70%, 34%), hsl(var(--ub-h), 80%, 54%) 50%, hsl(var(--ub-h), 70%, 34%)) 50% 14px / 18px 56px no-repeat,
-            radial-gradient(circle, transparent 4px, #cbd5e1 5px 7px, transparent 8px) 50% 0 / 18px 18px no-repeat;
+            linear-gradient(90deg, hsl(var(--ub-h), 0%, 34%), hsl(var(--ub-h), 0%, 54%) 50%, hsl(var(--ub-h), 0%, 34%)) 50% 14px / 18px 56px no-repeat,
+            radial-gradient(circle, transparent 4px, #d4d4d8 5px 7px, transparent 8px) 50% 0 / 18px 18px no-repeat;
     }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub][data-ub-on="0"]::before { filter: grayscale(1) brightness(.75); }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub]::after { content: ""; position: absolute; left: 50%; top: 13px; width: 54px; height: 8px; margin-left: -27px; border-radius: 99px; background: rgba(0, 0, 0, .6); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .8), 0 1px 0 rgba(255, 255, 255, .25); pointer-events: none; }
@@ -113,29 +113,29 @@
     {{-- Glare and hologram seal --}}
     html[data-ui="modern"] .mu-only.mu-ub-glare { position: absolute; inset: 0; display: block !important; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(circle at var(--ub-gx, 50%) var(--ub-gy, 0%), rgba(255, 255, 255, .24), transparent 55%); }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub]:hover .mu-ub-glare { opacity: 1; }
-    html[data-ui="modern"] .mu-only.mu-ub-holo { position: absolute; right: 16px; bottom: 16px; width: 28px; height: 28px; display: block !important; border-radius: 50%; pointer-events: none; opacity: .75; background: conic-gradient(from 0deg, #5eead4, #a5b4fc, #f9a8d4, #fde68a, #5eead4); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .35), 0 0 12px rgba(165, 180, 252, .4); transition: transform .8s; }
+    html[data-ui="modern"] .mu-only.mu-ub-holo { position: absolute; right: 16px; bottom: 16px; width: 28px; height: 28px; display: block !important; border-radius: 50%; pointer-events: none; opacity: .75; background: conic-gradient(from 0deg, #f4f4f5, #a1a1aa, #a1a1aa, #fafafa, #f4f4f5); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .35), 0 0 12px rgba(255, 255, 255, .4); transition: transform .8s; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub]:hover .mu-ub-holo { transform: rotate(180deg) scale(1.12); }
 
     {{-- Corner lights: active on the right, MFA on the left --}}
     html[data-ui="modern"] .mu-only.mu-ub-mfa { position: absolute; left: 16px; top: 30px; display: inline-flex !important; align-items: center; gap: 6px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
     html[data-ui="modern"] .mu-ub-mfa i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .22); }
-    html[data-ui="modern"] .mu-ub-mfa[data-on="1"] { color: #99f6e4; }
-    html[data-ui="modern"] .mu-ub-mfa[data-on="1"] i { background: #5eead4; box-shadow: 0 0 9px #5eead4; }
+    html[data-ui="modern"] .mu-ub-mfa[data-on="1"] { color: #d4d4d8; }
+    html[data-ui="modern"] .mu-ub-mfa[data-on="1"] i { background: #34d399; box-shadow: 0 0 9px #34d399; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-status] { position: absolute; right: 14px; top: 26px; padding: 0 !important; gap: 6px; background: none !important; border: 0 !important; box-shadow: none !important; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .6) !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-status] > svg, html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-status] > .ds-icon { display: none; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-status]::before { content: ""; order: -1; width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .22); }
-    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub][data-ub-on="1"] [data-ub-status] { color: #99f6e4 !important; }
-    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub][data-ub-on="1"] [data-ub-status]::before { background: #5eead4; box-shadow: 0 0 9px #5eead4; animation: mu-ub-blink 2.6s ease-in-out infinite; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub][data-ub-on="1"] [data-ub-status] { color: #d4d4d8 !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub][data-ub-on="1"] [data-ub-status]::before { background: #34d399; box-shadow: 0 0 9px #34d399; animation: mu-ub-blink 2.6s ease-in-out infinite; }
 
     {{-- Identity --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-id] { grid-column: 1 / -1; display: flex !important; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding-top: 22px; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-id] > div, html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-id] > div > div { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; max-width: 100%; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-avatar] {
         width: 88px !important; height: 88px !important; border-radius: 50% !important; font-size: 38px !important; font-weight: 700; color: #fff !important; text-shadow: 0 2px 8px rgba(0, 0, 0, .4);
-        background: radial-gradient(circle at 30% 24%, hsl(var(--ub-h), 85%, 72%), hsl(var(--ub-h), 70%, 42%) 58%, hsl(var(--ub-h), 70%, 22%)) !important; border: 3px solid rgba(255, 255, 255, .85);
+        background: radial-gradient(circle at 30% 24%, hsl(var(--ub-h), 0%, 72%), hsl(var(--ub-h), 0%, 42%) 58%, hsl(var(--ub-h), 0%, 22%)) !important; border: 3px solid rgba(255, 255, 255, .85);
         box-shadow: 0 0 0 6px rgba(255, 255, 255, .08), 0 12px 26px rgba(0, 0, 0, .45);
     }
-    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub][data-ub-on="1"] [data-ub-avatar] { box-shadow: 0 0 0 6px rgba(94, 234, 212, .18), 0 0 26px rgba(94, 234, 212, .3), 0 12px 26px rgba(0, 0, 0, .45); }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub][data-ub-on="1"] [data-ub-avatar] { box-shadow: 0 0 0 6px rgba(255, 255, 255, .18), 0 0 26px rgba(255, 255, 255, .3), 0 12px 26px rgba(0, 0, 0, .45); }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub][data-ub-on="0"] [data-ub-avatar] { filter: grayscale(.85); }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-who] { gap: 3px !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-who] h4 { font-size: 19px; font-weight: 700; color: #fff !important; max-width: 100%; }
@@ -148,7 +148,7 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-facts] p:first-child { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .55) !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-facts] p + p { font-size: 14px; font-weight: 600; color: #fff !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-roles] { grid-column: 1 / -1; display: flex; flex-wrap: wrap !important; justify-content: center; gap: 6px !important; }
-    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-roles] > span:not(.ds-badge) { padding: 3px 11px !important; border-radius: 99px; font-size: 12px !important; color: #ccfbf1 !important; background: rgba(45, 212, 191, .14) !important; border: 1px solid rgba(94, 234, 212, .4) !important; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-roles] > span:not(.ds-badge) { padding: 3px 11px !important; border-radius: 99px; font-size: 12px !important; color: #d4d4d8 !important; background: rgba(255, 255, 255, .14) !important; border: 1px solid rgba(255, 255, 255, .4) !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-ub-roles] > .ds-badge[data-tone="danger"] { background: rgba(251, 113, 133, .16); box-shadow: 0 0 14px rgba(251, 113, 133, .25); }
 
     {{-- The badge menu: Edit User flips the badge open, Delete User stays a separate, confirmed form --}}

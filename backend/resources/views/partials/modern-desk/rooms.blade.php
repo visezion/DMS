@@ -138,7 +138,7 @@
     html[data-ui="modern"] [data-room-grid] { display: none !important; }
 
     html[data-ui="modern"] .mu-only.mu-desk-rooms {
-        --mu-on: 129, 240, 190; --mu-warm: 253, 224, 140; --mu-strict: 251, 191, 36;
+        --mu-on: 52, 211, 153; --mu-warm: 253, 224, 140; --mu-strict: 251, 191, 36;
         display: grid !important; gap: 18px; margin-bottom: 20px; padding: 20px; border-radius: 20px; color: #f1f3f6;
         border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .38);
         background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);

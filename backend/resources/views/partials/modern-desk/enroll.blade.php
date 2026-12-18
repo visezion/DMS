@@ -26,10 +26,10 @@
     {{-- The three steps: stagger in, then light up one after another, with a line drawing from step to step. --}}
     @keyframes mu-enroll-step-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
     @keyframes mu-enroll-step-lit {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
-        35% { box-shadow: 0 0 0 1px rgba(56, 189, 248, .75), 0 0 18px rgba(56, 189, 248, .35); }
+        0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+        35% { box-shadow: 0 0 0 1px rgba(255, 255, 255, .6), 0 0 18px rgba(255, 255, 255, .22); }
     }
-    @keyframes mu-enroll-step-label { 35% { color: #7dd3fc; text-shadow: 0 0 8px rgba(56, 189, 248, .7); } }
+    @keyframes mu-enroll-step-label { 35% { color: #fff; text-shadow: 0 0 8px rgba(255, 255, 255, .5); } }
     @keyframes mu-enroll-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
     html[data-ui="modern"] .enroll-feature-panel > .grid > div {
         position: relative;
@@ -47,7 +47,7 @@
     @media (min-width: 640px) {
         html[data-ui="modern"] .enroll-feature-panel > .grid > div:not(:last-child)::after {
             content: ""; position: absolute; top: 50%; left: 100%; width: 12px; height: 2px; margin-top: -1px; border-radius: 2px; pointer-events: none;
-            background: linear-gradient(90deg, rgba(56, 189, 248, .8), rgba(56, 189, 248, .25));
+            background: linear-gradient(90deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, .2));
             transform-origin: left center; animation: mu-enroll-line .4s ease-out backwards;
         }
         html[data-ui="modern"] .enroll-feature-panel > .grid > div:nth-child(1)::after { animation-delay: 1.65s; }
@@ -60,10 +60,10 @@
     html[data-ui="modern"] .enroll-feature-panel > div:first-child > div:first-child > p:first-child::before,
     html[data-ui="modern"] .enroll-feature-panel > div:first-child > div:first-child > p:first-child::after {
         content: ""; position: absolute; left: 100%; top: 50%; width: 7px; height: 7px; margin: -3px 0 0 10px; border-radius: 50%;
-        background: #38bdf8; pointer-events: none;
+        background: #f4f4f5; pointer-events: none;
     }
     html[data-ui="modern"] .enroll-feature-panel > div:first-child > div:first-child > p:first-child::before { animation: mu-enroll-ping 3.6s ease-out 1.5s infinite; opacity: 0; }
-    html[data-ui="modern"] .enroll-feature-panel > div:first-child > div:first-child > p:first-child::after { box-shadow: 0 0 8px rgba(56, 189, 248, .8); animation: mu-enroll-fade .4s ease-out .9s backwards; }
+    html[data-ui="modern"] .enroll-feature-panel > div:first-child > div:first-child > p:first-child::after { box-shadow: 0 0 8px rgba(255, 255, 255, .6); animation: mu-enroll-fade .4s ease-out .9s backwards; }
 
     {{-- The primary button: a slow shimmer sweeping across, a spring on hover, a press. --}}
     @keyframes mu-enroll-shimmer { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(220%); } }
@@ -73,7 +73,7 @@
         background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .38), transparent);
         transform: translateX(-120%); animation: mu-enroll-shimmer 5.5s ease-in-out 2.4s infinite;
     }
-    html[data-ui="modern"] #browser-one-click-install:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(14, 165, 233, .35); }
+    html[data-ui="modern"] #browser-one-click-install:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(255, 255, 255, .22); }
     html[data-ui="modern"] #browser-one-click-install:active:not(:disabled) { transform: translateY(0) scale(.97); }
     html[data-ui="modern"] #browser-one-click-install:disabled::after { animation: none; opacity: 0; }
 
@@ -94,7 +94,7 @@
 
     {{-- Recent tokens: rows slide in one by one; an active token breathes softly. --}}
     @keyframes mu-enroll-row { from { opacity: 0; transform: translateX(-10px); } }
-    @keyframes mu-enroll-breathe { 50% { box-shadow: 0 0 10px rgba(56, 189, 248, .55); } }
+    @keyframes mu-enroll-breathe { 50% { box-shadow: 0 0 10px rgba(255, 255, 255, .4); } }
     html[data-ui="modern"] .enroll-table-panel tbody tr { animation: mu-enroll-row .4s ease-out backwards; transition: background-color .2s ease; }
     html[data-ui="modern"] .enroll-table-panel tbody tr:nth-child(1) { animation-delay: .6s; }
     html[data-ui="modern"] .enroll-table-panel tbody tr:nth-child(2) { animation-delay: .68s; }
