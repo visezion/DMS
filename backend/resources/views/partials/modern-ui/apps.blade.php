@@ -127,9 +127,9 @@
     html[data-ui="modern"] body.admin-layout-shell[data-mu-app="security"] .mu-appnav .ds-tab { font-family: var(--mu-mono); font-size: 12.5px; border-radius: 6px; }
     html[data-ui="modern"] body.admin-layout-shell[data-mu-app="security"] .mu-appnav .ds-tab.is-active { box-shadow: inset 3px 0 0 rgb(var(--acc)); }
 
-    {{-- Automation: a floating tab bar at the bottom of the window, above the search bar. --}}
+    {{-- Automation: a floating tab bar at the bottom of the window. --}}
     html[data-ui="modern"] body.admin-layout-shell[data-mu-app="automation"] .mu-appnav {
-        order: 2; position: sticky; bottom: 72px; z-index: 23; align-self: center; max-height: none; overflow: visible; padding: 0; margin: 4px 0 6px; border-right: 0;
+        order: 2; position: sticky; bottom: 14px; z-index: 23; align-self: center; max-height: none; overflow: visible; padding: 0; margin: 4px 0 6px; border-right: 0;
     }
     html[data-ui="modern"] body.admin-layout-shell[data-mu-app="automation"] .mu-appbody > .ds-page { order: 1; }
     html[data-ui="modern"] body.admin-layout-shell[data-mu-app="automation"] .mu-appnav__title { display: none; }

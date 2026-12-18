@@ -22,6 +22,8 @@ The release workflow copies the section of a version into its GitHub release, so
   at the top left, or Alt+Space). 65 unit tests and a self-test that renders the sign-in page. Not yet tried by hand: the
   first-start dialog, the window menu, the keyboard shortcuts, light mode and the link hand-off. The exe is unsigned, so
   SmartScreen warns and Smart App Control blocks it.
+- **Modern view: no search bar at the foot of the window.** Pages end with their own content; the search in the top bar
+  and Ctrl K still open the quick search. The Automation tab bar now floats at the foot of the window.
 - **Software packages page, Modern view.** Every package appears once, as a card with its latest version, versions,
   deployments and last update, Open Package, and Delete in the card menu (it presses the package's own Delete form, so the
   same confirmation appears, now in Turkish too and only once). The Popular row and the classic cards that repeated the

@@ -57,7 +57,7 @@
     @keyframes mu-spark { to { transform: rotate(var(--a)) translateX(var(--d)) scale(.2); opacity: 0; } }
 
     {{-- The pressed control squashes and springs back. --}}
-    html[data-ui="modern"] body.admin-layout-shell :is(.ds-btn, .ds-tab, .ds-nav-link, .ds-nav-summary, .mu-tile, .mu-topo__node, .mu-chipbtn, .mu-segs button, .mu-commandbar):active { transform: scale(.95); transition: transform .06s; }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-btn, .ds-tab, .ds-nav-link, .ds-nav-summary, .mu-tile, .mu-topo__node, .mu-chipbtn, .mu-segs button):active { transform: scale(.95); transition: transform .06s; }
     html[data-ui="modern"] body.admin-layout-shell .mu-pressed { animation: mu-jelly .5s cubic-bezier(.2, .8, .2, 1); }
     @keyframes mu-jelly { 0% { transform: scale(.93); } 35% { transform: scale(1.05); } 65% { transform: scale(.985); } 100% { transform: none; } }
 

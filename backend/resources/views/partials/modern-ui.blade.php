@@ -244,17 +244,6 @@
     html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__tools button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
     html[data-ui="modern"] body.admin-layout-shell .mu-titlebar__tools button[aria-pressed="true"] { color: var(--mu-teal); }
     html[data-ui="modern"] body.admin-layout-shell .ds-page { zoom: var(--mu-zoom, 1); padding: 22px 26px 26px; gap: 18px; view-transition-name: mu-page; }
-    {{-- Command bar at the foot of the window, like a prompt: opens the quick search. --}}
-    html[data-ui="modern"] body.admin-layout-shell .mu-commandbar {
-        display: flex !important; align-items: center; gap: 12px; position: sticky; bottom: 14px; z-index: 24; margin: 4px 22px 16px; height: 46px; padding: 0 10px 0 16px;
-        border-radius: 14px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .5); background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(14, 16, 24, .42)); color: #dbe3ec; font-size: 13.5px; text-align: left; cursor: text;
-        box-shadow: 0 14px 40px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-        transition: border-color .15s ease, box-shadow .15s ease;
-    }
-    html[data-ui="modern"] body.admin-layout-shell .mu-commandbar span { flex: 1; }
-    html[data-ui="modern"] body.admin-layout-shell .mu-commandbar .ds-icon { color: var(--mu-teal); }
-    html[data-ui="modern"] body.admin-layout-shell .mu-commandbar kbd { font: 11px var(--mu-mono); padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .18); color: #cbd5e1; }
-    html[data-ui="modern"] body.admin-layout-shell .mu-commandbar:hover { border-color: rgba(232, 238, 246, .45); box-shadow: 0 14px 40px rgba(0, 0, 0, .45), 0 0 24px rgba(232, 238, 246, .14); color: #e5e9ef; }
 
     {{-- ---- Inside the window: an app, not a dashboard. Flat sections on the window glass, hairlines, mono details ------- --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page-header { align-items: center; padding: 2px 0 16px; border-bottom: 1px solid rgba(255, 255, 255, .08); background: none !important; }
@@ -451,11 +440,9 @@
         html[data-ui="modern"] body.admin-layout-shell :is(.mu-clock, .mu-menubar-brand > span:last-child, .mu-titlebar__tools, .mu-titlebar__app) { display: none !important; }
         html[data-ui="modern"] body.admin-layout-shell .ds-topbar .ds-search-btn { min-width: 0; }
         html[data-ui="modern"] body.admin-layout-shell .ds-page { padding: 16px 14px 18px; }
-        html[data-ui="modern"] body.admin-layout-shell .mu-commandbar { margin: 4px 10px 10px; }
-        html[data-ui="modern"] body.admin-layout-shell .mu-commandbar kbd { display: none; }
     }
     @media print {
-        html[data-ui="modern"] :is(.mu-wall, .mu-wall-cap, .mu-titlebar, .mu-commandbar) { display: none !important; }
+        html[data-ui="modern"] :is(.mu-wall, .mu-wall-cap, .mu-titlebar) { display: none !important; }
         html[data-ui="modern"] body.admin-layout-shell .ds-main { margin: 0; }
         html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
     }

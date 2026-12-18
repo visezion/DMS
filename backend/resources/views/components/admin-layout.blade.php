@@ -712,7 +712,6 @@
 
             {{ $slot }}
         </div>
-        <button type="button" class="mu-only mu-commandbar" data-cmdk-open aria-haspopup="dialog"><x-icon name="search" :size="16" /><span>Search, open a page or a PC</span><kbd translate="no">Ctrl K</kbd></button>
     </main>
     </div>
 <div id="kill-switch-modal" class="modal-backdrop hidden fixed inset-0 z-[115] px-4">

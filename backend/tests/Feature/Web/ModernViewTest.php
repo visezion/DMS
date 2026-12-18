@@ -26,11 +26,13 @@ class ModernViewTest extends TestCase
             $this->assertStringContainsString('<span class="mu-when-classic">Modern view</span>', $html, $name);
             $this->assertStringContainsString('class="mu-wall"', $html, $name);
             $this->assertStringContainsString('data-mu-clock', $html, $name);
-            // The desktop: a window title bar with text size and width controls, and the search bar at the foot of the window.
+            // The desktop: a window title bar with text size and width controls; no search bar at the foot of the window
+            // (the search in the top bar and Ctrl K open the quick search).
             $this->assertStringContainsString('class="mu-only mu-titlebar"', $html, $name);
             $this->assertStringContainsString('data-mu-zoom="1"', $html, $name);
             $this->assertStringContainsString('data-mu-wide', $html, $name);
-            $this->assertStringContainsString('class="mu-only mu-commandbar" data-cmdk-open', $html, $name);
+            $this->assertStringNotContainsString('mu-commandbar', $html, $name);
+            $this->assertStringContainsString('class="ds-search-btn" data-cmdk-open', $html, $name);
             $this->assertStringContainsString('images/wallpapers/painting-cole-consummation.jpg', $html, $name);
             // Each page as an app: the script that moves the page's link tabs into the window's sidebar, and safe prefetch.
             $this->assertStringContainsString("side.className = 'mu-appnav'", $html, $name);
@@ -200,7 +202,6 @@ class ModernViewTest extends TestCase
         $this->assertStringContainsString('Modern görünüm', $html);
         $this->assertStringContainsString('Klasik görünüm', $html);
         $this->assertStringContainsString('Klasik ve modern görünüm arasında geçiş yapın', $html);
-        $this->assertStringContainsString('Arayın, bir sayfa veya bilgisayar açın', $html);
         $this->assertStringContainsString('Daha büyük yazı', $html);
     }
 
