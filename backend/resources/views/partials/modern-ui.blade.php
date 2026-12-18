@@ -1,6 +1,6 @@
 {{--
-    Modern view: the same pages, forms and permissions as the classic view, redrawn in the Command Center look: an icon rail
-    that opens into the full menu, a floating top bar with a live clock, smoky black glass windows over a wallpaper, a glass
+    Modern view: the same pages, forms and permissions as the classic view, redrawn in the Command Center look: an icon dock
+    (each icon opens its app; the app's pages are in a menu card beside the window), a floating top bar with a live clock, smoky black glass windows over a wallpaper, a glass
     page header with an orbit ring around its icon, teal accents and quick motion. It is a second skin, switched per browser
     (localStorage "dms-ui", set by partials/theme-init before the page paints); nothing here changes what a page does.
     Every rule is scoped to html[data-ui="modern"], so the classic view is untouched. Modern always uses the dark theme,
@@ -131,7 +131,8 @@
     html[data-ui="modern"] body.admin-layout-shell .mu-clock__dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; animation: mu-pulse 2.4s ease-in-out infinite; }
     @keyframes mu-pulse { 50% { box-shadow: 0 0 2px #34d399; opacity: .6; } }
 
-    {{-- ---- Dock: a slim floating capsule of icons; pointing at it (or tabbing into it) opens the full menu -------------- --}}
+    {{-- ---- Dock: a slim floating capsule of icons. It never opens into the full menu: an icon opens its app's home screen,
+         a name tip shows beside it, and the app's pages are in the menu card beside the window (modern-ui/group-menu). --}}
     @media (min-width: 1024px) {
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar {
             position: fixed; left: 14px; top: 50%; translate: 0 -50%; height: auto; max-height: calc(100vh - 72px); width: 58px; z-index: 46;
@@ -139,21 +140,16 @@
             background: linear-gradient(180deg, rgba(22, 22, 28, .62), rgba(8, 8, 12, .70)) !important; border: 1px solid rgba(255, 255, 255, .16) !important; border-top-color: rgba(255, 255, 255, .28) !important;
             box-shadow: 0 18px 50px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12);
             backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
-            transition: width .2s var(--mu-ease), border-radius .2s var(--mu-ease), box-shadow .2s var(--mu-ease);
             view-transition-name: mu-sidebar;
         }
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar::-webkit-scrollbar { display: none; }
-        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:is(:hover, :focus-within) {
-            width: 290px; border-radius: 20px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .2) transparent;
-            background: linear-gradient(180deg, rgba(18, 18, 24, .92), rgba(6, 6, 10, .94)) !important; box-shadow: 0 30px 90px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .12);
-        }
-        {{-- Contents keep one width, so opening only reveals them (no reflow while the capsule grows). --}}
+        {{-- Contents keep one width; the capsule shows only their icon column. --}}
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar > * { width: 290px; flex-shrink: 0; box-sizing: border-box; }
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar > .mu-home { width: 264px; }
-        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:not(:hover):not(:focus-within) :is(.ds-nav-text, .ds-nav-label, .ds-nav-chevron, .ds-brand-name, .ds-nav-tag) { opacity: 0; }
-        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:not(:hover):not(:focus-within) .ds-nav-group > ul { display: none; }
-        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar:not(:hover):not(:focus-within) :is(.ds-nav > ul > li > .ds-nav-link, .ds-nav-summary, .mu-home) { width: 42px; }
-        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-text, .ds-nav-label, .ds-nav-chevron) { transition: opacity .14s ease .04s; white-space: nowrap; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-text, .ds-nav-label, .ds-nav-chevron, .ds-brand-name, .ds-nav-tag) { opacity: 0; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar .ds-nav-group > ul { display: none; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav > ul > li > .ds-nav-link, .ds-nav-summary, .mu-home) { width: 42px; }
+        html[data-ui="modern"] body.admin-layout-shell .ds-sidebar :is(.ds-nav-text, .ds-nav-label, .ds-nav-chevron) { white-space: nowrap; }
         {{-- The brand lives in the menu bar now. --}}
         html[data-ui="modern"] body.admin-layout-shell .ds-sidebar .ds-brand { display: none; }
     }

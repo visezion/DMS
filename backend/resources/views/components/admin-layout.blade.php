@@ -454,6 +454,7 @@
         <a href="{{ route('admin.command-center') }}" class="ds-nav-link mu-only mu-home" @if(request()->routeIs('admin.command-center')) aria-current="page" @endif><x-icon name="layout-grid" :size="18" /> <span class="ds-nav-text">Command Center</span></a>
         @include('partials.admin-nav', ['navGroups' => $navGroups])
     </aside>
+    @include('partials.modern-ui.group-menu', ['group' => $muAppGroup])
 
     <main class="ds-main" data-mu-app="{{ $muApp }}">
         <header class="ds-topbar">
@@ -1273,6 +1274,14 @@
             });
             if (!bar) return;
             var node = bar.parentNode && bar.parentNode.classList.contains('ds-module-menu') ? bar.parentNode : bar;
+            // A section menu that only repeats the app's menu card (modern-ui/group-menu) is hidden instead of moved.
+            var card = document.querySelector('.mu-groupmenu');
+            if (card) {
+                var inCard = {};
+                card.querySelectorAll('a[href]').forEach(function (a) { inCard[a.pathname] = true; });
+                var repeats = Array.prototype.every.call(bar.querySelectorAll('a[href]'), function (a) { return inCard[a.pathname] === true; });
+                if (repeats) { node.classList.add('mu-same-as-card'); return; }
+            }
             appMoved = { node: node, parent: node.parentNode, next: node.nextSibling };
             var appBody = document.createElement('div');
             appBody.className = 'mu-appbody';

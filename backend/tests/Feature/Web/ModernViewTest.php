@@ -65,6 +65,31 @@ class ModernViewTest extends TestCase
         }
     }
 
+    public function test_the_dock_opens_each_app_and_the_app_pages_are_in_a_menu_card(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.devices'))->assertOk()->getContent();
+        // Every dock group knows its app's home screen.
+        $this->assertStringContainsString('data-nav-group="devices" data-mu-home="'.route('admin.devices').'"', $html);
+        $this->assertStringContainsString('data-nav-group="people" data-mu-home="'.route('admin.helpdesk.index').'"', $html);
+        $this->assertStringContainsString('data-nav-group="settings" data-mu-home="'.route('admin.settings.all').'"', $html);
+        // The card of the open app: its pages, the open one marked, and counts beside the pages that have one.
+        $this->assertMatchesRegularExpression('/<nav class="mu-only mu-groupmenu" aria-label="Pages in this app" data-mu-group="devices">/', $html);
+        $this->assertMatchesRegularExpression('/mu-groupmenu__item is-active" href="'.preg_quote(route('admin.devices'), '/').'"\s+aria-current="page"\s*>/', $html);
+        $this->assertMatchesRegularExpression('/<span class="mu-groupmenu__label">Groups<\/span>\s*<span class="mu-groupmenu__count" translate="no">0<\/span>/', $html);
+        $this->assertStringContainsString("window.location.assign(home)", $html);
+
+        // The dock never opens into the long menu any more.
+        $css = (string) file_get_contents(resource_path('views/partials/modern-ui.blade.php'));
+        $this->assertStringNotContainsString('.ds-sidebar:is(:hover, :focus-within)', $css);
+        $this->assertStringNotContainsString(':not(:hover):not(:focus-within)', $css);
+
+        // Overview is the home screen: no app card there.
+        $home = (string) $this->withSession(['locale' => 'en'])->get(route('admin.dashboard'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('class="mu-only mu-groupmenu"', $home);
+    }
+
     public function test_the_painting_ships_with_dms(): void
     {
         $this->assertFileExists(public_path('images/wallpapers/painting-cole-consummation.jpg'));
