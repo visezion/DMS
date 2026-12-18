@@ -14,62 +14,73 @@
     @include('partials.theme-init')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @include('partials.branding-head')
+    @include('admin.auth.partials.glass')
 </head>
-<body
-    class="min-h-screen text-slate-900 flex items-center justify-center p-6 admin-auth-mfa"
->
-    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
-        <div class="flex items-start justify-between gap-4">
-            <div class="flex items-center gap-3">
-                @if($brandLogo !== '')
-                    <img src="{{ $brandLogo }}" alt="{{ $brandName }}" class="h-10 w-auto max-w-[10rem] rounded-lg border border-slate-200 bg-white object-contain px-2 py-1">
-                @else
-                    <div class="h-10 w-10 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700" aria-label="Brand logo">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-6 h-6">
-                            <path d="M12 3 5 6v6c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6l-7-3Z"/>
-                            <path d="m9 12 2 2 4-4"/>
-                        </svg>
+<body class="ag admin-auth-mfa">
+    <div class="ag-wall" aria-hidden="true"></div>
+
+    <main class="ag-stage">
+        @include('admin.auth.partials.glass-clock')
+
+        <section class="ag-panel" aria-labelledby="mfa-title">
+            <div class="ag-head ag-in" style="--i: 0">
+                <div class="ag-brand">
+                    @if($brandLogo !== '')
+                        <img src="{{ $brandLogo }}" alt="{{ $brandName }}" class="ag-logo-img">
+                    @else
+                        <span class="ag-logo" aria-label="Brand logo" role="img">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 3 5 6v6c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6l-7-3Z"/>
+                                <path d="m9 12 2 2 4-4"/>
+                            </svg>
+                        </span>
+                    @endif
+                    <div>
+                        <h1 id="mfa-title" class="ag-eyebrow">Multi-Factor Authentication</h1>
                     </div>
-                @endif
-                <div>
-                    <p class="text-xs uppercase tracking-[0.25em] text-slate-500">Multi-Factor Authentication</p>
                 </div>
+                <x-theme-select
+                    id="mfa-theme-select"
+                    wrapper-class="items-end gap-1.5 text-right"
+                    label-class="text-[10px] uppercase tracking-[0.18em]"
+                    select-class="text-xs"
+                />
             </div>
-            <x-theme-select
-                id="mfa-theme-select"
-                wrapper-class="items-end gap-1.5 text-right"
-                label-class="text-[10px] uppercase tracking-[0.18em] text-slate-500"
-                select-class="min-w-[7rem] text-xs"
-            />
-        </div>
-        <p class="text-slate-600 text-sm mt-3">{{ $brandTagline }}</p>
-        <div class="mt-4 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700"><x-icon name="shield-check" :size="20" /></span>
-            <p class="text-slate-700 text-sm">Enter the 6-digit code from your authenticator app (or a recovery code) for <span class="font-semibold" translate="no">{{ $email }}</span>.</p>
-        </div>
-
-        @if($errors->any())
-            <div class="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert" data-auth-error><x-icon name="circle-x" :size="16" class="mt-0.5 shrink-0" /><span>{{ $errors->first() }}</span></div>
-        @endif
-
-        <form id="mfa-form" class="mt-6 space-y-4" method="POST" action="{{ route('admin.login.mfa.verify') }}" autocomplete="off">
-            @csrf
-            <div>
-                <label class="text-xs uppercase tracking-wide text-slate-500">Authentication Code</label>
-                <input id="mfa-code" name="code" inputmode="text" autocomplete="one-time-code" maxlength="16" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 tracking-[0.2em] text-center text-2xl font-semibold focus:border-slate-400 focus:outline-none" />
+            @if($brandTagline !== '')
+                <p class="ag-sub ag-in" style="--i: 1">{{ $brandTagline }}</p>
+            @endif
+            <div class="ag-mfa-info ag-in" style="--i: 1">
+                <span><x-icon name="shield-check" :size="20" /></span>
+                <p>Enter the 6-digit code from your authenticator app (or a recovery code) for <span class="font-semibold" translate="no" style="font-weight: 650">{{ $email }}</span>.</p>
             </div>
-            <button id="mfa-submit" type="submit" class="w-full rounded-lg text-white font-semibold py-2.5 hover:opacity-95 auth-brand-btn">Verify</button>
-        </form>
 
-        @if(($hasPasskey ?? false) === true)
-            @include('admin.directory.partials.webauthn-login')
-        @endif
+            @if($errors->any())
+                <div id="mfa-error" class="ag-alert ag-alert--error" role="alert" aria-live="assertive" data-auth-error><x-icon name="circle-x" :size="16" /><span>{{ $errors->first() }}</span></div>
+            @endif
 
-        <form class="mt-3" method="POST" action="{{ route('admin.login.mfa.cancel') }}">
-            @csrf
-            <button type="submit" class="w-full rounded-lg border border-slate-300 bg-white py-2 text-sm text-slate-700 hover:bg-slate-50">Cancel</button>
-        </form>
-    </div>
+            <form id="mfa-form" class="ag-form" method="POST" action="{{ route('admin.login.mfa.verify') }}" autocomplete="off">
+                @csrf
+                <div class="ag-in" style="--i: 2">
+                    <label class="ag-label" for="mfa-code">Authentication Code</label>
+                    <div class="ag-wrap">
+                        <input id="mfa-code" name="code" inputmode="text" autocomplete="one-time-code" maxlength="16" required aria-invalid="{{ $errors->any() ? 'true' : 'false' }}" @if($errors->any()) aria-describedby="mfa-error" @endif class="ag-input ag-input--code" />
+                    </div>
+                </div>
+                <div class="ag-in" style="--i: 3">
+                    <button id="mfa-submit" type="submit" class="ag-btn ag-btn--main">Verify</button>
+                </div>
+            </form>
+
+            @if(($hasPasskey ?? false) === true)
+                @include('admin.directory.partials.webauthn-login')
+            @endif
+
+            <form class="ag-in" style="margin-top: .8em; --i: 5" method="POST" action="{{ route('admin.login.mfa.cancel') }}">
+                @csrf
+                <button type="submit" class="ag-btn ag-btn--ghost">Cancel</button>
+            </form>
+        </section>
+    </main>
 
     <script>
         (function () {

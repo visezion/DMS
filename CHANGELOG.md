@@ -12,6 +12,10 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Added
 
+- **New sign-in look.** The sign-in, two-step and registration pages are now a frosted glass card over the painting
+  (shipped with DMS), with a glossy glass DMS badge, a lock-screen clock, pill buttons and a gentle entrance; an error shakes
+  once (no motion when the system asks for less). Every field, single sign-on, passkey, captcha and two-step step works exactly
+  as before, and the pages read better for screen readers (labels tied to fields, errors announced).
 - **Modern view.** A **Modern view** button in the top bar (and in the account and phone menus) turns the dashboard into a
   desktop, without changing what any page does: Thomas Cole's painting *The Consummation of Empire* (1836, public domain, shipped
   with DMS so nothing loads from outside; a sharp 2560 px copy, and a 3840 px copy on high-DPI and very wide screens) as the wallpaper, or the Golden hour, Night lake or own picture chosen in Command Center;
