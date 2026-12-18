@@ -450,6 +450,6 @@
         html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
     }
 </style>
-@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills', 'flow'] as $muArea)
+@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills', 'flow', 'frameless'] as $muArea)
     @include('partials.modern-ui.'.$muArea)
 @endforeach

@@ -33,10 +33,10 @@
                 // The Command Center's Glass slider (0 clear .. 100 frosted) is shared with every modern page.
                 const frost = parseInt(read('dms.cc.frost') || '0', 10);
                 root.style.setProperty('--mu-frost', String(frost >= 0 && frost <= 100 ? frost / 100 : 0));
-                // Window controls: text size and full width.
-                const zoom = parseFloat(read('dms.mu.zoom') || '1');
-                root.style.setProperty('--mu-zoom', String(zoom >= 0.85 && zoom <= 1.25 ? zoom : 1));
-                if (read('dms.mu.wide') === '1') root.dataset.muWide = '1'; else delete root.dataset.muWide;
+                // The page stands on the wallpaper without a window title bar, so the old text size and full-width choices
+                // (made with its buttons) no longer apply.
+                root.style.removeProperty('--mu-zoom');
+                delete root.dataset.muWide;
                 // The window opens with an animation once per browser tab, not on every page.
                 try { if (!window.sessionStorage.getItem('dms.mu.opened')) { root.dataset.muFirst = '1'; window.sessionStorage.setItem('dms.mu.opened', '1'); } } catch (error) { /* no animation then */ }
                 // Animated page changes between modern pages (cross-document view transitions; other browsers just load).
