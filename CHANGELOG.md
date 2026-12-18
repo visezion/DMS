@@ -19,6 +19,38 @@ The release workflow copies the section of a version into its GitHub release, so
   open the Overview, and `/admin/command-center` redirects to the Overview. The classic Overview and Groups pages are
   unchanged.
 - **Agent Delivery: no SHA256 column.** The Agent Releases table no longer shows the long SHA256 of each installer.
+- **Modern view: the Overview is one board without repeats.** The board now shows areas and quick actions, server
+  resources, what needs attention, the control graph, the fleet map (with fleet health and a scope-by-group filter),
+  device authentication, security posture, scheduled power, job run activity, a Jobs / Health / Devices console and the
+  live activity stream, each number once; the classic Overview blocks are hidden in Modern view only.
+- **Modern view: Getting started is a mission map.** Each setup step is a waypoint on the main route (required) or a side
+  route (optional); its mission card has the same Go and Skip actions as the classic checklist.
+- **Modern view: every Settings page has its own design.** General is a mixing desk (posture meters, rack panels, channel
+  strips with switches and faders, an unsaved-changes bar, the kill switch under a hazard guard that still asks for the
+  password and phrase); Organization is a passport that updates as you type; Branding is a design studio with a live
+  desktop and sign-in preview; Integrations is a patch bay with a hub, cables, a crosspoint routing matrix and a signal
+  log; Certificates and trust is a keyring with day gauges; Backups and recovery is a snapshot stack over a timeline with
+  a schedule dial; Health check is a vital-signs monitor; Configuration history is a version tape with a red and green
+  diff; Users is a badge wall; Roles are keycards; with several tenants the SaaS dashboard is a city skyline and SaaS
+  tenants a departures board (these two were seen only in static renders, as they need multi-tenant mode). All forms,
+  fields, routes and confirmations are the existing ones; the classic pages are unchanged. Checked in
+  screenshots with the demo data (mostly empty states); phone widths and populated certificate and backup lists were not
+  looked at.
+- **Integrations open after a server key change.** When the saved secrets of an integration were encrypted with another
+  server key (for example a database restored on another server), the Integrations pages no longer fail with an error:
+  the list opens, the edit form asks for the secrets again, and nothing is deleted. Running such an integration still
+  stops with a clear message until the secrets are entered again.
+- **Fixes from a browser test of every page (Modern view).** Devices: the status chips and the online ring count every
+  device that matches the search, not only the 20 on the page. Overview: the hero and the Areas list no longer repeat the
+  device, job and power counts of the control graph, the group scope list filters the fleet map squares as well as the
+  health ring, and the activity stream names common actions (notes, users, roles, groups, sign-in policy, setup steps)
+  instead of showing their stored keys. Documentation: Ctrl+K opens only the handbook search, not also the command
+  palette. Roles: the Create Role tab hides the keycards again. Notes: a search keeps the notebook size. Integrations: an
+  integration whose last test failed counts as needing attention. Certificates: the six keys fit on one row and the link
+  says Show details. Getting started: Skip and Undo skip reopen the same card. Groups: Find a PC says when nothing
+  matches, and the orbit hides its group names on narrow screens. Menus are almost solid so the page no longer shows
+  through. Configuration history: version 1 no longer offers Diff to previous (it compared the version with itself).
+  Backups: the "no key yet" mark of the endpoint list is translated.
 ### Added
 
 - **DMS Desktop (new, optional).** A small Windows program (`desktop/`) that shows the DMS dashboard in its own window,

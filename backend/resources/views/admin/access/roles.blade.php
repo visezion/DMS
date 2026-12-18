@@ -23,7 +23,10 @@
         'help' => 'See created roles in gallery view and open the create tab when you need a new one.',
     ])
 
-    <x-ui.hero icon="shield-check" eyebrow="Role Overview" title="Role Gallery" text="Browse existing roles, or switch to the create tab for a new role.">
+    {{-- Modern view only: the keycards header (partials/modern-desk/access-roles); it hides the classic hero and the tab captions below. --}}
+    @include('partials.modern-desk.access-roles')
+
+    <x-ui.hero data-kc-classic icon="shield-check" eyebrow="Role Overview" title="Role Gallery" text="Browse existing roles, or switch to the create tab for a new role.">
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <x-ui.stat label="Total Roles" :value="$roleCollection->count()" icon="shield-check" />
             <x-ui.stat label="Custom Roles" :value="$customRoleCount" icon="key-round" />
@@ -37,10 +40,10 @@
         </x-slot:aside>
     </x-ui.hero>
 
-    <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center">
-            <h3 class="font-semibold">Roles</h3>
-            <p class="text-xs text-slate-500">Default view shows created roles as cards. Switch tabs when you want to create a new role.</p>
+    <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-kc-wall>
+        <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center" data-kc-tools>
+            <h3 class="font-semibold" data-kc-caption>Roles</h3>
+            <p class="text-xs text-slate-500" data-kc-caption>Default view shows created roles as cards. Switch tabs when you want to create a new role.</p>
             <div class="flex items-center justify-end gap-2">
                 <button
                     type="button"
@@ -71,7 +74,7 @@
             </div>
         </div>
 
-        <div id="access-roles-gallery-view" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div id="access-roles-gallery-view" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-kc-grid>
             @forelse(($roles ?? []) as $role)
                 @php
                     $rolePermissionIds = $role->permissions->pluck('id')->map(fn ($id) => (string) $id)->all();
@@ -81,19 +84,45 @@
                     $isSuperAdminRole = (string) $role->slug === 'super-admin';
                     $roleScopeLabel = $tenantScopedMode ? ($role->tenant_id ? 'Tenant Role' : 'Platform Role') : 'Global Role';
                 @endphp
-                <article class="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-                    <div class="flex items-start justify-between gap-2">
+                <article class="rounded-xl border border-slate-200 bg-slate-50/50 p-3" data-kc @if($isSuperAdminRole) data-kc-master @endif style="--kc-h: {{ crc32((string) $role->id) % 360 }}; --kc-i: {{ min($loop->index, 12) }}">
+                    {{-- Modern view only: the chip, the sheen that sweeps over the card, and the permissions grouped by area. --}}
+                    <span class="mu-only mu-kc-chip" aria-hidden="true"></span>
+                    <span class="mu-only mu-kc-sheen" aria-hidden="true"></span>
+                    <div class="mu-only mu-kc-areas">
+                        @if($isSuperAdminRole)
+                            <span class="mu-kc-all"><x-icon name="shield-check" :size="15" /> <span>Full access to everything</span></span>
+                        @else
+                            @php
+                                $kcAreaCap = 4;
+                            @endphp
+                            @forelse($rolePermissionGroups->take($kcAreaCap) as $kcGroup => $kcPerms)
+                                <div class="mu-kc-area">
+                                    <span class="mu-kc-area__name">{{ \App\Support\Access\PermissionLabels::group((string) $kcGroup) }}</span>
+                                    @foreach($kcPerms->take(3) as $kcPerm)
+                                        <span class="mu-kc-pill">{{ \App\Support\Access\PermissionLabels::label((string) $kcPerm->slug) }}</span>
+                                    @endforeach
+                                    @if($kcPerms->count() > 3)<span class="mu-kc-pill mu-kc-pill--more" translate="no">+{{ $kcPerms->count() - 3 }}</span>@endif
+                                </div>
+                            @empty
+                                <span class="mu-kc-none">No permissions yet</span>
+                            @endforelse
+                            @if($rolePermissionGroups->count() > $kcAreaCap)
+                                <span class="mu-kc-morearea"><span translate="no">+{{ $rolePermissionGroups->count() - $kcAreaCap }}</span> <span>more areas</span></span>
+                            @endif
+                        @endif
+                    </div>
+                    <div class="flex items-start justify-between gap-2" data-kc-head>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
-                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-700" data-kc-icon>
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">
                                         <path d="M12 3 4 7v6c0 4.5 3 7.7 8 9 5-1.3 8-4.5 8-9V7l-8-4Z"></path>
                                         <path d="m9.5 12 1.8 1.8L14.8 10"></path>
                                     </svg>
                                 </span>
                                 <div class="min-w-0">
-                                    <h4 class="truncate text-sm font-semibold text-slate-900">{{ $role->name }}</h4>
-                                    <p class="truncate text-[11px] text-slate-500">{{ $role->slug }}</p>
+                                    <h4 class="truncate text-sm font-semibold text-slate-900" translate="no">{{ $role->name }}</h4>
+                                    <p class="truncate text-[11px] text-slate-500" translate="no">{{ $role->slug }}</p>
                                 </div>
                             </div>
                         </div>
@@ -105,7 +134,7 @@
                         </div>
                     </div>
 
-                    <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
+                    <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px]" data-kc-facts>
                         <a href="{{ route('admin.access.users') }}" class="rounded-md border border-slate-200 bg-white px-2 py-1 hover:bg-slate-50">
                             <p class="text-slate-500">Users</p>
                             <p class="font-medium text-slate-700">{{ (int) ($role->users_count ?? 0) }}</p>
@@ -117,11 +146,11 @@
                     </div>
 
                     @if(!empty($role->description))
-                        <p class="mt-2 text-[11px] leading-5 text-slate-600">{{ $role->description }}</p>
+                        <p class="mt-2 text-[11px] leading-5 text-slate-600" data-kc-desc translate="no">{{ $role->description }}</p>
                     @endif
 
                     @if(!$isSuperAdminRole)
-                        <div class="mt-2 flex items-center justify-end">
+                        <div class="mt-2 flex items-center justify-end" data-kc-del>
                             <form method="POST" action="{{ route('admin.access.roles.delete', $role->id) }}" onsubmit="return confirm('Delete role &quot;{{ $role->name }}&quot;? This removes it from all assigned users.');">
                                 @csrf
                                 @method('DELETE')
@@ -131,9 +160,9 @@
                     @endif
 
                     @if($isSuperAdminRole)
-<x-ui.alert tone="success" class="mt-2">Super-admin stays full access and cannot be edited here.</x-ui.alert>
+<x-ui.alert data-kc-note tone="success" class="mt-2">Super-admin stays full access and cannot be edited here.</x-ui.alert>
                     @else
-                        <details class="mt-2 rounded-md border border-slate-200 bg-white">
+                        <details class="mt-2 rounded-md border border-slate-200 bg-white" data-kc-edit>
                             <summary class="cursor-pointer px-2 py-1.5 text-[11px] font-medium text-slate-600">Edit Permissions</summary>
                             <form method="POST" action="{{ route('admin.access.roles.permissions.update', $role->id) }}" class="grid gap-1.5 border-t border-slate-200 px-2 py-2">
                                 @csrf

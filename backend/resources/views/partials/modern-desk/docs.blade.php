@@ -611,11 +611,13 @@
             else if (e.key === 'Escape') { e.preventDefault(); closePal(); }
             else if (e.key === 'Tab') { e.preventDefault(); pin.focus(); }
         });
-        document.addEventListener('keydown', function (e) {
+        // Capture phase: on this page Ctrl+K (and /) open the docs search only, not also the global command palette.
+        window.addEventListener('keydown', function (e) {
+            if (document.documentElement.getAttribute('data-ui') !== 'modern') { return; }
             if (e.key === 'Escape' && pal.hidden) { clearHits(); return; }
             var tg = e.target, typing = tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName));
-            if ((e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K'))) { e.preventDefault(); openPal(); }
-        });
+            if ((e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K'))) { e.preventDefault(); e.stopImmediatePropagation(); openPal(); }
+        }, true);
         if (navInput) { navInput.addEventListener('focus', function () { navInput.blur(); openPal(); }); navInput.addEventListener('click', openPal); }
         if (palBtn) { palBtn.addEventListener('click', openPal); }
     })();

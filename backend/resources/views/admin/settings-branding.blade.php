@@ -11,8 +11,16 @@
             'logo_url' => null,
             'favicon_url' => null,
         ], is_array($branding ?? null) ? $branding : []);
+        $wallNow = in_array($branding['wallpaper'] ?? null, \App\Support\Branding::WALLPAPERS, true) ? $branding['wallpaper'] : \App\Support\Branding::DEFAULT_WALLPAPER;
+        $wallPicture = is_string($branding['wallpaper_url'] ?? null) && str_starts_with($branding['wallpaper_url'], '/uploads/') ? $branding['wallpaper_url'] : '';
+        if ($wallNow === 'custom' && $wallPicture === '') { $wallNow = \App\Support\Branding::DEFAULT_WALLPAPER; }
+        $wallChoice = old('wallpaper', $wallNow);
+        $dockNow = old('dock_mode', in_array($branding['dock_mode'] ?? null, \App\Support\Branding::DOCK_MODES, true) ? $branding['dock_mode'] : \App\Support\Branding::DEFAULT_DOCK_MODE);
+        $menuNow = old('menu_mode', in_array($branding['menu_mode'] ?? null, \App\Support\Branding::MENU_MODES, true) ? $branding['menu_mode'] : \App\Support\Branding::DEFAULT_MENU_MODE);
     @endphp
 
+    {{-- Modern view: the header and hero below give way to the design studio stage inside the form (data-brand-classic). --}}
+    <div data-brand-classic>
     <x-ui.page-header title="Branding" description="Name, logo and colors" help="One identity for the whole product: console, sign-in, setup, public forms, error pages, e-mails and printed labels. Until a project name is set here, the organization name (or DMS) is used. Text and buttons always get a readable variant of the primary color, so low-contrast colors never break readability." icon="palette">
         <x-ui.button variant="secondary" icon="arrow-left" :href="route('admin.settings')">Back to Settings</x-ui.button>
     </x-ui.page-header>
@@ -24,11 +32,13 @@
             @endforeach
         </div>
     </x-ui.hero>
+    </div>
 
-    <form method="POST" action="{{ route('admin.settings.branding.update') }}" enctype="multipart/form-data" class="grid gap-4 lg:grid-cols-3 lg:items-start">
+    <form method="POST" action="{{ route('admin.settings.branding.update') }}" enctype="multipart/form-data" class="grid gap-4 lg:grid-cols-3 lg:items-start" data-brand-form>
         @csrf
-        <div class="grid gap-4 lg:col-span-2">
-            <x-ui.card title="Brand Settings" icon="sparkles" description="The name and logo people see everywhere.">
+        @include('partials.modern-desk.branding')
+        <div class="grid gap-4 lg:col-span-2" data-brand-controls>
+            <x-ui.card data-brand-card="brand" title="Brand Settings" icon="sparkles" description="The name and logo people see everywhere.">
                 <div class="grid gap-4 md:grid-cols-2">
                     <div>
                         <label class="ds-label" for="brand-project_name">Project Name</label>
@@ -57,7 +67,7 @@
                 </div>
             </x-ui.card>
 
-            <x-ui.card title="Colors and shape" icon="palette" description="Text and buttons always get a readable variant of the primary color.">
+            <x-ui.card data-brand-card="colors" title="Colors and shape" icon="palette" description="Text and buttons always get a readable variant of the primary color.">
                 <div class="grid gap-4 md:grid-cols-2">
                     <div>
                         <label class="ds-label" for="brand-primary_color">Primary Color</label>
@@ -95,12 +105,6 @@
                 </div>
             </x-ui.card>
 
-            @php
-                $wallNow = in_array($branding['wallpaper'] ?? null, \App\Support\Branding::WALLPAPERS, true) ? $branding['wallpaper'] : \App\Support\Branding::DEFAULT_WALLPAPER;
-                $wallPicture = is_string($branding['wallpaper_url'] ?? null) && str_starts_with($branding['wallpaper_url'], '/uploads/') ? $branding['wallpaper_url'] : '';
-                if ($wallNow === 'custom' && $wallPicture === '') { $wallNow = \App\Support\Branding::DEFAULT_WALLPAPER; }
-                $wallChoice = old('wallpaper', $wallNow);
-            @endphp
             <x-ui.card id="wallpaper" title="Wallpaper" icon="image" description="One wallpaper for everyone: the modern view and the sign-in page.">
                 <div class="brand-walls" role="radiogroup" aria-label="{{ \App\Support\Admin\UiText::t('Wallpaper') }}" data-brand-walls>
                     @foreach (['painting' => 'Painting', 'warm' => 'Golden hour', 'lake' => 'Night lake', 'custom' => 'Your picture'] as $wallKey => $wallLabel)
@@ -133,10 +137,6 @@
                 </div>
             </x-ui.card>
 
-            @php
-                $dockNow = old('dock_mode', in_array($branding['dock_mode'] ?? null, \App\Support\Branding::DOCK_MODES, true) ? $branding['dock_mode'] : \App\Support\Branding::DEFAULT_DOCK_MODE);
-                $menuNow = old('menu_mode', in_array($branding['menu_mode'] ?? null, \App\Support\Branding::MENU_MODES, true) ? $branding['menu_mode'] : \App\Support\Branding::DEFAULT_MENU_MODE);
-            @endphp
             <x-ui.card id="menus" title="Menus" icon="panel-left" description="How the menus of the modern view open, for everyone. On phones and tablets the menu stays a drawer.">
                 <fieldset>
                     <legend class="ds-label">Menu (the dock of app icons)</legend>
@@ -171,7 +171,7 @@
                 </fieldset>
             </x-ui.card>
 
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3" data-brand-save>
                 <x-ui.button variant="primary" type="submit" icon="save">Save Branding</x-ui.button>
                 <label class="inline-flex items-center gap-2 text-sm text-slate-700">
                     <input type="checkbox" name="reset_defaults" value="1" class="rounded border-slate-300">
@@ -180,7 +180,7 @@
             </div>
         </div>
 
-        <x-ui.card title="Current Assets" icon="layers">
+        <x-ui.card data-brand-assets title="Current Assets" icon="layers">
             <div class="space-y-4 text-sm">
                 <div>
                     <p class="ds-label">Logo</p>
@@ -203,6 +203,7 @@
     </form>
 
     <style>
+        [data-brand-classic] { display: contents; }
         .brand-walls { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
         .brand-wall { display: grid; gap: .45rem; cursor: pointer; }
         .brand-wall:has(input:disabled) { cursor: default; }

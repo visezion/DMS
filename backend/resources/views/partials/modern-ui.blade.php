@@ -40,7 +40,7 @@
         --mu-line-top: rgba(255, 255, 255, .22);
         --mu-line-left: rgba(255, 255, 255, .16);
         --mu-glass-shadow: 0 24px 60px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .10);
-        --mu-solid: rgba(50, 54, 66, .86);
+        --mu-solid: rgba(50, 54, 66, .86); --mu-menu: rgba(40, 44, 54, .97);
         --mu-ease: cubic-bezier(.2, .8, .2, 1);
         --mu-r: 22px;
         --theme-page: transparent;
@@ -306,7 +306,7 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-btn--primary { border-radius: 12px; }
         html[data-ui="modern"] body.admin-layout-shell :is(.ds-btn, .ds-chip-btn, .ds-icon-btn):active { transform: scale(.97); }
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-menu, .ds-help__panel, .ds-drawer, #cmdk-dialog, [role="dialog"], [role="menu"], [role="listbox"], dialog) {
-        background-color: var(--mu-solid) !important; backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-color: rgba(255, 255, 255, .14) !important; border-radius: 16px;
+        background-color: var(--mu-menu, var(--mu-solid)) !important; backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-color: rgba(255, 255, 255, .14) !important; border-radius: 16px;
     }
     {{-- The Glass slider in the account menu (components/admin-layout): see-through on the left, frosted on the right. --}}
     html[data-ui="modern"] .mu-glass-pref { padding: .6rem .75rem .5rem; border-bottom: 1px solid rgba(255, 255, 255, .12); }

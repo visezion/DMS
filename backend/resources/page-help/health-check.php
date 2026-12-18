@@ -11,6 +11,7 @@ return [
             'Open the test PC from the result to read its full diagnosis.',
         ],
         'sees' => [
+            'In Modern view: watch the heartbeat line for the overall result and open a channel to read the detail of any check.',
             'The result of the last run, check by check.',
             'The last 20 runs with the time, what started them (you, an upgrade or the daily run) and how they ended.',
             'The version that is deployed now.',

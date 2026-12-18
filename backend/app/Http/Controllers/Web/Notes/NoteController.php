@@ -27,6 +27,8 @@ class NoteController extends Controller
         return view('admin.notes', [
             'notes' => $notesQuery->paginate(20)->withQueryString(),
             'searchQuery' => $search,
+            // The whole notebook, whatever the search (the modern notebook shows it as its size).
+            'notesTotal' => AdminNote::query()->count(),
         ]);
     }
 

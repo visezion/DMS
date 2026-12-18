@@ -75,7 +75,6 @@ return [
     'policies' => 'ilkeler',
     'packages' => 'paketler',
     // Overview button, page help and Docs.
-    'In Modern view the Overview window is a live board: a control graph with one node per area (devices, jobs, policies, security, power, server health), a fleet map with one square per device, a console with the latest job runs and health checks, the activity stream and what the server has in use (processor load and memory on Linux servers, disk everywhere). It refreshes every minute and changes nothing. The separate Command Center page was removed; its old address opens the Overview.' => 'Modern görünümde Genel Bakış penceresi canlı bir panodur: her alan için bir düğümü olan bir denetim grafiği (cihazlar, görevler, ilkeler, güvenlik, güç, sunucu sağlığı), her cihaz için bir kare içeren bir filo haritası, son görev çalıştırmalarını ve durum denetimlerini gösteren bir konsol, etkinlik akışı ve sunucunun kullandığı kaynaklar (Linux sunucularda işlemci yükü ve bellek, her yerde disk). Her dakika yenilenir ve hiçbir şeyi değiştirmez. Ayrı Komuta Merkezi sayfası kaldırıldı; eski adresi Genel Bakış sayfasını açar.',
     // Wallpaper menu.
     'Wallpaper' => 'Duvar kâğıdı',
     'Golden hour' => 'Altın saat',

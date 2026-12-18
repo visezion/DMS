@@ -78,8 +78,9 @@ class OverviewBoardTest extends TestCase
 
         $html = $this->board();
 
-        $this->assertStringContainsString('2 online', $html);
-        $this->assertStringContainsString('5 managed devices', $html);
+        // Each number once: the hero has no device or job counts; the control graph does.
+        $this->assertStringNotContainsString('managed devices', $html);
+        $this->assertStringContainsString('Refreshes every minute', $html);
         $this->assertStringContainsString('2 of 5 online', $html);
         $this->assertStringContainsString('1 job run(s) failed in the last 7 days.', $html);
         $this->assertStringContainsString('1 device(s) are quarantined.', $html);
@@ -91,6 +92,8 @@ class OverviewBoardTest extends TestCase
         $this->assertStringContainsString(route('admin.devices.show', ['deviceId' => Device::query()->where('hostname', 'LAB-PC-BAD')->value('id')]), $html);
         // Console: what ran, its state and the PC.
         $this->assertMatchesRegularExpression('/failed\s*<\/span>Install package: Firefox\s+LAB-PC-01/', $html);
+        // Console, Devices tab: the recently active PCs, each opening its page.
+        $this->assertMatchesRegularExpression('/devices --recent.*?<a href="[^"]+">LAB-PC-/s', $html);
         foreach (['admin.devices', 'admin.jobs', 'admin.policies', 'admin.packages', 'admin.dashboard.export'] as $name) {
             $this->assertStringContainsString(route($name), $html, $name);
         }
@@ -109,7 +112,7 @@ class OverviewBoardTest extends TestCase
         $this->assertStringContainsString('No devices enrolled yet', $html);
         $this->assertStringContainsString('DMS is operational and ready.', $html);
         $this->assertStringContainsString('no job runs yet', $html);
-        $this->assertStringNotContainsString('Needs attention', $html);
+        $this->assertStringNotContainsString('id="cc-attn"', $html);
     }
 
     public function test_a_person_sees_only_what_their_role_allows(): void
@@ -252,5 +255,47 @@ class OverviewBoardTest extends TestCase
         $this->assertStringContainsString('>ORBIT-PC-02</title>', $html);
         $this->assertStringContainsString('cc-od--pending', $html);
         $this->assertStringContainsString(route('admin.devices.show', ['deviceId' => $grouped->id]), $html);
+    }
+
+    public function test_the_scope_list_filters_the_fleet_map_squares_too(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->filledFleet();
+        $group = $this->group('Physics lab', Device::query()->where('hostname', 'LAB-PC-01')->firstOrFail(), Device::query()->where('hostname', 'LAB-PC-BAD')->firstOrFail());
+
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.dashboard', ['scope' => $group->id]))->assertOk()->getContent();
+        $start = strpos($html, '<div class="cc-dots"');
+        $dots = substr($html, $start, strpos($html, '</div>', $start) - $start);
+        $this->assertSame(2, substr_count($dots, 'role="listitem"'));
+        $this->assertStringContainsString('LAB-PC-01', $dots);
+        $this->assertStringNotContainsString('LAB-PC-02', $dots);
+    }
+
+    public function test_devices_chips_count_every_matching_device_not_only_the_page(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        for ($i = 1; $i <= 23; $i++) {
+            $this->device(sprintf('ROOM-PC-%02d', $i), 'online', now()->subDay());
+        }
+        $this->device('ROOM-PC-NEW', 'pending');
+        $this->device('ROOM-PC-BAD', 'quarantined');
+
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.devices'))->assertOk()->getContent();
+        $start = strpos($html, '<nav class="mu-devices-caps"');
+        $caps = substr($html, $start, strpos($html, '</nav>', $start) - $start);
+        $this->assertMatchesRegularExpression('/All statuses<\/span>\s*<strong translate="no">25<\/strong>/', $caps);
+        $this->assertMatchesRegularExpression('/Offline<\/span>\s*<strong translate="no">23<\/strong>/', $caps);
+        $this->assertMatchesRegularExpression('/Quarantined<\/span>\s*<strong translate="no">1<\/strong>/', $caps);
+    }
+
+    public function test_a_notes_search_keeps_the_notebook_size_and_the_stream_names_common_actions(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        \App\Models\AdminNote::query()->create(['id' => (string) Str::uuid(), 'user_id' => auth()->id(), 'title' => 'Handover', 'body' => 'Check the lab', 'is_pinned' => false]);
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.notes', ['q' => 'nomatchxyz']))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<strong translate="no">1<\/strong>\s*<span>Notes in this book<\/span>/', $html);
+
+        $this->assertSame('Note deleted', \App\Support\Admin\AuditEventText::describe('admin_note.delete.web')[0]);
+        $this->assertSame('Sign-in policy changed', \App\Support\Admin\AuditEventText::describe('settings.auth_policy.update.web')[0]);
     }
 }

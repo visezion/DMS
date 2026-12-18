@@ -14,6 +14,7 @@ return [
             'In Modern view the Overview shows a live board in its window: areas, server resources, the control graph, the fleet map, the jobs, health and fleet console and the live activity stream, with buttons for Fleet orbit (on the Groups page) and Export report. The board reads its numbers again every minute.',
         ],
         'sees' => [
+            'In Modern view: fleet status at a glance on one board; select any area, square or device to open it, and use the scope list to see one group\'s health.',
             'Header: today’s date, Refresh and Export report. The CSV file holds counts and fixed labels only (devices, fleet health, jobs, compliance, security, job runs per day, system health), never names typed by people. Under it a strip says how many items need attention and names each one, or says that nothing does.',
             'Tiles: real counts. Online and offline use the check-in window (2 minutes by default). Policy compliance is the share of compliance results that are compliant. The security score is the one in the top bar (Security hardening).',
             'Attention list: kill switch on, devices without a request-signing key, failed job runs of the last 7 days, non-compliant policy results, PCs with a protection error, devices waiting to enroll, offline or quarantined devices, runs waiting for a retry, and a failed or warning health check. An empty list means nothing needs action.',
@@ -49,6 +50,7 @@ return [
             'Skip setup for now hides the banner on Overview for you. This page stays in the menu.',
         ],
         'sees' => [
+            'In Modern view: pick a planet to see why a step matters and how to finish it. The ring shows your required progress.',
             'Progress: required steps done, optional steps set up, and what production still needs.',
             'The next step, with why it matters and how to do it.',
             'Four parts: secure the server, connect your organization, prepare the PCs, deliver software and settings.',

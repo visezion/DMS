@@ -21,8 +21,10 @@
         <x-ui.button variant="primary" icon="palette" :href="route('admin.settings.branding')">Open Branding</x-ui.button>
     </x-ui.page-header>
 
+    {{-- Modern view only: the mixing desk (partials/modern-desk/settings-general); it hides the classic stat tiles (data-gen-classic) and restyles the forms below in place. --}}
+    @include('partials.modern-desk.settings-general')
 
-    <section class="ds-stats">
+    <section class="ds-stats" data-gen-classic>
         <x-ui.stat label="Signature Bypass" :value="$signatureBypassEnabled ? 'Enabled' : 'Disabled'" icon="shield-alert" :tone="$signatureBypassEnabled ? 'warning' : null" />
         <x-ui.stat label="Endpoint Intelligence" :value="$endpointIntelligenceEnabled ? 'Enabled' : 'Disabled'" icon="activity" />
         <x-ui.stat label="APP URL TLS" :value="$httpsEnabled ? 'HTTPS' : 'Needs HTTPS'" icon="lock" :tone="$httpsEnabled ? null : 'warning'" />
@@ -30,14 +32,15 @@
         <x-ui.stat label="Session Cookie" :value="$secureCookies ? 'Secure' : 'Insecure'" icon="key-round" :tone="$secureCookies ? null : 'warning'" />
     </section>
 
-    <section class="mt-4 grid gap-4 xl:grid-cols-2">
+    <div data-gen-desk>
+    <section class="mt-4 grid gap-4 xl:grid-cols-2 mu-gen-rack">
         <x-ui.card id="settings-security" title="Security Controls" icon="shield-check" description="Restrict dangerous behaviors and keep production-safe defaults.">
             <div class="space-y-4">
                 <form method="POST" action="{{ route('admin.settings.endpoint-intelligence') }}" class="rounded-xl border border-slate-200 bg-slate-50/40 p-3">
                     @csrf
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-sm font-medium text-slate-900">Endpoint Intelligence</p>
+                            <p class="text-sm font-medium text-slate-900 mu-gen-name">Endpoint Intelligence</p>
                             <p class="mt-1 text-xs text-slate-600">Master switch for Fleet Health, Risk Dashboard, Incidents, Assistant, Remediation, Approvals, Action History, and Autonomy.</p>
                         </div>
                         <label class="inline-flex items-center gap-2 text-sm">
@@ -54,7 +57,7 @@
 
                 <form method="POST" action="{{ route('admin.settings.auth-policy') }}" class="rounded-xl border border-slate-200 bg-slate-50/40 p-3">
                     @csrf
-                    <p class="text-sm font-medium text-slate-900">Harden Login Lockout Policy</p>
+                    <p class="text-sm font-medium text-slate-900 mu-gen-name">Harden Login Lockout Policy</p>
                     <p class="mt-1 text-xs text-slate-600">Limits repeated failures and forces lockout windows per email + IP.</p>
                     <label class="mt-3 inline-flex items-center gap-2 text-sm text-slate-700">
                         <input type="hidden" name="require_mfa" value="0">
@@ -87,7 +90,7 @@
             <div class="space-y-4">
                 <form method="POST" action="{{ route('admin.settings.https-app-url') }}" class="rounded-xl border border-slate-200 bg-slate-50/40 p-3">
                     @csrf
-                    <p class="text-sm font-medium text-slate-900">Enforce HTTPS App URL</p>
+                    <p class="text-sm font-medium text-slate-900 mu-gen-name">Enforce HTTPS App URL</p>
                     <p class="mt-1 text-xs text-slate-600">Set <span class="font-mono">APP_URL</span> to HTTPS and optionally enforce secure cookie mode.</p>
                     <div class="mt-3">
                         <label class="ds-label">Application address (HTTPS)</label>
@@ -107,7 +110,7 @@
 
                 <form method="POST" action="{{ route('admin.settings.environment-posture') }}" class="rounded-xl border border-slate-200 bg-slate-50/40 p-3">
                     @csrf
-                    <p class="text-sm font-medium text-slate-900">Environment Posture</p>
+                    <p class="text-sm font-medium text-slate-900 mu-gen-name">Environment Posture</p>
                     <p class="mt-1 text-xs text-slate-600">Keep production-safe runtime profile with secure diagnostics and session controls.</p>
                     <div class="mt-3">
                         <label class="ds-label">Environment</label>
@@ -138,7 +141,7 @@
         </x-ui.card>
     </section>
 
-    <section class="mt-4 grid gap-4 xl:grid-cols-3">
+    <section class="mt-4 grid gap-4 xl:grid-cols-3 mu-gen-rack">
         <x-ui.card id="settings-operations" class="xl:col-span-2" title="Operations Controls" icon="sliders-horizontal" description="Tune dispatch safety, retries, script allowlist, and package URL mode.">
             <form method="POST" action="{{ route('admin.ops.update') }}" class="grid gap-3 md:grid-cols-2">
                 @csrf
@@ -177,7 +180,7 @@
         </x-ui.card>
 
         <x-ui.card id="settings-enrollment" title="Enrollment" icon="laptop" description="Generate enrollment tokens for onboarding devices.">
-            <form method="POST" action="{{ route('admin.devices.enrollment-token') }}" class="space-y-3">
+            <form method="POST" action="{{ route('admin.devices.enrollment-token') }}" class="space-y-3" data-gen-nodirty>
                 @csrf
                 <div>
                     <label class="ds-label">Expires (hours)</label>
@@ -205,6 +208,7 @@
             </button>
         </div>
     </x-ui.card>
+    </div>
 
     <datalist id="policy-category-options">
         @foreach(($policyCategories ?? []) as $cat)

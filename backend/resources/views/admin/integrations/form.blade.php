@@ -26,6 +26,9 @@
     <form method="POST" action="{{ $action }}" class="grid gap-4" autocomplete="off" data-integration-form>
         @csrf
         @if ($returnMarker !== null)<input type="hidden" name="return" value="{{ $returnMarker }}">@endif
+        @if ($secretsUnreadable ?? false)
+            <x-ui.alert tone="warning" data-secrets-unreadable>The saved secrets of this integration cannot be read because the server key changed since they were saved (for example after a restore on another server). Enter them again and save.</x-ui.alert>
+        @endif
         <x-ui.card title="Connection details" icon="sliders-horizontal" description="Fields marked with a star are required.">
         <div class="grid gap-4 md:grid-cols-2">
         <div class="md:col-span-2">

@@ -29,7 +29,7 @@
                             <p>Operational notes and handovers</p>
                         </div>
                         <aside class="mn-sticky" aria-hidden="false">
-                            <strong translate="no">{{ $notes->total() }}</strong>
+                            <strong translate="no">{{ $notesTotal ?? $notes->total() }}</strong>
                             <span>Notes in this book</span>
                             <em><b translate="no">{{ $mnPinned->count() }}</b> <span>Pinned</span></em>
                         </aside>

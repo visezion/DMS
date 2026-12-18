@@ -434,6 +434,7 @@ return [
             'Save the schedule (hourly, daily or weekly), how many backups to keep, include the .env file or uploaded packages, restore drill on every backup, and copy-off-server destinations.',
         ],
         'sees' => [
+            'In Modern view: the front card is the newest backup. The dial is the schedule; the teal hand marks the hour.',
             'Tiles: last successful backup, size, last verification and last restore drill (red when failed).',
             'A yellow warning when backups are enabled but the last good one is too old, or when no key is set.',
             'Backups table: when and trigger, result, file with size, encryption, key id and checksum, verify result, drill report and copies per destination.',
@@ -456,7 +457,7 @@ return [
         'sees' => [
             'Each policy with its repository, interval, snapshots kept and folders.',
             'Recent activity: time, device, action, status and result (snapshot ids for a listing).',
-            'Devices without an encryption key yet are marked "(no key yet)".',
+            'Devices without an encryption key yet are marked "no key yet".',
         ],
         'know' => [
             'Needs the endpoint backup manage permission.',
@@ -477,6 +478,7 @@ return [
             'Roll back to this version creates a new version from an old one, after a confirmation. Needs the config history rollback permission.',
         ],
         'sees' => [
+            'In Modern view: pick an item on the left, read its commits from newest to oldest, and use Diff to previous to see what changed.',
             'Items with type, latest version number and time.',
             'Versions table: version, when, source and note.',
             'Changes table: setting, kind of change, value before and value after.',

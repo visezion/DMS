@@ -34,7 +34,7 @@
                     <p class="cc-sub">Every PC around DMS, grouped by device group. Select a PC or a group to see it here.</p>
                 </div>
                 <div class="cc-ov-tools">
-                    <label class="cc-ov-find"><x-icon name="search" :size="16" /><span class="cc-sr">Find a PC</span><input type="search" placeholder="Find a PC…" maxlength="60" autocomplete="off" data-cc-ov-find /></label>
+                    <label class="cc-ov-find"><x-icon name="search" :size="16" /><span class="cc-sr">Find a PC</span><input type="search" placeholder="Find a PC…" maxlength="60" autocomplete="off" data-cc-ov-find /><span class="cc-ov-nomatch" role="status" aria-live="polite" data-cc-ov-nomatch hidden>No PC matches</span></label>
                     <span class="cc-live"><span class="cc-dot"></span> <span>Live</span></span>
                 </div>
             </div>
@@ -191,6 +191,10 @@
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-find { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .40); color: var(--cc-dim); }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-find input { background: none; border: 0; color: var(--cc-text); font: inherit; width: 170px; outline: none; box-shadow: none; padding: 0; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-find input::placeholder { color: rgba(255, 255, 255, .5); }
+    {{-- On a narrow orbit the group names would be a few pixels tall; the Groups list beside it names them. --}}
+    @container mu-fleetorbit (max-width: 560px) { html[data-ui="modern"] .mu-fleetorbit .cc-ov-label { display: none; } }
+    html[data-ui="modern"] .mu-fleetorbit .cc-ov-nomatch { font-size: .75rem; font-weight: 600; color: #fda4af; white-space: nowrap; }
+    html[data-ui="modern"] .mu-fleetorbit .cc-ov-find:has(.cc-ov-nomatch:not([hidden])) { border-color: rgba(253, 164, 175, .55); }
 
     {{-- The orbit itself --}}
     html[data-ui="modern"] .mu-fleetorbit .cc-ov { display: block; width: 100%; height: auto; max-height: 74vh; margin: 6px auto 0; overflow: visible; }
@@ -344,7 +348,7 @@
             href(group, g ? g.dataset.url || '' : '');
             dim({ dot: function (d) { return d.dataset.gk === gk; }, group: function (k) { return k === gk; } });
         };
-        var select = function (next) { sel = next; var find = q('[data-cc-ov-find]'); if (find) find.value = ''; paint(); };
+        var select = function (next) { sel = next; var find = q('[data-cc-ov-find]'); if (find) find.value = ''; var none = q('[data-cc-ov-nomatch]'); if (none) none.hidden = true; paint(); };
 
         root.addEventListener('click', function (e) {
             var dot = e.target.closest('.cc-ov-d');
@@ -370,11 +374,15 @@
         root.addEventListener('input', function (e) {
             if (!e.target.matches('[data-cc-ov-find]')) return;
             var term = e.target.value.trim().toLowerCase();
+            var none = q('[data-cc-ov-nomatch]');
             sel = null; paint();
+            if (none) none.hidden = true;
             if (term === '') return;
             var hit = function (d) { return d.dataset.name.toLowerCase().indexOf(term) !== -1; };
             var groups = {};
-            qa('[data-cc-ov] .cc-ov-d').filter(hit).forEach(function (d) { groups[d.dataset.gk] = true; });
+            var hits = qa('[data-cc-ov] .cc-ov-d').filter(hit);
+            if (none) none.hidden = hits.length > 0;
+            hits.forEach(function (d) { groups[d.dataset.gk] = true; });
             dim({ dot: hit, group: function (gk) { return groups[gk] === true; } });
         });
 

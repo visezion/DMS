@@ -17,15 +17,21 @@
     }
     $muHelp = \App\Support\PageHelp::forCurrentRoute();
     $muPageN = $muPage->count();
-    $muPct = $muPageN > 0 ? (int) round($muCounts['online'] * 100 / $muPageN) : 0;
+    // The chips and the ring count every device that matches the search (the controller's statusTotals), not only this page.
+    $muAllN = $muPageN;
+    if (isset($statusTotals) && is_array($statusTotals)) {
+        $muCounts = array_intersect_key($statusTotals, $muCounts) + $muCounts;
+        $muAllN = (int) ($statusTotals['all'] ?? $muPageN);
+    }
+    $muPct = $muAllN > 0 ? (int) round($muCounts['online'] * 100 / $muAllN) : 0;
     $muKeep = array_filter(request()->only(['q', 'sort', 'dir']), fn ($v) => is_string($v) && $v !== '');
     $muActive = (string) ($statusFilter ?? '');
     $muSegs = [];
     $muStart = 0.0;
     foreach ($muCounts as $muKey => $muN) {
-        if ($muN > 0 && $muPageN > 0) {
-            $muLen = $muN * 100 / $muPageN;
-            $muSegs[] = ['tone' => $muKey, 'len' => round(max(0.5, $muLen - ($muPageN > $muN ? 1.4 : 0)), 2), 'start' => round($muStart, 2)];
+        if ($muN > 0 && $muAllN > 0) {
+            $muLen = $muN * 100 / $muAllN;
+            $muSegs[] = ['tone' => $muKey, 'len' => round(max(0.5, $muLen - ($muAllN > $muN ? 1.4 : 0)), 2), 'start' => round($muStart, 2)];
             $muStart += $muLen;
         }
     }
@@ -106,7 +112,7 @@
         </form>
 
         <nav class="mu-devices-caps" aria-label="Status filters">
-            <a class="mu-devices-cap" data-tone="all" href="{{ route('admin.devices', $muKeep) }}" @if ($muActive === '') aria-current="true" @endif><span class="mu-devices-cap__dot"></span> <span>All statuses</span> <strong translate="no">{{ $muPageN }}</strong></a>
+            <a class="mu-devices-cap" data-tone="all" href="{{ route('admin.devices', $muKeep) }}" @if ($muActive === '') aria-current="true" @endif><span class="mu-devices-cap__dot"></span> <span>All statuses</span> <strong translate="no">{{ $muAllN }}</strong></a>
             @foreach (['online' => 'Online', 'offline' => 'Offline', 'pending' => 'Pending', 'quarantined' => 'Quarantined'] as $capKey => $capLabel)
                 <a class="mu-devices-cap" data-tone="{{ $capKey }}" href="{{ route('admin.devices', $muKeep + ['status' => $capKey]) }}" @if ($muActive === $capKey) aria-current="true" @endif><span class="mu-devices-cap__dot"></span> <span>{{ $capLabel }}</span> <strong translate="no">{{ $muCounts[$capKey] }}</strong></a>
             @endforeach

@@ -8,7 +8,6 @@ return [
     'to close' => 'kapatmak için',
     'Documentation' => 'Dokümantasyon',
     'Operator handbook' => 'Operatör el kitabı',
-    'Search the docs' => 'Dokümanlarda ara',
     'sections' => 'bölüm',
     'topics' => 'konu',
     'min read' => 'dk okuma',

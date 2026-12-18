@@ -67,7 +67,7 @@ class ConnectorManager
             throw ValidationException::withMessages(['secret' => 'This setting is not a secret field of the integration.']);
         }
         $before = $this->auditShape($manifest, $instance);
-        $secrets = (array) ($instance->secrets ?? []);
+        $secrets = ($this->readSecrets($instance) ?? []);
         $secrets[$field] = $value;
         $instance->secrets = $secrets;
         $instance->save();
@@ -122,7 +122,7 @@ class ConnectorManager
     {
         $manifest = $this->registry->manifest($instance->connector);
         $before = $this->auditShape($manifest, $instance);
-        $existingSecrets = (array) ($instance->secrets ?? []);
+        $existingSecrets = ($this->readSecrets($instance) ?? []);
         foreach ($clearSecrets as $field) {
             unset($existingSecrets[$field]);
         }
@@ -227,31 +227,48 @@ class ConnectorManager
     public function isConfigured(ConnectorInstance $instance): bool
     {
         $manifest = $this->registry->manifest($instance->connector);
-        $merged = (array) ($instance->config ?? []) + (array) ($instance->secrets ?? []);
+        $merged = (array) ($instance->config ?? []) + ($this->readSecrets($instance) ?? []);
 
         return $this->validator->validate($manifest->schema, $merged) === [];
     }
 
     public function context(ConnectorInstance $instance): ConnectorContext
     {
-        return new ConnectorContext($instance->id, $instance->tenant_id, (array) ($instance->config ?? []), (array) ($instance->secrets ?? []));
+        return new ConnectorContext($instance->id, $instance->tenant_id, (array) ($instance->config ?? []), $this->readSecrets($instance) ?? throw new \RuntimeException('The saved secrets of this integration cannot be read because the server key changed. Open the integration and enter them again.'));
     }
 
     /**
      * What the browser may see: plain config plus, per secret field, only whether a value is stored.
      *
-     * @return array{config:array<string,mixed>,secrets_set:array<string,bool>}
+     * @return array{config:array<string,mixed>,secrets_set:array<string,bool>,secrets_unreadable:bool}
      */
     public function viewModel(ConnectorInstance $instance): array
     {
         $manifest = $this->registry->manifest($instance->connector);
-        $secrets = (array) ($instance->secrets ?? []);
+        $readable = $this->readSecrets($instance);
+        $secrets = $readable ?? [];
         $set = [];
         foreach ($manifest->secretFields() as $field) {
             $set[$field] = isset($secrets[$field]) && $secrets[$field] !== '';
         }
 
-        return ['config' => (array) ($instance->config ?? []), 'secrets_set' => $set];
+        return ['config' => (array) ($instance->config ?? []), 'secrets_set' => $set, 'secrets_unreadable' => $readable === null];
+    }
+
+    /**
+     * The stored secrets, or null when they cannot be decrypted (the server key changed since they were saved, for example
+     * after the database was restored on another server). Pages then still open and the admin can enter the secrets again;
+     * nothing is deleted.
+     *
+     * @return ?array<string,mixed>
+     */
+    public function readSecrets(ConnectorInstance $instance): ?array
+    {
+        try {
+            return (array) ($instance->secrets ?? []);
+        } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+            return null;
+        }
     }
 
     /**
@@ -259,7 +276,7 @@ class ConnectorManager
      */
     public function scrub(ConnectorInstance $instance, string $message): string
     {
-        foreach ((array) ($instance->secrets ?? []) as $value) {
+        foreach (($this->readSecrets($instance) ?? []) as $value) {
             if (is_string($value) && strlen($value) >= 4) {
                 $message = str_replace($value, '***', $message);
             }

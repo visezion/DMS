@@ -10,6 +10,10 @@
         $overall = fn ($run) => $run->status === 'running' ? 'running' : \App\Services\Health\HealthCheckRunner::overall($shown($run));
     @endphp
 
+    {{-- Modern view only: the vital-signs monitor (partials/modern-desk/health-check); it hides the classic block below. --}}
+    @include('partials.modern-desk.health-check')
+
+    <div data-health-classic>
     <x-ui.page-header title="Health check" description="Self-test of the server and a test PC" icon="heart-pulse">
         <form method="POST" action="{{ route('admin.health-check.run') }}">@csrf
             <x-ui.button type="submit" variant="primary" icon="play" data-health-run>Run now</x-ui.button>
@@ -91,6 +95,7 @@
                 </div>
             @endif
         </x-ui.card>
+    </div>
     </div>
 
     @if($last !== null && $overall($last) === 'running')

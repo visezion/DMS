@@ -1548,7 +1548,7 @@ return [
     'Devices with elevated risk scores.' => 'Yüksek risk puanlı cihazlar.',
     'Devices without a password let any local administrator change protection (the engine\'s pipe is already closed to standard users).' => 'Parolası olmayan cihazlarda herhangi bir yerel yönetici korumayı değiştirebilir (motorun borusu standart kullanıcılara zaten kapalıdır).',
     'Devices without a signing key must be re-enrolled with a new enrollment token once compat mode ends.' => 'İmzalama anahtarı olmayan cihazlar, uyumluluk modu bittiğinde yeni bir kayıt belirteciyle yeniden kaydedilmelidir.',
-    'Devices without an encryption key yet are marked "(no key yet)".' => 'Henüz şifreleme anahtarı olmayan cihazlar "(no key yet)" ile işaretlenir.',
+    'Devices without an encryption key yet are marked "no key yet".' => 'Henüz şifreleme anahtarı olmayan cihazlar "henüz anahtar yok" ile işaretlenir.',
     'Devices without current risk scoring data.' => 'Güncel risk puanlama verisi olmayan cihazlar.',
     'Devices without the DMS agent' => 'DMS ajanı olmayan cihazlar',
     'Diff to previous compares a version with the one before it.' => 'Öncekiyle fark, bir sürümü kendisinden önceki sürümle karşılaştırır.',
