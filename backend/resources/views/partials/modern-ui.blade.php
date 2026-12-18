@@ -29,9 +29,9 @@
         --mu-teal-line: rgba(255, 255, 255, .42);
         {{-- One clear glass for the window, its panels, the dock, the menu card and the top bar pieces. The Glass slider of
              Command Center (--mu-frost, 0 clear .. 1 frosted) turns all of them from see-through to milky frosted together. --}}
-        --mu-pane-fill: linear-gradient(180deg, rgba(255, 255, 255, calc(.12 + var(--mu-frost) * .22)), rgba(14, 16, 24, calc(.30 + var(--mu-frost) * .08)));
-        --mu-pane-blur: blur(calc(28px + var(--mu-frost) * 36px)) saturate(calc(170% - var(--mu-frost) * 50%));
-        --mu-panel-fill: rgba(255, 255, 255, calc(.06 + var(--mu-frost) * .12));
+        --mu-pane-fill: linear-gradient(180deg, rgba(255, 255, 255, calc(.05 + var(--mu-frost) * .29)), rgba(14, 16, 24, calc(.12 + var(--mu-frost) * .26)));
+        --mu-pane-blur: blur(calc(10px + var(--mu-frost) * 54px)) saturate(calc(160% - var(--mu-frost) * 40%));
+        --mu-panel-fill: rgba(255, 255, 255, calc(.03 + var(--mu-frost) * .15));
         --mu-glass-fill: var(--mu-pane-fill);
         --mu-glass-blur: var(--mu-pane-blur);
         --mu-line: rgba(255, 255, 255, .12);
@@ -222,7 +222,7 @@
         backdrop-filter: var(--mu-glass-blur); -webkit-backdrop-filter: var(--mu-glass-blur);
     }
     {{-- Text keeps a soft shadow on the clear glass, stronger as the glass gets more frosted (milky white). --}}
-    html[data-ui="modern"] body.admin-layout-shell :is(.ds-main, .mu-groupmenu, .ds-sidebar) { text-shadow: 0 1px 3px rgba(0, 0, 0, calc(.35 + var(--mu-frost) * .4)); }
+    html[data-ui="modern"] body.admin-layout-shell :is(.ds-main, .mu-groupmenu, .ds-sidebar) { text-shadow: 0 1px 3px rgba(0, 0, 0, calc(.5 + var(--mu-frost) * .25)); }
     html[data-ui="modern"] body.admin-layout-shell .ds-main :is(input, select, textarea, pre, code) { text-shadow: none; }
     html[data-ui="modern"][data-mu-wide="1"] body.admin-layout-shell .ds-main { margin: 48px 8px 8px 80px; }
     {{-- The window opens once per browser tab; after that only its contents change between pages. --}}
@@ -300,7 +300,7 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-page tbody tr:hover > td { background: rgba(232, 238, 246, .07) !important; }
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-input, .ds-textarea, .ds-select),
     html[data-ui="modern"] body.admin-layout-shell .ds-page :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea) {
-        background-color: rgba(255, 255, 255, calc(.07 + var(--mu-frost) * .06)) !important; border-color: rgba(255, 255, 255, .22) !important; color: #f1f5f9 !important; border-radius: 12px;
+        background-color: rgba(255, 255, 255, calc(.05 + var(--mu-frost) * .08)) !important; border-color: rgba(255, 255, 255, .22) !important; color: #f1f5f9 !important; border-radius: 12px;
         transition: border-color .15s ease, box-shadow .15s ease;
     }
     html[data-ui="modern"] body.admin-layout-shell :is(input, select, textarea):focus { border-color: var(--mu-teal) !important; box-shadow: 0 0 0 3px rgba(232, 238, 246, .20) !important; outline: none; }

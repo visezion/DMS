@@ -210,8 +210,8 @@ class ModernViewTest extends TestCase
         $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.dashboard'))->assertOk()->getContent();
 
         // One glass, driven by the Glass slider (--mu-frost), for the window, panels, dock, menu card and top bar pieces.
-        $this->assertStringContainsString('--mu-pane-fill: linear-gradient(180deg, rgba(255, 255, 255, calc(.12 + var(--mu-frost)', $html);
-        $this->assertStringContainsString('--mu-pane-blur: blur(calc(28px + var(--mu-frost)', $html);
+        $this->assertStringContainsString('--mu-pane-fill: linear-gradient(180deg, rgba(255, 255, 255, calc(.05 + var(--mu-frost)', $html);
+        $this->assertStringContainsString('--mu-pane-blur: blur(calc(10px + var(--mu-frost)', $html);
         $this->assertStringContainsString('--mu-glass-fill: var(--mu-pane-fill);', $html);
         $this->assertStringContainsString('--ds-surface: var(--mu-panel-fill);', $html);
         $this->assertGreaterThanOrEqual(3, substr_count($html, 'backdrop-filter: var(--mu-pane-blur);'));
