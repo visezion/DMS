@@ -139,8 +139,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <meta name="color-scheme" content="dark" />
     <title>{{ \App\Support\Branding::title('Command Center') }}</title>
+    @include('partials.wallpaper-picture')
     <script>
-        (() => { try { const f = parseInt(localStorage.getItem('dms.cc.frost') || '0', 10); if (f >= 0 && f <= 100) document.documentElement.style.setProperty('--cc-frost', String(f / 100)); } catch (e) {} let w = 'warm'; try { w = localStorage.getItem('dms.cc.wallpaper') || 'warm'; } catch (e) {} if (!['painting', 'warm', 'lake', 'custom'].includes(w)) w = 'warm'; document.documentElement.dataset.ccWall = w; })();
+        (() => { try { const f = parseInt(localStorage.getItem('dms.cc.frost') || '0', 10); if (f >= 0 && f <= 100) document.documentElement.style.setProperty('--cc-frost', String(f / 100)); } catch (e) {} let w = 'warm'; try { w = localStorage.getItem('dms.cc.wallpaper') || 'warm'; } catch (e) {} if (!['painting', 'warm', 'lake', 'custom'].includes(w)) w = 'warm'; if (w === 'custom') { if (window.dmsWallpaper && window.dmsWallpaper.has()) window.dmsWallpaper.restore(); else w = 'warm'; } document.documentElement.dataset.ccWall = w; })();
         // Command Center is the home of the modern view: the pages it opens are drawn modern too (Classic view switches back).
         try { localStorage.setItem('dms-ui', 'modern'); } catch (e) {}
     </script>
@@ -418,6 +419,10 @@
         .cc-swatch--warm { background: linear-gradient(135deg, #d7b678, #a33b2f 55%, #3c6096); }
         .cc-swatch--lake { background: linear-gradient(180deg, #16244a, #b8645a 60%, #050b18); }
         .cc-swatch--painting { background: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}') 30% 40% / 260% auto; }
+        /* Your own picture (partials/wallpaper-picture): full quality, drawn whole and never enlarged, over a blurred copy of itself. */
+        html[data-cc-wall="custom"] .cc-wall { background: #2a2118; overflow: hidden; }
+        html[data-cc-wall="custom"] .cc-wall::before { content: ""; position: absolute; inset: -60px; background: var(--mu-wall-image, none) center / cover no-repeat; filter: blur(40px) brightness(.62) saturate(1.15); }
+        html[data-cc-wall="custom"] .cc-wall::after { content: ""; position: absolute; inset: 0; background: var(--mu-wall-image, none) center / var(--mu-wall-size, contain) no-repeat; }
         html[data-cc-wall="painting"] .cc-scene svg { display: none; }
         html[data-cc-wall="painting"] .cc-wall { display: block; background: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}') center / cover no-repeat, #6b5a44; }
         @media (min-resolution: 1.5dppx), (min-width: 2600px) {
@@ -655,8 +660,10 @@
                     <label class="cc-menu-file"><x-icon name="upload" :size="16" /> <span>Your own picture…</span><input type="file" accept="image/png,image/jpeg,image/webp" class="cc-sr" data-cc-wall-file /></label>
                     <button type="button" data-cc-wall="remove" hidden><x-icon name="trash-2" :size="16" /> <span>Remove your picture</span></button>
                     <label class="cc-menu-range"><span>Glass</span><input type="range" min="0" max="100" step="5" value="0" data-cc-frost /><small><span>See-through</span><span>Frosted</span></small></label>
-                    <p class="cc-menu-note">Your picture stays in this browser. It is not uploaded to the server.</p>
-                    <p class="cc-menu-note" hidden data-cc-wall-error>This picture could not be used. Choose a PNG, JPEG or WebP image.</p>
+                    <p class="cc-menu-note">Your picture stays in this browser at full quality and is shown whole, never enlarged. It is not uploaded to the server.</p>
+                    <p class="cc-menu-note" hidden data-cc-wall-busy role="status">Keeping your picture…</p>
+                    <p class="cc-menu-note" hidden data-cc-wall-error role="alert">This picture could not be used. Choose a PNG, JPEG or WebP image of at most 25 MB.</p>
+                    <p class="cc-menu-note" hidden data-cc-wall-full role="alert">This browser could not keep the picture. Free some space in the browser or choose a smaller picture.</p>
                 </div>
             </div>
             <a class="cc-btn" href="{{ route('admin.dashboard') }}" onclick="try { localStorage.setItem('dms-ui', 'classic'); } catch (e) {}"><x-icon name="layout-dashboard" :size="16" /> <span>Classic view</span></a>
@@ -1030,21 +1037,23 @@
 
 <script>
 (() => {
-    // Wallpaper: golden hour, night lake, or a picture of your own that stays in this browser (scaled to at most 1920 px).
+    // Wallpaper: the painting, golden hour, night lake, or a picture of your own that stays in this browser at full quality
+    // (partials/wallpaper-picture keeps the file as it is and draws it whole, never enlarged).
     const root = document.documentElement;
+    const pictures = window.dmsWallpaper;
     const wallBtn = document.querySelector('[data-cc-wall-btn]');
     const wallMenu = document.querySelector('[data-cc-wall-menu]');
-    const wallLayer = document.querySelector('[data-cc-wall-layer]');
     const wallFile = document.querySelector('[data-cc-wall-file]');
     const wallRemove = document.querySelector('[data-cc-wall="remove"]');
     const wallError = document.querySelector('[data-cc-wall-error]');
+    const wallFull = document.querySelector('[data-cc-wall-full]');
+    const wallBusy = document.querySelector('[data-cc-wall-busy]');
     const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del: (k) => { try { localStorage.removeItem(k); } catch (e) {} } };
     const applyWall = (w) => {
-        const img = store.get('dms.cc.wallpaper.image');
-        if (w === 'custom' && !img) w = 'warm';
+        const has = !!(pictures && pictures.has());
+        if (w === 'custom' && !has) w = 'warm';
         root.dataset.ccWall = w;
-        wallLayer.style.backgroundImage = w === 'custom' ? `url("${img}")` : '';
-        wallRemove.hidden = !img;
+        wallRemove.hidden = !has;
         document.querySelectorAll('[data-cc-wall]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ccWall === w ? 'true' : 'false'));
     };
     applyWall(root.dataset.ccWall || 'warm');
@@ -1058,28 +1067,20 @@
     document.addEventListener('click', (e) => { if (!wallMenu.hidden && !wallMenu.contains(e.target) && !wallBtn.contains(e.target)) { wallMenu.hidden = true; wallBtn.setAttribute('aria-expanded', 'false'); } });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wallMenu.hidden) { wallMenu.hidden = true; wallBtn.setAttribute('aria-expanded', 'false'); wallBtn.focus(); } });
     wallMenu?.querySelectorAll('button[data-cc-wall]').forEach((b) => b.addEventListener('click', () => {
-        if (b.dataset.ccWall === 'remove') { store.del('dms.cc.wallpaper.image'); store.set('dms.cc.wallpaper', 'warm'); applyWall('warm'); return; }
+        if (b.dataset.ccWall === 'remove') { store.set('dms.cc.wallpaper', 'warm'); pictures?.remove(); applyWall('warm'); return; }
         store.set('dms.cc.wallpaper', b.dataset.ccWall); applyWall(b.dataset.ccWall);
     }));
     wallFile?.addEventListener('change', () => {
         const file = wallFile.files && wallFile.files[0];
-        wallError.hidden = true;
-        if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) { wallError.hidden = !file; return; }
-        const url = URL.createObjectURL(file);
-        const pic = new Image();
-        pic.onload = () => {
-            const scale = Math.min(1, 1920 / Math.max(pic.width, pic.height));
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.round(pic.width * scale); canvas.height = Math.round(pic.height * scale);
-            canvas.getContext('2d').drawImage(pic, 0, 0, canvas.width, canvas.height);
-            URL.revokeObjectURL(url);
-            const data = canvas.toDataURL('image/jpeg', .82);
-            if (!store.set('dms.cc.wallpaper.image', data)) { wallError.hidden = false; return; }
-            store.set('dms.cc.wallpaper', 'custom'); applyWall('custom');
-        };
-        pic.onerror = () => { URL.revokeObjectURL(url); wallError.hidden = false; };
-        pic.src = url;
         wallFile.value = '';
+        wallError.hidden = true; wallFull.hidden = true;
+        if (!file || !pictures) { wallError.hidden = !file; return; }
+        wallBusy.hidden = false;
+        pictures.save(file).then(() => {
+            store.set('dms.cc.wallpaper', 'custom'); applyWall('custom');
+        }).catch((e) => {
+            (e && e.message === 'storage' ? wallFull : wallError).hidden = false;
+        }).finally(() => { wallBusy.hidden = true; });
     });
 
     // Console sounds: short square-wave blips like an old game console. Off by default; the choice is kept in this browser.

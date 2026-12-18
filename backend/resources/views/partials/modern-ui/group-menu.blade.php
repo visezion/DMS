@@ -177,41 +177,8 @@
         box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 16px rgba(var(--acc, 232, 238, 246), .18); transition: opacity .14s ease, transform .2s var(--mu-ease, ease);
     }
     html[data-ui="modern"] .mu-dock-tip.is-on { opacity: 1; transform: translate(0, -50%) scale(1); }
-    {{-- ---- Collapsed by default (mouse screens): a slim glass icon column that opens into the full card when it is pointed at.
-         Touch screens (no hover) keep the full card above. The contents keep one width, so nothing reflows while the glass grows. --}}
+    {{-- ---- The card stays open on every screen: names, counts and the sub-pages of the open page are always shown. --}}
     @media (min-width: 1024px) and (hover: hover) {
-        html[data-ui="modern"] body.admin-layout-shell .mu-only.mu-groupmenu {
-            left: 82px; width: 58px; padding: 14px 8px 12px; overflow-x: hidden; z-index: 45;
-            transition: width .22s cubic-bezier(.4, 0, .2, 1) .12s, box-shadow .25s ease .12s;
-        }
-        html[data-ui="modern"] body.admin-layout-shell .mu-only.mu-groupmenu:is(:hover, :focus-within) {
-            width: 232px; transition: width .42s cubic-bezier(.34, 1.56, .64, 1), box-shadow .3s ease;
-            box-shadow: 0 34px 80px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 0 38px rgba(255, 255, 255, .07);
-        }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu > * { width: 212px; flex-shrink: 0; box-sizing: border-box; }
-        html[data-ui="modern"] body.admin-layout-shell:has(.mu-groupmenu) .ds-main { margin-left: 154px; }
-        html[data-ui="modern"][data-mu-wide="1"] body.admin-layout-shell:has(.mu-groupmenu) .ds-main { margin-left: 146px; }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu__head { margin: 0 0 12px; padding: 0 11px; }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu a.mu-groupmenu__item:is(:link, :visited) {
-            width: 40px; padding: 0 11px; border-radius: 20px; overflow: hidden;
-            transition: width .22s cubic-bezier(.4, 0, .2, 1) .12s, border-radius .22s ease .12s, background-color .15s ease, border-color .15s ease, color .15s ease, transform .2s var(--mu-ease);
-        }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu:is(:hover, :focus-within) a.mu-groupmenu__item:is(:link, :visited) {
-            width: 100%; border-radius: 12px; transition: width .42s cubic-bezier(.34, 1.56, .64, 1), border-radius .3s ease, background-color .15s ease, border-color .15s ease, color .15s ease, transform .2s var(--mu-ease);
-        }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu a.mu-groupmenu__item:is(:link, :visited):hover { transform: none; }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu:is(:hover, :focus-within) a.mu-groupmenu__item:is(:link, :visited):hover { transform: translateX(3px); }
-        {{-- Names, counts and tags slide in from the left, row after row. --}}
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu :is(.mu-groupmenu__head > span, .mu-groupmenu__label, .mu-groupmenu__count, .mu-groupmenu__tag) { opacity: 0; transform: translateX(-12px); transition: opacity .12s ease, transform .12s ease; }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu:is(:hover, :focus-within) :is(.mu-groupmenu__head > span, .mu-groupmenu__label, .mu-groupmenu__count, .mu-groupmenu__tag) {
-            opacity: 1; transform: none; transition: opacity .3s ease calc(var(--i, 0) * 30ms + 110ms), transform .42s var(--mu-ease) calc(var(--i, 0) * 30ms + 110ms);
-        }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu:is(:hover, :focus-within) .mu-groupmenu__head > span { transition-delay: 90ms; }
-        {{-- Sub-pages and More only exist in the open card. --}}
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu__sub { max-height: 0; margin: 0; overflow: hidden; opacity: 0; transition: max-height .25s ease, opacity .15s ease; }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu:is(:hover, :focus-within) .mu-groupmenu__sub { max-height: 360px; margin: 3px 0 6px 20px; opacity: 1; transition: max-height .5s ease .12s, opacity .3s ease .2s; }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu__more { max-height: 0; margin: 0; padding: 0; overflow: hidden; opacity: 0; border-top-color: transparent; transition: max-height .25s ease, opacity .15s ease; }
-        html[data-ui="modern"] body.admin-layout-shell .mu-groupmenu:is(:hover, :focus-within) .mu-groupmenu__more { max-height: 600px; margin-top: 10px; padding-top: 8px; opacity: 1; border-top-color: rgba(255, 255, 255, .14); transition: max-height .5s ease .12s, opacity .3s ease .25s; }
         {{-- The expanded dock already shows the names, so its tip steps aside. --}}
         html[data-ui="modern"] body.admin-layout-shell:has(.ds-sidebar:is(:hover, :focus-within)) ~ .mu-dock-tip,
         html[data-ui="modern"] body:has(.ds-sidebar:is(:hover, :focus-within)) .mu-dock-tip { display: none; }

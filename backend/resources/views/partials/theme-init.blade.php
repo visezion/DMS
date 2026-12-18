@@ -1,3 +1,4 @@
+@include('partials.wallpaper-picture')
 <script>
     (function () {
         const root = document.documentElement;
@@ -23,11 +24,12 @@
                 // The modern view opens on the painting unless this browser chose another Command Center wallpaper.
                 let wall = read('dms.cc.wallpaper') || 'painting';
                 if (!['painting', 'warm', 'lake', 'custom'].includes(wall)) wall = 'painting';
-                const picture = wall === 'custom' ? read('dms.cc.wallpaper.image') : null;
-                if (wall === 'custom' && !(picture && picture.indexOf('data:image/') === 0)) wall = 'painting';
+                // Your own picture is kept at full quality by partials/wallpaper-picture (IndexedDB) and drawn whole, never enlarged.
+                const pictures = window.dmsWallpaper;
+                if (wall === 'custom' && !(pictures && pictures.has())) wall = 'painting';
                 root.dataset.ccWall = wall;
-                if (wall === 'custom') root.style.setProperty('--mu-wall-image', 'url("' + picture.replace(/"/g, '') + '")');
-                else root.style.removeProperty('--mu-wall-image');
+                if (wall === 'custom') pictures.restore();
+                else if (pictures) pictures.clear();
                 // The Command Center's Glass slider (0 clear .. 100 frosted) is shared with every modern page.
                 const frost = parseInt(read('dms.cc.frost') || '0', 10);
                 root.style.setProperty('--mu-frost', String(frost >= 0 && frost <= 100 ? frost / 100 : 0));
@@ -66,7 +68,7 @@
                 }
             } else {
                 delete root.dataset.ccWall;
-                root.style.removeProperty('--mu-wall-image');
+                if (window.dmsWallpaper) window.dmsWallpaper.clear();
                 root.style.removeProperty('--mu-frost');
                 root.style.removeProperty('--mu-zoom');
                 delete root.dataset.muWide;

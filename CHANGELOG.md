@@ -19,11 +19,12 @@ The release workflow copies the section of a version into its GitHub release, so
   the account) with the wallpaper between them; a clear-glass dock capsule of white icons on the left
   whose icons open each app's home screen (pointing at the dock widens it with a spring to show the names, never the long
   sub-page lists), and
-  beside the window the open app's menu card, a slim column of page icons that opens like the Areas card of Command Center
-  with the app's pages, their
-  counts and the sub-pages of the open page (a page's own tab bar is hidden when it only repeats the card; touch screens
-  keep the card open). Icons are white glyphs on clear glass, color stays only where it means something (status, charts); and each page as one dark see-through glass window
-  with a title bar (A- and A+ change the text size, the window button makes it full width, both kept in the browser) and a search
+  beside the window the open app's menu card, always open like the Areas card of Command Center, with the app's pages, their
+  counts and the sub-pages of the open page (a page's own tab bar is hidden when it only repeats the card). Icons are white
+  glyphs on clear glass, color stays only where it means something (status, charts); and each page as one dark see-through
+  glass window
+  with a title bar (A- and A+ change the text size, the window button makes it full width, both kept in the browser; the page
+  scrolls inside the window and never shows in the clear strip behind the top bar) and a search
   bar at its foot that opens the quick search. Inside the window every menu group is its own app with its own title style and menu
   place, all in the same colorless clear white glass (color is left only in small status dots, severity text and warning
   lines), and the title bar shows the app's icon and name: Devices has toolbar tabs across the top, Workstation
@@ -58,8 +59,9 @@ The release workflow copies the section of a version into its GitHub release, so
   Linux servers, disk everywhere; "not available" otherwise); what needs attention; and a search bar for devices, people, groups and
   software. It reads the same data with the same permissions as the Overview, refreshes every minute, changes nothing, and works on
   narrow screens and in Turkish. Classic view goes back to the Overview, which is unchanged. The windows are smoky frosted
-  glass over a wallpaper: Golden hour (default), Night lake, or a picture of your own, which is scaled down and kept only in
-  the browser (never uploaded). Around the DMS core, an orbit shows each managed PC as a small dot on a slowly turning ring,
+  glass over a wallpaper: Golden hour (default), Night lake, or a picture of your own, which is kept at full quality (the file
+  as chosen, in the browser's IndexedDB; only pictures larger than 7680 px are scaled down) and only in the browser (never
+  uploaded), and is drawn whole and never enlarged, over a soft blurred copy of itself where it does not fill the screen. Around the DMS core, an orbit shows each managed PC as a small dot on a slowly turning ring,
   sorted by device group (hover a dot for its name and group, select it to open the device). Console sounds (soft retro
   blips) are off until you switch them on with Sounds; the choice is kept in the browser.
   A second view, **Fleet orbit** (the circle icon in the left rail), opens in the same page with an animation, nothing is

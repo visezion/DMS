@@ -442,6 +442,9 @@
 <a href="#main-content" class="ds-skip">Skip to content</a>
 <div class="mu-wall" aria-hidden="true"></div>
 <div id="admin-shell" class="ds-shell">
+    {{-- Modern view: the wallpaper again, clipped to the strip behind the floating top bar, so a scrolled window never shows
+         there. Inside the shell so it stacks between the window and the top bar. --}}
+    <div class="mu-wall-cap" aria-hidden="true"><div class="mu-wall"></div></div>
     <aside class="ds-sidebar" aria-label="Sidebar">
         <a href="{{ route('admin.dashboard') }}" class="ds-brand" style="text-decoration:none" data-mu-home-link data-classic-href="{{ route('admin.dashboard') }}">
             @if($brandLogo !== '')

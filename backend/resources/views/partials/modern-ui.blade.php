@@ -19,6 +19,7 @@
     html[data-ui="modern"] .mu-when-modern { display: inline; }
     html[data-ui="modern"] .mu-when-classic { display: none; }
     .mu-wall { display: none; }
+    .mu-wall-cap { display: none; }
 
     {{-- ---- Tokens: the Command Center's smoky black glass ------------------------------------------------------------ --}}
     :root[data-ui="modern"][data-theme] {
@@ -97,9 +98,13 @@
         radial-gradient(ellipse 40% 14% at 85% 25%, rgba(45, 212, 191, .26), rgba(45, 212, 191, 0) 70%),
         radial-gradient(ellipse 70% 16% at 52% 70%, rgba(255, 176, 122, .45), rgba(255, 176, 122, 0) 70%),
         linear-gradient(180deg, #040915 0%, #16244a 38%, #4a3263 55%, #b8645a 64%, #e59a6a 70%, #1b2440 72%, #050b18 100%); }
-    html[data-ui="modern"][data-cc-wall="custom"] .mu-wall { background: var(--mu-wall-image, none) center / cover no-repeat, #2a2118; }
+    {{-- Your own picture (partials/wallpaper-picture): kept at full quality and drawn whole, never cropped or enlarged
+         (--mu-wall-size), over a soft blurred copy of itself that fills the rest of the screen. --}}
+    html[data-ui="modern"][data-cc-wall="custom"] .mu-wall { background: #2a2118; overflow: hidden; }
+    html[data-ui="modern"][data-cc-wall="custom"] .mu-wall::before { content: ""; position: absolute; inset: -60px; background: var(--mu-wall-image, none) center / cover no-repeat; filter: blur(40px) brightness(.62) saturate(1.15); }
     {{-- A soft dark edge so the windows read on bright pictures. --}}
     html[data-ui="modern"] .mu-wall::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 35%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .28) 100%); }
+    html[data-ui="modern"][data-cc-wall="custom"] .mu-wall::after { background: radial-gradient(ellipse at 50% 35%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .28) 100%), var(--mu-wall-image, none) center / var(--mu-wall-size, contain) no-repeat; }
 
     {{-- The painting (Thomas Cole, 1836, public domain; shipped with DMS, nothing loads from outside).
          2560 px for ordinary screens; the 3840 px copy for high-DPI (scaled) and very wide screens, so it stays sharp. --}}
@@ -112,6 +117,11 @@
     html[data-ui="modern"] body.admin-layout-shell { background: transparent !important; color: var(--theme-text); --mu-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace; }
     html[data-ui="modern"] body.admin-layout-shell .ds-shell { position: relative; z-index: 1; display: block; padding: 0; }
     html[data-ui="modern"] body.admin-layout-shell .theme-select-shell { display: none !important; }
+
+    {{-- The strip behind the floating top bar shows the wallpaper, never the page: a copy of the wallpaper clipped to that strip
+         sits over the scrolled window and under the top bar pieces. --}}
+    html[data-ui="modern"] .mu-wall-cap { display: block; position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 47; pointer-events: none; clip-path: inset(0); }
+    html[data-ui="modern"] .mu-wall-cap .mu-wall { view-transition-name: none; }
 
     {{-- ---- Menu bar: a thin strip across the top with the tray on the right ------------------------------------------- --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-topbar {
@@ -435,7 +445,7 @@
         html[data-ui="modern"] body.admin-layout-shell .mu-commandbar kbd { display: none; }
     }
     @media print {
-        html[data-ui="modern"] :is(.mu-wall, .mu-titlebar, .mu-commandbar) { display: none !important; }
+        html[data-ui="modern"] :is(.mu-wall, .mu-wall-cap, .mu-titlebar, .mu-commandbar) { display: none !important; }
         html[data-ui="modern"] body.admin-layout-shell .ds-main { margin: 0; }
         html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
     }

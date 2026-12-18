@@ -107,6 +107,26 @@ class ModernViewTest extends TestCase
         $this->assertStringContainsString('(min-resolution: 1.5dppx)', $html);
     }
 
+    public function test_your_own_picture_keeps_its_quality_the_card_stays_open_and_the_top_strip_stays_clear(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.devices'))->assertOk()->getContent();
+
+        // Your own picture: kept as the file itself in IndexedDB (no canvas re-save to a small JPEG), drawn whole, never enlarged.
+        $this->assertStringContainsString('window.dmsWallpaper', $html);
+        $this->assertStringContainsString("indexedDB.open('dms-wallpaper', 1)", $html);
+        $this->assertStringContainsString('var(--mu-wall-size, contain)', $html);
+        $this->assertStringNotContainsString("toDataURL('image/jpeg', .82)", $html);
+        // The page never shows in the strip behind the floating top bar.
+        $this->assertStringContainsString('<div class="mu-wall-cap" aria-hidden="true"><div class="mu-wall"></div></div>', $html);
+        // The menu card stays open: no collapsed icon column that only opens on hover.
+        $this->assertStringNotContainsString('.mu-only.mu-groupmenu:is(:hover, :focus-within)', $html);
+
+        $cc = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
+        $this->assertStringContainsString('window.dmsWallpaper', $cc);
+        $this->assertStringContainsString('Choose a PNG, JPEG or WebP image of at most 25 MB.', $cc);
+    }
+
     public function test_every_modern_rule_is_scoped_so_the_classic_view_is_untouched(): void
     {
         $files = array_merge(
@@ -138,7 +158,7 @@ class ModernViewTest extends TestCase
                         continue;
                     }
                     $this->assertTrue(
-                        str_contains($part, 'data-ui="modern"') || in_array($part, ['.mu-only', '.mu-when-modern', '.mu-wall'], true),
+                        str_contains($part, 'data-ui="modern"') || in_array($part, ['.mu-only', '.mu-when-modern', '.mu-wall', '.mu-wall-cap'], true),
                         basename($file).': selector not scoped to the modern view: '.$part,
                     );
                 }
