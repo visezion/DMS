@@ -420,6 +420,9 @@
         .cc-swatch--painting { background: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}') 30% 40% / 260% auto; }
         html[data-cc-wall="painting"] .cc-scene svg { display: none; }
         html[data-cc-wall="painting"] .cc-wall { display: block; background: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}') center / cover no-repeat, #6b5a44; }
+        @media (min-resolution: 1.5dppx), (min-width: 2600px) {
+            html[data-cc-wall="painting"] .cc-wall { background-image: url('{{ asset('images/wallpapers/painting-cole-consummation-4k.jpg') }}'); }
+        }
 
         /* Bright clear glass: a light white frost (not smoky), less blur and a little extra light, so the wallpaper stays vivid. */
         :root { --cc-glass-fill: linear-gradient(160deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .06) 55%, rgba(255, 255, 255, .09));

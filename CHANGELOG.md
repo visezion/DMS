@@ -14,7 +14,7 @@ The release workflow copies the section of a version into its GitHub release, so
 
 - **Modern view.** A **Modern view** button in the top bar (and in the account and phone menus) turns the dashboard into a
   desktop, without changing what any page does: Thomas Cole's painting *The Consummation of Empire* (1836, public domain, shipped
-  with DMS so nothing loads from outside) as the wallpaper, or the Golden hour, Night lake or own picture chosen in Command Center;
+  with DMS so nothing loads from outside; a sharp 2560 px copy, and a 3840 px copy on high-DPI and very wide screens) as the wallpaper, or the Golden hour, Night lake or own picture chosen in Command Center;
   the top bar as separate floating glass pieces (the brand, the breadcrumb, a live clock, a long search, the tray buttons and
   the account) with the wallpaper between them; a clear-glass dock capsule of white icons on the left
   whose icons open each app's home screen (pointing at the dock widens it with a spring to show the names, never the long

@@ -93,8 +93,18 @@ class ModernViewTest extends TestCase
 
     public function test_the_painting_ships_with_dms(): void
     {
-        $this->assertFileExists(public_path('images/wallpapers/painting-cole-consummation.jpg'));
-        $this->assertLessThan(700 * 1024, filesize(public_path('images/wallpapers/painting-cole-consummation.jpg')));
+        // A sharp copy for ordinary screens and a 4K copy for high-DPI or very wide screens, each kept to a sensible size.
+        foreach (['painting-cole-consummation.jpg' => [2560, 1600], 'painting-cole-consummation-4k.jpg' => [3840, 3000]] as $file => [$width, $maxKb]) {
+            $path = public_path('images/wallpapers/'.$file);
+            $this->assertFileExists($path);
+            $this->assertLessThan($maxKb * 1024, filesize($path), $file);
+            $this->assertSame($width, getimagesize($path)[0] ?? null, $file);
+        }
+
+        $this->actingAs($this->makeSuperAdmin());
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.devices'))->assertOk()->getContent();
+        $this->assertStringContainsString('images/wallpapers/painting-cole-consummation-4k.jpg', $html);
+        $this->assertStringContainsString('(min-resolution: 1.5dppx)', $html);
     }
 
     public function test_every_modern_rule_is_scoped_so_the_classic_view_is_untouched(): void

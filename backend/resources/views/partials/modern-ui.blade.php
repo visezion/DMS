@@ -101,8 +101,12 @@
     {{-- A soft dark edge so the windows read on bright pictures. --}}
     html[data-ui="modern"] .mu-wall::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 35%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .28) 100%); }
 
-    {{-- The painting (Thomas Cole, 1836, public domain; shipped with DMS, nothing loads from outside). --}}
+    {{-- The painting (Thomas Cole, 1836, public domain; shipped with DMS, nothing loads from outside).
+         2560 px for ordinary screens; the 3840 px copy for high-DPI (scaled) and very wide screens, so it stays sharp. --}}
     html[data-ui="modern"][data-cc-wall="painting"] .mu-wall { background: url('{{ asset('images/wallpapers/painting-cole-consummation.jpg') }}') center / cover no-repeat, #6b5a44; }
+    @media (min-resolution: 1.5dppx), (min-width: 2600px) {
+        html[data-ui="modern"][data-cc-wall="painting"] .mu-wall { background-image: url('{{ asset('images/wallpapers/painting-cole-consummation-4k.jpg') }}'); }
+    }
 
     {{-- ==== The desktop: a menu bar on top, a dock capsule on the left, the page as one floating window =================== --}}
     html[data-ui="modern"] body.admin-layout-shell { background: transparent !important; color: var(--theme-text); --mu-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", monospace; }
