@@ -454,7 +454,6 @@
                 <span class="ds-brand-name">{{ $brandName }}</span>
             @endif
         </a>
-        <a href="{{ route('admin.command-center') }}" class="ds-nav-link mu-only mu-home" @if(request()->routeIs('admin.command-center')) aria-current="page" @endif><x-icon name="layout-grid" :size="18" /> <span class="ds-nav-text">Command Center</span></a>
         @include('partials.admin-nav', ['navGroups' => $navGroups])
     </aside>
     @include('partials.modern-ui.group-menu', ['group' => $muAppGroup])
@@ -462,7 +461,7 @@
     <main class="ds-main" data-mu-app="{{ $muApp }}">
         <header class="ds-topbar">
             <div class="ds-topbar-left">
-                <a href="{{ route('admin.command-center') }}" class="mu-only mu-menubar-brand" title="Command Center"><span class="mu-menubar-mark"><x-icon name="shield-check" :size="16" /></span><span translate="no">{{ $brandName }}</span></a>
+                <a href="{{ route('admin.dashboard') }}" class="mu-only mu-menubar-brand" title="Overview"><span class="mu-menubar-mark"><x-icon name="shield-check" :size="16" /></span><span translate="no">{{ $brandName }}</span></a>
                 <button
                     type="button"
                     id="mobile-nav-open"
@@ -559,6 +558,11 @@
                         <div class="px-3 py-2" style="border-bottom:1px solid var(--ds-border)">
                             <p class="text-sm font-semibold truncate" translate="no" style="color:var(--ds-text)">{{ $topbarUserName }}</p>
                             <p class="text-xs truncate" style="color:var(--ds-muted)">{{ $topbarUser?->email }}</p>
+                        </div>
+                        {{-- Modern view only: the Glass slider (0 see-through .. 100 frosted), kept in this browser (dms.cc.frost, read by partials/theme-init). --}}
+                        <div class="mu-only mu-glass-pref" data-mu-glass-pref>
+                            <label class="mu-glass-pref__row"><span>Glass</span><input type="range" min="0" max="100" step="5" value="0" data-mu-frost /></label>
+                            <small class="mu-glass-pref__ends"><span>See-through</span><span>Frosted</span></small>
                         </div>
                         {{-- Below 768px the top bar hides the language, theme and security score: they are reachable here instead. --}}
                         <div class="ds-only-sm space-y-2 px-3 py-2" style="border-bottom:1px solid var(--ds-border)" data-account-compact>
@@ -1212,7 +1216,7 @@
 <script>
     (function () {
         // Classic view / Modern view (partials/theme-init applies it; partials/modern-ui draws it). The page itself is the same.
-        var home = @json(route('admin.command-center'));
+        var home = @json(route('admin.dashboard'));
         function paint() {
             var modern = document.documentElement.dataset.ui === 'modern';
             document.querySelectorAll('[data-ui-toggle]').forEach(function (b) { b.setAttribute('aria-pressed', modern ? 'true' : 'false'); });
@@ -1229,6 +1233,16 @@
             if (document.startViewTransition && !calm) { document.startViewTransition(run); } else { run(); }
         });
         paint();
+        // Modern view Glass slider in the account menu: 0 see-through .. 100 frosted, kept in this browser (partials/theme-init applies it).
+        document.querySelectorAll('[data-mu-frost]').forEach(function (input) {
+            var saved = 0;
+            try { saved = parseInt(window.localStorage.getItem('dms.cc.frost') || '0', 10); } catch (err) { /* storage unavailable */ }
+            input.value = String(saved >= 0 && saved <= 100 ? saved : 0);
+            input.addEventListener('input', function () {
+                document.documentElement.style.setProperty('--mu-frost', String(input.value / 100));
+                try { window.localStorage.setItem('dms.cc.frost', input.value); } catch (err) { /* this page only */ }
+            });
+        });
         // Modern view window controls: text size (85% to 125%) and full width, kept in this browser.
         document.addEventListener('click', function (e) {
             var zoom = e.target.closest ? e.target.closest('[data-mu-zoom]') : null;

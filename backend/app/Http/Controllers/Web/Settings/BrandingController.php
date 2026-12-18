@@ -42,7 +42,7 @@ class BrandingController extends Controller
             'remove_logo' => ['nullable', 'boolean'],
             'remove_favicon' => ['nullable', 'boolean'],
             'reset_defaults' => ['nullable', 'boolean'],
-            // One wallpaper for every modern page, the Command Center and the sign-in pages, for everyone.
+            // One wallpaper for every modern page and the sign-in pages, for everyone.
             'wallpaper' => ['nullable', 'string', 'in:'.implode(',', \App\Support\Branding::WALLPAPERS)],
             'wallpaper_file' => ['nullable', 'file', 'max:'.intdiv(SecureUploadStore::WALLPAPER_MAX_BYTES, 1024)],
             'remove_wallpaper' => ['nullable', 'boolean'],

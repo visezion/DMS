@@ -6,7 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\CreatesProtectionFixtures;
 use Tests\TestCase;
 
-/** Modern view, Overview: the Command Center board in the Overview window, drawn from the same partial as Command Center. */
+/** Modern view, Overview: the board (once the Command Center page) in the Overview window. */
 class ModernDeskOverviewTest extends TestCase
 {
     use CreatesProtectionFixtures;
@@ -26,23 +26,11 @@ class ModernDeskOverviewTest extends TestCase
         $this->assertStringContainsString('<span>Fleet map</span>', $html);
         $this->assertStringContainsString('<span>Activity stream</span>', $html);
         $this->assertStringContainsString('<span>Server resources</span>', $html);
-        // The hero buttons open Command Center and download the report.
-        $this->assertStringContainsString('href="'.route('admin.command-center').'"', $html);
+        // The hero buttons open the Fleet orbit on the Groups page and download the report.
+        $this->assertStringContainsString('href="'.route('admin.groups').'#fleet-orbit"', $html);
         $this->assertStringContainsString('href="'.route('admin.dashboard.export').'"', $html);
         // The classic page stays and is hidden only in the modern view.
         $this->assertStringContainsString('html[data-ui="modern"] .ov [data-quick-actions] { display: none !important; }', $html);
-    }
-
-    public function test_command_center_draws_the_same_board_without_the_overview_buttons(): void
-    {
-        $this->actingAs($this->makeSuperAdmin());
-
-        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
-
-        $this->assertSame(1, substr_count($html, 'data-cc-view="overview"'));
-        $this->assertStringContainsString('<span>Control graph</span>', $html);
-        $this->assertStringNotContainsString('class="cc-hero-actions"', $html);
-        $this->assertStringNotContainsString('mu-ccboard', $html);
     }
 
     public function test_the_board_is_translated(): void

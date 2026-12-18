@@ -64,12 +64,17 @@ class GroupController extends Controller
             ->groupBy('target_id')
             ->pluck('total', 'target_id');
 
+        $fleetDots = app(\App\Services\Dashboard\FleetDots::class)->read(auth()->user());
+
         return view('admin.groups', [
             'groups' => $groups,
             'memberCounts' => $memberCounts,
             'policyCounts' => $policyCounts,
             'packageCounts' => $packageCounts,
             'totals' => $totals,
+            // Modern view: the Fleet orbit above the groups (partials/modern-desk/fleet-orbit); null without devices.read.
+            'fleetOrbit' => $fleetDots !== null ? \App\Services\Dashboard\FleetOrbit::layout($fleetDots) : null,
+            'fleetOrbitTotal' => $fleetDots !== null ? Device::query()->count() : 0,
         ]);
     }
 

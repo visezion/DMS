@@ -2,7 +2,7 @@
 
 // Settings > Branding: the wallpaper for everyone (modern view, Command Center, sign-in pages).
 return [
-    'One wallpaper for everyone: the modern view, the Command Center and the sign-in page.' => 'Herkes için tek bir duvar kâğıdı: modern görünüm, Komuta Merkezi ve oturum açma sayfası.',
+    'One wallpaper for everyone: the modern view and the sign-in page.' => 'Herkes için tek bir duvar kâğıdı: modern görünüm ve oturum açma sayfası.',
     'Your picture' => 'Resminiz',
     'Upload below' => 'Aşağıdan yükleyin',
     'Upload a picture' => 'Bir resim yükleyin',

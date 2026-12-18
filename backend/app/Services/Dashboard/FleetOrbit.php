@@ -3,7 +3,7 @@
 namespace App\Services\Dashboard;
 
 /**
- * Layout of the Command Center's Orbit view: DMS in the middle, one sector per device group, each group's PCs on rings
+ * Layout of the Fleet orbit (modern Groups page, partials/modern-desk/fleet-orbit): DMS in the middle, one sector per device group, each group's PCs on rings
  * inside its sector, the group's name outside. Pure geometry: it takes the fleet dots the controller already read
  * (same permission, same 400-device limit) and returns coordinates for one SVG of WIDTH x HEIGHT.
  */

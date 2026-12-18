@@ -27,7 +27,7 @@
         --mu-teal: #eef2f8;
         --mu-teal-soft: rgba(255, 255, 255, .14);
         --mu-teal-line: rgba(255, 255, 255, .42);
-        {{-- The Glass slider of Command Center (--mu-frost, 0 clear .. 1 frosted) drives every glass of the modern view.
+        {{-- The Glass slider of the account menu (--mu-frost, 0 clear .. 1 frosted) drives every glass of the modern view.
              The dock, the menu card and the top bar pieces: clear glass that turns milky frosted. --}}
         --mu-pane-fill: linear-gradient(180deg, rgba(255, 255, 255, calc(.02 + var(--mu-frost) * .32)), rgba(14, 16, 24, calc(.05 + var(--mu-frost) * .33)));
         --mu-pane-blur: blur(calc(4px + var(--mu-frost) * 60px)) saturate(calc(140% - var(--mu-frost) * 20%));
@@ -308,6 +308,11 @@
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-menu, .ds-help__panel, .ds-drawer, #cmdk-dialog, [role="dialog"], [role="menu"], [role="listbox"], dialog) {
         background-color: var(--mu-solid) !important; backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border-color: rgba(255, 255, 255, .14) !important; border-radius: 16px;
     }
+    {{-- The Glass slider in the account menu (components/admin-layout): see-through on the left, frosted on the right. --}}
+    html[data-ui="modern"] .mu-glass-pref { padding: .6rem .75rem .5rem; border-bottom: 1px solid rgba(255, 255, 255, .12); }
+    html[data-ui="modern"] .mu-glass-pref__row { display: flex; align-items: center; gap: .75rem; font-size: .8rem; font-weight: 600; color: #eef2f6; }
+    html[data-ui="modern"] .mu-glass-pref__row input { flex: 1; min-width: 0; accent-color: var(--mu-teal); }
+    html[data-ui="modern"] .mu-glass-pref__ends { display: flex; justify-content: space-between; margin: .15rem 0 0 3rem; font-size: .7rem; color: rgba(238, 242, 246, .7); }
     {{-- Panels inside overlays (modals built from a fixed layer and a white box) stay almost solid so they read over anything. --}}
     html[data-ui="modern"] body.admin-layout-shell .fixed :is(.bg-white, [class*="bg-white/"]) { background: var(--mu-solid) !important; }
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-tabs .ds-tab[aria-selected="true"], .ds-tabs .is-active) { border-color: var(--mu-teal); color: #ffffff; }

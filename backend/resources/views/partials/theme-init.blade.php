@@ -28,7 +28,7 @@
             if (modern) {
                 // The wallpaper of Settings > Branding, the same for everyone (partials/wallpaper-picture).
                 if (window.dmsWallpaper) window.dmsWallpaper.apply(); else root.dataset.ccWall = 'painting';
-                // The Command Center's Glass slider (0 clear .. 100 frosted) is shared with every modern page.
+                // The Glass slider of the account menu (0 clear .. 100 frosted) is shared with every modern page.
                 const frost = parseInt(read('dms.cc.frost') || '0', 10);
                 root.style.setProperty('--mu-frost', String(frost >= 0 && frost <= 100 ? frost / 100 : 0));
                 // Window controls: text size and full width.

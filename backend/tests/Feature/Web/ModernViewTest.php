@@ -42,8 +42,8 @@ class ModernViewTest extends TestCase
             $this->assertStringContainsString('window.dmsApplyUi', $html, $name);
             $this->assertStringContainsString("read('dms-ui') === 'modern' ? 'modern' : 'classic'", $html, $name);
             $this->assertStringContainsString(':root[data-ui="modern"][data-theme]', $html, $name);
-            // The Command Center rail link only shows in the modern view.
-            $this->assertStringContainsString('mu-only mu-home', $html, $name);
+            // The Command Center page was removed: no dock icon for it.
+            $this->assertStringNotContainsString('mu-only mu-home', $html, $name);
         }
     }
 
@@ -127,12 +127,6 @@ class ModernViewTest extends TestCase
         $this->assertStringContainsString('html[data-ui="modern"][data-mu-menu="hover"] body.admin-layout-shell .mu-only.mu-groupmenu:is(:hover, :focus-within)', $html);
         $this->assertStringNotContainsString('html[data-ui="modern"] body.admin-layout-shell .mu-only.mu-groupmenu:is(:hover, :focus-within)', $html);
 
-        $cc = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
-        $this->assertStringContainsString('window.dmsWallpaper', $cc);
-        // The wallpaper is chosen in Branding; the Command Center menu keeps the Glass slider and links there.
-        $this->assertStringContainsString('The wallpaper is the same for everyone and is chosen in Settings, Branding.', $cc);
-        $this->assertStringContainsString(route('admin.settings.branding').'#wallpaper', $cc);
-        $this->assertStringNotContainsString('data-cc-wall-file', $cc);
     }
 
     public function test_every_modern_rule_is_scoped_so_the_classic_view_is_untouched(): void

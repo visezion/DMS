@@ -10,11 +10,15 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
-- **Overview, Modern view: the Command Center board.** The Overview window now shows the same board as Command Center
-  (areas, server resources, needs attention, the control graph around the DMS core, the fleet map, the jobs, health and
-  fleet console and the live activity stream) as glass that follows the Glass slider, with Command Center and Export report
-  buttons. Both pages draw it from one shared partial, so they always match; the board reads its numbers again every
-  minute. The classic Overview is unchanged.
+- **Command Center page removed; its board is the Overview and its Fleet orbit is on Groups.** In Modern view the Overview
+  window shows the board that was the Command Center (areas, server resources, needs attention, the control graph around
+  the DMS core, the fleet map, the jobs, health and fleet console and the live activity stream) as glass that follows the
+  Glass slider, with Fleet orbit and Export report buttons; it reads its numbers again every minute. The Fleet orbit (every
+  PC around DMS, one sector per device group, with the Selected and Groups panels and Find a PC) now opens the modern
+  Groups page. The Glass slider moved to the account menu (Modern view only), the modern home links and the brand mark
+  open the Overview, and `/admin/command-center` redirects to the Overview. The classic Overview and Groups pages are
+  unchanged.
+- **Agent Delivery: no SHA256 column.** The Agent Releases table no longer shows the long SHA256 of each installer.
 ### Added
 
 - **DMS Desktop (new, optional).** A small Windows program (`desktop/`) that shows the DMS dashboard in its own window,
@@ -72,8 +76,8 @@ The release workflow copies the section of a version into its GitHub release, so
 - **Modern view: glass that follows the Glass slider.** Each page window is the same see-through smoky glass as the
   Command Center windows (the wallpaper stays sharp behind it at Clear); its panels and fields add no darker tint, and
   the old navy panels of the classic dark theme (Enroll devices, Groups, Policies, Categories, Catalog) and the bright
-  blue action buttons are gone. The dock, the menu card and the top bar pieces are very clear glass. The Glass slider in
-  Command Center frosts all of them together. Pop-up menus, help panels and the quick search stay smoked glass.
+  blue action buttons are gone. The dock, the menu card and the top bar pieces are very clear glass. The Glass slider (now
+  in the account menu) frosts all of them together. Pop-up menus, help panels and the quick search stay smoked glass.
 - **New sign-in look.** The sign-in, two-step and registration pages are now a frosted glass card over the painting
   (shipped with DMS), with a glossy glass DMS badge, a lock-screen clock, pill buttons and a gentle entrance; an error shakes
   once (no motion when the system asks for less). Every field, single sign-on, passkey, captcha and two-step step works exactly

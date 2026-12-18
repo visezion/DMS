@@ -41,6 +41,9 @@
         </ul>
     </header>
 
+    {{-- The Fleet orbit: every PC around DMS, one sector per group (partials/modern-desk/fleet-orbit). --}}
+    @include('partials.modern-desk.fleet-orbit')
+
     @if ($groupRows->isNotEmpty())
         <div class="mu-orbits-tools">
             <label class="mu-orbits-search"><x-icon name="search" :size="17" /><span class="sr-only">Search groups</span><input id="mu-orbits-q" type="search" placeholder="Search groups by name or description" autocomplete="off" /></label>

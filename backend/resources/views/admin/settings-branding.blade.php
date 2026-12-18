@@ -101,7 +101,7 @@
                 if ($wallNow === 'custom' && $wallPicture === '') { $wallNow = \App\Support\Branding::DEFAULT_WALLPAPER; }
                 $wallChoice = old('wallpaper', $wallNow);
             @endphp
-            <x-ui.card id="wallpaper" title="Wallpaper" icon="image" description="One wallpaper for everyone: the modern view, the Command Center and the sign-in page.">
+            <x-ui.card id="wallpaper" title="Wallpaper" icon="image" description="One wallpaper for everyone: the modern view and the sign-in page.">
                 <div class="brand-walls" role="radiogroup" aria-label="{{ \App\Support\Admin\UiText::t('Wallpaper') }}" data-brand-walls>
                     @foreach (['painting' => 'Painting', 'warm' => 'Golden hour', 'lake' => 'Night lake', 'custom' => 'Your picture'] as $wallKey => $wallLabel)
                         <label class="brand-wall" data-brand-wall="{{ $wallKey }}">

@@ -25,7 +25,7 @@ final class Branding
     public const DEFAULT_SIDEBAR_TINT = '#FFFFFF';
     public const DEFAULT_RADIUS = 12;
 
-    /** Wallpapers of the modern view, the Command Center and the sign-in pages; "custom" is a picture uploaded in Branding. */
+    /** Wallpapers of the modern view and the sign-in pages; "custom" is a picture uploaded in Branding. */
     public const WALLPAPERS = ['painting', 'warm', 'lake', 'custom'];
     public const DEFAULT_WALLPAPER = 'painting';
 

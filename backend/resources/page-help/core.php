@@ -11,8 +11,7 @@ return [
             'In Fleet health and compliance, pick a group in the scope list to see only its devices. The rows of the legend open the matching device list.',
             'Job run activity has a link to the Jobs page.',
             'Recent activity, System health and Scheduled power open the audit log, the health check and the power schedules.',
-            'Command Center opens a test version of this page in a dark full-screen layout: the same live numbers as a control graph, a fleet map with one square per device, a console with the latest job runs and health checks, the activity stream, what the server has in use and a search bar. Classic view comes back here.',
-            'In Modern view the Overview shows the Command Center board itself in its window: areas, server resources, the control graph, the fleet map, the jobs, health and fleet console and the live activity stream, with buttons for Command Center and Export report. The board reads its numbers again every minute.',
+            'In Modern view the Overview shows a live board in its window: areas, server resources, the control graph, the fleet map, the jobs, health and fleet console and the live activity stream, with buttons for Fleet orbit (on the Groups page) and Export report. The board reads its numbers again every minute.',
         ],
         'sees' => [
             'Header: today’s date, Refresh and Export report. The CSV file holds counts and fixed labels only (devices, fleet health, jobs, compliance, security, job runs per day, system health), never names typed by people. Under it a strip says how many items need attention and names each one, or says that nothing does.',
@@ -218,6 +217,7 @@ return [
             'Delete removes the group after confirmation.',
             'Use the search box to filter groups by name.',
             'In Modern view each group is an orbit: its PCs are dots on slowly turning rings, lit while the PC is online, with the number of PCs in the middle. Open group opens it; Manage members and Delete are in the menu (the three dots) of the card.',
+            'In Modern view the Fleet orbit sits above the groups: every PC around DMS, one sector per device group, lit while it is online. Select a PC or a group to see it in the Selected panel, or type in Find a PC; Open device and Open group go to their pages.',
         ],
         'sees' => [
             'One card per group with its name, member count, policy count, package count and last update time.',
@@ -590,7 +590,7 @@ return [
         ],
         'sees' => [
             'Agent Backend Server status: not configured, running or not running, with host, port and start command.',
-            'Agent Releases table: version, file, SHA256, size, status (Active or Inactive), whether the build is signed (and by which certificate thumbprint) and actions.',
+            'Agent Releases table: version, file, size, status (Active or Inactive), whether the build is signed (and by which certificate thumbprint) and actions.',
             'Generated Installer Bundle: script URL, download URL, one-liner and CMD script with an expiry time.',
             'Latest Build Output and the Connectivity Report with status and latency.',
         ],

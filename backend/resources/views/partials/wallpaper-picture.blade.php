@@ -1,5 +1,5 @@
 {{--
-    The wallpaper of Settings > Branding: one choice, saved on the server, for every modern page, the Command Center and the
+    The wallpaper of Settings > Branding: one choice, saved on the server, for every modern page and the
     sign-in pages, for everyone (the painting, Golden hour, Night lake, or a picture uploaded in Branding).
     window.dmsWallpaper.apply() sets html[data-cc-wall] and, for an uploaded picture, --mu-wall-image. The picture is drawn
     whole and never enlarged: --mu-wall-size is "contain" when it is larger than the screen, and its own size (one picture

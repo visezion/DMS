@@ -1,12 +1,12 @@
 {{--
-    Modern view, Overview: the home screen is the Command Center board (partials/command-center/board), the same panels as the
-    full-screen Command Center: what needs attention, server resources, the greeting, the control graph with the orbit of PCs, the
+    Modern view, Overview: the home screen is the Overview board (partials/command-center/board, once the Command Center page):
+    what needs attention, server resources, the greeting, the control graph with the orbit of PCs, the
     fleet map, the Jobs / Health / Fleet console and the activity stream. Included by admin/dashboard.blade.php, so it reads that
     view's data (DashboardController::dashboard). Shown only in the modern view (.mu-only); the classic page below it stays the
     same, and the modern skin hides only the parts this screen already shows.
 --}}
-<section class="mu-only mu-ccboard" data-mu-desk="overview" aria-label="Command Center">
-    @include('partials.command-center.board', ['ccBoardActions' => true])
+<section class="mu-only mu-ccboard" data-mu-desk="overview" aria-label="Overview">
+    @include('partials.command-center.board')
 </section>
 
 <style>
@@ -19,7 +19,7 @@
     html[data-ui="modern"] .ov [data-quick-actions] { display: none !important; }
     html[data-ui="modern"] .ov .ov-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)) !important; }
 
-    {{-- The board, as on the Command Center: smoky glass windows that follow the Glass slider (--mu-frost). --}}
+    {{-- The board: smoky glass windows that follow the Glass slider (--mu-frost). --}}
     html[data-ui="modern"] .mu-only.mu-ccboard {
         --cc-line: rgba(255, 255, 255, .12); --cc-line-strong: rgba(255, 255, 255, .34); --cc-text: #eef2f7; --cc-dim: #e3e9f1; --cc-faint: #c9d2de;
         --cc-cyan: #5eead4; --cc-cyan-soft: rgba(255, 255, 255, .10); --cc-ok: #34d399; --cc-warn: #fbbf24; --cc-bad: #fb7185; --cc-idle: #8aa0bf; --cc-r: 22px;
@@ -174,7 +174,7 @@
     html[data-ui="modern"] .mu-ccboard .cc-stream .cc-who { color: var(--cc-dim); }
     html[data-ui="modern"] .mu-ccboard .cc-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; color: #fff; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, .45); }
 
-    {{-- Narrower windows: the same steps as the Command Center, measured on the window instead of the screen. --}}
+    {{-- Narrower windows: the steps are measured on the window instead of the screen. --}}
     @container mu-ccboard (max-width: 1420px) {
         html[data-ui="modern"] .mu-ccboard .cc-main { grid-template-columns: 250px minmax(0, 1fr) 400px; }
         html[data-ui="modern"] .mu-ccboard .cc-hero-stats .cc-stat:nth-child(3) { display: none; }
@@ -199,7 +199,7 @@
 
 <script>
     (function () {
-        // The board of the Command Center on the Overview: wires of the control graph, the console tabs, and a live refresh.
+        // The Overview board: wires of the control graph, the console tabs, and a live refresh.
         var board = document.querySelector('.mu-ccboard');
         if (!board || document.documentElement.dataset.ui !== 'modern') return;
 

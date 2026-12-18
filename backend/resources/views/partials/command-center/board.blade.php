@@ -1,8 +1,8 @@
 {{--
-    The Command Center board: what needs attention, server resources, the greeting, the control graph with the orbit of PCs,
-    the fleet map, the Jobs / Health / Fleet console and the activity stream. Shown on the Command Center (admin/command-center)
-    and, in the modern view, as the Overview home screen (partials/modern-desk/overview), so both stay the same.
-    It reads the Overview data of DashboardController (dashboard and commandCenter): $metrics, $charts, $ops, $securityScore,
+    The Overview board (once the Command Center page): what needs attention, server resources, the greeting, the control graph
+    with the orbit of PCs, the fleet map, the Jobs / Health / Fleet console and the activity stream. Shown in the modern view as
+    the Overview home screen (partials/modern-desk/overview).
+    It reads the Overview data of DashboardController::dashboard: $metrics, $charts, $ops, $securityScore,
     $systemHealth, $power, $groupOptions, $latestRuns, $recentActivity, $serverResources, $fleetDots, $protectionErrors, $branding.
     Every number is live; nothing is invented. Links show only for people who may open the page behind them.
 --}}
@@ -182,13 +182,11 @@
                 <div class="cc-stat"><x-icon name="monitor-check" :size="22" /><div><b>{{ $online }} online</b><span>{{ $total }} managed devices</span></div></div>
                 <div class="cc-stat"><x-icon name="zap" :size="22" /><div><b>{{ $activeJobs }} active jobs</b><span>{{ $running }} running right now</span></div></div>
             </div>
-            @if (! empty($ccBoardActions))
-                {{-- On the modern Overview: the way to the full-screen Command Center and the report the classic header offers. --}}
-                <div class="cc-hero-actions">
-                    <a class="cc-btn" href="{{ route('admin.command-center') }}"><x-icon name="layout-grid" :size="16" /> <span>Command Center</span></a>
-                    <a class="cc-btn" href="{{ route('admin.dashboard.export') }}"><x-icon name="download" :size="16" /> <span>Export report</span></a>
-                </div>
-            @endif
+            {{-- The Fleet orbit of the Groups page and the report the classic header offers. --}}
+            <div class="cc-hero-actions">
+                @if ($can('groups.read'))<a class="cc-btn" href="{{ route('admin.groups') }}#fleet-orbit"><x-icon name="circle-dashed" :size="16" /> <span>Fleet orbit</span></a>@endif
+                <a class="cc-btn" href="{{ route('admin.dashboard.export') }}"><x-icon name="download" :size="16" /> <span>Export report</span></a>
+            </div>
         </section>
 
         <div class="cc-center">

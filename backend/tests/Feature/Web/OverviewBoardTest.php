@@ -3,17 +3,22 @@
 namespace Tests\Feature\Web;
 
 use App\Models\Device;
+use App\Models\DeviceGroup;
 use App\Models\DmsJob;
 use App\Models\JobRun;
 use App\Services\Dashboard\ServerResources;
 use App\Support\UiTextLocalizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\CreatesProtectionFixtures;
 use Tests\TestCase;
 
-/** Command Center (preview): the Overview's live numbers in a dark full-screen layout. Real data only, the same permissions. */
-class CommandCenterTest extends TestCase
+/**
+ * The board that was the Command Center page: in the modern Overview window (partials/command-center/board), with its Fleet
+ * orbit on the modern Groups page (partials/modern-desk/fleet-orbit). Real data only, the same permissions.
+ */
+class OverviewBoardTest extends TestCase
 {
     use CreatesProtectionFixtures;
     use RefreshDatabase;
@@ -36,12 +41,42 @@ class CommandCenterTest extends TestCase
         JobRun::query()->create(['job_id' => $job->id, 'device_id' => Device::query()->where('hostname', 'LAB-PC-02')->value('id'), 'status' => 'success']);
     }
 
-    public function test_the_page_shows_live_numbers_and_links_every_area(): void
+    private function group(string $name, Device ...$devices): DeviceGroup
+    {
+        $group = DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => $name]);
+        foreach ($devices as $device) {
+            DB::table('device_group_memberships')->insert(['device_group_id' => $group->id, 'device_id' => $device->id, 'created_at' => now()]);
+        }
+
+        return $group;
+    }
+
+    /** The board only (the classic Overview below it is not part of it). */
+    private function board(string $locale = 'en'): string
+    {
+        $html = (string) $this->withSession(['locale' => $locale])->get(route('admin.dashboard'))->assertOk()->getContent();
+        $start = strpos($html, '<section class="mu-only mu-ccboard"');
+        $this->assertNotFalse($start);
+
+        return substr($html, $start, strpos($html, '<style>', $start) - $start);
+    }
+
+    /** The Fleet orbit of the Groups page only. */
+    private function orbit(): string
+    {
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.groups'))->assertOk()->getContent();
+        $start = strpos($html, '<div class="mu-fleetorbit"');
+        $this->assertNotFalse($start, 'The Fleet orbit is on the Groups page.');
+
+        return substr($html, $start, strpos($html, '<style>', $start) - $start);
+    }
+
+    public function test_the_board_shows_live_numbers_and_links_every_area(): void
     {
         $this->actingAs($this->makeSuperAdmin());
         $this->filledFleet();
 
-        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
+        $html = $this->board();
 
         $this->assertStringContainsString('2 online', $html);
         $this->assertStringContainsString('5 managed devices', $html);
@@ -56,10 +91,12 @@ class CommandCenterTest extends TestCase
         $this->assertStringContainsString(route('admin.devices.show', ['deviceId' => Device::query()->where('hostname', 'LAB-PC-BAD')->value('id')]), $html);
         // Console: what ran, its state and the PC.
         $this->assertMatchesRegularExpression('/failed\s*<\/span>Install package: Firefox\s+LAB-PC-01/', $html);
-        // Areas link to their pages, and the classic Overview stays one click away.
-        foreach (['admin.devices', 'admin.jobs', 'admin.policies', 'admin.packages', 'admin.dashboard', 'admin.search'] as $name) {
+        foreach (['admin.devices', 'admin.jobs', 'admin.policies', 'admin.packages', 'admin.dashboard.export'] as $name) {
             $this->assertStringContainsString(route($name), $html, $name);
         }
+        // Fleet orbit opens the Groups page; the removed Command Center is not linked.
+        $this->assertStringContainsString('href="'.route('admin.groups').'#fleet-orbit"', $html);
+        $this->assertStringNotContainsString('command-center', $html);
         $this->assertStringContainsString('Server resources', $html);
     }
 
@@ -67,7 +104,7 @@ class CommandCenterTest extends TestCase
     {
         $this->actingAs($this->makeSuperAdmin());
 
-        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
+        $html = $this->board();
 
         $this->assertStringContainsString('No devices enrolled yet', $html);
         $this->assertStringContainsString('DMS is operational and ready.', $html);
@@ -80,7 +117,7 @@ class CommandCenterTest extends TestCase
         $this->actingAs($this->makeUser(['jobs.read']));
         $this->filledFleet();
 
-        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
+        $html = $this->board();
 
         $this->assertStringContainsString('Shown to people who may read devices.', $html);
         $this->assertStringContainsString('Shown to people who manage settings.', $html);
@@ -88,22 +125,41 @@ class CommandCenterTest extends TestCase
         $this->assertStringNotContainsString('LAB-PC-BAD', $html);
         $this->assertStringNotContainsString(route('admin.devices'), $html);
         $this->assertStringNotContainsString(route('admin.settings'), $html);
-        $this->assertStringNotContainsString('data-cc-view="orbit"', $html, 'No Orbit view without devices.read.');
-        $this->assertStringNotContainsString('data-cc-go="orbit"', $html);
+        $this->assertStringNotContainsString(route('admin.groups'), $html, 'No Fleet orbit button without groups.read.');
     }
 
-    public function test_the_orbit_view_is_in_the_same_page_with_each_pc_and_its_details(): void
+    public function test_the_command_center_address_now_opens_the_overview(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->get('/admin/command-center')->assertRedirect('/admin');
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.command-center'));
+        $this->assertFileDoesNotExist(resource_path('views/admin/command-center.blade.php'));
+    }
+
+    public function test_the_modern_home_and_the_glass_slider_need_no_command_center(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.groups'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<a href="'.route('admin.dashboard').'" class="mu-only mu-menubar-brand" title="Overview">', $html);
+        $this->assertStringNotContainsString('mu-only mu-home', $html, 'No separate Command Center dock icon.');
+        // The Glass slider is in the account menu (modern view only) and keeps the same browser setting.
+        $this->assertStringContainsString('<div class="mu-only mu-glass-pref" data-mu-glass-pref>', $html);
+        $this->assertStringContainsString('data-mu-frost', $html);
+        $this->assertStringContainsString("window.localStorage.setItem('dms.cc.frost', input.value)", $html);
+    }
+
+    public function test_the_fleet_orbit_on_groups_shows_each_pc_and_its_details(): void
     {
         $this->actingAs($this->makeSuperAdmin());
         $pc = $this->device('ORBIT-VIEW-01');
         $this->device('ORBIT-VIEW-02', 'quarantined');
-        $group = \App\Models\DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => 'Physics lab']);
-        \Illuminate\Support\Facades\DB::table('device_group_memberships')->insert(['device_group_id' => $group->id, 'device_id' => $pc->id, 'created_at' => now()]);
+        $group = $this->group('Physics lab', $pc);
 
-        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
+        $html = $this->orbit();
 
-        $this->assertStringContainsString('href="#orbit" title="Fleet orbit" data-cc-go="orbit"', $html);
-        $this->assertMatchesRegularExpression('/data-cc-view="orbit" data-cc-orbit-view hidden/', $html, 'The Orbit view waits hidden in the same page.');
+        $this->assertStringContainsString('id="fleet-orbit"', $html);
         $this->assertSame(2, substr_count($html, 'class="cc-ov-d '));
         $this->assertStringContainsString('data-name="ORBIT-VIEW-01"', $html);
         $this->assertStringContainsString('data-os="Windows 11"', $html);
@@ -115,24 +171,53 @@ class CommandCenterTest extends TestCase
         $this->assertStringContainsString('data-url="'.route('admin.devices.show', ['deviceId' => $pc->id]).'"', $html);
     }
 
-    public function test_guests_are_sent_to_the_sign_in_page(): void
+    public function test_a_pc_in_two_groups_sits_under_the_first_group_by_name(): void
     {
-        $this->get(route('admin.command-center'))->assertRedirect();
+        $this->actingAs($this->makeSuperAdmin());
+        $pc = $this->device('ORBIT-PC-01');
+        $this->group('Lab B', $pc);
+        $a = $this->group('Lab A', $pc);
+
+        $html = $this->orbit();
+
+        $this->assertMatchesRegularExpression('/data-gk="([^"]+)" data-state="on" data-name="ORBIT-PC-01"/', $html);
+        preg_match('/data-gk="([^"]+)" data-state="on" data-name="ORBIT-PC-01"/', $html, $m);
+        $this->assertMatchesRegularExpression('/data-cc-ov-pick="'.preg_quote($m[1], '/').'"[^>]*>\s*<i class="cc-ov-sw"><\/i>\s*<span class="cc-ov-gname"\s+translate="no"\s+data-cc-ov-gname>Lab A<\/span>/', $html);
+        $this->assertStringContainsString('data-url="'.route('admin.groups.show', ['groupId' => $a->id]).'"', $html);
     }
 
-    public function test_the_page_is_fully_translated_into_turkish(): void
+    public function test_no_fleet_orbit_without_permission_to_read_devices(): void
+    {
+        $this->actingAs($this->makeUser(['groups.read']));
+        $this->device('HIDDEN-PC-01');
+
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.groups'))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('data-mu-fleet-orbit', $html);
+        $this->assertStringNotContainsString('HIDDEN-PC-01', $html);
+    }
+
+    public function test_the_guests_are_sent_to_the_sign_in_page(): void
+    {
+        $this->get(route('admin.dashboard'))->assertRedirect();
+        $this->get(route('admin.groups'))->assertRedirect();
+    }
+
+    public function test_the_board_and_the_orbit_are_fully_translated_into_turkish(): void
     {
         $this->actingAs($this->makeSuperAdmin());
         $this->filledFleet();
-        $url = route('admin.command-center');
+        $this->group('Physics lab', Device::query()->where('hostname', 'LAB-PC-01')->first());
+        $names = ['LAB-PC-01', 'LAB-PC-02', 'LAB-PC-OLD', 'LAB-PC-NEW', 'LAB-PC-BAD', 'Firefox', 'Physics', 'lab'];
 
-        $en = (string) $this->withSession(['locale' => 'en'])->get($url)->getContent();
-        $this->assertSame([], app(UiTextLocalizer::class)->untranslated($en, 'tr', ['LAB-PC-01', 'LAB-PC-02', 'LAB-PC-OLD', 'LAB-PC-NEW', 'LAB-PC-BAD', 'Firefox']));
+        $this->assertSame([], app(UiTextLocalizer::class)->untranslated($this->board(), 'tr', $names));
+        $this->assertSame([], app(UiTextLocalizer::class)->untranslated($this->orbit(), 'tr', $names));
 
-        $tr = (string) $this->withSession(['locale' => 'tr'])->get($url)->getContent();
-        $this->assertStringContainsString('Komuta Merkezi', $tr);
+        $tr = $this->board('tr');
+        $this->assertStringContainsString('Denetim grafiği', $tr);
         $this->assertStringContainsString('başarısız', $tr);
         $this->assertStringContainsString('Paket kur: Firefox', $tr);
+        $this->assertStringContainsString('Filo yörüngesi', $tr);
     }
 
     public function test_server_resources_are_real_or_absent(): void
@@ -151,17 +236,15 @@ class CommandCenterTest extends TestCase
         }
     }
 
-    public function test_the_orbit_shows_each_device_with_its_group_and_link(): void
+    public function test_the_overview_board_orbit_lists_each_device_with_its_group(): void
     {
         $this->actingAs($this->makeSuperAdmin());
         $grouped = $this->device('ORBIT-PC-01');
         $this->device('ORBIT-PC-02', 'pending');
-        foreach (['Lab B', 'Lab A'] as $name) {
-            $group = \App\Models\DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => $name]);
-            \Illuminate\Support\Facades\DB::table('device_group_memberships')->insert(['device_group_id' => $group->id, 'device_id' => $grouped->id, 'created_at' => now()]);
-        }
+        $this->group('Lab B', $grouped);
+        $this->group('Lab A', $grouped);
 
-        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.command-center'))->assertOk()->getContent();
+        $html = $this->board();
 
         $this->assertStringContainsString('class="cc-orbit"', $html);
         $this->assertStringContainsString('ORBIT-PC-01 · Lab A', $html, 'A PC in two groups is listed under the first group by name.');

@@ -10,7 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** The wallpaper of Settings > Branding: one choice saved on the server, drawn on modern pages, the Command Center and sign-in. */
+/** The wallpaper of Settings > Branding: one choice saved on the server, drawn on modern pages and sign-in. */
 class BrandingWallpaperTest extends TestCase
 {
     use RefreshDatabase;
