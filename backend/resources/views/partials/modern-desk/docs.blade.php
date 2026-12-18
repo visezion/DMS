@@ -65,15 +65,14 @@
     html[data-ui="modern"] .dk { grid-template-columns: minmax(0, 1fr); gap: 18px; }
     @media (min-width: 1024px) { html[data-ui="modern"] .dk { grid-template-columns: 15.5rem minmax(0, 1fr); gap: 26px; } }
     @media (min-width: 1380px) { html[data-ui="modern"] .dk { grid-template-columns: 16.5rem minmax(0, 1fr) 14.5rem; gap: 30px; } }
-    html[data-ui="modern"] .dk-content { font-size: 15.5px; line-height: 1.75; color: var(--dkm-text); max-width: 60rem; }
-    @media (min-width: 1700px) { html[data-ui="modern"] .dk-content { max-width: 66rem; } }
+    html[data-ui="modern"] .dk-content { font-size: 15.5px; line-height: 1.75; color: var(--dkm-text); max-width: none; }
 
     {{-- Reading progress: a hairline at the top of the screen --}}
     html[data-ui="modern"] .dkm-progress { position: fixed; z-index: 90; top: 0; left: 0; right: 0; height: 3px; pointer-events: none; background: rgba(255, 255, 255, .06); }
     html[data-ui="modern"] .dkm-progress span { display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, rgba(255, 255, 255, .35), #fff); box-shadow: 0 0 12px rgba(255, 255, 255, .7); border-radius: 0 3px 3px 0; }
 
     {{-- Left: the table of contents --}}
-    @media (min-width: 1024px) { html[data-ui="modern"] .dk-nav { top: 70px; max-height: calc(100vh - 96px); padding: 4px 6px 12px 0; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; } }
+    @media (min-width: 1024px) { html[data-ui="modern"] .dk-nav { top: 94px; max-height: calc(100vh - 110px); padding: 4px 6px 12px 0; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; } }
     html[data-ui="modern"] .dk-nav summary { padding: 11px 16px; border-radius: 99px; border: 1px solid var(--dkm-line); border-top-color: var(--dkm-line-top); background: var(--mu-panel-fill); color: #fff; font-size: 14px; }
     html[data-ui="modern"] .dk-nav details[open] > summary { margin-bottom: 4px; }
     html[data-ui="modern"] .dk-search { margin-bottom: 10px; display: block; }
@@ -193,7 +192,7 @@
     {{-- Right: on this page --}}
     html[data-ui="modern"] .dkm-outline { display: none; }
     @media (min-width: 1380px) {
-        html[data-ui="modern"] .dkm-outline { display: block; position: sticky; top: 70px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; scrollbar-width: none; padding: 2px 0 12px; }
+        html[data-ui="modern"] .dkm-outline { display: block; position: sticky; top: 94px; align-self: start; max-height: calc(100vh - 110px); overflow-y: auto; scrollbar-width: none; padding: 2px 0 12px; }
     }
     html[data-ui="modern"] .dkm-o-ring { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 14px; border-radius: 18px; border: 1px solid var(--dkm-line); border-top-color: var(--dkm-line-top); background: var(--mu-panel-fill); }
     html[data-ui="modern"] .dkm-o-dial { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#fff calc(var(--p, 0) * 1%), rgba(255, 255, 255, .14) 0); }
