@@ -10,6 +10,176 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+- **Command Center page removed; its board is the Overview and its Fleet orbit is on Groups.** In Modern view the Overview
+  window shows the board that was the Command Center (areas, server resources, needs attention, the control graph around
+  the DMS core, the fleet map, the jobs, health and fleet console and the live activity stream) as glass that follows the
+  Glass slider, with Fleet orbit and Export report buttons; it reads its numbers again every minute. The Fleet orbit (every
+  PC around DMS, one sector per device group, with the Selected and Groups panels and Find a PC) now opens the modern
+  Groups page. The Glass slider moved to the account menu (Modern view only), the modern home links and the brand mark
+  open the Overview, and `/admin/command-center` redirects to the Overview. The classic Overview and Groups pages are
+  unchanged.
+- **Agent Delivery: no SHA256 column.** The Agent Releases table no longer shows the long SHA256 of each installer.
+- **Modern view: the Overview is one board without repeats.** The board now shows areas and quick actions, server
+  resources, what needs attention, the control graph, the fleet map (with fleet health and a scope-by-group filter),
+  device authentication, security posture, scheduled power, job run activity, a Jobs / Health / Devices console and the
+  live activity stream, each number once; the classic Overview blocks are hidden in Modern view only.
+- **Modern view: Getting started is a transit map.** Required steps are stations on the main route and optional steps
+  branch off as side routes; the line is lit up to the first required step that is not done. A big number and one tick
+  per required step show the progress, Next up opens the next step, and the step panel beside the map has the same Go
+  and Skip actions as the classic checklist plus Previous step and Next step.
+- **Modern view is black-and-white.** Every Modern view page (and classic pages shown in it) now uses only white and
+  grays; color stays only on status marks: green for done or online, amber for a warning, red for a failure or offline.
+  The organization's brand colors still apply to the classic view, the sign-in page, e-mails and printed labels. The
+  classic view is unchanged.
+- **Modern view: every Settings page has its own design.** General is a mixing desk (posture meters, rack panels, channel
+  strips with switches and faders, an unsaved-changes bar, the kill switch under a hazard guard that still asks for the
+  password and phrase); Organization is a passport that updates as you type; Branding is a brand book (a specimen sheet
+  and live previews of the sign-in screen, browser tab, e-mails, printed labels, classic view and modern desktop, each
+  lighting up when a change reaches it); Integrations is a patch bay with a hub, cables, a crosspoint routing matrix and a signal
+  log; Certificates and trust is a keyring with day gauges; Backups and recovery is a snapshot stack over a timeline with
+  a schedule dial; Health check is a vital-signs monitor; Configuration history is a version tape with a red and green
+  diff; Users is a badge wall; Roles are keycards; with several tenants the SaaS dashboard is a city skyline and SaaS
+  tenants a departures board (these two were seen only in static renders, as they need multi-tenant mode). All forms,
+  fields, routes and confirmations are the existing ones; the classic pages are unchanged. Checked in
+  screenshots with the demo data (mostly empty states); phone widths and populated certificate and backup lists were not
+  looked at.
+- **Integrations open after a server key change.** When the saved secrets of an integration were encrypted with another
+  server key (for example a database restored on another server), the Integrations pages no longer fail with an error:
+  the list opens, the edit form asks for the secrets again, and nothing is deleted. Running such an integration still
+  stops with a clear message until the secrets are entered again.
+- **Fixes from a browser test of every page (Modern view).** Devices: the status chips and the online ring count every
+  device that matches the search, not only the 20 on the page. Overview: the hero and the Areas list no longer repeat the
+  device, job and power counts of the control graph, the group scope list filters the fleet map squares as well as the
+  health ring, and the activity stream names common actions (notes, users, roles, groups, sign-in policy, setup steps)
+  instead of showing their stored keys. Documentation: Ctrl+K opens only the handbook search, not also the command
+  palette. Roles: the Create Role tab hides the keycards again. Notes: a search keeps the notebook size. Integrations: an
+  integration whose last test failed counts as needing attention. Certificates: the six keys fit on one row and the link
+  says Show details. Getting started: Skip and Undo skip reopen the same card. Groups: Find a PC says when nothing
+  matches, and the orbit hides its group names on narrow screens. Menus are almost solid so the page no longer shows
+  through. Configuration history: version 1 no longer offers Diff to previous (it compared the version with itself).
+  Backups: the "no key yet" mark of the endpoint list is translated.
+### Added
+
+- **DMS Desktop (new, optional).** A small Windows program (`desktop/`) that shows the DMS dashboard in its own window,
+  in the modern view, instead of a browser tab. WinForms with the Microsoft Edge WebView2 control (free, part of Windows 10/11),
+  built by `desktop/build-desktop.ps1` into one self-contained exe, in English and Turkish. It asks for the server address on
+  first start (Ctrl+Shift+S changes it; nothing is hard-coded), keeps the sign-in session, opens links to other sites in the
+  default browser, never accepts a bad TLS certificate, and shows a Retry / Change server page when the server cannot be
+  reached. Its title bar follows the Windows dark or light mode (also when it is switched while the app is open; checked
+  in dark mode), and it has no menu bar: server address, reload, back, forward and zoom are in the window menu (the icon
+  at the top left, or Alt+Space). 65 unit tests and a self-test that renders the sign-in page. Not yet tried by hand: the
+  first-start dialog, the window menu, the keyboard shortcuts, light mode and the link hand-off. The exe is unsigned, so
+  SmartScreen warns and Smart App Control blocks it.
+- **Wallpaper in Settings, Branding, saved for everyone.** The wallpaper of the modern view, the Command Center and the
+  sign-in pages is now one server setting (the painting, Golden hour, Night lake, or an uploaded PNG, JPEG or WebP picture
+  of at most 25 MB, kept exactly as uploaded and shown whole, never enlarged). Replacing or removing the picture deletes
+  the old file. The Command Center menu keeps only the Glass slider and links to Branding for super admins. Pictures that
+  were kept in each browser before are not moved to the server; upload the picture again in Branding.
+- **Menus in Settings, Branding.** The dock of app icons is now icons only by default (the name shows beside the icon you
+  point at); Branding can make it open on hover as before. The menu of the open app can be always open (the default),
+  a slim column of icons, or a column that opens on hover. Desktop only; on phones and tablets the menu stays a drawer.
+- **Sign-in page redesign: a lock screen.** A large clock with a greeting and the date over the Branding wallpaper (the
+  picture moves slightly with the pointer), and a glass panel with the brand, floating-label e-mail and password fields,
+  show password, a Caps Lock warning, the captcha, single sign-on and the language. The theme picker and the progress
+  pop-up are gone. Signing in, captcha, single sign-on, passkeys and two-step codes work exactly as before; the two-step
+  and registration pages use the same wallpaper.
+- **Power schedules, Modern view: a 24 hour dial.** One glowing ring per schedule from its wake-up to its shutdown, a
+  moving now hand, weekday chips that redraw the dial, and a details card with Open, Edit and the energy settings.
+- **Inventory and assets, Modern view: the stockroom.** A glass cabinet of drawers (devices, hardware, software,
+  deployment, register, licenses, planning, reports, data freshness) with block-stack counts and pull-open trays, and
+  Open all drawers. The classic page is unchanged.
+- **Asset reports, Modern view: reports on your desk.** Printed report sheets with a headline number and a
+  self-drawing chart each (register, kinds, warranty, age, license stamps) and a Print the desk button.
+- **Enroll devices, Modern view: motion.** Panels rise in, the three install steps light up in turn with a drawn
+  connector, the installer has a pairing pulse and the copy buttons confirm with a pop. Reduced motion turns it off.
+- **Documentation, Modern view: a docs reader.** Folding contents that remember what you have read, a reading progress
+  bar, an On this page outline, copy-link buttons on every heading, Previous and Next, and a search palette (/ or
+  Ctrl+K) that marks the matches in the results and the article. The classic page is unchanged.
+- **Admin notes, Modern view: a glass notebook.** A notebook of clear glass on the desk, so the wallpaper shows through: the contents on the left page, the open
+  note written in place on the right page, pinned notes as edge tabs with a ribbon bookmark, a page-turn animation, New page
+  for a fresh sheet, and Tear out this page (asks first) to delete. The classic page is unchanged.
+- **Groups page, Modern view: orbits.** Every group is a small solar system instead of a table row: its PCs are dots on up to
+  three slowly turning rings, lit while the PC is online (hover a dot for its name), with the number of PCs in the core and +N
+  past 60. Each card shows how many PCs are online, the policies and packages, Open group, and a menu with Manage members and
+  Delete (asks first). The number cards became one line of glass chips with the PCs online now; search, filter capsules and
+  sort sit on one line. The classic page is unchanged.
+- **Modern view: no search bar at the foot of the window.** Pages end with their own content; the search in the top bar
+  and Ctrl K still open the quick search. The Automation tab bar now floats at the foot of the window.
+- **Software packages page, Modern view.** Every package appears once, as a card with its latest version, versions,
+  deployments and last update, Open Package, and Delete in the card menu (it presses the package's own Delete form, so the
+  same confirmation appears, now in Turkish too and only once). The Popular row and the classic cards that repeated the
+  same packages are gone, Featured appears only from six packages, the type capsules and the page actions share one row,
+  and the menu card is the only menu of Software and updates (Policy catalog and Policy categories were added to it, the
+  icon rail inside the window that repeated it is gone). Delete confirmations with a data-confirm-message no longer ask
+  twice anywhere.
+- **Modern view: glass that follows the Glass slider.** Each page window is the same see-through smoky glass as the
+  Command Center windows (the wallpaper stays sharp behind it at Clear); its panels and fields add no darker tint, and
+  the old navy panels of the classic dark theme (Enroll devices, Groups, Policies, Categories, Catalog) and the bright
+  blue action buttons are gone. The dock, the menu card and the top bar pieces are very clear glass. The Glass slider (now
+  in the account menu) frosts all of them together. Pop-up menus, help panels and the quick search stay smoked glass.
+- **New sign-in look.** The sign-in, two-step and registration pages are now a frosted glass card over the painting
+  (shipped with DMS), with a glossy glass DMS badge, a lock-screen clock, pill buttons and a gentle entrance; an error shakes
+  once (no motion when the system asks for less). Every field, single sign-on, passkey, captcha and two-step step works exactly
+  as before, and the pages read better for screen readers (labels tied to fields, errors announced).
+- **Modern view.** A **Modern view** button in the top bar (and in the account and phone menus) turns the dashboard into a
+  desktop, without changing what any page does: Thomas Cole's painting *The Consummation of Empire* (1836, public domain, shipped
+  with DMS so nothing loads from outside; a sharp 2560 px copy, and a 3840 px copy on high-DPI and very wide screens) as the wallpaper, or the Golden hour, Night lake or own picture chosen in Command Center;
+  the top bar as separate floating glass pieces (the brand, the breadcrumb, a live clock, a long search, the tray buttons and
+  the account) with the wallpaper between them; a clear-glass dock capsule of white icons on the left
+  whose icons open each app's home screen (pointing at the dock widens it with a spring to show the names, never the long
+  sub-page lists), and
+  beside the window the open app's menu card, always open like the Areas card of Command Center, with the app's pages, their
+  counts and the sub-pages of the open page (a page's own tab bar is hidden when it only repeats the card). Icons are white
+  glyphs on clear glass, color stays only where it means something (status, charts); and each page as one dark see-through
+  glass window
+  with a title bar (A- and A+ change the text size, the window button makes it full width, both kept in the browser; the page
+  scrolls inside the window and never shows in the clear strip behind the top bar) and a search
+  bar at its foot that opens the quick search. Inside the window every menu group is its own app with its own title style and menu
+  place, all in the same colorless clear white glass (color is left only in small status dots, severity text and warning
+  lines), and the title bar shows the app's icon and name: Devices has toolbar tabs across the top, Workstation
+  Protection a centered switch, Software and updates an icon rail with labels, Security its menu on the right, Automation a
+  floating tab bar at the bottom, Rooms and network a row of tiles, and People and support (a mail-style list), Records and help
+  (a serif library) and Settings (colored icon squares) their own sidebars. A page's number tiles become one status line, its sections flat panels with monospace details, consoles
+  and tinted callouts that read on any picture. Each app also has its own home screen, so no two look alike: Overview
+  is a fleet desk (workspaces, a greeting with online and needs-attention counts, the fleet around the DMS core, a job activity
+  chart, a security, jobs and logs panel with a gauge, the needs-attention list and quick tiles), Devices a wall of glowing PC
+  tiles that is the whole page (the title, search, filters and page numbers are in the wall, and each screen has a menu with
+  Details, Re-enroll, Delete, Force Delete and Quick Edit, so the device list below is not repeated), Rooms and network a floor plan with seat dots, Workstation Protection a vault of rings, Security a radar with a live
+  feed, Software an app store with a big search, Automation a flow canvas, People and support a three-pane inbox, Records a
+  timeline and Settings a set of preference tiles; the classic sections stay below them. An animation layer moves everything:
+  pages turn in and out in depth, panels rise and tiles pop in, every click sends a burst of light from the pointer, folds open
+  and close smoothly, dialogs and the quick search pop in and numbers count up. Each app has its own page transition (Devices
+  sweeps in like screens powering on, Protection opens like a vault door, Software fans its cards in, Security sweeps like a
+  radar, Automation flows left to right, People slides its panes in, Rooms drops its tiles, Records unrolls, Settings fades
+  in, Overview zooms from the desktop); pages follow the menu (down the dock from below, up from above, sideways inside one
+  app) while the dock highlight, the menu card row and the window title glide along; buttons answer by type (shine, lift,
+  icon spin, a shake on delete). The window opens with a short animation once per browser tab, page changes slide
+  the content while the window title and the highlight in the dock and the app menu glide to their new place, so it feels like
+  one app (browsers without view transitions just load the page; reduced motion turns animation off); menu pages are fetched when
+  the pointer rests on their link, so they open at once; and phones and tablets
+  keep the drawer menu. Modern view always uses the dark theme. The classic view is unchanged and stays the default; the choice is
+  kept per browser, and **Classic view** in the same place (or in Command Center) switches back. Command Center gets the painting
+  as a fourth wallpaper.
+- **Command Center (test version).** A **Command Center** button on the Overview opens `/admin/command-center`: the Overview's live
+  numbers in a dark full-screen layout with a night landscape drawn in the page (no image files, fonts or scripts from outside).
+  It has a greeting with the state of DMS; a control graph with DMS in the middle and one node per area (devices online, job success
+  over 7 days, policy compliance, security score, power schedules, server health), each with its state and a link; a fleet map with
+  one square per device (online, offline, waiting to enroll, quarantined) that opens the device; a console with the latest job runs,
+  the last health check and a fleet summary; the activity stream; what the server itself has in use (processor load and memory on
+  Linux servers, disk everywhere; "not available" otherwise); what needs attention; and a search bar for devices, people, groups and
+  software. It reads the same data with the same permissions as the Overview, refreshes every minute, changes nothing, and works on
+  narrow screens and in Turkish. Classic view goes back to the Overview, which is unchanged. The windows are smoky frosted
+  glass over a wallpaper: Golden hour (default), Night lake, or a picture of your own, which is kept at full quality (the file
+  as chosen, in the browser's IndexedDB; only pictures larger than 7680 px are scaled down) and only in the browser (never
+  uploaded), and is drawn whole and never enlarged, over a soft blurred copy of itself where it does not fill the screen. Around the DMS core, an orbit shows each managed PC as a small dot on a slowly turning ring,
+  sorted by device group (hover a dot for its name and group, select it to open the device). Console sounds (soft retro
+  blips) are off until you switch them on with Sounds; the choice is kept in the browser.
+  A second view, **Fleet orbit** (the circle icon in the left rail), opens in the same page with an animation, nothing is
+  loaded: every PC around DMS in one sector per device group (the nine largest groups; the rest together as Other groups,
+  PCs in no group last), each group's name and online count beside it. Select a PC to see its status, group, last check-in,
+  operating system and agent version without leaving the page, or a group to see its PCs; Find a PC dims the others. The
+  address gets #orbit, so Back and bookmarks work. Shown to people who may read devices.
+
 ## [0.15.0] - 2026-12-17
 
 ### Added

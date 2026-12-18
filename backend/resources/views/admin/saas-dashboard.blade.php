@@ -9,10 +9,10 @@
         <x-ui.button variant="primary" icon="building-2" :href="route('admin.saas.tenants')">Open Tenant Management</x-ui.button>
     </x-ui.page-header>
 
-    <x-ui.hero :tone="$activeTenant ? 'success' : 'accent'" icon="building-2" title="Platform Context" text="Scope daily admin operations to a tenant or clear scope for platform-wide actions.">
+    <x-ui.hero data-sk-context :tone="$activeTenant ? 'success' : 'accent'" icon="building-2" title="Platform Context" text="Scope daily admin operations to a tenant or clear scope for platform-wide actions.">
         <div class="flex flex-wrap items-center gap-3">
             @if($activeTenant)
-                <x-ui.badge tone="success" icon="building-2">Active Tenant: {{ $activeTenant->name }} ({{ $activeTenant->slug }})</x-ui.badge>
+                <x-ui.badge tone="success" icon="building-2">Active Tenant: <span translate="no">{{ $activeTenant->name }} ({{ $activeTenant->slug }})</span></x-ui.badge>
             @else
                 <x-ui.badge tone="neutral" icon="globe">Active Scope: Platform (no tenant filter)</x-ui.badge>
             @endif
@@ -23,7 +23,10 @@
         </div>
     </x-ui.hero>
 
-    <section class="ds-stats">
+    {{-- Modern view only: the tenant skyline (partials/modern-desk/saas-dashboard); it hides the classic number cards and the fleet table below. --}}
+    @include('partials.modern-desk.saas-dashboard')
+
+    <section class="ds-stats" data-sk-classic>
         <x-ui.stat label="Tenants" :value="(int) ($summary['tenants_total'] ?? 0)" :hint="'Active '.(int) ($summary['tenants_active'] ?? 0).' / Inactive '.(int) ($summary['tenants_inactive'] ?? 0)" icon="building-2" />
         <x-ui.stat label="Users" :value="(int) ($summary['users_total'] ?? 0)" :hint="'Platform accounts: '.(int) ($summary['platform_users'] ?? 0)" icon="users" />
         <x-ui.stat label="Devices" :value="(int) ($summary['devices_total'] ?? 0)" :hint="'Online now: '.(int) ($summary['devices_online'] ?? 0)" icon="monitor" />
@@ -31,7 +34,7 @@
         <x-ui.stat label="Failed Jobs" :value="$failedJobs" hint="Review retries and delivery posture." icon="circle-x" :tone="$failedJobs > 0 ? 'danger' : null" />
     </section>
 
-    <x-ui.card title="Tenant Fleet Monitor" description="Cross-tenant view for operations, health, and quick scope switching." icon="building-2" flush>
+    <x-ui.card data-sk-classic title="Tenant Fleet Monitor" description="Cross-tenant view for operations, health, and quick scope switching." icon="building-2" flush>
         <x-slot:actions>
             <x-ui.button variant="secondary" size="sm" :href="route('admin.saas.tenants')">Advanced tenant management</x-ui.button>
         </x-slot:actions>

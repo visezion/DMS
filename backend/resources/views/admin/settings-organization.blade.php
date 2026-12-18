@@ -9,16 +9,19 @@
     <x-ui.page-header title="Organization" description="Basics about your organization" help="Basics about your organization. Everything here is optional and can be changed any time; nothing needs a code change." icon="building-2" />
     @unless($canSave)<x-ui.alert tone="warning">You can view these values. Changing them needs the platform administrator permission.</x-ui.alert>@endunless
 
-    <x-ui.hero :tone="$filledName ? 'success' : 'neutral'" icon="building-2" eyebrow="Your organization" :title="$filledName ? $values['org_name'] : 'Organization name not set'" :dataTitle="$filledName">
+    <x-ui.hero data-org-classic :tone="$filledName ? 'success' : 'neutral'" icon="building-2" eyebrow="Your organization" :title="$filledName ? $values['org_name'] : 'Organization name not set'" :dataTitle="$filledName">
         <div class="flex flex-wrap gap-2">
             @if (($values['org_timezone'] ?? '') !== '')<span class="ds-chip" data-tone="info"><x-icon name="clock" :size="14" /><span translate="no">{{ $values['org_timezone'] }}</span></span>@else<span class="ds-chip"><x-icon name="clock" :size="14" /><span>Time zone: server default</span></span>@endif
             @if (($values['org_support_contact'] ?? '') !== '')<span class="ds-chip" data-tone="info"><x-icon name="headset" :size="14" /><span translate="no">{{ $values['org_support_contact'] }}</span></span>@else<span class="ds-chip"><x-icon name="headset" :size="14" /><span>No support contact yet</span></span>@endif
         </div>
     </x-ui.hero>
 
-    <form method="POST" action="{{ route('admin.settings.organization.update') }}" class="grid gap-4">
+    {{-- Modern view only: the passport (partials/modern-desk/settings-organization) sits beside the form; it hides the classic summary strip (data-org-classic) and restyles the form in place. --}}
+    <div data-org-stage>
+    @include('partials.modern-desk.settings-organization')
+    <form method="POST" action="{{ route('admin.settings.organization.update') }}" class="grid gap-4 mu-org-form">
         @csrf
-        <x-ui.card title="Identity and language" icon="building-2" description="Who you are, and how times and text appear.">
+        <x-ui.card class="mu-org-page" title="Identity and language" icon="building-2" description="Who you are, and how times and text appear.">
             <div class="grid gap-4 md:grid-cols-2">
                 <div>
                     <label class="{{ $label }}" for="org_name">Organization name</label>
@@ -52,7 +55,7 @@
             </div>
         </x-ui.card>
 
-        <x-ui.card title="Network form presets" icon="network" description="Optional values pre-filled in the DNS and IP policy forms. Leave empty to start with blank fields.">
+        <x-ui.card class="mu-org-page" title="Network form presets" icon="network" description="Optional values pre-filled in the DNS and IP policy forms. Leave empty to start with blank fields.">
             <div class="grid gap-4 md:grid-cols-2">
                 @foreach($presets as $field => $presetLabel)
                     <div>
@@ -68,4 +71,5 @@
             <div><x-ui.button variant="primary" type="submit" icon="save">Save</x-ui.button></div>
         @endif
     </form>
+    </div>
 </x-admin-layout>

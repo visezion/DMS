@@ -8,6 +8,9 @@
         @if ($can['edit'])<x-ui.button variant="primary" icon="plus" :href="route('admin.automation.workflows.create')">New workflow</x-ui.button>@endif
     </x-ui.page-header>
 
+    {{-- Modern view: the flow canvas (workflow chains, run lane). The classic cards stay for the classic view. --}}
+    @include('partials.modern-desk.automation')
+
     @if (session('status'))<x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>@endif
     @if ($errors->any())<x-ui.alert tone="danger">@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
 

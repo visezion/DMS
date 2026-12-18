@@ -37,6 +37,9 @@
     @endphp
 
     <div class="security-hardening-shell min-w-0 max-w-full space-y-5 overflow-x-clip">
+    {{-- Modern view: the Radar SOC (score, blips and a live feed of the same checklist; the classic checklist stays below). --}}
+    @include('partials.modern-desk.security', ['summary' => $summary, 'ordered' => $ordered, 'criticalWarnings' => $criticalWarnings, 'highWarnings' => $highWarnings])
+
     <x-ui.page-header title="Security hardening" description="Read-only security checks" help="A read-only view of runtime controls, environment flags and job health. These checks report status; they do not change settings." icon="shield-check">
         <x-ui.button variant="secondary" icon="settings" :href="route('admin.settings')">Open Security Settings</x-ui.button>
     </x-ui.page-header>

@@ -48,6 +48,17 @@ class DeviceController extends Controller
             });
         }
 
+        // Per status, how many devices match the search (whatever the status filter): what each status chip would list.
+        $cutoffNow = now()->subMinutes(Device::onlineWindowMinutes());
+        $countBase = (clone $devicesQuery)->reorder();
+        $statusTotals = [
+            'pending' => (clone $countBase)->where('status', 'pending')->count(),
+            'quarantined' => (clone $countBase)->where('status', 'quarantined')->count(),
+            'online' => (clone $countBase)->whereNotIn('status', ['pending', 'quarantined'])->where('last_seen_at', '>', $cutoffNow)->count(),
+        ];
+        $statusTotals['all'] = (clone $countBase)->count();
+        $statusTotals['offline'] = max(0, $statusTotals['all'] - $statusTotals['pending'] - $statusTotals['quarantined'] - $statusTotals['online']);
+
         // Status filter: "online"/"offline" use the same check-in window as the status shown on each card.
         $status = (string) $request->query('status', '');
         if (! in_array($status, ['online', 'offline', 'pending', 'quarantined'], true)) {
@@ -110,6 +121,7 @@ class DeviceController extends Controller
             'searchQuery' => $search,
             // The tile shows the whole fleet, not the size of the current search or filter.
             'fleetTotal' => Device::query()->count(),
+            'statusTotals' => $statusTotals,
         ]);
     }
 

@@ -83,6 +83,10 @@
     </style>
 
     <div class="space-y-5">
+        {{-- Modern view only: the groups as orbits (partials/modern-desk/groups); it hides the classic block below. --}}
+        @include('partials.modern-desk.groups')
+
+        <div class="space-y-5" data-groups-classic>
         <x-ui.page-header title="Groups" description="Organize devices into groups" help="Organize devices into groups. Open a group to manage its members, policies and packages." icon="layers">
             <x-ui.button variant="primary" icon="plus" :href="route('admin.groups.create-page')">Create Group</x-ui.button>
         </x-ui.page-header>
@@ -189,6 +193,7 @@
                 </div>
             </section>
         @endif
+        </div>
 
         @if ($groups->hasPages())
             <div>{{ $groups->links() }}</div>

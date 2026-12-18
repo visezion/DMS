@@ -1,6 +1,9 @@
 <x-admin-layout title="Audit" heading="Audit logs">
     <x-ui.page-header title="Audit logs" description="Who did what, append-only" help="An append-only record of who did what. Entries cannot be edited or removed. Filter the list to investigate a change." icon="scroll-text" />
 
+    {{-- Modern view: the audit log as a timeline river (the classic filter form is replaced there; the table below stays). --}}
+    @include('partials.modern-desk.records')
+
     <section class="ds-stats">
         <x-ui.stat :label="$filtered ? 'Events matching the filter' : 'Recorded events'" :value="number_format($logs->total())" icon="scroll-text" :tone="$filtered ? 'info' : null" hint="Append-only: entries cannot be edited or removed." />
         <x-ui.stat label="On this page" :value="$logs->count()" icon="list-checks" :hint="$filtered ? 'Filter is on.' : 'Newest first.'" />
@@ -20,7 +23,7 @@
                 @foreach ($dateErrors as $dateError)<p>{{ $dateError }}</p>@endforeach
             </x-ui.alert>
         @endif
-        <div class="ds-table-wrap">
+        <div class="ds-table-wrap" id="audit-table">
             <table class="ds-table">
                 <thead>
                     <tr>
@@ -35,7 +38,7 @@
                 </thead>
                 <tbody>
                 @forelse($logs as $log)
-                    <tr class="align-top">
+                    <tr class="align-top" id="audit-event-{{ $log->id }}">
                         <td class="font-mono text-xs">{{ $log->id }}</td>
                         <td>{{ $log->action }}</td>
                         <td>

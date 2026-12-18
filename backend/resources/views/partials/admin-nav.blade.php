@@ -4,6 +4,7 @@
 
     Input: $navGroups (AdminNavigation::visible(...)).
     Groups are native <details> (collapsible without JavaScript); the group that holds the current page is open.
+    data-mu-home: the page a dock icon opens in the Modern view (the group's home screen; App\Support\Navigation\ModernMenu).
 --}}
 <nav class="ds-nav" aria-label="Main navigation">
     <ul>
@@ -19,7 +20,7 @@
                 @endforeach
             @else
                 <li>
-                    <details class="ds-nav-group {{ $group['active'] ? 'has-active' : '' }}" data-nav-group="{{ $group['key'] }}" {!! $group['data'] ?? '' !!} @if ($group['active']) open data-nav-active="1" @endif>
+                    <details class="ds-nav-group {{ $group['active'] ? 'has-active' : '' }}" data-nav-group="{{ $group['key'] }}" data-mu-home="{{ \App\Support\Navigation\ModernMenu::home($group) }}" {!! $group['data'] ?? '' !!} @if ($group['active']) open data-nav-active="1" @endif>
                         <summary class="ds-nav-summary">
                             <x-icon :name="$group['icon']" :size="16" />
                             <span class="ds-nav-label">{{ $group['label'] }}</span>

@@ -11,8 +11,10 @@ return [
             'In Fleet health and compliance, pick a group in the scope list to see only its devices. The rows of the legend open the matching device list.',
             'Job run activity has a link to the Jobs page.',
             'Recent activity, System health and Scheduled power open the audit log, the health check and the power schedules.',
+            'In Modern view the Overview shows a live board in its window: areas, server resources, the control graph, the fleet map, the jobs, health and fleet console and the live activity stream, with buttons for Fleet orbit (on the Groups page) and Export report. The board reads its numbers again every minute.',
         ],
         'sees' => [
+            'In Modern view: fleet status at a glance on one board; select any area, square or device to open it, and use the scope list to see one group\'s health.',
             'Header: today’s date, Refresh and Export report. The CSV file holds counts and fixed labels only (devices, fleet health, jobs, compliance, security, job runs per day, system health), never names typed by people. Under it a strip says how many items need attention and names each one, or says that nothing does.',
             'Tiles: real counts. Online and offline use the check-in window (2 minutes by default). Policy compliance is the share of compliance results that are compliant. The security score is the one in the top bar (Security hardening).',
             'Attention list: kill switch on, devices without a request-signing key, failed job runs of the last 7 days, non-compliant policy results, PCs with a protection error, devices waiting to enroll, offline or quarantined devices, runs waiting for a retry, and a failed or warning health check. An empty list means nothing needs action.',
@@ -48,6 +50,7 @@ return [
             'Skip setup for now hides the banner on Overview for you. This page stays in the menu.',
         ],
         'sees' => [
+            'In Modern view: pick a station on the map to see why a step matters and how to finish it. The big number and the ticks show your required progress.',
             'Progress: required steps done, optional steps set up, and what production still needs.',
             'The next step, with why it matters and how to do it.',
             'Four parts: secure the server, connect your organization, prepare the PCs, deliver software and settings.',
@@ -69,6 +72,7 @@ return [
             'Enroll New Device opens the enrollment page.',
             'Search filters by hostname, mesh ID, OS or device ID. Clear removes the filter.',
             'Cards and List (the two buttons next to Search) show the devices as cards or as a compact list with Details and a menu for Re-enroll, Delete and Force Delete. The choice is kept in this browser.',
+            'In Modern view the Fleet wall is the whole page: its search, filters and page numbers sit in the wall, and the menu button on each screen offers Details, Re-enroll, Delete, Force Delete and Quick Edit, so the separate list is not shown there.',
             'Details opens the full device page.',
             'Re-enroll asks for confirmation, then revokes the device identity. The PC stops being managed and does not come back until you run the agent install command on it again, as administrator.',
             'Quick Edit lets you change the device status and Save it.',
@@ -214,6 +218,8 @@ return [
             'Open Group shows the group page where you manage members, policies and packages.',
             'Delete removes the group after confirmation.',
             'Use the search box to filter groups by name.',
+            'In Modern view each group is an orbit: its PCs are dots on slowly turning rings, lit while the PC is online, with the number of PCs in the middle. Open group opens it; Manage members and Delete are in the menu (the three dots) of the card.',
+            'In Modern view the Fleet orbit sits above the groups: every PC around DMS, one sector per device group, lit while it is online. Select a PC or a group to see it in the Selected panel, or type in Find a PC; Open device and Open group go to their pages.',
         ],
         'sees' => [
             'One card per group with its name, member count, policy count, package count and last update time.',
@@ -359,6 +365,7 @@ return [
             'Search and the package type filter narrow the cards.',
             'Open Package shows versions and deployment history.',
             'Delete removes the package and all its versions, files and jobs after confirmation.',
+            'In Modern view each package is one card: Open Package opens it, and Delete is in the menu (the three dots) of the card.',
         ],
         'sees' => [
             'Summary tiles: package count and publisher count.',
@@ -585,7 +592,7 @@ return [
         ],
         'sees' => [
             'Agent Backend Server status: not configured, running or not running, with host, port and start command.',
-            'Agent Releases table: version, file, SHA256, size, status (Active or Inactive), whether the build is signed (and by which certificate thumbprint) and actions.',
+            'Agent Releases table: version, file, size, status (Active or Inactive), whether the build is signed (and by which certificate thumbprint) and actions.',
             'Generated Installer Bundle: script URL, download URL, one-liner and CMD script with an expiry time.',
             'Latest Build Output and the Connectivity Report with status and latency.',
         ],
@@ -634,6 +641,7 @@ return [
             'Use the section links at the top to jump to Quick Start, Capabilities, Intelligence Guide, Workstation Protection, Feature Guide, Admin Functions, API Reference, Security and Ops, Troubleshooting, Runbooks and the UI Update Log.',
             'Read the Admin Function Map for what each page is for.',
             'Watch a video tutorial: pick one in the list next to the player under Video tutorials. Open this page goes to the page the video covers.',
+            'In the Modern view, press / or Ctrl+K to search every section, and use the contents on the left or Previous and Next to move between sections.',
         ],
         'sees' => [
             'Quick Start steps for the backend and the agent.',
@@ -661,6 +669,7 @@ return [
             'Search filters the Notes Board. Clear removes the filter.',
             'Edit opens a small form on the note. Update saves the changes.',
             'Delete removes a note after confirmation.',
+            'In Modern view the notes are a glass notebook lying on the desk: the contents on the left page, the open note on the right page, pinned notes as tabs on the edge. Write on the page itself, save with Save changes, start a fresh page with New page, and Tear out this page deletes it after asking.',
         ],
         'sees' => [
             'Notes Board with each note, its author and last update time.',

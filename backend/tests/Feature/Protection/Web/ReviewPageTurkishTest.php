@@ -61,7 +61,7 @@ class ReviewPageTurkishTest extends TestCase
         $this->assertStringContainsString('Onaylamadan önce kontrol edin', $tr);
         $this->assertStringContainsString('Etkilenen cihazlar', $tr);
         $this->assertStringContainsString('Vazgeç, hiçbir şey gönderme', $tr);
-        preg_match_all('/>([^<]*\bdevices\b[^<]*)</', (string) preg_replace('/<script.*?<\/script>/s', '', $tr), $found);
+        preg_match_all('/>([^<]*\bdevices\b[^<]*)</', (string) preg_replace('/<(script|style)\b.*?<\/\1>/s', '', $tr), $found);
         $this->assertSame([], $found[1], 'no English plural left in a text node');
 
         $en = (string) $this->withSession(['locale' => 'en'])->get($location)->getContent();

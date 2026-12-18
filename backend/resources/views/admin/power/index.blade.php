@@ -79,7 +79,10 @@
         }
     </style>
 
-    <div class="space-y-6" data-power-page>
+    {{-- Modern view only: the day dial (partials/modern-desk/power); it hides the classic page below. --}}
+    @include('partials.modern-desk.power')
+
+    <div class="space-y-6" data-power-page data-power-classic>
         <x-ui.page-header title="Power schedules" description="Wake PCs before work, shut them down after" icon="power">
             @if ($can['manage'])<x-ui.button variant="primary" icon="plus" :href="route('admin.power.create')">New power schedule</x-ui.button>@endif
         </x-ui.page-header>

@@ -1,6 +1,6 @@
-<div class="mt-4 border-t border-slate-200 pt-4" data-passkey-login>
-    <button type="button" id="passkey-login-btn" class="w-full rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Use a security key or passkey</button>
-    <p id="passkey-login-msg" class="mt-2 text-xs text-rose-700 hidden"></p>
+<div class="ag-sep ag-in" style="--i: 4" data-passkey-login>
+    <button type="button" id="passkey-login-btn" class="ag-btn">Use a security key or passkey</button>
+    <p id="passkey-login-msg" class="ag-msg hidden" role="alert"></p>
 </div>
 <script>
     (function () {

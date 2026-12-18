@@ -27,6 +27,10 @@
         $phaseDone = fn (array $phase): int => count(array_filter($phase['steps'], fn ($s) => $s['done'] || $s['managed']));
     @endphp
 
+    {{-- Modern view only: the setup journey (partials/modern-desk/getting-started); it hides the classic block below. --}}
+    @include('partials.modern-desk.getting-started')
+
+    <div class="space-y-5" data-gs-classic>
     <x-ui.page-header title="Getting started" description="Set up DMS step by step" icon="list-checks" />
 
     {{-- 1. Where you are: state, the numbers, what is still missing, and the production confirmation. --}}
@@ -190,4 +194,5 @@
             <x-ui.button variant="ghost" icon="circle-help" :href="route('admin.docs').'#setup-path'">Read the setup guide</x-ui.button>
         </div>
     </section>
+    </div>
 </x-admin-layout>

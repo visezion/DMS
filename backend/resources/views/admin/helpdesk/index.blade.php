@@ -8,6 +8,8 @@
     $statusTone = ['new' => 'info', 'open' => 'info', 'pending' => 'warning', 'resolved' => 'success', 'closed' => 'neutral', 'cancelled' => 'neutral'];
 @endphp
 <x-helpdesk.page title="Tickets" description="One queue for all requests" help="Incidents, service requests, changes and maintenance in one queue, with SLA due times. Open a ticket to work on it.">
+    {{-- Modern view: the queue as an Inbox mail app (the classic stats, filter form, table and pages stay below it). --}}
+    @include('partials.modern-desk.people')
     <section class="ds-stats" data-helpdesk-summary>
         <x-ui.stat label="Open tickets" :value="$openCount" icon="inbox" :href="route('admin.helpdesk.index')" />
         <x-ui.stat label="SLA breached" :value="$breachedCount" icon="siren" :tone="$breachedCount > 0 ? 'danger' : null" :href="route('admin.helpdesk.index', ['status' => 'breached'])" />

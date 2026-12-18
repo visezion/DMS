@@ -399,6 +399,16 @@
         }
     }
     $paletteEntries = \App\Support\Navigation\CommandPalette::entries($navContext);
+    // The window title bar names the page like the breadcrumb does (translated, data marked translate="no").
+    $muCrumb = $breadcrumbs === [] ? null : $breadcrumbs[array_key_last($breadcrumbs)];
+    if ($muCrumb !== null && request()->routeIs('admin.dashboard')) {
+        $muCrumb['label'] = 'Overview';
+    }
+    // Modern view: every menu group is its own app in the desktop (its own layout, menu place and color).
+    $muAppGroup = collect($navGroups)->first(fn ($g) => empty($g['flat']) && ! empty($g['active']));
+    $muApp = $muAppGroup ? (string) $muAppGroup['key'] : 'home';
+    $muAppName = $muAppGroup ? (string) $muAppGroup['label'] : 'Home';
+    $muAppIcon = $muAppGroup ? (string) $muAppGroup['icon'] : 'layout-dashboard';
 @endphp
 <head>
     <meta charset="UTF-8" />
@@ -423,14 +433,20 @@
         $uiPhrase = fn (string $word): string => addcslashes(app(\App\Support\UiTextLocalizer::class)->translatePlain($word, app()->getLocale())['text'], '"\\<>&');
     @endphp
     <style>:root { --ui-details-show: "{!! $uiPhrase('Show') !!}"; --ui-details-hide: "{!! $uiPhrase('Hide') !!}"; }</style>
+    @include('partials.modern-ui')
 </head>
 <body
     class="min-h-screen text-ink admin-layout-shell"
+    data-mu-app="{{ $muApp }}"
 >
 <a href="#main-content" class="ds-skip">Skip to content</a>
+<div class="mu-wall" aria-hidden="true"></div>
 <div id="admin-shell" class="ds-shell">
+    {{-- Modern view: the wallpaper again, clipped to the strip behind the floating top bar, so a scrolled window never shows
+         there. Inside the shell so it stacks between the window and the top bar. --}}
+    <div class="mu-wall-cap" aria-hidden="true"><div class="mu-wall"></div></div>
     <aside class="ds-sidebar" aria-label="Sidebar">
-        <a href="{{ route('admin.dashboard') }}" class="ds-brand" style="text-decoration:none">
+        <a href="{{ route('admin.dashboard') }}" class="ds-brand" style="text-decoration:none" data-mu-home-link data-classic-href="{{ route('admin.dashboard') }}">
             @if($brandLogo !== '')
                 <img src="{{ $brandLogo }}" alt="{{ $brandName }}">
             @else
@@ -440,10 +456,12 @@
         </a>
         @include('partials.admin-nav', ['navGroups' => $navGroups])
     </aside>
+    @include('partials.modern-ui.group-menu', ['group' => $muAppGroup])
 
-    <main class="ds-main">
+    <main class="ds-main" data-mu-app="{{ $muApp }}">
         <header class="ds-topbar">
             <div class="ds-topbar-left">
+                <a href="{{ route('admin.dashboard') }}" class="mu-only mu-menubar-brand" title="Overview"><span class="mu-menubar-mark"><x-icon name="shield-check" :size="16" /></span><span translate="no">{{ $brandName }}</span></a>
                 <button
                     type="button"
                     id="mobile-nav-open"
@@ -471,6 +489,7 @@
                 </nav>
             </div>
             <div class="ds-topbar-right">
+                <span class="mu-only mu-clock" aria-hidden="true"><span class="mu-clock__dot"></span><time data-mu-clock translate="no"></time></span>
                 <button type="button" class="ds-search-btn" data-cmdk-open aria-haspopup="dialog" aria-label="Search pages, settings, PCs and tickets" title="Quick search">
                     <x-icon name="search" :size="16" />
                     <span>Search</span>
@@ -516,6 +535,10 @@
                         </select>
                     </label>
                 </form>
+                <button type="button" class="ds-chip-btn mu-toggle ds-hide-sm" data-ui-toggle aria-pressed="false" title="Switch between the classic and the modern view">
+                    <x-icon name="sparkles" :size="16" />
+                    <span class="mu-when-classic">Modern view</span><span class="mu-when-modern">Classic view</span>
+                </button>
                 <x-theme-select
                     id="admin-theme-select"
                     wrapper-class="ds-hide-sm items-center"
@@ -536,6 +559,11 @@
                             <p class="text-sm font-semibold truncate" translate="no" style="color:var(--ds-text)">{{ $topbarUserName }}</p>
                             <p class="text-xs truncate" style="color:var(--ds-muted)">{{ $topbarUser?->email }}</p>
                         </div>
+                        {{-- Modern view only: the Glass slider (0 see-through .. 100 frosted), kept in this browser (dms.cc.frost, read by partials/theme-init). --}}
+                        <div class="mu-only mu-glass-pref" data-mu-glass-pref>
+                            <label class="mu-glass-pref__row"><span>Glass</span><input type="range" min="0" max="100" step="5" value="0" data-mu-frost /></label>
+                            <small class="mu-glass-pref__ends"><span>See-through</span><span>Frosted</span></small>
+                        </div>
                         {{-- Below 768px the top bar hides the language, theme and security score: they are reachable here instead. --}}
                         <div class="ds-only-sm space-y-2 px-3 py-2" style="border-bottom:1px solid var(--ds-border)" data-account-compact>
                             <form method="POST" action="{{ route('admin.locale.update') }}">
@@ -549,6 +577,10 @@
                                     </select>
                                 </label>
                             </form>
+                            <button type="button" class="ds-chip-btn mu-toggle" data-ui-toggle aria-pressed="false" title="Switch between the classic and the modern view">
+                                <x-icon name="sparkles" :size="16" />
+                                <span class="mu-when-classic">Modern view</span><span class="mu-when-modern">Classic view</span>
+                            </button>
                             <x-theme-select
                                 id="account-theme-select"
                                 wrapper-class="flex items-center justify-between gap-3"
@@ -608,6 +640,10 @@
                             </select>
                         </label>
                     </form>
+                    <button type="button" class="ds-chip-btn mu-toggle" data-ui-toggle aria-pressed="false" title="Switch between the classic and the modern view">
+                        <x-icon name="sparkles" :size="16" />
+                        <span class="mu-when-classic">Modern view</span><span class="mu-when-modern">Classic view</span>
+                    </button>
                     <x-theme-select
                         id="mobile-theme-select"
                         wrapper-class="flex items-center justify-between gap-3"
@@ -622,6 +658,14 @@
             </aside>
         </div>
 
+        <div class="mu-only mu-titlebar">
+            <span class="mu-titlebar__title"><span class="mu-appicon"><x-icon :name="$muAppIcon" :size="14" /></span><strong class="mu-titlebar__appname">{{ $muAppName }}</strong><span{!! $muCrumb && ((! empty($titleIsData) && ! empty($muCrumb['fallback'])) || ! empty($muCrumb['data'])) ? ' translate="no"' : '' !!}>{{ $muCrumb['label'] ?? $pageTitle ?? $brandName }}</span></span>
+            <span class="mu-titlebar__tools">
+                <button type="button" data-mu-zoom="-1" title="Smaller text" aria-label="Smaller text"><span translate="no" aria-hidden="true">A&minus;</span></button>
+                <button type="button" data-mu-zoom="1" title="Larger text" aria-label="Larger text"><span translate="no" aria-hidden="true">A+</span></button>
+                <button type="button" data-mu-wide aria-pressed="false" title="Full width window" aria-label="Full width window"><x-icon name="app-window" :size="15" /></button>
+            </span>
+        </div>
         <div class="ds-page" id="main-content" tabindex="-1">
             {{-- Not a modal and not floating: a banner in the page flow under the header, so it never covers a field or a button. Closing it keeps it closed for the browser session. --}}
             <div id="runtime-alert-popup" role="status" class="@if(! $showRuntimePopup) hidden @endif mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
@@ -1079,6 +1123,8 @@
 
         function extractConfirmMessage(form) {
             if (form.dataset.confirmMessage && form.dataset.confirmMessage.trim() !== '') {
+                // The window below asks instead of the browser; an inline confirm() kept for no-script use would ask twice.
+                if (/confirm\(/.test(form.getAttribute('onsubmit') || '')) form.removeAttribute('onsubmit');
                 return form.dataset.confirmMessage;
             }
             const inline = form.getAttribute('onsubmit') || '';
@@ -1165,6 +1211,176 @@
                 try { window.localStorage.setItem(key, JSON.stringify(open)); } catch (e) { /* storage unavailable: fine */ }
             });
         });
+    })();
+</script>
+<script>
+    (function () {
+        // Classic view / Modern view (partials/theme-init applies it; partials/modern-ui draws it). The page itself is the same.
+        var home = @json(route('admin.dashboard'));
+        function paint() {
+            var modern = document.documentElement.dataset.ui === 'modern';
+            document.querySelectorAll('[data-ui-toggle]').forEach(function (b) { b.setAttribute('aria-pressed', modern ? 'true' : 'false'); });
+            document.querySelectorAll('[data-mu-home-link]').forEach(function (a) { a.href = modern ? home : a.dataset.classicHref; });
+        }
+        document.addEventListener('click', function (e) {
+            var button = e.target.closest ? e.target.closest('[data-ui-toggle]') : null;
+            if (!button || typeof window.dmsApplyUi !== 'function') return;
+            e.preventDefault();
+            var next = document.documentElement.dataset.ui === 'modern' ? 'classic' : 'modern';
+            try { window.localStorage.setItem('dms-ui', next); } catch (err) { /* storage unavailable: this page only */ }
+            var run = function () { window.dmsApplyUi(next); paint(); document.dispatchEvent(new CustomEvent('dms:ui-changed', { detail: { ui: next } })); };
+            var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (document.startViewTransition && !calm) { document.startViewTransition(run); } else { run(); }
+        });
+        paint();
+        // Modern view Glass slider in the account menu: 0 see-through .. 100 frosted, kept in this browser (partials/theme-init applies it).
+        document.querySelectorAll('[data-mu-frost]').forEach(function (input) {
+            var saved = 0;
+            try { saved = parseInt(window.localStorage.getItem('dms.cc.frost') || '0', 10); } catch (err) { /* storage unavailable */ }
+            input.value = String(saved >= 0 && saved <= 100 ? saved : 0);
+            input.addEventListener('input', function () {
+                document.documentElement.style.setProperty('--mu-frost', String(input.value / 100));
+                try { window.localStorage.setItem('dms.cc.frost', input.value); } catch (err) { /* this page only */ }
+            });
+        });
+        // Modern view window controls: text size (85% to 125%) and full width, kept in this browser.
+        document.addEventListener('click', function (e) {
+            var zoom = e.target.closest ? e.target.closest('[data-mu-zoom]') : null;
+            var wide = e.target.closest ? e.target.closest('[data-mu-wide]') : null;
+            if (!zoom && !wide) return;
+            var root = document.documentElement;
+            if (zoom) {
+                var now = parseFloat(getComputedStyle(root).getPropertyValue('--mu-zoom')) || 1;
+                var next = Math.min(1.25, Math.max(0.85, Math.round((now + 0.05 * parseInt(zoom.dataset.muZoom, 10)) * 100) / 100));
+                root.style.setProperty('--mu-zoom', String(next));
+                try { window.localStorage.setItem('dms.mu.zoom', String(next)); } catch (err) { /* this page only */ }
+            } else {
+                var on = root.dataset.muWide !== '1';
+                if (on) root.dataset.muWide = '1'; else delete root.dataset.muWide;
+                try { window.localStorage.setItem('dms.mu.wide', on ? '1' : '0'); } catch (err) { /* this page only */ }
+                wide.setAttribute('aria-pressed', on ? 'true' : 'false');
+            }
+        });
+        document.querySelectorAll('[data-mu-wide]').forEach(function (b) { b.setAttribute('aria-pressed', document.documentElement.dataset.muWide === '1' ? 'true' : 'false'); });
+        // Modern view: every page is an app in its window. The page's own section menu (its link tabs) moves into a sidebar
+        // inside the window, like an app's sidebar. Only links are moved (never in-page tab panels), the elements themselves
+        // move so their behavior is unchanged, and the classic view puts them back where they were.
+        var appMoved = null;
+        function appSidebar() {
+            var root = document.documentElement;
+            var wantApp = root.dataset.ui === 'modern' && window.matchMedia('(min-width: 1180px)').matches;
+            var pageEl = document.getElementById('main-content');
+            if (!pageEl) return;
+            if (!wantApp) {
+                if (appMoved) {
+                    appMoved.parent.insertBefore(appMoved.node, appMoved.next);
+                    var body = document.querySelector('.mu-appbody');
+                    if (body) { body.parentNode.insertBefore(pageEl, body); body.remove(); }
+                    appMoved = null;
+                }
+                return;
+            }
+            if (appMoved) return;
+            var bar = null;
+            pageEl.querySelectorAll('.ds-tabs').forEach(function (candidate) {
+                if (bar || candidate.getAttribute('role') === 'tablist') return;
+                if (candidate.closest('.ds-card, .ds-hero, [role="dialog"], dialog, .fixed, details')) return;
+                var links = candidate.querySelectorAll('a[href]');
+                if (links.length < 2 || candidate.querySelectorAll('button').length) return;
+                for (var i = 0; i < links.length; i++) { if ((links[i].getAttribute('href') || '').charAt(0) === '#') return; }
+                bar = candidate;
+            });
+            if (!bar) return;
+            var node = bar.parentNode && bar.parentNode.classList.contains('ds-module-menu') ? bar.parentNode : bar;
+            // A section menu that only repeats the app's menu card (modern-ui/group-menu) is hidden instead of moved.
+            var card = document.querySelector('.mu-groupmenu');
+            if (card) {
+                var inCard = {};
+                card.querySelectorAll('a[href]').forEach(function (a) { inCard[a.pathname] = true; });
+                var repeats = Array.prototype.every.call(bar.querySelectorAll('a[href]'), function (a) { return inCard[a.pathname] === true; });
+                if (repeats) { node.classList.add('mu-same-as-card'); return; }
+                // Software and updates: the card is the only menu. Pages of the section menu that the card does not list yet
+                // (for example Policy catalog) are added to the card, so the page has one menu, not two.
+                if (document.body.getAttribute('data-mu-app') === 'software') {
+                    var list = card.querySelector('.mu-groupmenu__list');
+                    if (list) {
+                        bar.querySelectorAll('a[href]').forEach(function (a) {
+                            if (inCard[a.pathname]) return;
+                            inCard[a.pathname] = true;
+                            var li = document.createElement('li');
+                            li.style.setProperty('--i', String(list.children.length));
+                            var item = document.createElement('a');
+                            var active = a.classList.contains('is-active') || a.getAttribute('aria-current') === 'page';
+                            item.className = 'mu-groupmenu__item' + (active ? ' is-active' : '');
+                            item.href = a.href;
+                            if (active) item.setAttribute('aria-current', 'page');
+                            var icon = a.querySelector('svg');
+                            if (icon) item.appendChild(icon.cloneNode(true));
+                            var label = document.createElement('span');
+                            label.className = 'mu-groupmenu__label';
+                            label.textContent = (a.textContent || '').replace(/\s+/g, ' ').trim();
+                            item.appendChild(label);
+                            li.appendChild(item);
+                            list.appendChild(li);
+                        });
+                        node.classList.add('mu-same-as-card');
+                        return;
+                    }
+                }
+            }
+            appMoved = { node: node, parent: node.parentNode, next: node.nextSibling };
+            var appBody = document.createElement('div');
+            appBody.className = 'mu-appbody';
+            var side = document.createElement('aside');
+            side.className = 'mu-appnav';
+            var crumbs = document.querySelectorAll('[data-breadcrumb] li');
+            var section = crumbs.length > 2 ? crumbs[1] : null;
+            if (section) {
+                var head = document.createElement('p');
+                head.className = 'mu-appnav__title';
+                head.textContent = section.textContent.trim();
+                side.appendChild(head);
+            }
+            pageEl.parentNode.insertBefore(appBody, pageEl);
+            appBody.appendChild(side);
+            appBody.appendChild(pageEl);
+            side.appendChild(node);
+        }
+        appSidebar();
+        document.addEventListener('dms:ui-changed', appSidebar);
+        // Browsers without speculation rules: fetch a menu page when the pointer rests on its link (the same safe set as
+        // partials/theme-init: dock, app sidebar, tabs and breadcrumb links to dashboard pages; never downloads or exports).
+        var prefetched = {};
+        document.addEventListener('pointerover', function (e) {
+            if (document.documentElement.dataset.ui !== 'modern' || document.getElementById('mu-prefetch')) return;
+            var link = e.target.closest ? e.target.closest('.ds-sidebar a[href], .mu-appnav a[href], .ds-tabs a[href], .ds-crumb a[href]') : null;
+            if (!link || link.target || link.hasAttribute('download') || link.origin !== location.origin) return;
+            var path = link.pathname;
+            if (prefetched[path] || path === location.pathname || path.indexOf('/admin/') !== 0 || /download|export|logout|getting-started\/go|\/sso\/|\.[a-z0-9]+$/i.test(path)) return;
+            clearTimeout(link.muPrefetchTimer);
+            link.muPrefetchTimer = setTimeout(function () {
+                prefetched[path] = true;
+                var hint = document.createElement('link');
+                hint.rel = 'prefetch';
+                hint.href = link.href;
+                document.head.appendChild(hint);
+            }, 90);
+        });
+        document.addEventListener('pointerout', function (e) {
+            var link = e.target.closest ? e.target.closest('a[href]') : null;
+            if (link && link.muPrefetchTimer) clearTimeout(link.muPrefetchTimer);
+        });
+        window.addEventListener('resize', function () { clearTimeout(appSidebar.t); appSidebar.t = setTimeout(appSidebar, 150); });
+        // Modern view clock in the top bar (the Command Center's), in the page language.
+        var clock = document.querySelector('[data-mu-clock]');
+        if (clock) {
+            var fmt = null;
+            try { fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }); } catch (err) { fmt = null; }
+            var tick = function () { if (document.documentElement.dataset.ui === 'modern' && fmt) clock.textContent = fmt.format(new Date()); };
+            tick();
+            setInterval(tick, 15000);
+            document.addEventListener('dms:ui-changed', tick);
+        }
     })();
 </script>
     @include('partials.command-palette', ['paletteEntries' => $paletteEntries])

@@ -39,7 +39,10 @@
             ->values();
     @endphp
 
-    <x-ui.hero :tone="$usersWithoutRole > 0 ? 'warning' : 'accent'" icon="users" eyebrow="User overview" title="Admin users" text="Everyone who can sign in to this dashboard, and the roles they hold.">
+    {{-- Modern view only: the badge wall header (partials/modern-desk/access-users); it hides the classic hero and the gallery tools below. --}}
+    @include('partials.modern-desk.access-users')
+
+    <x-ui.hero data-ub-classic :tone="$usersWithoutRole > 0 ? 'warning' : 'accent'" icon="users" eyebrow="User overview" title="Admin users" text="Everyone who can sign in to this dashboard, and the roles they hold.">
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <x-ui.stat label="Total Users" :value="$userCollection->count()" icon="users" />
             <x-ui.stat label="Active" :value="$activeUsers" icon="user-check" />
@@ -59,7 +62,7 @@
         </x-slot:aside>
     </x-ui.hero>
 
-    <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-ub-wall>
         @if($shouldShowUserEditErrors && $userEditErrors->isNotEmpty())
             <div class="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
                 <p class="font-medium">User update could not be saved.</p>
@@ -71,7 +74,7 @@
             </div>
         @endif
 
-        <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center">
+        <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center" data-ub-bar>
             <h3 class="font-semibold">User Gallery</h3>
             <p class="text-xs text-slate-500">Open a card to edit the user profile, status, password, and roles.</p>
             <div class="flex items-center justify-end gap-2">
@@ -105,9 +108,9 @@
             </div>
         </div>
 
-        <p class="mb-3 text-xs text-slate-500"><span>Showing</span> {{ $userCollection->count() }} <span>{{ $userCollection->count() === 1 ? 'user' : 'users' }}</span> @if($tenantScopedMode)| <span>Tenant users</span> {{ $tenantUsers }}@else| <span>Users without a role</span> {{ $usersWithoutRole }}@endif</p>
+        <p class="mb-3 text-xs text-slate-500" data-ub-bar><span>Showing</span> {{ $userCollection->count() }} <span>{{ $userCollection->count() === 1 ? 'user' : 'users' }}</span> @if($tenantScopedMode)| <span>Tenant users</span> {{ $tenantUsers }}@else| <span>Users without a role</span> {{ $usersWithoutRole }}@endif</p>
 
-        <div id="access-users-gallery-view" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div id="access-users-gallery-view" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" data-ub-grid>
             @forelse(($users ?? []) as $user)
                 @php
                     $userRoleIds = $user->roles->pluck('id')->map(fn ($id) => (string) $id)->all();
@@ -132,23 +135,27 @@
                     $editIsActive = $isEditingUser ? old('is_active') !== null : (bool) $user->is_active;
                     $isCurrentUser = (int) auth()->id() === (int) $user->id;
                 @endphp
-                <article id="access-user-card-{{ $user->id }}" class="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-                    <div class="flex items-start justify-between gap-2">
+                <article id="access-user-card-{{ $user->id }}" class="rounded-xl border border-slate-200 bg-slate-50/50 p-3" data-ub data-ub-on="{{ $user->is_active ? 1 : 0 }}" @if($isCurrentUser) data-ub-self @endif style="--ub-h: {{ crc32((string) $user->id) % 360 }}">
+                    {{-- Modern view only: badge decoration (glare that follows the pointer, hologram stripe, MFA light, barcode from the account id). --}}
+                    <span class="mu-only mu-ub-glare" aria-hidden="true"></span>
+                    <span class="mu-only mu-ub-holo" aria-hidden="true"></span>
+                    <span class="mu-only mu-ub-mfa" data-on="{{ $user->mfa_enabled ? 1 : 0 }}"><i aria-hidden="true"></i> <span>{{ $user->mfa_enabled ? 'MFA on' : 'MFA off' }}</span></span>
+                    <div class="flex items-start justify-between gap-2" data-ub-id>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
-                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-xs font-semibold text-sky-700">
+                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-xs font-semibold text-sky-700" data-ub-avatar translate="no">
                                     {{ $userInitial }}
                                 </span>
-                                <div class="min-w-0">
-                                    <h4 class="truncate text-sm font-semibold text-slate-900">{{ $user->name }}</h4>
-                                    <p class="truncate text-[11px] text-slate-500">{{ $user->email }}</p>
+                                <div class="min-w-0" data-ub-who>
+                                    <h4 class="truncate text-sm font-semibold text-slate-900" translate="no">{{ $user->name }}</h4>
+                                    <p class="truncate text-[11px] text-slate-500" translate="no">{{ $user->email }}</p>
                                 </div>
                             </div>
                         </div>
-                        <x-ui.badge :tone="$user->is_active ? 'success' : 'neutral'" :label="$user->is_active ? 'active' : 'inactive'" />
+                        <x-ui.badge data-ub-status :tone="$user->is_active ? 'success' : 'neutral'" :label="$user->is_active ? 'active' : 'inactive'" />
                     </div>
 
-                    <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
+                    <div class="mt-2 grid grid-cols-2 gap-1.5 text-[11px]" data-ub-facts>
                         <div class="rounded-md border border-slate-200 bg-white px-2 py-1">
                             <p class="text-slate-500">Scope</p>
                             <p class="font-medium text-slate-700">
@@ -165,9 +172,9 @@
                         </div>
                     </div>
 
-                    <div class="mt-2 flex flex-wrap gap-1.5">
+                    <div class="mt-2 flex flex-wrap gap-1.5" data-ub-roles>
                         @forelse($user->roles as $role)
-                            <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-700">
+                            <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-700" translate="no">
                                 {{ $role->name }}
                             </span>
                         @empty
@@ -178,7 +185,7 @@
                     @endif
                     </div>
 
-                    <div class="mt-2 flex items-center justify-between gap-2">
+                    <div class="mt-2 flex items-center justify-between gap-2" data-ub-foot>
                         <p class="text-[11px] text-slate-500">
                             {{ $isCurrentUser ? 'Current session account.' : 'Edit details or remove this account.' }}
                         </p>
@@ -191,7 +198,7 @@
                         @endif
                     </div>
 
-                    <details class="mt-2 rounded-md border border-slate-200 bg-white" {{ $isEditingUser ? 'open' : '' }}>
+                    <details class="mt-2 rounded-md border border-slate-200 bg-white" data-ub-edit {{ $isEditingUser ? 'open' : '' }}>
                         <summary class="cursor-pointer px-2 py-1.5 text-[11px] font-medium text-slate-600">Edit User</summary>
                         <form method="POST" action="{{ route('admin.access.users.update', $user->id) }}" class="grid gap-3 border-t border-slate-200 px-2 py-2">
                             @csrf
@@ -253,8 +260,8 @@
                                 <label class="flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] text-slate-700">
                                     <input type="checkbox" name="role_ids[]" value="{{ $role->id }}" @checked(in_array((string) $role->id, $editRoleIds, true)) class="mt-0.5 rounded border-slate-300">
                                     <span class="min-w-0">
-                                        <span class="block font-medium text-slate-900">{{ $role->name }}</span>
-                                        <span class="block font-mono text-[10px] text-slate-500">{{ $role->slug }}</span>
+                                        <span class="block font-medium text-slate-900" translate="no">{{ $role->name }}</span>
+                                        <span translate="no" class="block font-mono text-[10px] text-slate-500">{{ $role->slug }}</span>
                                     </span>
                                 </label>
                             @empty
@@ -268,6 +275,22 @@
                             </div>
                         </form>
                     </details>
+                    @php
+                        // Barcode bars come from a hash of the account id and email (decoration only, reveals nothing).
+                        $ubSeed = md5((string) $user->id).md5((string) $user->email);
+                        $ubBars = [];
+                        $ubX = 0;
+                        for ($ubI = 0; $ubI < 26; $ubI++) {
+                            $ubW = 1 + (hexdec($ubSeed[$ubI]) % 4);
+                            if ($ubI % 2 === 0) {
+                                $ubBars[] = [$ubX, $ubW * 0.9];
+                            }
+                            $ubX += $ubW * 1.1;
+                        }
+                    @endphp
+                    <svg class="mu-only mu-ub-code" viewBox="0 0 80 22" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                        @foreach($ubBars as $ubBar)<rect x="{{ $ubBar[0] }}" y="0" width="{{ $ubBar[1] }}" height="22"></rect>@endforeach
+                    </svg>
                 </article>
             @empty
                 <x-ui.empty class="col-span-full" icon="users" title="No users found" text="Use Add User to create your first admin account.">
@@ -276,7 +299,7 @@
             @endforelse
         </div>
 
-        <div id="access-users-table-view" class="hidden ds-table-wrap">
+        <div id="access-users-table-view" class="hidden ds-table-wrap" data-ub-table>
             <div class="overflow-x-auto">
                 <table class="ds-table">
                     <thead class="bg-slate-50">
@@ -300,7 +323,7 @@
                                         <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-xs font-semibold text-sky-700">
                                             {{ strtoupper(substr(trim((string) $user->name), 0, 1) ?: 'U') }}
                                         </span>
-                                        <span class="font-medium text-slate-900">{{ $user->name }}</span>
+                                        <span class="font-medium text-slate-900" translate="no">{{ $user->name }}</span>
                                     </div>
                                 </td>
                                 <td class="px-4 py-3 text-slate-600">{{ $user->email }}</td>
@@ -317,7 +340,7 @@
                                 <td class="px-4 py-3">
                                     <div class="flex flex-wrap gap-1.5">
                                         @forelse($user->roles as $role)
-                                            <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700">
+                                            <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-700" translate="no">
                                                 {{ $role->name }}
                                             </span>
                                         @empty
@@ -432,10 +455,10 @@
                             <label class="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm">
                                 <input type="checkbox" name="role_ids[]" value="{{ $role->id }}" @checked(in_array((string) $role->id, $selectedRoleIds, true)) class="mt-0.5 rounded border-slate-300">
                                 <span class="min-w-0">
-                                    <span class="block font-medium text-slate-900">{{ $role->name }}</span>
-                                    <span class="block font-mono text-[11px] text-slate-500">{{ $role->slug }}</span>
+                                    <span class="block font-medium text-slate-900" translate="no">{{ $role->name }}</span>
+                                    <span translate="no" class="block font-mono text-[11px] text-slate-500">{{ $role->slug }}</span>
                                     @if(!empty($role->description))
-                                        <span class="mt-1 block text-xs text-slate-500">{{ $role->description }}</span>
+                                        <span translate="no" class="mt-1 block text-xs text-slate-500">{{ $role->description }}</span>
                                     @endif
                                 </span>
                             </label>

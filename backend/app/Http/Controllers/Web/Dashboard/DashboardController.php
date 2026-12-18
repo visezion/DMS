@@ -72,6 +72,22 @@ class DashboardController extends Controller
         }, 'dms-overview-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    /**
+     * What the Overview board shows beyond the Overview numbers (partials/command-center/board, on the modern Overview): the
+     * server's own resources and one square per device for the fleet map.
+     *
+     * @return array{serverResources: ?array, fleetDots: ?array}
+     */
+    private function boardData(Request $request): array
+    {
+        $user = $request->user();
+
+        return [
+            'serverResources' => $user?->hasPermission('settings.manage') ? app(\App\Services\Dashboard\ServerResources::class)->read() : null,
+            'fleetDots' => app(\App\Services\Dashboard\FleetDots::class)->read($user),
+        ];
+    }
+
     public function dashboard(Request $request): View
     {
         $panels = app(OverviewPanels::class);
@@ -170,7 +186,7 @@ class DashboardController extends Controller
         $healthCheck = $this->healthCheckSummary();
         $can = fn (string $slug): bool => (bool) $user?->hasPermission($slug);
 
-        return view('admin.dashboard', [
+        return view('admin.dashboard', $this->boardData($request) + [
             'deviceAuthWarning' => $this->deviceAuthWarning(),
             'healthCheck' => $healthCheck,
             'growth' => $panels->growth($devicesTotal),

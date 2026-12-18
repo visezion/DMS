@@ -23,7 +23,7 @@
                     <p class="font-semibold"><span translate="no">{{ $p->name }}</span> <span class="text-xs">(<span>{{ $p->target_type === 'group' ? 'Group' : 'Device' }}</span>: <span translate="no">{{ $p->target_type === 'group' ? ($groups->firstWhere('id', $p->target_id)?->name ?? $p->target_id) : ($devices->firstWhere('id', $p->target_id)?->hostname ?? $p->target_id) }}</span>)</span></p>
                     <p class="text-sm"><span>Repository</span> <code>{{ $p->repository }}</code> &middot; <span>every {{ $p->interval_hours }} h</span> &middot; <span>keep {{ $p->keep_last }}</span> &middot; <span>folders:</span> <code>{{ implode(', ', $p->paths) }}</code></p>
                     <form method="post" action="{{ route('admin.backups.endpoints.policies.action', ['id' => $p->id]) }}" class="flex flex-wrap gap-2 items-end mt-2">@csrf
-                        <select class="ds-select" name="device_id">@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}{{ isset($epKeys[$d->id]) ? '' : ' · no key yet' }}</option>@endforeach</select>
+                        <select class="ds-select" name="device_id">@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}{{ isset($epKeys[$d->id]) ? '' : ' · '.__('no key yet') }}</option>@endforeach</select>
                         <select class="ds-select" name="action"><option value="run">Back up now</option><option value="snapshots">List snapshots</option><option value="restore">Restore files</option></select>
                         <input class="ds-input" name="snapshot_id" placeholder="snapshot id (restore)">
                         <input class="ds-input" name="include" placeholder="path inside snapshot (optional)">

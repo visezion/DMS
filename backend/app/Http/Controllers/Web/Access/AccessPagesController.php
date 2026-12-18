@@ -65,7 +65,7 @@ class AccessPagesController extends Controller
         $users = User::query()
             ->with(['roles.permissions'])
             ->orderBy('name')
-            ->get(['id', 'tenant_id', 'name', 'email', 'is_active']);
+            ->get(['id', 'tenant_id', 'name', 'email', 'is_active', 'mfa_enabled']);
 
         $staffAssignableRoles = $roles
             ->filter(function (Role $role) use ($tenantId) {

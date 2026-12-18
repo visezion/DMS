@@ -186,7 +186,6 @@
                     <tr>
                         <th>Version</th>
                         <th>File</th>
-                        <th>SHA256</th>
                         <th>Size</th>
                         <th>Status</th>
                         <th>Action</th>
@@ -197,7 +196,6 @@
                         <tr>
                             <td class="font-medium">{{ $release->version }}</td>
                             <td>{{ $release->file_name }}</td>
-                            <td class="font-mono text-xs break-all">{{ $release->sha256 }}</td>
                             <td>{{ number_format($release->size_bytes / 1024, 1) }} KB</td>
                             <td>
                                 <div class="flex flex-col items-start gap-1">
@@ -230,7 +228,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" style="padding:0"><x-ui.empty icon="package" title="No releases uploaded yet." text="Build a release with Auto Build or upload an installer, then make it active." /></td></tr>
+                        <tr><td colspan="5" style="padding:0"><x-ui.empty icon="package" title="No releases uploaded yet." text="Build a release with Auto Build or upload an installer, then make it active." /></td></tr>
                     @endforelse
                     </tbody>
                 </table>

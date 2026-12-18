@@ -361,8 +361,8 @@ class NativeProtectionUxTest extends TestCase
 
         $this->assertStringContainsString(route('admin.devices.reenroll', $device->id), $html);
         $text = 'DMS stops managing this PC. It does not come back by itself: you must run the agent install command on the PC again, as administrator, before it reappears in DMS.';
-        // The card and the list row each carry the confirmation.
-        $this->assertSame(2, substr_count($html, $text));
+        // The card, the list row and the tile menu of the Modern view device wall each carry the confirmation.
+        $this->assertSame(3, substr_count($html, $text));
         $this->assertStringNotContainsString('Existing identity will be revoked', $html);
     }
 

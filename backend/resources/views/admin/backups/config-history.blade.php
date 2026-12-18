@@ -3,7 +3,10 @@
         // A value as an admin reads it: nothing is "-", not PHP's NULL; lists and maps stay JSON.
         $showValue = fn ($v) => $v === null ? '-' : (is_bool($v) ? ($v ? 'true' : 'false') : (is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)));
     @endphp
-    <div class="space-y-5" data-config-history-page>
+    {{-- Modern view only: the version tape (partials/modern-desk/config-history); it hides the classic block below. --}}
+    @include('partials.modern-desk.config-history')
+
+    <div class="space-y-5" data-config-history-page data-config-history-classic>
         <x-ui.page-header title="Configuration history" description="Versions of every setting" help="Every change to policies, protection policies, application control, agent policies and integration settings is kept as a version (secrets are never kept). Compare versions, and roll back by creating a new version from an old one." icon="history">
             <x-ui.button :href="route('admin.backups.index')" icon="hard-drive">Backups</x-ui.button>
         </x-ui.page-header>
@@ -44,7 +47,7 @@
                                 <p class="flex flex-wrap items-center gap-2 font-medium"><span translate="no">v{{ $v->version }}</span>@if ($loop->first)<x-ui.badge tone="success" label="Current" />@endif <span class="text-xs font-normal text-slate-500"><span translate="no">{{ $v->created_at->locale(app()->getLocale())->isoFormat('LLL') }}</span> &middot; {{ $v->source }}</span></p>
                                 @if ($v->note)<p class="text-xs text-slate-600">{{ $v->note }}</p>@endif
                                 <div class="mt-2 flex flex-wrap items-center gap-2">
-                                    <x-ui.button variant="secondary" size="sm" icon="layers" :href="route('admin.config-history.index', ['type' => $type, 'entity' => $entity, 'from' => max(1, $v->version - 1), 'to' => $v->version])">Diff to previous</x-ui.button>
+                                    @if ($v->version > 1)<x-ui.button variant="secondary" size="sm" icon="layers" :href="route('admin.config-history.index', ['type' => $type, 'entity' => $entity, 'from' => max(1, $v->version - 1), 'to' => $v->version])">Diff to previous</x-ui.button>@endif
                                     @if ($canRollback && ! $loop->first)
                                         <form method="post" action="{{ route('admin.config-history.rollback', ['id' => $v->id]) }}" class="inline-flex flex-wrap items-center gap-2" onsubmit="return confirm('Create a new version from this one?')">@csrf @if (app(\App\Services\Backup\ConfigVersionService::class)->isLockdownRestore($v))<input type="password" name="confirm_password" required autocomplete="current-password" placeholder="Confirm with your password" aria-label="Confirm with your password" class="ds-input" data-rollback-password>@elseif ($v->entity_type === 'agent_policy')<input type="password" name="confirm_password" autocomplete="current-password" placeholder="Your password (needed to widen run_command)" aria-label="Confirm with your password" class="ds-input text-xs">@endif<x-ui.button size="sm" type="submit" icon="rotate-ccw" data-rollback>Roll back to this version</x-ui.button></form>
                                     @endif

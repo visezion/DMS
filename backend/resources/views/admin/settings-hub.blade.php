@@ -1,4 +1,6 @@
 <x-admin-layout title="All settings" heading="All settings">
+    {{-- Modern view: the System Preferences desk (tiles, search, account card); the classic list below is hidden only when every entry is a tile. --}}
+    @include('partials.modern-desk.settings')
     <x-ui.page-header title="All settings" description="Every settings page" help="Every settings screen of every module, grouped by what you want to do. You only see the pages you may open." icon="settings" eyebrow="Settings">
         <x-ui.button variant="secondary" icon="search" type="button" data-cmdk-open>Search</x-ui.button>
     </x-ui.page-header>

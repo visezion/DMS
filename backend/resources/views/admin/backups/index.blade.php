@@ -23,6 +23,8 @@
         @if ($stale)<x-ui.alert tone="warning"><span data-backup-stale>Backups are enabled but the last successful one is older than {{ config('backup.stale_after_hours') }} hours (or there is none).</span></x-ui.alert>@endif
         @if ($cfg['recipient'] === '')<x-ui.alert tone="warning">No backup passphrase is set yet. Backups are never written unencrypted, so set a passphrase below first.</x-ui.alert>@endif
 
+        {{-- Modern view only: the time machine (partials/modern-desk/backups); it hides the stat row below. --}}
+        @include('partials.modern-desk.backups')
 
         <section class="ds-stats">
             <x-ui.stat label="Last successful backup" icon="hard-drive" :value="$last?->finished_at?->diffForHumans() ?? 'never'" :hint="$last?->file_name" :tone="$stale ? 'warning' : ($last ? 'success' : null)" />
@@ -47,7 +49,7 @@
                     <thead><tr><th>When</th><th>Result</th><th>File</th><th>Verify</th><th>Restore drill</th><th>Copies</th><th></th></tr></thead>
                     <tbody>
                     @forelse ($runs as $run)
-                        <tr data-backup-run-id="{{ $run->id }}">
+                        <tr id="backup-run-{{ $run->id }}" data-backup-run-id="{{ $run->id }}">
                             <td><span translate="no">{{ \App\Support\Protection\ProtectionFormat::dateTime($run->finished_at ?? $run->created_at) }}</span><br><span class="text-xs">{{ $run->trigger }}</span></td>
                             <td>@if ($run->status === 'success')<x-ui.badge tone="success">Success</x-ui.badge>@elseif ($run->status === 'failed')<x-ui.badge tone="danger">Failed</x-ui.badge><p class="text-xs mt-1">{{ $run->error }}</p>@else<x-ui.badge tone="info">Running</x-ui.badge>@endif</td>
                             <td class="text-xs">@if ($run->file_name)<span translate="no">{{ $run->file_name }}</span><br><span>{{ $fmtBytes($run->size_bytes) }}</span> &middot; <span translate="no">{{ $run->encryption }}</span> &middot; <span>key</span> <code>{{ $run->key_id }}</code><br><span class="font-mono break-all" translate="no">{{ $run->sha256 }}</span>@if ($run->pruned)<br><em>pruned</em>@endif @endif</td>

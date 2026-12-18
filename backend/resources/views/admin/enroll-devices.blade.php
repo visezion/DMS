@@ -281,6 +281,8 @@
         </div>
     </section>
 
+    @include('partials.modern-desk.enroll')
+
     <script>
         (function () {
             const tabButtons = Array.from(document.querySelectorAll('[data-enroll-tab-btn]'));

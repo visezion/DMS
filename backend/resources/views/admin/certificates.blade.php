@@ -31,7 +31,10 @@
         <x-ui.alert tone="danger" data-trust-root-error>{{ $message }}</x-ui.alert>
     @enderror
 
-    <p class="text-sm" data-trust-mode="{{ $mode }}"><span style="color: var(--ds-muted)">Certificate mode:</span> <strong>{{ $modeLabel }}</strong></p>
+    {{-- Modern view only: the keyring vault (partials/modern-desk/certificates); it hides the mode line and the three-card chain below. --}}
+    @include('partials.modern-desk.certificates')
+
+    <p class="text-sm" data-cert-mode-classic data-trust-mode="{{ $mode }}"><span style="color: var(--ds-muted)">Certificate mode:</span> <strong>{{ $modeLabel }}</strong></p>
 
     <x-ui.section title="Trust for agents" text="What the agents on your PCs check before they run anything." icon="shield-check" />
 
@@ -112,7 +115,7 @@
 
     @if ($mode !== 'acme')
         <x-ui.section title="Server certificates" text="The certificate chain that browsers and devices see." icon="lock" />
-        <div class="grid gap-4 lg:grid-cols-3">
+        <div class="grid gap-4 lg:grid-cols-3" data-cert-chain-classic>
             @foreach ([['Root CA', $status['root'], 'shield-check'], ['Issuing CA', $status['issuing'], 'file-badge'], ['Server certificate', $status['server'], 'server']] as [$label, $cert, $certIcon])
                 <x-ui.card :title="$label" :icon="$certIcon">
                     @if ($cert)
@@ -159,7 +162,7 @@
     <x-ui.section title="Maintenance" text="Renew certificates and control device certificates." icon="wrench" />
 
     @if ($status['issuing'])
-        <x-ui.card title="Renew or re-issue the server certificate" icon="refresh-cw" description="Renewed automatically {{ config('dms.pki.renew_before_days') }} days before expiry by the scheduler. Change the names here if the server address changed (host names and IP addresses, one per line).">
+        <x-ui.card id="mu-cert-renew" title="Renew or re-issue the server certificate" icon="refresh-cw" description="Renewed automatically {{ config('dms.pki.renew_before_days') }} days before expiry by the scheduler. Change the names here if the server address changed (host names and IP addresses, one per line).">
             <form method="POST" action="{{ route('admin.settings.certificates.renew') }}" class="space-y-3">
                 @csrf
                 <textarea name="hosts" rows="3" aria-label="Names" class="ds-input w-full font-mono text-xs" placeholder="Leave empty to keep the current names">{{ old('hosts', $hosts) }}</textarea>
@@ -171,7 +174,7 @@
         <x-ui.alert tone="danger">The CA records are missing. Restore from backup (dmsctl restore) or re-create it from the command line.</x-ui.alert>
     @endif
 
-    <x-ui.card class="mt-4" title="Mutual TLS for agents (device client certificates)" icon="fingerprint">
+    <x-ui.card id="mu-cert-mtls" class="mt-4" title="Mutual TLS for agents (device client certificates)" icon="fingerprint">
         <form method="POST" action="{{ route('admin.settings.certificates.mtls') }}" class="space-y-3">
             @csrf
             <p class="text-sm text-slate-600">

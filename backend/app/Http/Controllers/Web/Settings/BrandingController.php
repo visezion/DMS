@@ -42,13 +42,20 @@ class BrandingController extends Controller
             'remove_logo' => ['nullable', 'boolean'],
             'remove_favicon' => ['nullable', 'boolean'],
             'reset_defaults' => ['nullable', 'boolean'],
-        ], [], [
+            // One wallpaper for every modern page and the sign-in pages, for everyone.
+            'wallpaper' => ['nullable', 'string', 'in:'.implode(',', \App\Support\Branding::WALLPAPERS)],
+            'wallpaper_file' => ['nullable', 'file', 'max:'.intdiv(SecureUploadStore::WALLPAPER_MAX_BYTES, 1024)],
+            'remove_wallpaper' => ['nullable', 'boolean'],
+            'dock_mode' => ['nullable', 'string', 'in:'.implode(',', \App\Support\Branding::DOCK_MODES)],
+            'menu_mode' => ['nullable', 'string', 'in:'.implode(',', \App\Support\Branding::MENU_MODES)],
+        ], ['wallpaper_file.max' => 'Choose a PNG, JPEG or WebP picture of at most 25 MB.'], [
             'project_name' => trans('validation.labels.field_project_name'), 'project_tagline' => trans('validation.labels.field_project_tagline'),
             'primary_color' => trans('validation.labels.field_primary_color'), 'accent_color' => trans('validation.labels.field_accent_color'),
             'background_color' => trans('validation.labels.field_background_color'), 'sidebar_tint' => trans('validation.labels.field_sidebar_tint'),
             'border_radius_px' => trans('validation.labels.field_border_radius'), 'logo' => trans('validation.labels.field_logo'), 'favicon' => trans('validation.labels.field_favicon'),
         ]);
 
+        $previous = $this->brandingSettings();
         if ($request->boolean('reset_defaults')) {
             $branding = $this->brandingDefaults();
         } else {
@@ -60,6 +67,9 @@ class BrandingController extends Controller
             $branding['background_color'] = strtoupper((string) ($data['background_color'] ?? $branding['background_color']));
             $branding['sidebar_tint'] = strtoupper((string) ($data['sidebar_tint'] ?? $branding['sidebar_tint']));
             $branding['border_radius_px'] = (int) ($data['border_radius_px'] ?? $branding['border_radius_px']);
+            $branding['wallpaper'] = (string) ($data['wallpaper'] ?? $branding['wallpaper']);
+            $branding['dock_mode'] = (string) ($data['dock_mode'] ?? $branding['dock_mode']);
+            $branding['menu_mode'] = (string) ($data['menu_mode'] ?? $branding['menu_mode']);
         }
 
         // Stored as a path on this server, not url(): it keeps working when DMS is opened by another name or over https.
@@ -85,6 +95,28 @@ class BrandingController extends Controller
             }
         }
 
+        // Wallpaper: a new picture replaces the kept one (the old file is deleted); removing it goes back to the painting.
+        if ($request->hasFile('wallpaper_file')) {
+            $picture = $uploads->storeWallpaper($request->file('wallpaper_file'));
+            $branding['wallpaper_url'] = $picture['path'];
+            $branding['wallpaper_width'] = $picture['width'];
+            $branding['wallpaper_height'] = $picture['height'];
+            $branding['wallpaper'] = 'custom';
+        } elseif ($request->boolean('remove_wallpaper') || $request->boolean('reset_defaults')) {
+            $branding['wallpaper_url'] = null;
+            $branding['wallpaper_width'] = null;
+            $branding['wallpaper_height'] = null;
+            if ($branding['wallpaper'] === 'custom') {
+                $branding['wallpaper'] = 'painting';
+            }
+        }
+        if ($branding['wallpaper'] === 'custom' && empty($branding['wallpaper_url'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['wallpaper_file' => 'Choose the picture to use as the wallpaper.']);
+        }
+        if (! empty($previous['wallpaper_url']) && ($previous['wallpaper_url'] ?? null) !== ($branding['wallpaper_url'] ?? null)) {
+            $uploads->deleteBranding((string) $previous['wallpaper_url']);
+        }
+
         ControlPlaneSetting::query()->updateOrCreate(
             ['key' => 'ui.branding'],
             ['value' => ['value' => $branding], 'updated_by' => $request->user()?->id]
@@ -108,6 +140,12 @@ class BrandingController extends Controller
             'border_radius_px' => 12,
             'logo_url' => null,
             'favicon_url' => null,
+            'wallpaper' => \App\Support\Branding::DEFAULT_WALLPAPER,
+            'wallpaper_url' => null,
+            'wallpaper_width' => null,
+            'wallpaper_height' => null,
+            'dock_mode' => \App\Support\Branding::DEFAULT_DOCK_MODE,
+            'menu_mode' => \App\Support\Branding::DEFAULT_MENU_MODE,
         ];
     }
 

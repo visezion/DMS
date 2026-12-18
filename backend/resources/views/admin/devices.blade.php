@@ -8,6 +8,9 @@
         $pendingCount = $pageDevices->where('status', 'pending')->count();
     @endphp
 
+    {{-- Modern view only: the Fleet wall is the page title, the filters, the device tiles (each with its action menu) and the pagination. The header and the Device List below stay for the classic view and are hidden in the modern one. --}}
+    @include('partials.modern-desk.devices')
+
     <x-ui.page-header title="Devices" description="Every enrolled device" help="See every enrolled device, check its status and open it to manage it." icon="monitor">
         <x-ui.button variant="primary" icon="plus" :href="route('admin.enroll-devices')">Enroll New Device</x-ui.button>
     </x-ui.page-header>
@@ -20,7 +23,7 @@
         <x-ui.stat label="Quarantined on this page" :value="$quarantinedCount" icon="triangle-alert" :tone="$quarantinedCount > 0 ? 'danger' : null" />
     </section>
 
-    <section class="ds-card mt-5" style="padding:1rem">
+    <section class="ds-card mt-5 devices-classic-card" style="padding:1rem">
         @error('device_delete')
             <div class="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">{{ $message }}</div>
         @enderror

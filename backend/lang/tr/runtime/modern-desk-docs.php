@@ -1,0 +1,31 @@
+<?php
+
+// Modern view, Records and help > Documentation: the docs reader (partials/modern-desk/docs.blade.php).
+return [
+    'Search the handbook' => 'El kitabında ara',
+    'to navigate' => 'gezinmek için',
+    'to open' => 'açmak için',
+    'to close' => 'kapatmak için',
+    'Documentation' => 'Dokümantasyon',
+    'Operator handbook' => 'Operatör el kitabı',
+    'sections' => 'bölüm',
+    'topics' => 'konu',
+    'min read' => 'dk okuma',
+    'to search' => 'aramak için',
+    'Previous' => 'Önceki',
+    'Next' => 'Sonraki',
+    'On this page' => 'Bu sayfada',
+    'read' => 'okundu',
+    'Copy link' => 'Bağlantıyı kopyala',
+    'Copy link to this section' => 'Bu bölümün bağlantısını kopyala',
+    'Link copied' => 'Bağlantı kopyalandı',
+    'Back to top' => 'Başa dön',
+    'Jump to a section' => 'Bir bölüme git',
+    'Nothing found' => 'Sonuç bulunamadı',
+    'Try a shorter word or another spelling.' => 'Daha kısa bir sözcük veya başka bir yazım deneyin.',
+    'results' => 'sonuç',
+    'No sub-topics in this section.' => 'Bu bölümde alt konu yok.',
+    'Start of the handbook' => 'El kitabının başı',
+    'In Modern view, Documentation is a docs reader: the contents on the left fold by group, mark the sections you have read and light the one you are on; the article in the middle fades in as you scroll under a reading progress bar, with a copy-link button on every heading and Previous and Next at the end of each section; On this page on the right lists the topics of the section you are reading. Press / or Ctrl+K to search every section: matches are marked in the results and in the article, the arrow keys move, Enter opens and Esc closes.' => 'Modern görünümde Dokümantasyon bir doküman okuyucusudur: soldaki içindekiler gruplara göre katlanır, okuduğunuz bölümleri işaretler ve bulunduğunuz bölümü vurgular; ortadaki makale kaydırdıkça bir okuma ilerleme çubuğunun altında belirir, her başlıkta bağlantıyı kopyala düğmesi ve her bölümün sonunda Önceki ile Sonraki vardır; sağdaki Bu sayfada okuduğunuz bölümün konularını listeler. Tüm bölümlerde aramak için / veya Ctrl+K tuşuna basın: eşleşmeler sonuçlarda ve makalede işaretlenir, ok tuşları gezdirir, Enter açar, Esc kapatır.',
+    'In the Modern view, press / or Ctrl+K to search every section, and use the contents on the left or Previous and Next to move between sections.' => 'Modern görünümde tüm bölümlerde aramak için / veya Ctrl+K tuşuna basın; bölümler arasında geçmek için soldaki içindekileri veya Önceki ile Sonraki düğmelerini kullanın.',
+];

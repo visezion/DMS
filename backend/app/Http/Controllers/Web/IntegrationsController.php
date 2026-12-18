@@ -123,6 +123,7 @@ class IntegrationsController extends Controller
             'instance' => $instance,
             'values' => $view['config'],
             'secretsSet' => $view['secrets_set'],
+            'secretsUnreadable' => $view['secrets_unreadable'],
             'returnMarker' => $this->returnMarker($request),
         ]);
     }

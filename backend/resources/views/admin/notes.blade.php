@@ -5,6 +5,10 @@
         $updatedToday = $pageNotes->filter(fn ($n) => $n->updated_at && $n->updated_at->isToday())->count();
     @endphp
 
+    {{-- Modern view only: the notebook (partials/modern-desk/notes); it hides the classic block below. --}}
+    @include('partials.modern-desk.notes')
+
+    <div class="space-y-5" data-notes-classic>
     <x-ui.page-header title="Admin Notes" description="Operational notes and handovers" help="Capture operational context, deployment reminders and incident handover details in one place." icon="notebook-pen" />
 
     <section class="ds-stats">
@@ -96,4 +100,5 @@
             <div class="mt-5">{{ $notes->links() }}</div>
         </x-ui.card>
     </section>
+    </div>
 </x-admin-layout>

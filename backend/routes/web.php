@@ -66,6 +66,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->whereUuid('deviceId'
 
     Route::get('/', [DashboardController::class, 'dashboard'])->name('dashboard');
     Route::get('/overview/export', [DashboardController::class, 'exportReport'])->name('dashboard.export');
+    // The Command Center page was removed: its board is the modern Overview and its Fleet orbit is on the Groups page. Old bookmarks land on the Overview.
+    Route::redirect('/command-center', '/admin');
 
     Route::get('/devices', [DeviceController::class, 'devices'])->middleware('permission:devices.read')->name('devices');
     Route::get('/assets', [AssetInventoryController::class, 'assetsOverview'])->middleware('permission:devices.read')->name('assets');

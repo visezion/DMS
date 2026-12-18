@@ -6,6 +6,8 @@
         $pcTotal = $rooms->sum(fn ($r) => $deviceIdsByRoom->get($r->id, collect())->count());
         $pcOnline = $rooms->sum(fn ($r) => $deviceIdsByRoom->get($r->id, collect())->filter(fn ($l) => $onlineIds->has($l->device_id))->count());
     @endphp
+    {{-- Modern view only: the Floor plan (room blocks with seat dots, host and doors). It replaces the number row and the room cards there. --}}
+    @include('partials.modern-desk.rooms')
     @if ($roomCount > 0)
         <section class="ds-stats" data-room-summary>
             <x-ui.stat label="Rooms" :value="$roomCount" icon="graduation-cap" no-translate />

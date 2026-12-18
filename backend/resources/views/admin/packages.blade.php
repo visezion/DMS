@@ -39,6 +39,8 @@
         });
         $shouldOpenCreateModal = $errors->any() || filled(old('name')) || filled(old('slug')) || filled(old('publisher'));
     @endphp
+    {{-- Modern view: the "App Store" home (search, categories, featured, popular). The classic grid below stays for every package and its actions. --}}
+    @include('partials.modern-desk.software')
 <div class="package-library space-y-6">
         <x-ui.page-header title="Software Packages" description="Software you deploy" help="Manage the software you deploy to devices and open a package to see its versions and rollout history." icon="package">
             <x-ui.button :href="route('admin.packages.catalog')" icon="package" data-catalog-link>App catalog</x-ui.button>
@@ -160,7 +162,7 @@
 
                             <div class="mt-auto flex items-center gap-2">
                                 <x-ui.button variant="primary" size="sm" icon="package" class="flex-1 justify-center" :href="route('admin.packages.show', $package->id)">Open Package</x-ui.button>
-                                <form class="flex-1" method="POST" action="{{ route('admin.packages.delete', $package->id) }}" onsubmit="return confirm('Delete package {{ $package->name }} and all versions/files/jobs?');">
+                                <form class="flex-1" method="POST" action="{{ route('admin.packages.delete', $package->id) }}" data-confirm-message="{{ str_replace(':name', (string) $package->name, \App\Support\Admin\UiText::t('Delete package :name and all versions/files/jobs?')) }}" onsubmit="return confirm('Delete package {{ $package->name }} and all versions/files/jobs?');">
                                     @csrf
                                     @method('DELETE')
                                     <x-ui.button variant="danger" size="sm" icon="trash-2" type="submit" class="w-full justify-center">Delete</x-ui.button>

@@ -7,9 +7,11 @@
         $attentionCount = $instances->where('state', 'degraded')->count() + (int) $deadCount;
     @endphp
 
+    <div data-integ-classic>
     <x-ui.page-header title="Integrations" description="Connect email, SSO and other services" help="Connect DMS to your own mail server, SIEM or automation. Every integration is optional: DMS keeps working when one is down, and messages are queued and retried." icon="plug">
         <x-ui.button variant="secondary" icon="building-2" :href="route('admin.settings.organization')">Organization settings</x-ui.button>
     </x-ui.page-header>
+    </div>
 
     @if($deadCount > 0)
         <x-ui.alert tone="danger">{{ $deadCount }} delivery(ies) gave up after repeated failures. Review the delivery log below and retry after fixing the connection.</x-ui.alert>
@@ -31,6 +33,10 @@
         <x-ui.alert tone="danger"><span data-integration-error>{{ $errors->first('test') ?: ($errors->first('delete') ?: ($errors->first('enable') ?: $errors->first('enabled'))) }}</span></x-ui.alert>
     @endif
 
+    {{-- Modern view only: the patch bay (partials/modern-desk/integrations); it hides the classic blocks marked data-integ-classic. --}}
+    @include('partials.modern-desk.integrations')
+
+    <div data-integ-classic>
     <section class="ds-stats">
         <x-ui.stat label="Configured integrations" :value="$instances->count()" icon="plug" />
         <x-ui.stat label="Enabled" :value="$enabledCount" icon="circle-check" :tone="$enabledCount > 0 ? 'success' : null" />
@@ -154,4 +160,5 @@ $sameAsType = in_array(trim($instance->name), [trim($typeName), trim($typeNameLo
             </table>
         </div>
     </x-ui.card>
+    </div>
 </x-admin-layout>
