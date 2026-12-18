@@ -119,10 +119,6 @@ class ModernViewTest extends TestCase
         $this->assertStringNotContainsString("toDataURL('image/jpeg', .82)", $html);
         // The page never shows in the strip behind the floating top bar.
         $this->assertStringContainsString('<div class="mu-wall-cap" aria-hidden="true"><div class="mu-wall"></div></div>', $html);
-        // The page stands on the wallpaper: no window frame, title bar or command bar, and no forced full-height window.
-        $this->assertStringContainsString('.mu-only.mu-commandbar { display: none !important; }', $html);
-        $this->assertStringContainsString('.ds-main::before { display: none !important; }', $html);
-        $this->assertStringContainsString('.ds-main { min-height: 0;', $html);
         // The menu card stays open: no collapsed icon column that only opens on hover.
         $this->assertStringNotContainsString('.mu-only.mu-groupmenu:is(:hover, :focus-within)', $html);
 

@@ -32,12 +32,13 @@ The release workflow copies the section of a version into its GitHub release, so
   sub-page lists), and
   beside the window the open app's menu card, always open like the Areas card of Command Center, with the app's pages, their
   counts and the sub-pages of the open page (a page's own tab bar is hidden when it only repeats the card). Icons are white
-  glyphs on clear glass, color stays only where it means something (status, charts); and each page standing straight on the
-  wallpaper, with no window frame, title bar or search bar at its foot (the quick search is in the top bar): every block
-  of the page is its own piece of dark glass, the page is only as tall as its content, and when it scrolls nothing shows
-  in the clear strip behind the top bar. Every menu group is its own app with its own title style and menu
+  glyphs on clear glass, color stays only where it means something (status, charts); and each page as one dark see-through
+  glass window
+  with a title bar (A- and A+ change the text size, the window button makes it full width, both kept in the browser; the page
+  scrolls inside the window and never shows in the clear strip behind the top bar) and a search
+  bar at its foot that opens the quick search. Inside the window every menu group is its own app with its own title style and menu
   place, all in the same colorless clear white glass (color is left only in small status dots, severity text and warning
-  lines): Devices has toolbar tabs across the top, Workstation
+  lines), and the title bar shows the app's icon and name: Devices has toolbar tabs across the top, Workstation
   Protection a centered switch, Software and updates an icon rail with labels, Security its menu on the right, Automation a
   floating tab bar at the bottom, Rooms and network a row of tiles, and People and support (a mail-style list), Records and help
   (a serif library) and Settings (colored icon squares) their own sidebars. A page's number tiles become one status line, its sections flat panels with monospace details, consoles
