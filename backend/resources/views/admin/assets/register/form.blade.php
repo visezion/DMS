@@ -1,6 +1,9 @@
 @php $a = $asset; $v = fn ($f, $d = '') => old($f, $a?->{$f} instanceof \Carbon\CarbonInterface ? $a->{$f}->toDateString() : ($a?->{$f} ?? $d)); @endphp
 <x-assets.page :title="$a ? 'Edit asset' : 'Add asset'" :description="$a ? 'Change the details of this asset' : 'Register equipment without an agent'" help="Equipment that has no agent (monitors, printers, projectors, network gear) is registered here. Fields of a managed computer that the agent reports are filled in automatically; if you change one by hand your value is kept.">
-    <form method="post" action="{{ $a ? route('admin.assets.register.update', ['assetId' => $a->id]) : route('admin.assets.register.store') }}" class="space-y-5" data-asset-form>
+    {{-- Modern view only: the intake sheet (partials/modern-desk/assets-form); it hides the classic form marked data-aform-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.assets-form')
+    <form method="post" action="{{ $a ? route('admin.assets.register.update', ['assetId' => $a->id]) : route('admin.assets.register.store') }}" class="space-y-5" data-asset-form data-aform-classic>
         @csrf
         <section class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3">
             <h3 class="text-lg font-semibold text-slate-900 md:col-span-3">Identity</h3>

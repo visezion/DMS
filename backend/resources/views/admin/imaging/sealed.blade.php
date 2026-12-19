@@ -1,7 +1,10 @@
 <x-admin-layout title="Sealed agent" heading="Imaging">
-    <div class="space-y-5" data-imaging-sealed>
+    <div class="space-y-5" data-img-page data-imaging-sealed>
         @include('admin.imaging.partials.subnav', ['title' => 'Sealed agent', 'description' => 'Agent in a golden image, one identity per PC', 'icon' => 'lock-keyhole'])
 
+        @include('admin.imaging.partials.modern-sealed')
+
+        <div data-img-classic class="space-y-5">
         <x-ui.alert tone="info">
             <div>
                 A sealed agent is installed in a reference PC but has no identity: only the server address and the image token of a profile below.
@@ -73,7 +76,7 @@
                 @else
                     <form method="POST" action="{{ route('admin.imaging.sealed.seal', $active->first()) }}" class="grid gap-3 md:grid-cols-3" data-imaging-seal-pc
                           onsubmit="this.action = this.dataset.base.replace('__P__', this.querySelector('[name=profile]').value)" data-base="{{ route('admin.imaging.sealed.seal', ['profile' => '__P__']) }}">@csrf
-                        <x-ui.field label="Reference PC" for="s-device"><select id="s-device" class="ds-select" name="device_id">@foreach ($devices as $d)<option value="{{ $d->id }}" @selected((string) old('device_id') === (string) $d->id)>{{ $d->hostname }} ({{ __('imaging.agent_label') }} {{ $d->agent_version ?: '?' }})</option>@endforeach</select></x-ui.field>
+                        <x-ui.field label="Reference PC" for="s-device"><select id="s-device" class="ds-select" name="device_id">@foreach ($devices as $d)<option value="{{ $d->id }}" translate="no" @selected((string) old('device_id') === (string) $d->id)>{{ $d->hostname }} ({{ __('imaging.agent_label') }} {{ $d->agent_version ?: '?' }})</option>@endforeach</select></x-ui.field>
                         <x-ui.field label="Profile" for="s-profile"><select id="s-profile" class="ds-select" name="profile">@foreach ($active as $p)<option value="{{ $p->id }}" @selected((string) old('profile') === (string) $p->id)>{{ $p->name }}</option>@endforeach</select></x-ui.field>
                         <x-ui.field label="Reason" for="s-reason"><input id="s-reason" class="ds-input" name="reason" required minlength="5" maxlength="500" value="{{ old('reason') }}"></x-ui.field>
                         <x-ui.field label="Type SEAL to confirm" for="s-confirm" help="Type the word SEAL in capital letters, in English, whatever the language of the page."><input id="s-confirm" class="ds-input" name="confirm" required autocomplete="off"></x-ui.field>
@@ -82,5 +85,6 @@
                 @endif
             </x-ui.card>
         @endif
+        </div>
     </div>
 </x-admin-layout>

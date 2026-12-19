@@ -1,7 +1,10 @@
 <x-admin-layout title="Imaging readiness" heading="Imaging">
-    <div class="space-y-5" data-imaging-readiness>
+    <div class="space-y-5" data-img-page data-imaging-readiness>
         @include('admin.imaging.partials.subnav', ['title' => 'Imaging readiness', 'description' => 'What still keeps Imaging a pilot', 'icon' => 'shield-check'])
 
+        @include('admin.imaging.partials.modern-readiness')
+
+        <div class="space-y-5" data-img-classic>
         <x-ui.hero :tone="$met === count($criteria) ? 'success' : 'warning'" icon="shield-check" data-readiness-summary>
             <x-slot:aside><div class="flex justify-center md:justify-end"><x-ui.progress :ring="true" :value="$met" :max="max(1, count($criteria))" label="Criteria met" :size="96" :tone="$met === count($criteria) ? 'success' : null" /></div></x-slot:aside>
             <p class="text-base font-semibold">{{ $met }} of {{ count($criteria) }} criteria met.</p>
@@ -17,5 +20,6 @@
                 @endforeach
             </ol>
         </x-ui.card>
+        </div>
     </div>
 </x-admin-layout>

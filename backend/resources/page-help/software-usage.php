@@ -11,6 +11,7 @@ return [
             'Click Export CSV to download this table for a spreadsheet.',
         ],
         'sees' => [
+            'Modern view: tags on a shelf (register), a product sheet with history (asset), a license wallet, spec plates (hardware), a seat rail per program and a usage timeline (Software usage).',
             'How many PCs reported usage compared with all enrolled PCs.',
             'Per program: seats owned, PCs where it is installed, PCs that used it, total hours, the most PCs on one day, installed but unused PCs, suggested seats and the possible saving.',
         ],
@@ -46,6 +47,7 @@ return [
             'Click a PC to open it. You decide yourself whether to remove a program: DMS does not.',
         ],
         'sees' => [
+            'Modern view: tags on a shelf (register), a product sheet with history (asset), a license wallet, spec plates (hardware), a seat rail per program and a usage timeline (Software usage).',
             'PCs and hours per day with simple bars.',
             'The PCs that used the program with hours, launches and the last day used.',
             'The PCs that have it installed but did not use it in the period.',

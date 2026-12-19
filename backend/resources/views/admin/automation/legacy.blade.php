@@ -1,10 +1,11 @@
 <x-admin-layout title="Endpoint intelligence and legacy tools" heading="Endpoint intelligence and legacy tools">
     @php $user = auth()->user(); $can = fn (string $p) => $user && $user->hasPermission($p); @endphp
-    <x-ui.page-header title="Endpoint intelligence and legacy tools" description="Older AI and remediation pages" help="The earlier AI, autonomy and remediation pages are still here with all their data. New automation is built as workflows, which have approvals, a dry run and a full audit trail." icon="activity">
+    @include('partials.modern-desk.automation-leftovers', ['part' => 'legacy'])
+    <div data-al-classic><x-ui.page-header title="Endpoint intelligence and legacy tools" description="Older AI and remediation pages" help="The earlier AI, autonomy and remediation pages are still here with all their data. New automation is built as workflows, which have approvals, a dry run and a full audit trail." icon="activity">
         <x-ui.button :href="route('admin.automation.index')">Back to Automation</x-ui.button>
-    </x-ui.page-header>
+    </x-ui.page-header></div>
 
-    <x-ui.card title="Endpoint intelligence (current)" icon="activity" data-intelligence-links>
+    <x-ui.card title="Endpoint intelligence (current)" icon="activity" data-intelligence-links data-al-classic>
         <ul class="space-y-2 text-sm">
             @if ($can('health.read'))<li class="flex items-center gap-2"><x-icon name="heart-pulse" :size="16" /><a class="underline" href="{{ route('admin.intelligence.health') }}">Fleet health</a></li>@endif
             @if ($can('risk.read'))<li class="flex items-center gap-2"><x-icon name="shield-alert" :size="16" /><a class="underline" href="{{ route('admin.intelligence.risk') }}">Risk dashboard</a></li>@endif
@@ -13,7 +14,7 @@
         </ul>
     </x-ui.card>
 
-    <section class="rounded-2xl border bg-white p-5 shadow-sm" style="border-color:var(--ds-warning-bd)" data-legacy-links>
+    <section class="rounded-2xl border bg-white p-5 shadow-sm" style="border-color:var(--ds-warning-bd)" data-legacy-links data-al-classic>
         <h3 class="mb-1 flex items-center gap-2 font-semibold"><x-icon name="history" :size="16" /><span>Legacy (kept working, no new features)</span></h3>
         <p class="mb-3 text-sm" style="color:var(--ds-text-2)">These overlap with workflows. Their data and routes are unchanged. Prefer a workflow for anything new.</p>
         <ul class="space-y-2 text-sm">

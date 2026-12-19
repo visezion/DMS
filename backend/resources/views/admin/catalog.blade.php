@@ -37,8 +37,12 @@
         $defaultCount = $totalCatalog - $customCount;
         $ruleTypes = $catalogItems->pluck('item.rule_type')->filter()->unique()->count();
         $createRemoveMode = old('remove_mode', 'auto');
+        // The edit form's fields have no label; name each one for the eye and for screen readers.
+        $fieldHint = fn (string $text): string => 'aria-label="'.e(\App\Support\Admin\UiText::t($text)).'" placeholder="'.e(\App\Support\Admin\UiText::t($text)).'"';
     @endphp
-<div class="catalog-shell space-y-4">
+<div class="catalog-shell swp-page space-y-4">
+        {{-- Modern view: the preset shelf (its own title, counters and "New preset"; the classic header and counters are hidden there). --}}
+        @include('partials.modern-desk.software-policy-catalog')
         <x-ui.page-header title="Policy Catalog" description="Reusable policy templates" help="Create reusable rule templates for faster policy authoring, then maintain them in one place." icon="library">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
         </x-ui.page-header>
@@ -50,7 +54,7 @@
         </section>
 
         <section class="grid gap-4 lg:grid-cols-[1.05fr,1.45fr]">
-            <x-ui.card title="Create Catalog Preset" description="Build a reusable one-click policy template with apply and remove behavior." icon="plus" class="self-start">
+            <x-ui.card title="Create Catalog Preset" description="Build a reusable one-click policy template with apply and remove behavior." icon="plus" class="self-start swp-create">
                 <form method="POST" action="{{ route('admin.policies.catalog.create') }}" class="space-y-4">
                     @csrf
 
@@ -59,24 +63,24 @@
                             <div class="grid gap-3 sm:grid-cols-2">
                                 <div>
                                     <label class="ds-label mb-1 block">Label</label>
-                                    <input name="label" value="{{ old('label') }}" placeholder="Disable USB Write" required class="field" />
+                                    <input name="label" value="{{ old('label') }}" placeholder="e.g. Disable USB Write" required class="field" />
                                 </div>
                                 <div>
                                     <label class="ds-label mb-1 block">Policy Name</label>
-                                    <input name="name" value="{{ old('name') }}" placeholder="USB Storage Lockdown" required class="field" />
+                                    <input name="name" value="{{ old('name') }}" placeholder="e.g. USB Storage Lockdown" required class="field" />
                                 </div>
                                 <div>
                                     <label class="ds-label mb-1 block">Slug</label>
-                                    <input name="slug" value="{{ old('slug') }}" placeholder="usb-storage-lockdown" required class="field" />
+                                    <input name="slug" value="{{ old('slug') }}" placeholder="e.g. usb-storage-lockdown" required class="field" />
                                 </div>
                                 <div>
                                     <label class="ds-label mb-1 block">Category</label>
-                                    <input name="category" value="{{ old('category') }}" list="policy-category-options" placeholder="security/device_control" required class="field" />
+                                    <input name="category" value="{{ old('category') }}" list="policy-category-options" placeholder="e.g. security/device_control" required class="field" />
                                 </div>
                             </div>
                             <div class="mt-3">
                                 <label class="ds-label mb-1 block">Description</label>
-                                <input name="description" value="{{ old('description') }}" placeholder="Short note for admins using this preset" class="field" />
+                                <input name="description" value="{{ old('description') }}" placeholder="e.g. Short note for admins using this preset" class="field" />
                             </div>
                         </x-ui.step>
 
@@ -121,6 +125,7 @@
                             <div class="mt-3">
                                 <label class="ds-label mb-1 block">Remove Rule Type</label>
                                 <select name="remove_rule_type" class="field">
+                                    <option value="" @selected(old('remove_rule_type', '') === '')>Same as the rule type</option>
                                     @foreach(['registry','scheduled_task','command','firewall','remote_desktop','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
                                         <option value="{{ $ruleType }}" @selected(old('remove_rule_type') === $ruleType)>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
                                     @endforeach
@@ -166,7 +171,7 @@
                                         <span class="ds-chip">{{ ($item['rule_type'] ?? '') !== '' ? \App\Support\Admin\RuleTypeLabel::label($item['rule_type']) : '-' }}</span>
                                         <span class="ds-chip" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($item['category'] ?? '') !!}>{{ ($item['category'] ?? '') !== '' ? \App\Support\Admin\PolicyCategoryLabel::label($item['category']) : '-' }}</span>
                                         <span class="ds-chip"><span>Applies:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::appliesToLabel($item['applies_to'] ?? 'both') }}</span></span>
-                                        <span class="ds-chip"><span>Remove:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel($entry['remove_mode']) }}</span>@if($entry['remove_type'] !== '') / <span>{{ \App\Support\Admin\RuleTypeLabel::label($entry['remove_type']) }}</span>@endif</span>
+                                        <span class="ds-chip"><span>Remove:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel($entry['remove_mode']) }}</span>@if($entry['remove_type'] !== '' && $entry['remove_mode'] !== 'auto') / <span>{{ \App\Support\Admin\RuleTypeLabel::label($entry['remove_type']) }}</span>@endif</span>
                                     </div>
                                     <p class="mono mt-3 text-[11px]" style="color: var(--ds-muted)" translate="no">{{ $item['slug'] ?? '-' }}</p>
                                 </div>
@@ -174,7 +179,7 @@
                                     <button
                                         type="button"
                                         onclick="const d=this.closest('.catalog-item')?.querySelector('.catalog-edit-shell'); if(d){d.open=!d.open;}"
-                                        class="ds-btn ds-btn--secondary ds-btn--sm"
+                                        class="ds-btn ds-btn--secondary ds-btn--sm" data-preset-edit title="{{ \App\Support\Admin\UiText::t('Edit') }}" aria-label="{{ \App\Support\Admin\UiText::t('Edit') }}"
                                     >
                                         <x-icon name="pencil" :size="16" /><span>Edit</span>
                                     </button>
@@ -182,7 +187,7 @@
                                         <form method="POST" action="{{ route('admin.policies.catalog.delete', $item['key'] ?? '') }}" onsubmit="return confirm('Remove this catalog preset?')">
                                             @csrf
                                             @method('DELETE')
-                                            <x-ui.button variant="danger" size="sm" icon="trash-2" type="submit">Delete</x-ui.button>
+                                            <x-ui.button variant="danger" size="sm" icon="trash-2" type="submit" title="{{ \App\Support\Admin\UiText::t('Delete') }}" aria-label="{{ \App\Support\Admin\UiText::t('Delete') }}">Delete</x-ui.button>
                                         </form>
                                     @endif
                                 </div>
@@ -195,16 +200,16 @@
                                     @method('PATCH')
 
                                     <div class="grid gap-3 sm:grid-cols-2">
-                                        <input name="label" value="{{ $item['label'] ?? '' }}" required class="field" />
-                                        <input name="name" value="{{ $item['name'] ?? '' }}" required class="field" />
+                                        <input name="label" value="{{ $item['label'] ?? '' }}" required class="field" {!! $fieldHint('Label') !!} />
+                                        <input name="name" value="{{ $item['name'] ?? '' }}" required class="field" {!! $fieldHint('Policy Name') !!} />
                                     </div>
 
                                     <div class="grid gap-3 sm:grid-cols-2">
-                                        <input name="slug" value="{{ $item['slug'] ?? '' }}" required class="field mono text-xs" />
-                                        <input name="category" list="policy-category-options" value="{{ $item['category'] ?? '' }}" required class="field" />
+                                        <input name="slug" value="{{ $item['slug'] ?? '' }}" required class="field mono text-xs" {!! $fieldHint('Slug') !!} />
+                                        <input name="category" list="policy-category-options" value="{{ $item['category'] ?? '' }}" required class="field" {!! $fieldHint('Category') !!} />
                                     </div>
 
-                                    <input name="description" value="{{ $item['description'] ?? '' }}" class="field" />
+                                    <input name="description" value="{{ $item['description'] ?? '' }}" class="field" {!! $fieldHint('Description') !!} />
 
                                     <div class="grid gap-3 sm:grid-cols-2">
                                         <select name="applies_to" class="field">
@@ -228,6 +233,7 @@
                                             <option value="command" {{ $entry['remove_mode'] === 'command' ? 'selected' : '' }}>Remove mode: Command</option>
                                         </select>
                                         <select name="remove_rule_type" class="field">
+                                            <option value="" {{ ($entry['remove_type'] ?? '') === '' ? 'selected' : '' }}>Same as the rule type</option>
                                             @foreach(['registry','scheduled_task','command','firewall','remote_desktop','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
                                                 <option value="{{ $ruleType }}" {{ $entry['remove_type'] === $ruleType ? 'selected' : '' }}>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
                                             @endforeach

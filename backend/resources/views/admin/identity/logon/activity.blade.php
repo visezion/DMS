@@ -10,6 +10,10 @@
     <div class="space-y-5" data-logon-activity>
         @include('admin.identity.logon.partials.subnav', ['title' => 'Authentication activity', 'description' => 'Windows sign-ins, successes and failures', 'icon' => 'activity'])
 
+        @include('partials.modern-desk.directory-kit')
+        @include('partials.modern-desk.logon-activity')
+
+        <div class="space-y-5" data-dir-classic>
         @if (! empty($filterErrors))
             <div class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert" data-logon-filter-errors>
                 @foreach ($filterErrors as $filterError)<p>{{ $filterError }}</p>@endforeach
@@ -77,5 +81,6 @@
             </div>
             <div class="p-3">{{ $rows->links() }}</div>
         </x-ui.card>
+        </div>
     </div>
 </x-admin-layout>

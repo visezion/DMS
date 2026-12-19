@@ -13,8 +13,10 @@
     $priorityTone = ['critical' => 'danger', 'high' => 'warning', 'medium' => 'info', 'low' => 'neutral'];
 @endphp
 <x-helpdesk.page :title="$ticket->reference().' '.$ticket->subject" :title-is-data="true" :description="(\App\Models\Helpdesk\Ticket::TYPES[$ticket->type] ?? $ticket->type).' · '.\App\Models\Helpdesk\Ticket::sourceLabel($ticket->source)" help="Update the status, reply and link the device or asset from this page.">
-    <section class="grid gap-4 lg:grid-cols-3">
-        <div class="space-y-4 lg:col-span-2">
+    {{-- Modern view only: the ticket as a conversation thread (partials/modern-desk/helpdesk-ticket); it hides the classic summary box. --}}
+    @include('partials.modern-desk.helpdesk-ticket')
+    <section class="grid gap-4 lg:grid-cols-3" data-ticket-layout>
+        <div class="space-y-4 lg:col-span-2" data-ticket-main>
             <x-ui.hero :tone="($ticket->response_breached || $ticket->resolve_breached) ? 'danger' : ($ticket->isActive() ? 'accent' : 'success')" data-ticket-summary>
                 <div class="flex flex-wrap gap-2">
                     <x-ui.badge :tone="$priorityTone[$ticket->priority] ?? 'neutral'"><span>{{ \App\Models\Helpdesk\Ticket::PRIORITIES[$ticket->priority] ?? $ticket->priority }} priority</span></x-ui.badge>
@@ -23,7 +25,7 @@
                     @if ($ticket->resolve_breached)<x-ui.badge tone="danger">Resolution SLA breached</x-ui.badge>@endif
                     @if ($ticket->occurrences > 1)<x-ui.badge tone="warning">Happened {{ $ticket->occurrences }} times</x-ui.badge>@endif
                 </div>
-                @if ($ticket->description)<p class="mt-3 whitespace-pre-line text-sm text-slate-800">{{ $ticket->description }}</p>@endif
+                @if ($ticket->description)<p class="mt-3 whitespace-pre-line text-sm text-slate-800" translate="no">{{ $ticket->description }}</p>@endif
                 <dl class="mt-3 grid gap-2 text-sm md:grid-cols-2 [&>div]:min-w-0 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere]">
                     <div><dt class="text-xs text-slate-500">Requester</dt><dd>@if ($ticket->requester_name)<span translate="no">{{ $ticket->requester_name }}</span>@endif @if ($ticket->requester_email)@if ($ticket->requester_name)&lt;@endif<span translate="no">{{ $ticket->requester_email }}</span>@if ($ticket->requester_name)&gt;@endif @endif @if (! $ticket->requester_name && ! $ticket->requester_email)<span>Unknown</span>@endif @if ($ticket->requester_directory_user_id)<x-ui.badge tone="success" label="Directory" />@endif</dd></div>
                     <div><dt class="text-xs text-slate-500">Assigned</dt><dd>@if ($assignee)<span translate="no">{{ $assignee->name }}</span>@else<span>Nobody</span>@endif @if ($ticket->team)(<span translate="no">{{ $ticket->team }}</span>)@endif</dd></div>
@@ -51,7 +53,7 @@
             <x-ui.card title="Conversation" icon="scroll-text" data-ticket-comments>
                 <ul class="mt-3 space-y-3">
                     @foreach ($comments as $c)
-                        <li class="rounded-xl border p-3 text-sm {{ $c->visibility === 'internal' ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-slate-200 bg-slate-50 text-slate-800' }}" data-comment data-visibility="{{ $c->visibility }}">
+                        <li style="--n: {{ $loop->index }}" class="rounded-xl border p-3 text-sm {{ $c->visibility === 'internal' ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-slate-200 bg-slate-50 text-slate-800' }}" data-comment data-visibility="{{ $c->visibility }}">
                             <p class="text-xs"><strong @if (! $c->ai_draft && $c->author_label) translate="no" @endif>{{ $c->author_label ?? 'Someone' }}</strong> - <span>{{ $c->visibility === 'internal' ? 'internal note' : 'public reply' }}</span> - <span translate="no">{{ $when($c->created_at) }}</span>@if ($c->ai_draft) - <strong>AI draft, not sent</strong>@endif</p>
                             <p class="mt-1 whitespace-pre-line" @if (! $c->ai_draft) translate="no" @endif>{{ $c->body }}</p>
                             @if ($c->ai_draft && $can['work'])
@@ -77,7 +79,7 @@
             </x-ui.card>
         </div>
 
-        <div class="space-y-4">
+        <div class="space-y-4" data-ticket-side>
             @if ($can['work'])
                 <x-ui.card title="Workflow" icon="list-checks" data-ticket-workflow>
                     @if ($transitions !== [])

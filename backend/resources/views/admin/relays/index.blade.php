@@ -33,7 +33,7 @@
                         });
                     });
                 </script>
-                <p class="mt-1"><span>Put it in the relay's</span> <code>Identity:EnrolmentToken</code> <span>setting. It works once. Expiry:</span> <span translate="no">{{ $token['expires_at'] }}</span> <span>It is not stored and cannot be shown again.</span></p>
+                <p class="mt-1"><span>Put it in the relay's</span> <code>Identity:EnrolmentToken</code> <span>setting. It works once. Expiry:</span> <span translate="no">{{ $token['expires_at'] }}</span>. <span>It is not stored and cannot be shown again.</span></p>
             </section>
         @endif
 
@@ -44,8 +44,11 @@
             $relayQueue = (int) $relayList->sum(fn ($r) => (int) $r->queue_pending);
             $relayRefused = (int) $relayList->sum(fn ($r) => (int) $r->queue_rejected);
         @endphp
+        {{-- Modern view only: the branch map (partials/modern-desk/relays); it hides the classic summary, list and register form below (data-relays-classic). --}}
+        @include('partials.modern-desk.relays')
+
         @if ($relayList->isNotEmpty())
-            <section class="ds-stats" aria-label="Relay summary" data-relays-summary>
+            <section class="ds-stats" aria-label="Relay summary" data-relays-summary data-relays-classic>
                 <x-ui.stat label="Relays" :value="$relayList->count()" icon="router" hint="Registered" />
                 <x-ui.stat label="Online now" :value="$relayOnline" icon="circle-check" hint="Heartbeat received" :tone="$relayOnline < $relayList->where('status', 'active')->count() ? 'warning' : null" />
                 <x-ui.stat label="Waiting to enroll" :value="$relayPending" icon="clock" hint="Pending enrollment" />
@@ -62,7 +65,7 @@
                 $tone = match ($relay->status) { 'active' => $online ? 'emerald' : 'amber', 'pending' => 'slate', 'disabled' => 'amber', default => 'rose' };
                 $label = match ($relay->status) { 'active' => $online ? 'Online' : 'No heartbeat', 'pending' => 'Waiting for enrollment', 'disabled' => 'Disabled', default => 'Revoked' };
             @endphp
-            <section class="ds-card" style="padding:1.25rem" data-relay-row data-relay-id="{{ $relay->relay_id }}" data-relay-state="{{ $relay->status }}">
+            <section class="ds-card" style="padding:1.25rem" data-relays-classic data-relay-row data-relay-id="{{ $relay->relay_id }}" data-relay-state="{{ $relay->status }}">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="text-lg font-semibold text-slate-900"><span translate="no">{{ $relay->name }}</span> <span class="font-mono text-sm font-normal text-slate-500" translate="no">{{ $relay->relay_id }}</span></h3>
@@ -76,7 +79,7 @@
                         <div><dt class="text-xs text-slate-500">Last seen</dt><dd data-relay-last-seen @if ($relay->last_seen_at) title="{{ \App\Support\Protection\ProtectionFormat::dateTime($relay->last_seen_at) }}" @endif>{{ $relay->last_seen_at ? $relay->last_seen_at->diffForHumans() : 'never' }}</dd></div>
                         <div><dt class="text-xs text-slate-500">Queue waiting</dt><dd data-relay-queue>{{ $relay->queue_pending ?? '-' }}@if ($relay->queue_pending_bytes) <span class="text-xs text-slate-500">({{ $fmtBytes($relay->queue_pending_bytes) }})</span>@endif</dd></div>
                         <div><dt class="text-xs text-slate-500">Refused by server</dt><dd class="{{ (int) $relay->queue_rejected > 0 ? 'font-semibold text-rose-700' : '' }}" data-relay-rejected>{{ $relay->queue_rejected ?? '-' }}</dd></div>
-                        <div><dt class="text-xs text-slate-500">Download cache</dt><dd>{{ $fmtBytes($relay->cache_bytes) }}@if ($relay->cache_max_bytes) <span class="text-xs text-slate-500">of {{ $fmtBytes($relay->cache_max_bytes) }}</span>@endif</dd></div>
+                        <div><dt class="text-xs text-slate-500">Download cache</dt><dd>{{ $fmtBytes($relay->cache_bytes) }}@if ($relay->cache_max_bytes) <span class="text-xs text-slate-500">/ {{ $fmtBytes($relay->cache_max_bytes) }}</span>@endif</dd></div>
                         <div><dt class="text-xs text-slate-500">Uptime</dt><dd>{{ $fmtUptime($relay->uptime_seconds) }}</dd></div>
                         <div><dt class="text-xs text-slate-500">Server link</dt><dd>{{ $relay->upstream_online === null ? '-' : ($relay->upstream_online ? 'up' : 'down') }}</dd></div>
                     </dl>
@@ -133,11 +136,11 @@
                 @endif
             </section>
         @empty
-            <x-ui.card data-relays-empty><x-ui.empty icon="router" title="No relays registered yet." text="A relay keeps a branch office working when the link to the server is down. Register one below to get its one-time token." /></x-ui.card>
+            <x-ui.card data-relays-empty data-relays-classic><x-ui.empty icon="router" title="No relays registered yet." text="A relay keeps a branch office working when the link to the server is down. Register one below to get its one-time token." /></x-ui.card>
         @endforelse
 
         @if ($can['manage'])
-            <section class="ds-card" style="padding:1.25rem" data-new-relay>
+            <section class="ds-card" style="padding:1.25rem" data-new-relay data-relays-classic>
                 <h3 class="ds-card__title"><x-icon name="plus" :size="16" /><span>Register a relay</span></h3>
                 <p class="text-sm text-slate-600">The relay id must be the one set in the relay's <code>Identity:RelayId</code>. A one-time token is created with the relay.</p>
                 <form method="post" action="{{ route('admin.relays.store') }}" class="mt-3 grid gap-2 sm:grid-cols-2">@csrf<input type="hidden" name="_form" value="new">

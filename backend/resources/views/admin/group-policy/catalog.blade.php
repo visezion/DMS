@@ -6,7 +6,10 @@
     <div class="space-y-5" data-gpo-catalog>
         @include('admin.group-policy.partials.subnav', ['title' => 'Group Policy settings list', 'description' => 'The settings the GPO editor offers', 'icon' => 'list-checks'])
 
-        <x-ui.card title="Your own settings" icon="list-checks" description="Settings your organization added. They appear in every GPO under &quot;Your own settings&quot;, with your label and allowed values." flush>
+        @include('partials.modern-desk.gpo-catalog')
+
+        <div data-gl-classic>
+        <x-ui.card title="Your own settings" icon="list-checks" :description='"Settings your organization added. They appear in every GPO under \"Your own settings\", with your label and allowed values."' flush>
             @if ($custom->isEmpty())
                 <x-ui.empty icon="list-checks" title="None yet" text="Add a setting below when the built-in list does not have what you need (any Administrative Template value works)." />
             @else
@@ -32,6 +35,7 @@
                 </table></div>
             @endif
         </x-ui.card>
+        </div>
 
         <x-ui.card title="Administrative Templates (ADMX)" icon="upload" description="Import an ADMX file with its ADML language file (for example from the Windows, Microsoft Edge, Google Chrome or Office template download). Its settings appear in every GPO under Imported Administrative Templates, grouped by the template's categories. Settings with lists or several values are skipped. The files are read only; nothing is copied to the domain." data-gpo-admx-templates>
             @if ($templates !== [])
@@ -54,7 +58,7 @@
         </x-ui.card>
 
         @if ($canManage)
-            <x-ui.card :title="$form ? 'Edit &quot;'.$form->label.'&quot;' : 'Add a setting'" icon="plus" description="Use the registry value the Administrative Template (ADMX) writes; keys under Software\Policies are removed again when a GPO stops applying.">
+            <x-ui.card id="gl-catalog-form" :title='$form ? "Edit \"".$form->label."\"" : "Add a setting"' icon="plus" description="Use the registry value the Administrative Template (ADMX) writes; keys under Software\Policies are removed again when a GPO stops applying.">
                 <form method="POST" action="{{ $form ? route('admin.gpo.catalog.update', $form->id) : route('admin.gpo.catalog.store') }}" class="grid gap-3 md:grid-cols-2" data-gpo-catalog-form>@csrf
                     <x-ui.field label="Label" for="c-label"><input id="c-label" class="ds-input" name="label" required maxlength="160" value="{{ old('label', $form?->label) }}" placeholder="Block access to the Microsoft Store"></x-ui.field>
                     <x-ui.field label="Applies to" for="c-class"><select id="c-class" class="ds-select" name="class">@foreach (['USER' => 'User (whoever signs in)', 'MACHINE' => 'Computer'] as $v => $l)<option value="{{ $v }}" @selected(old('class', $form?->class ?? 'USER') === $v)>{{ $l }}</option>@endforeach</select></x-ui.field>
@@ -77,6 +81,7 @@
             </x-ui.card>
         @endif
 
+        <div data-gl-classic>
         <x-ui.card title="Built-in settings" :description="count($builtIn).' settings checked against the Windows Administrative Templates.'" flush>
             <div class="ds-table-wrap"><table class="ds-table" data-gpo-builtin-table>
                 <thead><tr><th>Group</th><th>Setting</th><th>Applies to</th><th>Registry value</th></tr></thead>
@@ -87,5 +92,6 @@
                 </tbody>
             </table></div>
         </x-ui.card>
+        </div>
     </div>
 </x-admin-layout>

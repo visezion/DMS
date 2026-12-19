@@ -1,5 +1,7 @@
 <x-printing.page title="PaperCut client" description="Put the PaperCut client on your PCs in three steps">
     <x-printing.papercut-health />
+    @include('partials.modern-desk.printing-papercut')
+    <div class="space-y-5" data-pk-classic>
 
     <section class="ds-card p-5" data-papercut-client-upload>
         <h3 class="ds-card__title"><x-icon name="upload" :size="16" /><span>1. Upload the PaperCut client</span></h3>
@@ -85,4 +87,5 @@
             <p class="mt-2 text-xs text-slate-500">To take the client off the PCs of a group, open the group and remove the package there: DMS then uninstalls it.</p>
         @endif
     </section>
+    </div>
 </x-printing.page>

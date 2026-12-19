@@ -5,7 +5,8 @@
         foreach ($groups as $g) { $rows[] = ['id' => $g->id, 'name' => $g->name, 'policy' => $groupPolicies[$g->id] ?? null]; }
         $ruleCount = collect($rows)->filter(fn ($r) => $r['policy'])->count();
     @endphp
-    <section class="ds-stats">
+    @include('partials.modern-desk.remote-rules')
+    <section class="ds-stats" data-rm-classic>
         <x-ui.stat label="Groups with a rule" :value="$ruleCount" icon="shield-check" noTranslate />
         <x-ui.stat label="Groups" :value="count($rows)" icon="layers" noTranslate />
     </section>

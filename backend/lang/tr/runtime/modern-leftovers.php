@@ -1,0 +1,32 @@
+<?php
+
+// Modern view, the last pages with a layout of their own: AI helpers console, legacy shelf, workflow editor and recipe, schedule planner and card,
+// drive bay, network settings split view, remote note (partials/modern-desk/automation-leftovers, protection-schedule-window, protection-schedule-detail,
+// protection-volumes, network-settings, remote-note).
+return [
+    'Answers from the same AI model setting as the AI helpers' => 'Yapay zekâ yardımcılarıyla aynı yapay zekâ modeli ayarından yanıt verir',
+    'Flow' => 'Akış',
+    'Add a step' => 'Adım ekle',
+    'Changes here are written into the definition box. Save to keep them.' => 'Buradaki değişiklikler tanım kutusuna yazılır. Korumak için kaydedin.',
+    'The definition is not valid JSON yet. Fix it in the editor and the flow comes back.' => 'Tanım henüz geçerli bir JSON değil. Düzenleyicide düzeltin, akış geri gelir.',
+    'No steps yet.' => 'Henüz adım yok.',
+    'Remove step' => 'Adımı kaldır',
+    'On error' => 'Hata olduğunda',
+    'Previous month' => 'Önceki ay',
+    'Next month' => 'Sonraki ay',
+    'First windows' => 'İlk pencereler',
+    'No window opens with these settings yet.' => 'Bu ayarlarla henüz açılan bir pencere yok.',
+    'Estimated from the form. Use "Preview the next 5 windows" for the exact list.' => 'Form değerlerinden tahmin edilir. Kesin liste için "Sonraki 5 pencereyi önizle" düğmesini kullanın.',
+    'window' => 'pencere',
+    'Tasks' => 'Görevler',
+    'Options' => 'Seçenekler',
+    'restart delay' => 'yeniden başlatma gecikmesi',
+    'devices at once' => 'aynı anda cihaz',
+    'Lock users' => 'Kullanıcıları kilitle',
+    'not requested' => 'istenmedi',
+    'only when nobody is signed in' => 'yalnızca kimse oturum açmamışken',
+    'starts even with users signed in' => 'kullanıcılar oturum açmışken de başlar',
+    'requested, but this engine build refuses it. Saving the schedule switches it off.' => 'istendi, ancak bu motor sürümü bunu reddeder. Zamanlamayı kaydetmek bunu kapatır.',
+    'overdue: is the scheduler running?' => 'gecikmiş: zamanlayıcı çalışıyor mu?',
+    'About the remote tools' => 'Uzak araçlar hakkında',
+];

@@ -80,7 +80,9 @@ class ModernDeskIntegrationsTest extends TestCase
         IntegrationOutbox::query()->create(['id' => (string) Str::uuid(), 'connector_instance_id' => $inst->id, 'event_type' => 'device.offline', 'event_key' => Str::random(12), 'payload' => [], 'status' => IntegrationOutbox::PENDING, 'attempts' => 1, 'last_error' => 'Connection refused', 'next_attempt_at' => now()]);
 
         $tr = (string) $this->withSession(['locale' => 'tr'])->get(route('admin.integrations.index'))->assertOk()->getContent();
-        $this->assertStringContainsString('Ara bağlantı paneli', $tr);
+        // The modern heading is "Integrations" (it was "Patch bay"); the hub counts what is configured and what can still be added.
+        $this->assertStringContainsString('<h2>Entegrasyonlar</h2>', $tr);
+        $this->assertStringContainsString('Eklenebilecek bağlayıcı türleri', $tr);
         $this->assertStringContainsString('DMS merkezi', $tr);
 
         $en = (string) $this->withSession(['locale' => 'en'])->get(route('admin.integrations.index'))->getContent();

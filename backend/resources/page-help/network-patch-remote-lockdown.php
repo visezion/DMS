@@ -10,6 +10,7 @@ return [
             'Use the tabs (Subnets, Unknown devices, Switches and ports, Find an address, Settings) to manage each part.',
         ],
         'sees' => [
+            'In Modern view: a topology map of your network (hub, switches, subnets), a radar of unknown devices, a rack of switches with port lights, a switchboard of remote sessions, an ID badge for your profile, a keychain for your security keys, and a vault for endpoint backups.',
             'Four tiles: number of subnets, addresses seen, unknown devices and switches.',
             'A red box appears when two devices (two MAC addresses) use the same IP address.',
             'A gray note appears when no vendor list is loaded, so vendor names are missing.',
@@ -53,6 +54,7 @@ return [
             'List as unknown again (in the Ignored section) puts an ignored device back in the list.',
         ],
         'sees' => [
+            'In Modern view: a topology map of your network (hub, switches, subnets), a radar of unknown devices, a rack of switches with port lights, a switchboard of remote sessions, an ID badge for your profile, a keychain for your security keys, and a vault for endpoint backups.',
             'Table columns: IP address, MAC address, vendor, name, last seen and what to do.',
             'Vendor reads "unknown vendor" when no vendor list is loaded or the MAC is not in it.',
             'The Ignored section appears only when something has been ignored.',
@@ -72,6 +74,7 @@ return [
             'Add a switch: name, IPv4 address, SNMP port (161 by default), SNMP credentials, the computer that reads it, how often (minutes) and whether it is read automatically. Needs the network manage permission.',
         ],
         'sees' => [
+            'In Modern view: a topology map of your network (hub, switches, subnets), a radar of unknown devices, a rack of switches with port lights, a switchboard of remote sessions, an ID badge for your profile, a keychain for your security keys, and a vault for endpoint backups.',
             'Each switch with its address and its state: read (with time), last read failed (with the error) or not read yet.',
             'A hint appears if no SNMP credentials exist yet; save them on the Settings tab first.',
         ],
@@ -151,6 +154,7 @@ return [
             'Use the tabs Updates, Rings and Patch runs for the other parts.',
         ],
         'sees' => [
+            'In Modern view: you see jobs on a timeline, an updates readiness board, rollout rings, a release shelf for agents, and a Dispatch or Schedule button that opens the form as a side sheet.',
             'Tiles: missing critical (and how many PCs are affected), missing important, moderate/low/unrated, and up to date out of scanned PCs.',
             'A note under the tiles counts PCs not yet scanned (not counted as up to date), scans older than 7 days, PCs waiting for a restart and updates waiting for a decision.',
             'Worth a look (blue box): suggestions only. Nothing is approved or run until a person does it.',
@@ -270,6 +274,7 @@ return [
             'To start a session, open a computer under Devices and use its Remote support section.',
         ],
         'sees' => [
+            'In Modern view: a topology map of your network (hub, switches, subnets), a radar of unknown devices, a rack of switches with port lights, a switchboard of remote sessions, an ID badge for your profile, a keychain for your security keys, and a vault for endpoint backups.',
             'Columns: when, computer, technician, tool and method, reason, person at the PC, and state.',
             'Person at the PC: not required, asked with no answer, said yes, said no, no answer (counts as no), nobody signed in, was told, or could not ask.',
             'State: waiting for approval, waiting for the person, ready to open, open (with minutes after it ends), ended, declined, expired, failed or canceled.',
@@ -347,6 +352,7 @@ return [
             'Click a computer name to open its application control page.',
         ],
         'sees' => [
+            'In Modern view: the gate track, apps waiting for approval, policy readiness rings, the PC wall (Application control); the GPO shelf, the change journal and the per-PC layer stack (Group Policy); the control list (Security hardening).',
             'Tiles: learning (audit), enforcing, ready to enforce, and PCs where DMS itself would be blocked.',
             'Apps to approve: programs seen that are not part of Windows, not signed by Microsoft and not yet allowed, with PC counts, would-be-blocked counts and blocked counts.',
             'A red note marks a program that is part of DMS itself. It cannot be allowed here and must be fixed before enforcing.',
@@ -369,6 +375,7 @@ return [
             'Approve (confirm with your password) or reject older requests that are still waiting (shown at the top when there are any).',
         ],
         'sees' => [
+            'In Modern view: the gate track, apps waiting for approval, policy readiness rings, the PC wall (Application control); the GPO shelf, the change journal and the per-PC layer stack (Group Policy); the control list (Security hardening).',
             'Application control policies with a mode badge, revision, number of allowed apps and how many PCs are ready.',
             'USB and device rules, listed by name.',
         ],
@@ -388,6 +395,7 @@ return [
             'Approve and publish (confirm with your password) or Reject an older pending request.',
         ],
         'sees' => [
+            'In Modern view: the gate track, apps waiting for approval, policy readiness rings, the PC wall (Application control); the GPO shelf, the change journal and the per-PC layer stack (Group Policy); the control list (Security hardening).',
             'Mode badge, revision, required audit hours and the number of allowed apps and folders.',
             'Is every PC ready to enforce: per computer, audit hours, and Ready or Not ready with the reason.',
             'The Switch to blocking box lists what enforce does: unapproved programs will not start, PowerShell is restricted for unapproved scripts, and new software appears blocked until allowed.',
@@ -409,6 +417,7 @@ return [
             'Remove from this PC: type REMOVE to confirm. Removes the DMS policies from the PC and the policy assigned to this PC (needs the kill switch permission). A policy that reaches the PC through a group stays; the message names the group.',
         ],
         'sees' => [
+            'In Modern view: the gate track, apps waiting for approval, policy readiness rings, the PC wall (Application control); the GPO shelf, the change journal and the per-PC layer stack (Group Policy); the control list (Security hardening).',
             'Mode badge, plus Restart needed or "DMS policy missing: it will be re-applied" when they apply.',
             'Tiles: audit hours, would be blocked (event 3076, last 24 hours), blocked (event 3077) and DMS affected (must be 0 to enforce).',
             'A yellow note explains when the PC refused to switch to blocking, and why it is not ready to enforce.',
@@ -455,6 +464,7 @@ return [
             'Delete policy removes a policy.',
         ],
         'sees' => [
+            'In Modern view: a topology map of your network (hub, switches, subnets), a radar of unknown devices, a rack of switches with port lights, a switchboard of remote sessions, an ID badge for your profile, a keychain for your security keys, and a vault for endpoint backups.',
             'Each policy with its repository, interval, snapshots kept and folders.',
             'Recent activity: time, device, action, status and result (snapshot ids for a listing).',
             'Devices without an encryption key yet are marked "no key yet".',
@@ -501,6 +511,7 @@ return [
             'Edit details changes name, site, address, certificate details and notes.',
         ],
         'sees' => [
+            'In Modern view: relays hang from the server on a line that shows their heartbeat; a schedule page shows a 24 hour dial and a dock with Edit, Test it now, readiness, history and delete.',
             'Status badge: Online (green), No heartbeat (amber), Waiting for enrollment, Disabled or Revoked (red).',
             'Last seen, queue waiting (and size), items refused by the server, download cache size, uptime and server link up or down.',
             'A red warning appears when the server refused queued items. Check the relay clock and the audit log (relay.queue.rejected).',

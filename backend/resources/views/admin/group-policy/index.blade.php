@@ -2,6 +2,8 @@
     @php $canWrite = $canManage && $capability->available; @endphp
     <div class="space-y-5" data-gpo-index>
         @include('admin.group-policy.partials.subnav', ['title' => 'Group Policy', 'description' => 'Samba AD Group Policy objects'])
+        @include('partials.modern-desk.gpo-index')
+        <div class="space-y-5" data-gl-classic>
 
         <div class="grid gap-3 md:grid-cols-4">
             <x-ui.stat label="Group Policy objects" :value="count($gpos)" icon="scroll-text" />
@@ -63,5 +65,6 @@
                 </form>
             </x-ui.card>
         @endif
+        </div>
     </div>
 </x-admin-layout>

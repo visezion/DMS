@@ -22,6 +22,7 @@
         @include('admin.group-policy.partials.subnav', ['title' => 'Organization', 'description' => 'Your domain\'s OUs, the PCs in each one and the GPOs that apply to them', 'icon' => 'network'])
 
         @include('admin.group-policy.partials.organisation-styles')
+        @include('partials.modern-desk.gpo-containers')
 
         @if ($root === null)
             <x-ui.card><x-ui.empty icon="network" title="No containers found" text="DMS could not read the domain's OUs." /></x-ui.card>

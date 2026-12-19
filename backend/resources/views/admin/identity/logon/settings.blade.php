@@ -2,6 +2,10 @@
     <div class="space-y-5" data-logon-settings>
         @include('admin.identity.logon.partials.subnav', ['title' => 'Windows sign-in', 'description' => 'Sign in to Windows with directory accounts'])
 
+        @include('partials.modern-desk.directory-kit')
+        @include('partials.modern-desk.logon-settings')
+
+        <div class="space-y-5" data-dir-classic>
         @php
             $ldapChosen = ! empty($s['ldap_connector_id']);
             $sambaChosen = ! empty($s['samba_connector_id']);
@@ -29,13 +33,13 @@
                     <x-ui.field label="OpenLDAP (where people sign in today)" help="Choose a directory server (LDAP) connection.">
                         <select class="ds-select" name="ldap_connector_id" @disabled(! $canManage)>
                             <option value="">Not chosen</option>
-                            @foreach ($ldapInstances as $i)<option value="{{ $i->id }}" @selected(old('ldap_connector_id', $s['ldap_connector_id']) === $i->id)>{{ $i->name }} ({{ \App\Models\ConnectorInstance::stateLabel($i->state) }})</option>@endforeach
+                            @foreach ($ldapInstances as $i)<option value="{{ $i->id }}" @selected(old('ldap_connector_id', $s['ldap_connector_id']) === $i->id) translate="no">{{ $i->name }} ({{ app(\App\Support\UiTextLocalizer::class)->translatePlain(\App\Models\ConnectorInstance::stateLabel($i->state), app()->getLocale())['text'] }})</option>@endforeach
                         </select>
                     </x-ui.field>
                     <x-ui.field label="Samba AD (what Windows signs in to)" help="Choose a Samba AD connection.">
                         <select class="ds-select" name="samba_connector_id" @disabled(! $canManage)>
                             <option value="">Not chosen</option>
-                            @foreach ($sambaInstances as $i)<option value="{{ $i->id }}" @selected(old('samba_connector_id', $s['samba_connector_id']) === $i->id)>{{ $i->name }} ({{ \App\Models\ConnectorInstance::stateLabel($i->state) }})</option>@endforeach
+                            @foreach ($sambaInstances as $i)<option value="{{ $i->id }}" @selected(old('samba_connector_id', $s['samba_connector_id']) === $i->id) translate="no">{{ $i->name }} ({{ app(\App\Support\UiTextLocalizer::class)->translatePlain(\App\Models\ConnectorInstance::stateLabel($i->state), app()->getLocale())['text'] }})</option>@endforeach
                         </select>
                     </x-ui.field>
                 </div>
@@ -92,5 +96,6 @@
                 <div><x-ui.button variant="primary" type="submit" icon="check">Save settings</x-ui.button></div>
             @endif
         </form>
+        </div>
     </div>
 </x-admin-layout>

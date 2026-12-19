@@ -1,8 +1,9 @@
 <x-admin-layout title="Automation runs" heading="Automation runs">
-    <x-ui.page-header title="Runs" description="Every workflow run" help="Every run of every workflow, newest first. Dry runs are marked and never change anything." icon="history">
+    @include('partials.modern-desk.automation-runs', ['part' => 'runs'])
+    <div data-au-classic><x-ui.page-header title="Runs" description="Every workflow run" help="Every run of every workflow, newest first. Dry runs are marked and never change anything." icon="history">
         <x-ui.button variant="secondary" :href="route('admin.automation.index')">Back to workflows</x-ui.button>
-    </x-ui.page-header>
-    <x-ui.card icon="history" title="Runs" flush data-runs>
+    </x-ui.page-header></div>
+    <x-ui.card icon="history" title="Runs" flush data-runs data-au-classic>
         @if ($runs->isEmpty())
             <x-ui.empty title="No runs yet." text="Runs appear here as soon as a workflow starts." icon="history">
                 <x-ui.button variant="secondary" :href="route('admin.automation.index')">Back to workflows</x-ui.button>

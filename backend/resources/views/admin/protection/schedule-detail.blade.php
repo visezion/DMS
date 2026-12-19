@@ -16,7 +16,14 @@
         @endif
     </x-slot:actions>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    @include('partials.modern-desk.protection-admin-strip', ['stats' => [
+        ['label' => 'State', 'value' => $schedule['enabled'] ? 'Enabled' : 'Paused', 'tone' => $schedule['enabled'] ? 'ok' : 'warn'],
+        ['label' => 'Next run', 'value' => ($schedule['enabled'] && $next) ? $next->setTimezone(config('app.timezone', 'UTC'))->locale(app()->getLocale())->translatedFormat('j M, H:i') : 'None', 'tone' => $overdue ? 'bad' : null, 'hint' => $overdue ? 'Overdue: is the scheduler running?' : null],
+        ['label' => 'Window', 'value' => ProtectionFormat::minutes($schedule['duration_minutes'])],
+        ['label' => 'Tasks', 'value' => number_format(count($taskLines))],
+    ]])
+    @include('partials.modern-desk.protection-schedule-detail')
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-psd-classic>
         <dl class="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
             <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">State</dt><dd class="mt-1"><x-protection.badge :tone="$schedule['enabled'] ? 'emerald' : 'amber'">{{ $schedule['enabled'] ? 'enabled' : 'paused' }}</x-protection.badge></dd></div>
             <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Target</dt><dd class="font-medium">{{ $schedule['target']['name'] ?? 'Unknown target' }} <span class="text-xs font-normal text-slate-500">({{ $schedule['target']['type'] }})</span></dd></div>
@@ -38,7 +45,7 @@
         </div>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm psd-history">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <h3 class="font-semibold text-slate-900">Run history</h3>
             <form method="GET" action="{{ route('admin.protection.schedules.show', ['scheduleId' => $schedule['id']]) }}" class="flex items-end gap-2">

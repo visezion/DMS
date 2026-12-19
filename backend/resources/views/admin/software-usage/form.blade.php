@@ -3,7 +3,10 @@
     $exeText = old('match_exe', implode(', ', (array) $program->match_exe));
 @endphp
 <x-software-usage.page :title="$isNew ? 'Add a licensed program' : 'Edit a licensed program'" description="How it is recognized and how many seats" :showPeriod="false">
-    <x-ui.card title="Program" icon="package">
+    {{-- Modern view only: the setup sheet (partials/modern-desk/software-usage-form); it hides the classic cards marked data-suform-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.software-usage-form')
+    <x-ui.card title="Program" icon="package" data-suform-classic>
         <form method="post" action="{{ $isNew ? route('admin.software-usage.store') : route('admin.software-usage.update', ['programId' => $program->id]) }}" class="space-y-4" data-program-form>@csrf
             <label class="block text-sm font-medium">Name
                 <input name="name" value="{{ old('name', $program->name) }}" maxlength="120" required class="mt-1 block w-full max-w-md rounded border-slate-300 text-sm">
@@ -40,7 +43,7 @@
         </form>
     </x-ui.card>
     @unless ($isNew)
-        <x-ui.card title="Delete this licensed program" description="Only the entry is removed. The recorded usage stays and the program still shows on the All programs tab." icon="trash-2" class="border-rose-300">
+        <x-ui.card title="Delete this licensed program" description="Only the entry is removed. The recorded usage stays and the program still shows on the All programs tab." icon="trash-2" class="border-rose-300" data-suform-classic>
             <form method="post" action="{{ route('admin.software-usage.delete', ['programId' => $program->id]) }}"onsubmit="return confirm('{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Delete this licensed program?', app()->getLocale())['text'] }}');">@csrf
                 <x-ui.button variant="danger" size="sm" icon="trash-2" type="submit">Delete</x-ui.button>
             </form>

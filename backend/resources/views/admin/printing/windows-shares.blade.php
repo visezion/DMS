@@ -1,4 +1,6 @@
 <x-printing.page title="Shared printers of a print server" description="Choose the shared printers to add">
+    @include('partials.modern-desk.printing-shares')
+    <div data-pk-classic>
     <section class="ds-card p-5" data-windows-shares>
         <h3 class="font-semibold text-slate-900"><span translate="no">{{ \App\Services\Printing\PrintStatusText::serverName($server->name) }}</span> @if (trim((string) data_get($server->config, 'host')) !== '')<span class="font-normal text-slate-600" translate="no">({{ data_get($server->config, 'host') }})</span>@endif</h3>
         <p class="mt-1 text-sm text-slate-600">DMS read this list from the print server. Nothing was changed on the server. Tick the shared printers to add as printers in DMS.</p>
@@ -62,4 +64,5 @@
         @endif
         <p class="mt-3 text-sm"><a class="underline" href="{{ route('admin.printing.servers') }}">Back to the print servers</a></p>
     </section>
+    </div>
 </x-printing.page>

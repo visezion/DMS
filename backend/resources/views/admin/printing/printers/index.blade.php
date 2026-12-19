@@ -1,4 +1,4 @@
-<x-printing.page title="Printers" description="Printers DMS puts on your PCs">
+<x-printing.page title="Printers" description="Printers DMS puts on your PCs" :inline-errors="['address', 'printer_name']">
     @if ($can['manage'])
         <x-ui.card title="Paste a printer address" icon="link" data-add-by-address>
             <p class="text-sm text-slate-600">The fastest way to add a printer: paste the address you copied from the print server or a PC. DMS works out the rest.</p>
@@ -48,13 +48,13 @@
                         $total = (int) ($counts[$p->id] ?? 0);
                         $isNew = in_array((string) $p->id, $highlight, true);
                     @endphp
-                    <tr class="border-t border-slate-100 {{ $isNew ? 'bg-emerald-50' : '' }}" data-printer="{{ $p->id }}" @if ($isNew) data-printer-new @endif>
-                        @if ($can['deploy'] && $allGroups->isNotEmpty())<td class="py-2 pr-3"><input type="checkbox" name="printer_ids[]" value="{{ $p->id }}" data-pick aria-label="Select this printer"></td>@endif
-                        <td class="py-2 pr-3 font-medium" translate="no">{{ $p->name }}</td>
+                    <tr class="border-t border-slate-100 {{ $isNew ? 'bg-emerald-50' : '' }}" data-state="{{ $p->enabled ? 'on' : 'off' }}" data-printer="{{ $p->id }}" @if ($isNew) data-printer-new @endif>
+                        @if ($can['deploy'] && $allGroups->isNotEmpty())<td class="py-2 pr-3" data-cell="pick"><input type="checkbox" name="printer_ids[]" value="{{ $p->id }}" data-pick aria-label="Select this printer"></td>@endif
+                        <td class="py-2 pr-3 font-medium" data-cell="name" translate="no">{{ $p->name }}</td>
                         <td class="py-2 pr-3">{{ \App\Services\Printing\PrintStatusText::kind($p->kind) }}</td>
                         <td class="py-2 pr-3" translate="no">{{ $p->kind === 'tcpip' ? $p->host.':'.$p->port : ($p->kind === 'smb' ? ($servers[$p->connector_instance_id] ?? '').' / '.$p->queue_name : $p->ipp_url) }}</td>
                         <td class="py-2 pr-3" translate="no">{{ $p->location }}</td>
-                        <td class="py-2 pr-3" data-assigned>
+                        <td class="py-2 pr-3" data-cell="more" data-assigned>
                             @php $viaProfiles = $profilesBy[(string) $p->id] ?? []; @endphp
                             @if ($total === 0 && $viaProfiles === [])
                                 <span class="text-slate-500">Nobody yet</span>

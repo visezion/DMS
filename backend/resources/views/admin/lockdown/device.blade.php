@@ -9,6 +9,8 @@
     $heroIcon = $dmsAffected > 0 ? 'triangle-alert' : ($row['mode'] === 'enforce' ? 'shield-check' : ($row['mode'] === 'audit' ? 'eye' : 'app-window'));
 @endphp
 <x-lockdown.page :title="$device->hostname" description="Application control on this PC" help="Application control on this PC: what mode it is in, how far the audit is, and what would be blocked.">
+    @include('partials.modern-desk.lockdown-device')
+    <div class="space-y-5" data-gl-classic>
     <x-ui.hero :tone="$heroTone" :icon="$heroIcon" :title="LockdownText::mode($row['mode'])" data-device-lockdown>
         <div class="flex flex-wrap items-center gap-2">
             <x-lockdown.mode-badge :mode="$row['mode']" data-mode="{{ $row['mode'] }}" />
@@ -90,4 +92,5 @@
             </details>
         </x-ui.card>
     @endif
+    </div>
 </x-lockdown.page>

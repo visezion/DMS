@@ -15,6 +15,7 @@
         <x-ui.button variant="secondary" icon="activity" :href="route('admin.intelligence.telemetry.device', $device->id)">Telemetry Detail</x-ui.button>
         <x-ui.button variant="secondary" icon="file-text" :href="route('admin.intelligence.executive', $device->id)">Executive Summary</x-ui.button>
     </x-ui.page-header>
+    @include('partials.modern-desk.intelligence-shell')
 
 
     <section class="ds-stats">

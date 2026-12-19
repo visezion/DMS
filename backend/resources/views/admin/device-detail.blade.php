@@ -158,6 +158,8 @@
         $heroTone = ['online' => 'success', 'quarantined' => 'danger', 'pending' => 'warning'][$heroPresence] ?? 'neutral';
         $heroIcon = ['online' => 'circle-check', 'quarantined' => 'shield-alert', 'pending' => 'clock'][$heroPresence] ?? 'monitor';
     @endphp
+    {{-- Modern view only: the object view (hero with the live state, actions dock, section tabs). The classic header, hero and Danger Zone below stay in the page for the classic view and are hidden in the modern one. --}}
+    @include('partials.modern-desk.device-detail')
     <x-ui.hero :tone="$heroTone" :icon="$heroIcon" eyebrow="Windows Device Overview" :title="$device->hostname" :data-title="true" data-device-hero>
         <style>
             .dd-hero-top { display: flex; align-items: center; gap: 1.1rem; }
@@ -196,9 +198,10 @@
             </div>
         </dl>
     </x-ui.hero>
-<div class="device-detail-panel rounded-2xl border p-5 win-panel">
-        @include('admin.lockdown.partials.device-card', ['device' => $device])
-        @include('admin.remote.partials.device-card', ['device' => $device])
+<div class="device-detail-panel rounded-2xl border p-5 win-panel" data-dd-main>
+        <div data-dd-sec="protection" style="display:contents">@include('admin.lockdown.partials.device-card', ['device' => $device])</div>
+        <div data-dd-sec="remote" style="display:contents">@include('admin.remote.partials.device-card', ['device' => $device])</div>
+        <div data-dd-sec="protection" style="display:contents">
         @if(!empty($protection_card))
             @php $pc = $protection_card; @endphp
             {{-- Dark theme: the status badge keeps the pale tint and dark text it has on every Workstation Protection page. The page's own rules
@@ -250,8 +253,9 @@
                 @endif
             </div>
         @endif
+        </div>
         @if($endpointIntelligenceEnabled)
-            <div class="mt-4 flex flex-wrap gap-2">
+            <div class="mt-4 flex flex-wrap gap-2" data-dd-classic>
                 <a href="{{ route('admin.intelligence.health.device', $device->id) }}" class="device-detail-subpanel rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-slate-400">
                     Device Health
                 </a>
@@ -263,7 +267,7 @@
                 </a>
             </div>
         @endif
-        <div class="mt-4 rounded-xl border border-red-200 bg-red-50/60 p-3">
+        <div class="mt-4 rounded-xl border border-red-200 bg-red-50/60 p-3" data-dd-classic>
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <p class="text-sm font-semibold text-red-800">Danger Zone: Remote Agent Uninstall</p>
@@ -300,7 +304,8 @@
                 <p class="device-detail-subpanel mt-2 rounded border border-red-300 bg-white px-2 py-1 text-xs text-red-700">{{ $message }}</p>
             @enderror
         </div>
-        <div class="my-6 border-t device-detail-divider"></div>
+        <div class="my-6 border-t device-detail-divider" data-dd-classic></div>
+        <div data-dd-sec="overview" data-dd-pane style="display:contents">
         <div class="flex items-center justify-between gap-2 mb-2">
             <h4 class="font-semibold flex items-center gap-2 win-section-title">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -318,12 +323,13 @@
             <summary class="cursor-pointer text-xs text-slate-500">Raw inventory JSON</summary>
             <pre id="inventory-json" class="device-detail-code mt-2 text-xs bg-slate-50 border border-slate-200 rounded p-3 overflow-auto max-h-72">{{ json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
         </details>
+        </div>
     </div>
 
-    @include('admin.helpdesk.partials.device-panel')
+    <div data-dd-sec="overview" style="display:contents">@include('admin.helpdesk.partials.device-panel')</div>
 
-    <div class="grid gap-4 lg:grid-cols-2">
-        <div class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
+    <div class="grid gap-4 lg:grid-cols-2" data-dd-grid>
+        <div data-dd-sec="policies" data-dd-span="half" class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
             <h4 class="font-semibold mb-3 flex items-center gap-2 win-section-title">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M12 2l8 4v6c0 5-3.4 9.7-8 11-4.6-1.3-8-6-8-11V6l8-4zm-1 6v7l5-3.5L11 8z"/>
@@ -376,7 +382,7 @@
             </div>
         </div>
 
-        <div class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
+        <div data-dd-sec="software" class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
             <h4 class="font-semibold mb-3 flex items-center gap-2 win-section-title">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M21 8.5l-9-5-9 5 9 5 9-5zM3 10.5l9 5 9-5V18l-9 5-9-5v-7.5z"/>
@@ -455,8 +461,8 @@
         </div>
     </div>
 
-    <div class="grid gap-4 lg:grid-cols-2">
-        <div class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
+    <div class="grid gap-4 lg:grid-cols-2" data-dd-grid>
+        <div data-dd-sec="activity" data-dd-span="half" class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
             <h4 class="font-semibold mb-3 flex items-center gap-2 win-section-title">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M4 4h16v2H4V4zm0 4h10v2H4V8zm0 4h16v2H4v-2zm0 4h10v2H4v-2z"/>
@@ -507,7 +513,7 @@
             </div>
         </div>
 
-        <div class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
+        <div data-dd-sec="policies" data-dd-span="half" class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
             <h4 class="font-semibold mb-3 flex items-center gap-2 win-section-title">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M9 16.2l-3.5-3.5L4 14.2 9 19l11-11-1.5-1.5z"/>
@@ -538,8 +544,8 @@
         </div>
     </div>
 
-    <div class="grid gap-4 lg:grid-cols-2">
-        <div class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
+    <div class="grid gap-4 lg:grid-cols-2" data-dd-grid>
+        <div data-dd-sec="policies" data-dd-span="half" class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
             <h4 class="font-semibold mb-3 flex items-center gap-2 win-section-title">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zm2 3v2h10V7H7zm0 4v2h10v-2H7zm0 4v2h6v-2H7z"/>
@@ -563,7 +569,7 @@
             </div>
         </div>
 
-        <div class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
+        <div data-dd-sec="activity" data-dd-span="half" class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
             <h4 class="font-semibold mb-3 flex items-center gap-2 win-section-title">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 11h4v-2h-3V6h-2v7z"/>
@@ -582,14 +588,14 @@
             </div>
         </div>
 
-        @include('admin.partials.identity-logon-card', ['device' => $device])
-        @include('admin.group-policy.partials.device-card', ['device' => $device])
+        <div data-dd-sec="protection" data-dd-span="half" style="display:contents">@include('admin.partials.identity-logon-card', ['device' => $device])</div>
+        <div data-dd-sec="policies" data-dd-span="half" style="display:contents">@include('admin.group-policy.partials.device-card', ['device' => $device])</div>
 
-        @include('admin.partials.agent-security-panel', ['device' => $device])
-        @include('admin.printing.partials.device-panel', ['device' => $device])
-        @include('admin.diagnostics.partials.device-panel', ['device' => $device])
-        @include('admin.software-usage.partials.device-panel', ['device' => $device])
-        @include('admin.power.partials.device-panel', ['device' => $device])
+        <div data-dd-sec="protection" data-dd-span="half" style="display:contents">@include('admin.partials.agent-security-panel', ['device' => $device])</div>
+        <div data-dd-sec="remote" data-dd-span="half" style="display:contents">@include('admin.printing.partials.device-panel', ['device' => $device])</div>
+        <div data-dd-sec="remote" data-dd-span="half" style="display:contents">@include('admin.diagnostics.partials.device-panel', ['device' => $device])</div>
+        <div data-dd-sec="remote" data-dd-span="half" style="display:contents">@include('admin.software-usage.partials.device-panel', ['device' => $device])</div>
+        <div data-dd-sec="remote" data-dd-span="half" style="display:contents">@include('admin.power.partials.device-panel', ['device' => $device])</div>
     </div>
 
     <div id="job-toast-container" class="fixed top-5 right-5 z-50 space-y-2 pointer-events-none"></div>
@@ -956,6 +962,7 @@
                             inventoryJsonNode.textContent = JSON.stringify(data.device.inventory || null, null, 2);
                         }
                         renderInventory(data.device.inventory || null);
+                        if (window.ddHeroUpdate) { window.ddHeroUpdate(data.device); }
                     }
 
                     const runs = Array.isArray(data?.job_runs) ? data.job_runs : [];
@@ -979,6 +986,7 @@
             }
 
             renderInventory(initialInventory || null);
+            if (window.ddHeroUpdate) { window.ddHeroUpdate({ status: @json($device->presence()), inventory: initialInventory || null }); }
             applyDeviceStatus(@json($device->presence()));
             poll();
             setInterval(poll, 5000);

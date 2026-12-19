@@ -1,4 +1,6 @@
 <x-classroom.page title="Usage" description="How busy each room was" help="How busy each room was, from the sign-ins the PCs reported while sessions were running. Sign-in records name users and are deleted after {{ $retention }} days.">
+    {{-- Modern view only: the heat floor (partials/modern-desk/classroom-usage); it hides the classic number cards, table and session list. --}}
+    @include('partials.modern-desk.classroom-usage')
     <section class="ds-stats" data-usage-summary>
         <x-ui.stat label="Rooms" :value="count($occupancy)" icon="graduation-cap" no-translate />
         <x-ui.stat label="Sign-ins" :value="collect($occupancy)->sum('signins')" icon="users" no-translate />

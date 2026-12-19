@@ -1,8 +1,10 @@
 <x-admin-layout title="Temporary admin rights" heading="Directory">
     @php $tones = ['requested' => 'warning', 'approved' => 'info', 'active' => 'success', 'rejected' => 'neutral', 'expired' => 'neutral', 'revoked' => 'neutral', 'revoking' => 'warning', 'failed' => 'danger']; @endphp
     @include('admin.directory.partials.subnav', ['title' => 'Temporary administrator rights', 'description' => 'Temporary admin rights on a computer', 'help' => 'Give someone administrator rights on one computer for a limited time. You confirm with your own password, the computer removes the rights on time by itself, and everything is audited. On a computer protected by DMS Freeze, a restart also takes the rights away.'])
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-access')
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-dir-classic>
         <x-ui.card title="Requests and rights" icon="clock" flush>
             @if($grants->count() === 0)
                 <x-ui.empty icon="clock" title="No requests yet." text="Use the form below to give someone administrator rights on one computer for a limited time." />
@@ -13,7 +15,7 @@
                         <tr data-grant="{{ $g->id }}">
                             <td>{{ $devices[$g->device_id]->hostname ?? $g->device_id }}</td><td>{{ $g->account }}</td><td>{{ $g->minutes }} min</td>
                             <td class="text-xs">{{ $g->reason }}@if($g->ticket)<span class="block text-slate-500">Ticket {{ $g->ticket }}</span>@endif
-                                <span class="block text-slate-500">Asked by {{ $users[$g->requested_by]->name ?? '?' }}@if($g->decided_by), decided by {{ $users[$g->decided_by]->name ?? '?' }}@endif</span></td>
+                                <span class="block text-slate-500"><span>Asked by</span> <span translate="no">{{ $users[$g->requested_by]->name ?? '?' }}</span>@if($g->decided_by) &middot; <span>decided by</span> <span translate="no">{{ $users[$g->decided_by]->name ?? '?' }}</span>@endif</span></td>
                             <td><x-ui.badge :tone="$tones[$g->status] ?? 'neutral'" :label="$g->status" />@if($g->last_error)<span class="block text-xs text-red-700">{{ $g->last_error }}</span>@endif</td>
                             <td class="text-xs">{{ $g->expires_at?->format('Y-m-d H:i') ?? '-' }}</td>
                             <td class="text-xs">

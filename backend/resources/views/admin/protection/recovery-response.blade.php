@@ -7,6 +7,9 @@
         <a href="{{ route('admin.protection.devices.show', ['deviceId' => $device->id]) }}" class="pr-btn pr-btn-secondary">{{ $device->hostname }}</a>
     </x-slot:actions>
 
+    {{-- Modern view only: the safe display hero (partials/modern-desk/protection-pc-recovery-response). --}}
+    @include('partials.modern-desk.protection-pc-recovery-response')
+
     @if ($status === 'issued')
         <section class="rounded-2xl border border-amber-300 bg-amber-50 p-6 text-amber-950 shadow-sm" data-recovery-code-panel>
             <p class="text-sm font-semibold">This response is shown once.</p>

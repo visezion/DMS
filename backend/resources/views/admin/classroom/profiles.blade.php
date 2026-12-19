@@ -1,4 +1,5 @@
 <x-classroom.page title="Room profiles" description="Limits applied while a session runs" help="A profile is applied to a room's PCs when a session starts and taken off when it ends. Application and website limits are a deterrent. A local administrator can bypass them, so users must use standard accounts.">
+    @include('partials.modern-desk.classroom-forms')
     <x-ui.alert tone="warning" data-limits-note>
         <p class="font-semibold">What these controls can and cannot do</p>
         <ul class="mt-1 list-disc pl-5">

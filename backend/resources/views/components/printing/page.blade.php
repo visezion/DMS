@@ -1,4 +1,4 @@
-@props(['title', 'description' => null, 'linkErrors' => false])
+@props(['title', 'description' => null, 'linkErrors' => false, 'inlineErrors' => []])
 @php
     $tabs = [
         ['label' => 'Overview', 'route' => 'admin.printing.index', 'patterns' => ['admin.printing.index']],
@@ -20,7 +20,9 @@
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-printing-page>
         <x-ui.page-header :title="$title" :description="$description" icon="printer" eyebrow="Printing" />
-        <x-ui.tabs label="Printing sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
+        {{-- Modern view: the sections are the rail of the Print Room (below); the classic tab row is hidden there. It sits in a details element so the layout script that moves the first tab strip of a page into the app bar leaves it alone. --}}
+        <details open data-pr-classic class="pr-classic-tabs"><summary style="display:none" aria-hidden="true"></summary><x-ui.tabs label="Printing sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" /></details>
+        @include('partials.modern-desk.printing-room', ['prTabs' => $tabs, 'prOn' => $printingSettings->enabled(), 'prPapercut' => $papercutAuthority])
         @if ($printingOff)
             <x-ui.alert tone="warning" data-printing-off>
                 Printing is turned off: nothing is sent to PCs until you turn it on.
@@ -35,14 +37,15 @@
             </x-ui.alert>
         @endif
         @if (is_string($printingError) && $printingError !== '')
-            <x-ui.alert tone="danger" data-printing-error><p class="font-semibold">{{ $printingError }}</p></x-ui.alert>
+            <x-ui.alert tone="danger" data-printing-error><p class="font-semibold">{{ $printingError }}</p>@if (is_array(session('printing_error_detail')) && session('printing_error_detail') !== [])<ul class="mt-1 list-disc pl-5">@foreach (session('printing_error_detail') as $detail)<li>{{ $detail }}</li>@endforeach</ul>@endif</x-ui.alert>
         @endif
         @if (is_string($printingStatus) && $printingStatus !== '')
             <x-ui.alert tone="success" data-printing-status>{{ $printingStatus }}</x-ui.alert>
         @endif
-        @if ($errors->any())
+        @php $summaryErrors = collect($errors->messages())->except($inlineErrors); @endphp
+        @if ($summaryErrors->isNotEmpty())
             <x-ui.alert tone="danger" data-error-summary>
-                @foreach ($errors->messages() as $field => $messages)
+                @foreach ($summaryErrors as $field => $messages)
                     @foreach ($messages as $message)
                         @if ($linkErrors)<p><a class="underline" href="#field-{{ explode('.', (string) $field)[0] }}" data-error-link>{{ $message }}</a></p>@else<p>{{ $message }}</p>@endif
                     @endforeach

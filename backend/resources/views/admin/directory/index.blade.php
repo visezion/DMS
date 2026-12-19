@@ -1,7 +1,9 @@
 <x-admin-layout title="Directory" heading="Directory">
     @include('admin.directory.partials.subnav', ['title' => 'Directory', 'description' => 'People, groups and computers', 'help' => 'The people, groups and computers of your organization. DMS keeps this itself; connecting a directory server or single sign-on is optional.'])
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-index')
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-dir-classic>
         <x-ui.hero tone="{{ $sources->isEmpty() ? 'neutral' : 'success' }}" icon="contact" title="Your directory" text="Everyone and everything DMS knows about in your organization.">
             <div class="flex flex-wrap gap-2">
                 <x-ui.button variant="primary" icon="users" :href="route('admin.directory.users.index')">People</x-ui.button>
@@ -24,7 +26,7 @@
                 @forelse($sources as $s)
                     <div class="flex items-center justify-between gap-3 border-b py-2 text-sm" style="border-color: var(--ds-border)">
                         <span>{{ $s->name }} <span class="text-xs text-slate-500">({{ $s->connector === 'ldap' ? 'directory server' : 'single sign-on' }})</span></span>
-                        <x-ui.badge tone="neutral" :label="$s->state" />
+                        <x-ui.badge tone="neutral" :label="\App\Models\ConnectorInstance::stateLabel($s->state)" />
                     </div>
                 @empty
                     <x-ui.empty icon="plug" title="No sources connected" text="None. DMS works fully without them; people can be added by hand or imported from a CSV file.">

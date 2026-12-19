@@ -29,9 +29,23 @@ class PackageController extends Controller
 {
     use ReadsControlPlaneSettings;
 
-    public function packages(): View
+    public function packages(Request $request): View
     {
-        $packages = PackageModel::query()->latest('updated_at')->paginate(20);
+        // Modern view: the library search and type shelf ask the whole library (?q=, ?type=), not just the open page. Without
+        // them the page is exactly the classic one.
+        $libraryQuery = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+        $libraryType = strtolower(trim((string) $request->query('type', '')));
+        $libraryType = in_array($libraryType, ['winget', 'msi', 'exe', 'custom', 'config_file', 'archive_bundle'], true) ? $libraryType : '';
+        $query = PackageModel::query()->latest('updated_at');
+        if ($libraryQuery !== '') {
+            $like = '%'.str_replace(['%', '_', '\\'], ' ', $libraryQuery).'%';
+            $query->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('slug', 'like', $like)->orWhere('publisher', 'like', $like)->orWhere('package_type', 'like', $like));
+        }
+        if ($libraryType !== '') {
+            $query->where('package_type', $libraryType);
+        }
+        $packages = $query->paginate(20)->withQueryString();
+        $libraryTypeCounts = PackageModel::query()->selectRaw('lower(coalesce(package_type, \'custom\')) as kind, count(*) as n')->groupBy('kind')->pluck('n', 'kind');
         $packageIds = $packages->pluck('id');
         $versions = PackageVersion::query()
             ->whereIn('package_id', $packageIds)
@@ -74,6 +88,9 @@ class PackageController extends Controller
             'deploymentGroupNames' => $deploymentGroupNames,
             'versionsById' => $versionsById,
             'packagesById' => $packagesById,
+            'libraryQuery' => $libraryQuery,
+            'libraryType' => $libraryType,
+            'libraryTypeCounts' => $libraryTypeCounts,
         ]);
     }
 
@@ -781,8 +798,11 @@ class PackageController extends Controller
         ];
     }
 
-    public function packageWindowsStoreIcon(Request $request): JsonResponse
+    public function packageWindowsStoreIcon(Request $request): JsonResponse|RedirectResponse
     {
+        // The package cards use this address as an <img> source: an image request is sent on to the
+        // store picture (https, Microsoft hosts only); a script still gets the JSON.
+        $wantsImage = ! $request->expectsJson() && str_contains(strtolower((string) $request->header('Accept', '')), 'image/');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255'],
@@ -802,6 +822,17 @@ class PackageController extends Controller
 
         if (! is_array($resolved) || ! is_string($resolved['icon_url'] ?? null) || trim((string) $resolved['icon_url']) === '') {
             return response()->json(['icon_url' => null], 404);
+        }
+
+        if ($wantsImage) {
+            $iconUrl = (string) $resolved['icon_url'];
+            $host = strtolower((string) parse_url($iconUrl, PHP_URL_HOST));
+            $trusted = str_starts_with($iconUrl, 'https://') && ($host === 'microsoft.com' || str_ends_with($host, '.microsoft.com') || str_ends_with($host, '.s-microsoft.com'));
+            if (! $trusted) {
+                return response()->json(['icon_url' => null], 404);
+            }
+
+            return redirect()->away($iconUrl)->setCache(['private' => true, 'max_age' => 43200]);
         }
 
         return response()->json([

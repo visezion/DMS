@@ -50,6 +50,12 @@ class PatchRunService
         }
         $devices = Device::query()->whereIn('id', array_values(array_unique($deviceIds)))->get();
         if ($devices->isEmpty()) {
+            if ($ring) {
+                throw new PatchException('no_devices', 'The ring you picked has no PCs yet, so there is nobody to patch.');
+            }
+            if ($groupId) {
+                throw new PatchException('no_devices', 'The group you picked has no PCs yet, so there is nobody to patch.');
+            }
             throw new PatchException('no_devices', 'Pick a ring, a group or devices: there is nobody to patch.');
         }
 

@@ -1,5 +1,8 @@
 <x-assets.page title="Import assets" description="Import assets from a CSV file" help="Upload a CSV file. You see a preview first and nothing is saved until you confirm. Rows are matched by asset tag, else by serial number; a matching row updates that asset, any other row creates one.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    {{-- Modern view only: the intake slot (partials/modern-desk/assets-import); it hides the classic upload block marked data-aimp-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.assets-import')
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-aimp-classic>
         <form method="post" action="{{ route('admin.assets.register.import.preview') }}" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3" data-import-form>
             @csrf
             <label class="text-xs text-slate-600">CSV file (up to 2 MB, {{ \App\Services\Assets\AssetCsv::MAX_ROWS }} rows)<input class="pr-field" type="file" name="file" accept=".csv,text/csv,text/plain" required></label>

@@ -15,6 +15,7 @@
         $stateBadge = ['emerald' => 'success', 'rose' => 'danger', 'slate' => 'neutral', 'amber' => 'warning', 'sky' => 'info'];
         $heroTone = ['warning' => 'warning', 'info' => 'accent', 'danger' => 'danger', 'success' => 'success', 'neutral' => 'neutral'][$statusTone];
     @endphp
+    @include('partials.modern-desk.ops-patch-run')
     <x-ui.hero :tone="$heroTone" data-run-summary>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-sm text-slate-600">Window {{ $run->window_start?->format('Y-m-d H:i') }} to {{ $run->window_end?->format($run->window_end?->isSameDay($run->window_start) ? 'H:i' : 'Y-m-d H:i') }}. @if ($ring) Ring {{ $ring->name }}. @endif
@@ -38,7 +39,11 @@
     <x-ui.card title="PCs" icon="monitor" data-run-devices>
         <ul class="space-y-3">
             @foreach ($devices as $rd)
-                <li class="rounded-xl border border-slate-200 p-3" data-run-device data-state="{{ $rd->state }}">
+                @php
+                    $opsSteps = ['queued', 'prescan', 'thawing', 'applying_policy', 'installing', 'rebooting', 'verifying', 'refreezing', 'done'];
+                    $opsAt = $rd->state === 'done' ? 9 : (['failed' => 6, 'attention' => 6, 'skipped' => 0, 'deferred' => 0][$rd->state] ?? (array_search($rd->state, $opsSteps, true) ?: 0));
+                @endphp
+                <li class="rounded-xl border border-slate-200 p-3" data-run-device data-state="{{ $rd->state }}" style="--i: {{ min($loop->index, 14) }}">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <a class="font-medium text-slate-900 underline" translate="no" href="{{ route('admin.patch.devices.show', ['deviceId' => $rd->device_id]) }}">{{ $hostnames[$rd->device_id] ?? $rd->device_id }}</a>
                         <span class="flex flex-wrap gap-1">
@@ -46,6 +51,7 @@
                             <x-ui.badge :tone="$stateBadge[$stateTone[$rd->state] ?? 'sky']">{{ $stateText[$rd->state] ?? $rd->state }}</x-ui.badge>
                         </span>
                     </div>
+                    <div class="mu-only ops-pipe" aria-hidden="true">@foreach ($opsSteps as $k => $st)<i class="{{ $k < $opsAt ? 'is-done' : ($k === $opsAt ? 'is-now' : '') }}"></i>@endforeach</div>
                     @if ($rd->error)<p class="mt-1 text-sm font-medium text-rose-800" data-device-error>{{ $rd->error }}</p>@endif
                     <p class="mt-1 text-xs text-slate-500">Installed {{ count($rd->installed ?? []) }}, failed {{ count($rd->failed ?? []) }}, restarts {{ $rd->reboot_cycles }}.</p>
                     <details class="mt-1 text-xs text-slate-600"><summary class="cursor-pointer">Timeline</summary>

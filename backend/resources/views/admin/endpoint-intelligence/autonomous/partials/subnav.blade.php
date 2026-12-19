@@ -15,10 +15,11 @@
 @endphp
 
 <x-ui.page-header :title="$title ?? 'Autonomous Response'" :description="$short ?? 'Self-healing, experimental'" :help="$help ?? ($description ?? 'Policy-driven autonomous response for endpoints.')" icon="bot" eyebrow="Autonomous Response" />
+@include('partials.modern-desk.intelligence-shell')
 <div class="flex flex-wrap gap-2">
     <x-ui.badge tone="warning" label="Experimental" />
     @unless($advisorRemote)
         <x-ui.badge tone="neutral" label="Rule-based mode (no AI model configured)" />
     @endunless
 </div>
-<x-ui.tabs label="Autonomous Response sections" :items="$autoTabItems" />
+<div data-ei-classic><x-ui.tabs label="Autonomous Response sections" :items="$autoTabItems" /></div>

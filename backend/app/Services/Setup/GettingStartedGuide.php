@@ -308,7 +308,7 @@ final class GettingStartedGuide
                 'title' => 'A second administrator exists',
                 'why' => 'If one administrator loses their authenticator or leaves, another one can still sign in.',
                 'how' => 'Add a second person under Users and give them the administrator role.',
-                'route' => 'admin.access.users', 'page' => 'Users', 'action' => 'Open Users',
+                'route' => 'admin.access.users', 'page' => 'Users', 'action' => 'Open users',
                 'check' => function () use ($user): array {
                     $count = $this->administratorCount($user);
 

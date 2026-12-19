@@ -4,7 +4,10 @@
     @endphp
     @include('admin.directory.partials.subnav', ['title' => 'Sources and sign-in', 'description' => 'Optional directory and SSO', 'help' => 'Optional. DMS works without any of this. A directory server fills the Directory automatically; single sign-on lets administrators sign in with your identity provider. Local sign-in with a password and MFA always remains for break-glass accounts.'])
 
-    <div class="space-y-6">
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-sources')
+
+    <div class="space-y-6" data-dir-classic>
         <x-ui.card title="Connected sources" icon="plug">
             <x-slot:actions><x-ui.button size="sm" icon="settings" :href="route('admin.integrations.index')">Add or change in Settings &gt; Integrations</x-ui.button></x-slot:actions>
             @forelse($instances as $i)

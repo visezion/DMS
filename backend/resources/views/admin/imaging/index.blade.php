@@ -2,13 +2,16 @@
     @php
         $statusTone = ['draft' => 'neutral', 'approved' => 'success', 'retired' => 'neutral'];
     @endphp
-    <div class="space-y-5" data-imaging-index>
+    <div class="space-y-5" data-img-page data-imaging-index>
         @include('admin.imaging.partials.subnav', ['title' => 'Windows images', 'description' => 'Standard Windows images for lab PCs', 'icon' => 'hard-drive'])
 
         @php
             $allDone = $setupSummary['done'] === $setupSummary['total'];
             $approvedCount = $versionsByImage->sum(fn ($v) => collect($v)->where('status', 'approved')->count());
         @endphp
+        @include('admin.imaging.partials.modern-index')
+
+        <div class="space-y-5" data-img-classic>
         <x-ui.hero :tone="$allDone ? 'success' : 'warning'" icon="hard-drive" title="Setup checklist" data-imaging-setup>
             <x-slot:aside>
                 <div class="flex justify-center md:justify-end"><x-ui.progress :ring="true" :value="$setupSummary['done']" :max="max(1, $setupSummary['total'])" label="Setup steps done" :size="96" :tone="$allDone ? 'success' : null" /></div>
@@ -45,6 +48,8 @@
             <x-ui.stat label="Image files not used yet" :value="$pendingFiles->count()" icon="upload" />
         </section>
 
+        </div>
+
         <x-ui.alert tone="info">
             <div>
                 An image is a Windows installation captured once and put on many computers. Each image has numbered versions; only an
@@ -53,6 +58,7 @@
             </div>
         </x-ui.alert>
 
+        <div data-img-classic>
         <x-ui.card title="Images" icon="hard-drive" flush>
             @if ($images->isEmpty())
                 <x-ui.empty icon="hard-drive" title="No images yet" text="Create an image below, then add its first version from a WIM file (for example install.wim from Windows installation media).">@if ($canManage)<x-ui.button variant="primary" icon="plus" href="#create-image">Create an image</x-ui.button>@endif</x-ui.empty>
@@ -78,6 +84,7 @@
                 </table></div>
             @endif
         </x-ui.card>
+        </div>
 
         @if ($canManage)
             <x-ui.card id="create-image" title="Create an image" icon="plus" description="A name for a standard installation, for example the image of one lab. Versions are added on its page.">

@@ -1,4 +1,6 @@
 <x-helpdesk.page :title="$article ? 'Edit article' : 'New article'" description="Write in Markdown" help="Markdown. Raw HTML is removed and only safe links are kept when the article is shown.">
+    {{-- Modern view only: the restyle of this sheet (partials/modern-desk/helpdesk-forms). --}}
+    @include('partials.modern-desk.helpdesk-forms')
     <form method="post" action="{{ $article ? route('admin.helpdesk.kb.update', ['articleId' => $article->id]) : route('admin.helpdesk.kb.store') }}" class="space-y-5" data-kb-form>
         @csrf
         <x-ui.card title="Article" icon="file-text"><div class="grid gap-3">

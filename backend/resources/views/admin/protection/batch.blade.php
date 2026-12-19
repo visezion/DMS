@@ -14,7 +14,10 @@
         <a href="{{ route('admin.protection.devices') }}" class="pr-btn pr-btn-secondary">Protected Devices</a>
     </x-slot:actions>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    {{-- Modern view only: the delivery receipt (partials/modern-desk/protection-pc-batch); it replaces the summary card below. --}}
+    @include('partials.modern-desk.protection-pc-batch')
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-pd-classic>
         <dl class="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
             <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Action</dt><dd class="font-medium">{{ ProtectionFormat::actionLabel($action) }}</dd></div>
             <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Requested by</dt><dd class="font-medium">{{ $requestedBy ?? 'System' }}</dd></div>

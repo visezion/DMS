@@ -17,8 +17,11 @@
 
     <x-ui.page-header title="Hardware inventory" description="CPU, memory and storage per device" help="The CPU, memory and storage each device reported. Open the list to compare machines before upgrades or replacements." icon="cpu" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
+    {{-- Modern view only: the spec plates (partials/modern-desk/assets-hardware); it hides the classic block marked data-ahw-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.assets-hardware')
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4" data-ahw-classic>
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Hardware Tracking</p>

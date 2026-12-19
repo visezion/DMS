@@ -42,6 +42,8 @@
         .group-detail-shell details > summary::-webkit-details-marker { display: none; }
     </style>
     <div class="group-detail-shell space-y-5">
+        @include('partials.modern-desk.group-detail')
+        <div class="space-y-5" data-gd-classic>
         <x-ui.page-header :title="$group->name" description="Device group" :help="($group->description ?: 'No description').'. Last update: '.$group->updated_at.'. Manage the members, policies and packages of this group below.'" icon="users">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.groups')">Back to Groups</x-ui.button>
             <form method="POST" action="{{ route('admin.groups.delete', $group->id) }}" onsubmit="return confirm('Delete this group? Members will be detached and cleanup jobs will be queued.');">
@@ -71,6 +73,8 @@
                 <x-ui.stat label="Print profiles" :value="count($printingInfo['profiles'])" icon="file-text" href="#printing" />
             @endif
         </section>
+
+        </div>
 
         <x-ui.tabs :items="$tabs" label="Group sections" :tablist="true" />
 

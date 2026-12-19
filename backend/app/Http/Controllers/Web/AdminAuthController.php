@@ -537,7 +537,7 @@ class AdminAuthController extends Controller
 
     private function issueCaptchaChallenge(Request $request): string
     {
-        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $alphabet = \App\Support\CaptchaGlyphs::ALPHABET;
         $code = '';
         for ($i = 0; $i < 6; $i++) {
             $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
@@ -550,7 +550,9 @@ class AdminAuthController extends Controller
             $rotate = random_int(-24, 24);
             $y = random_int(34, 48);
             $fill = sprintf('#%02x%02x%02x', random_int(40, 120), random_int(40, 120), random_int(40, 120));
-            $charSvg .= '<text x="'.$x.'" y="'.$y.'" font-size="42" font-family="Verdana,Arial,sans-serif" fill="'.$fill.'" transform="rotate('.$rotate.' '.$x.' '.$y.')">'.$char.'</text>';
+            // Strokes, not <text>: the answer must not be readable from the image source.
+            $d = \App\Support\CaptchaGlyphs::path($char, $x, $y - 30, 2.1);
+            $charSvg .= '<path d="'.$d.'" fill="none" stroke="'.$fill.'" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" transform="rotate('.$rotate.' '.($x + 10).' '.($y - 15).')"/>';
             $x += random_int(28, 34);
         }
 

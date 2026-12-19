@@ -1,5 +1,6 @@
 <x-network.page title="Unknown devices" description="Devices without the DMS agent" help="Devices that were seen on the network but do not run the DMS agent. Decide what each one is.">
-    <section class="ds-card" style="padding:1.25rem">
+    @include('partials.modern-desk.network-unknown')
+    <section class="ds-card" style="padding:1.25rem" data-net-classic>
         @if ($unknown->isEmpty())
             <x-ui.empty icon="circle-check" title="Nothing unknown right now." text="Every device seen on the network is known or ignored." />
         @else
@@ -28,7 +29,7 @@
         @endif
     </section>
     @if ($ignored->isNotEmpty())
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-net-classic>
             <h3 class="font-semibold text-slate-900">Ignored</h3>
             @foreach ($ignored as $a)
                 <div class="mt-2 flex items-center justify-between text-sm"><span class="font-mono">{{ $a->ip }} {{ $a->mac }}</span>

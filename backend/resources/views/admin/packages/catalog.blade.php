@@ -1,6 +1,15 @@
 <x-admin-layout title="App catalog" heading="Software Packages">
-    @php $input = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm'; @endphp
-    <div class="space-y-5">
+    @php
+        $input = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
+        $appInitials = function (string $name): string {
+            $words = preg_split('/[\s\-_.]+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+            return mb_strtoupper(count($words) > 1 ? mb_substr($words[0], 0, 1).mb_substr($words[1], 0, 1) : mb_substr(trim($name) !== '' ? trim($name) : '?', 0, 2));
+        };
+    @endphp
+    <div class="swc-page space-y-5">
+        {{-- Modern view: the catalog as a store shelf (its own title, search shelf and tiles; the classic header is hidden there). --}}
+        @include('partials.modern-desk.software-catalog')
         <x-ui.page-header title="App catalog" description="Common apps, ready to deploy" icon="layout-grid">
             <x-ui.button :href="route('admin.packages')" icon="package">Back to packages</x-ui.button>
         </x-ui.page-header>
@@ -10,7 +19,7 @@
         @error('winget_index')<p class="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{{ $message }}</p>@enderror
 
         @if ($wingetIndex['enabled'])
-            <section class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700" data-winget-search>
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700 swc-winget" data-winget-search>
                 <h3 class="font-semibold text-slate-900">Search all winget apps</h3>
                 <p class="mt-1">Every app in the public winget catalog. Click Add and the PCs install it with winget, from the vendor.</p>
                 <p class="mt-1 text-xs text-slate-500">Free apps are ready to use. Paid apps (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a license your organization owns.</p>
@@ -71,14 +80,14 @@
             </section>
         @endif
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700" data-catalog-intro>
             <p>Click Add and DMS creates the package for you: each PC then installs the app with winget, from the vendor, for the whole PC. Open the package afterwards to deploy it to devices or groups.</p>
             <p class="mt-1 text-xs text-slate-500">All apps here are free to use. Adding one accepts the vendor's license for your organization. The PCs need internet access and App Installer (winget), which Windows 10 and 11 include.</p>
             <div class="mt-3 flex flex-wrap items-center gap-2">
                 <input type="search" placeholder="Search apps" class="w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm" data-catalog-search aria-label="Search apps">
-                <button type="button" class="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs" data-catalog-category="">All</button>
+                <button type="button" class="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs is-active" data-catalog-category="" aria-pressed="true">All</button>
                 @foreach ($categories as $category)
-                    <button type="button" class="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs" data-catalog-category="{{ $category }}">{{ $category }}</button>
+                    <button type="button" class="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs" data-catalog-category="{{ $category }}" aria-pressed="false">{{ $category }}</button>
                 @endforeach
             </div>
         </section>
@@ -86,6 +95,7 @@
         <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-catalog-grid>
             @foreach ($apps as $app)
                 <article class="flex flex-col rounded-2xl border border-slate-200 bg-white p-4" data-catalog-app data-category="{{ $app['category'] }}" data-search="{{ strtolower($app['name'].' '.($app['publisher'] ?? '').' '.$app['winget_id']) }}">
+                    <span class="mu-only swc-ico" aria-hidden="true" translate="no">{{ $appInitials($app['name']) }}</span>
                     <div class="flex items-start justify-between gap-2">
                         <div>
                             <p class="font-semibold text-slate-900" translate="no">{{ $app['name'] }}</p>
@@ -146,8 +156,16 @@
                 empty.classList.toggle('hidden', shown > 0);
             }
             search.addEventListener('input', apply);
-            document.querySelectorAll('[data-catalog-category]').forEach(function (button) {
-                button.addEventListener('click', function () { category = button.dataset.catalogCategory; apply(); });
+            const categoryButtons = Array.from(document.querySelectorAll('[data-catalog-category]'));
+            categoryButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    category = button.dataset.catalogCategory;
+                    categoryButtons.forEach(function (other) {
+                        other.classList.toggle('is-active', other === button);
+                        other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+                    });
+                    apply();
+                });
             });
         })();
     </script>

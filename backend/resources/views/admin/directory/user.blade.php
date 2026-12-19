@@ -3,8 +3,10 @@
         $stateTone = ['active' => 'success', 'suspended' => 'warning', 'disabled' => 'neutral', 'deleted' => 'danger'][$person->state] ?? 'neutral';
     @endphp
     @include('admin.directory.partials.subnav', ['title' => ($person->display_name ?: $person->username), 'description' => 'Directory person', 'help' => 'State: '.$person->state.($person->state_changed_at ? ' since '.$person->state_changed_at->format('Y-m-d H:i') : '')])
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-user')
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-dir-classic>
         <x-ui.hero :tone="$stateTone" icon="user" :title="$person->username" dataTitle>
             <div class="flex flex-wrap items-center gap-2">
                 <span class="ds-chip font-semibold" translate="no">{{ $person->username }}</span>

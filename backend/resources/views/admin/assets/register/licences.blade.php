@@ -1,6 +1,9 @@
 @php $tone = ['compliant' => 'emerald', 'over' => 'rose', 'expired' => 'rose', 'expiring' => 'amber']; $label = ['compliant' => 'compliant', 'over' => 'more installs than seats', 'expired' => 'expired', 'expiring' => 'expiring soon']; @endphp
 <x-assets.page title="Software and licenses" description="Installs versus licenses" help="Installed software comes from agent inventory (one count per device). A license record names the title to match, the seats you own and when it expires; compliance compares installs with seats.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-license-compliance>
+    {{-- Modern view only: the license wallet (partials/modern-desk/assets-licences); it hides the classic blocks marked data-alic-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.assets-licences')
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-license-compliance data-alic-classic>
         <h3 class="text-lg font-semibold text-slate-900">License compliance</h3>
         @if ($compliance->isEmpty())
             <x-protection.empty title="No licenses recorded">Add a license below to see how many devices have that software installed against the seats you hold.</x-protection.empty>
@@ -39,7 +42,7 @@
     </section>
 
     @if ($can['manage'])
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-alic-classic>
             <h3 class="text-lg font-semibold text-slate-900">Add a license</h3>
             <form method="post" action="{{ route('admin.assets.licences.store') }}" class="mt-3 grid gap-3 md:grid-cols-3" data-license-form>
                 @csrf
@@ -57,7 +60,7 @@
         </section>
     @endif
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-installed-software>
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-installed-software data-alic-classic>
         <h3 class="text-lg font-semibold text-slate-900">Installed software</h3>
         <p class="text-xs text-slate-500">{{ $titleCount }} title(s) on {{ $devices }} device(s). Showing the {{ $titles->count() }} most installed.</p>
         <div class="mt-2 overflow-x-auto"><table class="pr-table w-full text-sm"><thead><tr><th>Title</th><th>Publisher</th><th>Devices</th><th>Versions</th></tr></thead><tbody>

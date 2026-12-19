@@ -3,7 +3,8 @@
         $confirmedCount = $links->where('status', 'confirmed')->count();
         $suggestedCount = $links->count() - $confirmedCount;
     @endphp
-    <section class="ds-stats">
+    @include('partials.modern-desk.remote-links')
+    <section class="ds-stats" data-rm-classic>
         <x-ui.stat label="Computer links" :value="$links->count()" icon="link" noTranslate />
         <x-ui.stat label="Confirmed" :value="$confirmedCount" icon="circle-check" noTranslate />
         <x-ui.stat label="Suggested, needs your check" :value="$suggestedCount" icon="triangle-alert" :tone="$suggestedCount > 0 ? 'warning' : null" noTranslate />
@@ -26,7 +27,7 @@
         </x-ui.card>
     @endif
 
-    <x-ui.card title="Computer links" icon="link" flush data-remote-links>
+    <x-ui.card title="Computer links" icon="link" flush data-remote-links data-rm-classic>
         @if ($links->isEmpty())
             <x-ui.empty icon="link" title="No links yet" text="Match a remote tool to your computers, or set a link on a computer's page." />
         @else

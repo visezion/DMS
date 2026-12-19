@@ -1,7 +1,9 @@
 <x-admin-layout title="Local admin password" heading="Directory">
     @include('admin.directory.partials.subnav', ['title' => ($device->hostname ?? 'Computer').' / '.$account->account_name, 'description' => 'Local admin password status', 'help' => 'Status '.$account->status.'. Changed '.($account->rotated_at?->diffForHumans() ?? 'not yet').'. Generation '.$account->generation.'.'])
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-laps-show')
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-dir-classic>
         @if($revealed !== null)
             <div class="rounded-2xl border border-amber-300 bg-amber-50 p-4" data-revealed>
                 <h3 class="font-semibold">Password for {{ $account->account_name }}</h3>

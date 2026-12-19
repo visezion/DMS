@@ -5,6 +5,7 @@
     <x-ui.alert tone="info">Filtering is read from the domain controller when Group Policy management is available.</x-ui.alert>
 @else
     @php $applySids = collect($filtering['security']['apply'])->pluck('sid')->all(); @endphp
+    @include('partials.modern-desk.gpo-tab-filtering')
     <x-ui.card title="Security filtering" icon="users" description="Where the GPO is linked decides which OUs it reaches; security filtering decides which computers and people there it applies to. Windows applies the GPO only to members of these groups. Computers keep read access to the GPO in every case, so their own settings keep working." data-gpo-security-filter>
         <p class="text-sm">Applies to now:
             @foreach ($filtering['security']['apply'] as $a)<x-ui.badge :tone="$a['sid'] === \App\Services\GroupPolicy\GpoFilters::AUTHENTICATED_USERS ? 'neutral' : 'info'"><span translate="no">{{ $a['name'] }}</span></x-ui.badge> @endforeach
@@ -13,7 +14,7 @@
         @if ($editable)
             <form method="POST" action="{{ route('admin.gpo.security-filter', $guidUrl) }}" class="mt-3 space-y-3">@csrf
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="sids[]" value="{{ \App\Services\GroupPolicy\GpoFilters::AUTHENTICATED_USERS }}" @checked(in_array(\App\Services\GroupPolicy\GpoFilters::AUTHENTICATED_USERS, $applySids, true))> Authenticated Users (every computer and person; the default)</label>
-                <div class="grid max-h-72 gap-1 overflow-auto rounded-lg border border-slate-200 p-3 md:grid-cols-2">
+                <div class="grid max-h-72 gap-1 overflow-auto rounded-lg border border-slate-200 p-3 md:grid-cols-2" data-gl-groups>
                     @foreach ($filtering['groups'] as $g)
                         <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="sids[]" value="{{ $g['sid'] }}" @checked(in_array($g['sid'], $applySids, true))> <span translate="no">{{ $g['name'] }}</span></label>
                     @endforeach

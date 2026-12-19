@@ -10,6 +10,7 @@ return [
             'Delete an unfinished or failed upload from the list of image files not used yet.',
         ],
         'sees' => [
+            'In Modern view: a glass head with the page title, a setup pipeline with one lit next step, image discs, a departures board of re-images, a flight tracker for one deployment, and a readiness gauge.',
             'Every image with its latest version, the approved version and how many versions it has.',
             'Image files that are still uploading (with progress), being checked, checked and waiting, or failed (with the reason).',
         ],
@@ -32,6 +33,7 @@ return [
             'Approve a version to make it deployable; set how many pilot computers must succeed first; retire or delete versions.',
         ],
         'sees' => [
+            'In Modern view: you see a disc label with the image name, a timeline of version cards (or lab, stick and key cards) with meters and capsule actions, and folding glass sheets for the forms.',
             'Per version: Windows edition and build, file size and the space it needs once applied, generalized state and where that came from, the Microsoft certificate that signs its boot files, and pilot progress.',
         ],
         'know' => [
@@ -51,6 +53,7 @@ return [
             'Retire or delete boot environments that are not active.',
         ],
         'sees' => [
+            'In Modern view: you see a rail of three stages, cartridge or pack cards with a lit mark for the active one, glass sheets for the forms and a capsule button for the main action.',
             'Each boot environment with its state, architecture, ADK version, boot signer and the storage and network drivers added to it.',
         ],
         'know' => [
@@ -68,6 +71,7 @@ return [
             'Stop using a pack, use it again, or delete it.',
         ],
         'sees' => [
+            'In Modern view: you see a rail of three stages, cartridge or pack cards with a lit mark for the active one, glass sheets for the forms and a capsule button for the main action.',
             'The driver packs with the model they are for and how many drivers they contain.',
             'The models the agents report in your fleet, how many computers each has, and which pack covers them.',
         ],
@@ -84,7 +88,10 @@ return [
             'Choose a group and/or single computers, then press "Check these computers": every PC is checked (agent and engine version, computer name, domain join, nothing else in progress).',
             'Confirm with a reason and the word REIMAGE. Optionally choose a start time (the image is downloaded now, the PC is re-imaged then), count the PCs as pilot computers, and install the protection engine again afterwards.',
         ],
-        'sees' => ['The PCs that can be re-imaged, the ones skipped with the reason, and the driver pack each PC gets.'],
+        'sees' => [
+            'In Modern view: you see a rail of three stages, cartridge or pack cards with a lit mark for the active one, glass sheets for the forms and a capsule button for the main action.',
+            'The PCs that can be re-imaged, the ones skipped with the reason, and the driver pack each PC gets.',
+        ],
         'know' => [
             'Everything on drive C: is replaced; other drives are not touched. BitLocker must be off.',
             'A version must pass its pilot computers before it may go to every PC.',
@@ -96,7 +103,10 @@ return [
     'admin.imaging.deployments' => [
         'purpose' => 'Every re-image and capture with its state, newest first.',
         'actions' => ['Filter by state.', 'Open a deployment for its timeline, the WinPE report and Cancel.'],
-        'sees' => ['Per deployment: computer, image version or capture, state (downloading, downloaded, arming, restarting into WinPE, back, done, failed, stalled, canceled), when it was requested and when it starts.'],
+        'sees' => [
+            'In Modern view: a glass head with the page title, a setup pipeline with one lit next step, image discs, a departures board of re-images, a flight tracker for one deployment, and a readiness gauge.',
+            'Per deployment: computer, image version or capture, state (downloading, downloaded, arming, restarting into WinPE, back, done, failed, stalled, canceled), when it was requested and when it starts.',
+        ],
         'know' => [
             '"Stalled" means the PC did not come back within 6 hours after it restarted into WinPE: someone has to look at it (logs in \\DMSRecovery\\logs on the PC).',
             'A PC that failed before its disk was cleared keeps its old Windows.',
@@ -107,7 +117,10 @@ return [
     'admin.imaging.deployments.show' => [
         'purpose' => 'One re-image or capture: where it is, and what the WinPE runner did.',
         'actions' => ['Cancel it while the PC has not restarted into WinPE yet (an armed PC is told to withdraw the request).'],
-        'sees' => ['The timeline (requested, downloaded, armed, back, finished), the name given back, the domain join, the error if any, and every step of the WinPE report.'],
+        'sees' => [
+            'In Modern view: a glass head with the page title, a setup pipeline with one lit next step, image discs, a departures board of re-images, a flight tracker for one deployment, and a readiness gauge.',
+            'The timeline (requested, downloaded, armed, back, finished), the name given back, the domain join, the error if any, and every step of the WinPE report.',
+        ],
         'know' => ['After the PC restarted into WinPE it can no longer be canceled.'],
         'related' => [['Deployments', 'admin.imaging.deployments']],
     ],
@@ -119,7 +132,10 @@ return [
             'Turn on automatic replacement: a weekday (or every day), a start time and how many PCs per window.',
             'Re-image now opens the deploy page for the target version; Remove changes no computer.',
         ],
-        'sees' => ['Per group: the target version and every PC with the version it runs, up to date, being re-imaged, different image, or why it cannot be re-imaged.'],
+        'sees' => [
+            'In Modern view: you see a disc label with the image name, a timeline of version cards (or lab, stick and key cards) with meters and capsule actions, and folding glass sheets for the forms.',
+            'Per group: the target version and every PC with the version it runs, up to date, being re-imaged, different image, or why it cannot be re-imaged.',
+        ],
         'know' => ['Which version a PC runs comes from the marker DMS writes when it re-images it; PCs installed another way show "not imaged by DMS".'],
         'related' => [['Deployments', 'admin.imaging.deployments'], ['Groups', 'admin.groups']],
     ],
@@ -131,7 +147,10 @@ return [
             'Download the configuration (a new enrollment token each time) and the kit tool, then build the stick on a Windows PC with the ADK.',
             'Revoke a kit to stop its sticks from enrolling PCs.',
         ],
-        'sees' => ['Each kit with its image, group, name pattern, how many PCs it enrolled and until when it is valid.'],
+        'sees' => [
+            'In Modern view: you see a disc label with the image name, a timeline of version cards (or lab, stick and key cards) with meters and capsule actions, and folding glass sheets for the forms.',
+            'Each kit with its image, group, name pattern, how many PCs it enrolled and until when it is valid.',
+        ],
         'know' => [
             'The configuration file contains an enrollment token: keep it like a password, and revoke the kit when a stick is lost.',
             'Without unattended wiping, someone at the PC types the number of the disk to erase.',
@@ -146,7 +165,10 @@ return [
             'Install a sealed agent on a fresh reference PC with the shown commands (installer with -Sealed), or seal an enrolled reference PC from here.',
             'Show the token again for another reference PC, or revoke the profile to stop every image that carries it.',
         ],
-        'sees' => ['Each profile with its group, how many PCs enrolled with it, until when it is valid and its state.'],
+        'sees' => [
+            'In Modern view: you see a disc label with the image name, a timeline of version cards (or lab, stick and key cards) with meters and capsule actions, and folding glass sheets for the forms.',
+            'Each profile with its group, how many PCs enrolled with it, until when it is valid and its state.',
+        ],
         'know' => [
             'The sealed agent stays silent on the reference PC; it enrols only after sysprep /generalize gave Windows a new identity and setup finished.',
             'The token is inside every image sealed with it: anyone with the image can enrol PCs into the group until the profile expires or is revoked.',
@@ -159,7 +181,10 @@ return [
     'admin.imaging.readiness' => [
         'purpose' => 'What still keeps Imaging a pilot, measured from this installation\'s own records.',
         'actions' => ['Read each line: "Not yet" shows what is missing, with the numbers behind it.'],
-        'sees' => ['Ten criteria with Met or Not yet and the evidence: boot environment, approved version, re-images on a virtual and a physical PC, domain rejoin, capture, USB kit, failure rate, nothing stalled, HTTPS.'],
+        'sees' => [
+            'In Modern view: a glass head with the page title, a setup pipeline with one lit next step, image discs, a departures board of re-images, a flight tracker for one deployment, and a readiness gauge.',
+            'Ten criteria with Met or Not yet and the evidence: boot environment, approved version, re-images on a virtual and a physical PC, domain rejoin, capture, USB kit, failure rate, nothing stalled, HTTPS.',
+        ],
         'know' => ['DMS never decides by itself that Imaging is ready: a person does, once every criterion holds.'],
         'related' => [['Deployments', 'admin.imaging.deployments']],
     ],

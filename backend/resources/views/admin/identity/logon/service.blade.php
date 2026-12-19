@@ -2,6 +2,10 @@
     <div class="space-y-5" data-logon-service>
         @include('admin.identity.logon.partials.subnav', ['title' => 'Windows sign-in service', 'description' => 'The built-in service and its health', 'icon' => 'server'])
 
+        @include('partials.modern-desk.directory-kit')
+        @include('partials.modern-desk.logon-service')
+
+        <div class="space-y-5" data-dir-classic>
         <div class="grid gap-3 md:grid-cols-4">
             <x-ui.stat label="Service" icon="server" :value="$enabled ? 'Enabled' : 'Disabled'" :tone="$enabled ? null : 'warning'" />
             <x-ui.stat label="Version" icon="list-checks" :value="$svc?->version ?: '-'" />
@@ -152,5 +156,6 @@
                 </form>
             </x-ui.card>
         @endif
+        </div>
     </div>
 </x-admin-layout>

@@ -12,10 +12,13 @@
             : ($form?->exceptions ?? []);
         $conds = array_pad($conds, max(4, count($conds) + 1), ['attribute' => '', 'op' => 'equals', 'value' => '']);
         $excs = array_pad($excs, max(2, count($excs) + 1), ['attribute' => '', 'op' => 'equals', 'value' => '']);
-        $describe = fn (array $c) => $c['attribute'].' '.($opLabels[$c['op']] ?? $c['op']).' '.$c['value'];
+        $describe = fn (array $c) => new \Illuminate\Support\HtmlString('<span translate="no">'.e($c['attribute']).'</span> <span>'.e($opLabels[$c['op']] ?? $c['op']).'</span> <span translate="no">'.e($c['value']).'</span>');
     @endphp
     <div class="space-y-5" data-role-rules>
         @include('admin.identity.logon.partials.subnav', ['title' => 'Role rules', 'description' => 'OU and security groups per role in Samba AD', 'icon' => 'users'])
+        @include('partials.modern-desk.directory-kit')
+        @include('partials.modern-desk.logon-roles')
+        <div class="space-y-5" data-dir-classic>
 
         @php
             $ruleCounts = ['active' => 0, 'waiting' => 0];
@@ -46,8 +49,8 @@
                                     @if ($rule->description)<br><span class="ds-help" translate="no">{{ $rule->description }}</span>@endif</td>
                                 <td class="text-xs">
                                     <span>{{ ($rule->conditions['match'] ?? 'all') === 'any' ? 'Any of:' : 'All of:' }}</span>
-                                    <ul>@foreach ($rule->conditions['conditions'] ?? [] as $c)<li translate="no">{{ $describe($c) }}</li>@endforeach</ul>
-                                    @if (! empty($rule->exceptions))<span>Except:</span><ul>@foreach ($rule->exceptions as $c)<li translate="no">{{ $describe($c) }}</li>@endforeach</ul>@endif
+                                    <ul>@foreach ($rule->conditions['conditions'] ?? [] as $c)<li>{{ $describe($c) }}</li>@endforeach</ul>
+                                    @if (! empty($rule->exceptions))<span>Except:</span><ul>@foreach ($rule->exceptions as $c)<li>{{ $describe($c) }}</li>@endforeach</ul>@endif
                                 </td>
                                 <td class="text-xs">
                                     @if ($rule->target_ou)<div>OU: <code translate="no">{{ $rule->target_ou }}</code></div>@endif
@@ -201,5 +204,6 @@
                 </table>
             </div>
         </x-ui.card>
+        </div>
     </div>
 </x-admin-layout>

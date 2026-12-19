@@ -14,6 +14,7 @@ return [
             'The workflow panel under the header suggests the next page to visit; it only shows links you have permission for.',
         ],
         'sees' => [
+            'In Modern view: a stage dial at the top (Detect to Control) showing where you are; on Approvals, one card per waiting request with a filling time ring and Approve/Reject buttons.',
             'Header chips: average health score of the fleet, number of devices needing attention, and the stale threshold in minutes.',
             'Summary cards: Healthy Devices, Needs Review (warning plus degraded plus critical), Critical Devices, Pending Actions (approvals and remediation plans waiting).',
             'Health bands: Healthy, Warning, Degraded, Critical, each with a device count. Critical and degraded are the ones to look at first.',
@@ -88,6 +89,7 @@ return [
             'Telemetry Detail (header button and link): opens the stored telemetry of this device.',
         ],
         'sees' => [
+            'In Modern view: a stage dial at the top (Detect to Control) showing where you are; on Approvals, one card per waiting request with a filling time ring and Approve/Reject buttons.',
             'Stat tiles: Device name, Health score, Risk score and number of Open Findings.',
             'Current Incident: the title and summary of the open correlated incident, or a note that the device has none.',
             'Finding list under the incident: each finding summary with its severity.',
@@ -112,6 +114,7 @@ return [
             'Open Incidents (in the Current risk queue): opens the incident list.',
         ],
         'sees' => [
+            'In Modern view: a stage dial at the top (Detect to Control) showing where you are; on Approvals, one card per waiting request with a filling time ring and Approve/Reject buttons.',
             'Header chips: average fleet risk, latest risk update and the stale threshold.',
             'Summary cards: Open Findings, High Priority (high and critical findings), Devices At Risk, Data Gaps (stale plus missing risk scores).',
             'Risk review checklist: a four step reminder (check freshness, start with high and critical, open the device, move to approvals or remediation).',
@@ -139,6 +142,7 @@ return [
             'Open timeline (on each incident): shows the ordered events of that incident.',
         ],
         'sees' => [
+            'In Modern view: a stage dial at the top (Detect to Control) showing where you are; on Approvals, one card per waiting request with a filling time ring and Approve/Reject buttons.',
             'Summary cards: Open Incidents, Critical, Timelines Built (tracked timeline events) and Open Findings that may feed incidents.',
             'Simple incident workflow: start with critical incidents, read the summary, open the timeline, then move to remediation if needed.',
             'Incident queue: title, severity, status, a plain-language summary, confidence and when it was opened.',
@@ -187,6 +191,7 @@ return [
             'Header buttons Open Risk, Open Approvals and Open Remediation, and the links in the side panel, jump to those pages.',
         ],
         'sees' => [
+            'In Modern view: a stage dial at the top (Detect to Control) showing where you are; on Approvals, one card per waiting request with a filling time ring and Approve/Reject buttons.',
             'Header chips: message count, open incidents, pending approvals, and Rule-based mode when no AI model is configured.',
             'Summary cards: sessions in the last 24 hours, stored messages, devices with scores, open findings.',
             'Active scope line: the device, group, package or Fleet scope the chat is using.',
@@ -216,6 +221,7 @@ return [
             'Decide on the change ticket / Decided in: requests with their own decision flow (Helpdesk changes, protection, privileged policies and jobs, Directory and Automation requests) are decided on their own page, which the row names or links to.',
         ],
         'sees' => [
+            'In Modern view: a stage dial at the top (Detect to Control) showing where you are; on Approvals, one card per waiting request with a filling time ring and Approve/Reject buttons.',
             'Metric cards at the top: live counts from Endpoint Intelligence.',
             'Table columns: Request (type and reason), Risk level, Status, Expires (time left or none) and Action.',
             'The latest 40 requests, waiting ones first. Only pending rows that can be decided here show buttons; other rows are history.',
@@ -247,6 +253,7 @@ return [
             'Header buttons: Open Approvals, Action History, Risk and Autonomy.',
         ],
         'sees' => [
+            'In Modern view: a stage dial at the top (Detect to Control) showing where you are; on Approvals, one card per waiting request with a filling time ring and Approve/Reject buttons.',
             'Summary cards: Plans Total, Pending Approval, Executing, Rollbacks Available.',
             'Plan card: plan ID, status badge, risk level, number of actions and targets, age, and a Next Step hint.',
             'Status colors: amber is pending approval, blue is queued or running, green is approved or validated, red is failed or rejected.',
@@ -275,6 +282,7 @@ return [
             'View evidence (on a result): expands the evidence stored with the result.',
         ],
         'sees' => [
+            'In Modern view: a stage dial at the top (Detect to Control) showing where you are; on Approvals, one card per waiting request with a filling time ring and Approve/Reject buttons.',
             'Summary cards: Completed Actions, Failed Actions, Rollback Records and Successful Results.',
             'Execution Results: action ID, status, job ID, exit code and when it finished.',
             'Rollback Records: the rollback action type, the result it belongs to, its status, age and the arguments used.',
@@ -302,6 +310,7 @@ return [
             'Header buttons: Open Remediation, Approvals, Action History and Ask AI Assistant.',
         ],
         'sees' => [
+            'In Modern view: a stage dial at the top (Detect to Control) showing where you are; on Approvals, one card per waiting request with a filling time ring and Approve/Reject buttons.',
             'Summary cards: Policies Total, Active Policies, Global Policies, Queued Remediation.',
             'Level guide: Off means no autonomous action. Advisory means recommend only, the operator decides. Semi Auto lets some actions progress with tighter controls. Auto lets the platform act within the policy.',
             'Current Policies: scope and ID, level, active or inactive, max parallel actions and last update.',
@@ -523,6 +532,7 @@ return [
             'Available actions: the list of step actions you can use, shown next to the editor.',
         ],
         'sees' => [
+            'In Modern view: the maintenance schedule form previews the window on a 24-hour track with a calendar and the first windows; the workflow pages draw the flow of the definition as cards you can move or remove.',
             'Available actions list: each action key, its risk (read or change) and a description.',
             'Value placeholders: steps.STEP_ID.FIELD, trigger.data.device_id and run.id can be used inside values.',
             'Error box: if the definition is not accepted, the reasons are shown above the form.',
@@ -549,6 +559,7 @@ return [
             'Save as new draft version: saves your JSON edits as a new version.',
         ],
         'sees' => [
+            'In Modern view: the maintenance schedule form previews the window on a 24-hour track with a calendar and the first windows; the workflow pages draw the flow of the definition as cards you can move or remove.',
             'Status and version, plus a note when it was drafted by AI or is pre-approved.',
             'Safety problems: a list of issues found in the definition that should be fixed before publishing.',
             'Definition (JSON): editable with the Edit automations permission, otherwise shown read-only.',
@@ -576,6 +587,7 @@ return [
             'Back to workflows: returns to the Automation page.',
         ],
         'sees' => [
+            'In Modern view: a topology map of your network (hub, switches, subnets), a radar of unknown devices, a rack of switches with port lights, a switchboard of remote sessions, an ID badge for your profile, a keychain for your security keys, and a vault for endpoint backups.',
             'Each row: workflow name, start time, how it was triggered, number of devices, and a dry run tag when it was a simulation.',
             'Status on the right: for example running, awaiting approval, succeeded, failed or canceled.',
         ],

@@ -7,8 +7,16 @@
     $flagValue = fn (string $key) => match ($filters[$key] ?? null) { '1', 'true' => '1', '0', 'false' => '0', default => '' };
     $bulkFilters = collect($filters)->only(['status', 'group_id', 'search'])->all();
 @endphp
+@include('partials.modern-desk.protection-volumes')
 <x-protection.page title="Protected drives" description="Restore status per drive" help="Whether each drive is restored at restart, as each PC last reported, now and for the next restart.">
-    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Volume totals">
+    @include('partials.modern-desk.protection-admin-strip', ['stats' => [
+        ['label' => 'Volumes reported', 'value' => number_format($totals['volumes']), 'hint' => 'on '.number_format($totals['devices']).' devices'],
+        ['label' => 'On in this session', 'value' => number_format($totals['protected_current']), 'tone' => 'ok', 'hint' => 'Engine confirmed, last report'],
+        ['label' => 'Off in this session', 'value' => number_format($totals['unprotected_current']), 'tone' => $totals['unprotected_current'] > 0 ? 'warn' : null, 'hint' => 'Engine confirmed, last report'],
+        ['label' => 'Change at next restart', 'value' => number_format($totals['convergence_pending']), 'tone' => $totals['convergence_pending'] > 0 ? 'warn' : null, 'hint' => 'Now and next restart differ'],
+        $driverFailed > 0 ? ['label' => 'Driver: protection failed', 'value' => number_format($driverFailed), 'tone' => 'bad', 'hint' => 'Native driver could not protect', 'href' => route('admin.protection.volumes', ['driver_state' => 'protection_failed'])] : null,
+    ]])
+    <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Volume totals" data-x-classic-rp>
         <x-protection.metric label="Volumes reported" :value="number_format($totals['volumes'])" :hint="'on '.number_format($totals['devices']).' devices'" />
         <x-protection.metric label="On in this session" :value="number_format($totals['protected_current'])" hint="Engine confirmed, last report" tone="emerald" />
         <x-protection.metric label="Off in this session" :value="number_format($totals['unprotected_current'])" hint="Engine confirmed, last report" tone="orange" />
@@ -19,7 +27,7 @@
         @endif
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm vol-filter" data-vol-filter>
         <form method="GET" action="{{ route('admin.protection.volumes') }}" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div>
                 <label for="v-search" class="pr-label">Search device</label>
@@ -80,7 +88,7 @@
         </form>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm vol-bay" data-vol-bay>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
             <x-ui.section title="Volumes" icon="hard-drive" />
             <p class="text-xs text-slate-500">@if ($volumes->total() > 0)Showing {{ $volumes->firstItem() }}-{{ $volumes->lastItem() }} of {{ number_format($volumes->total()) }}@else No volumes to show @endif</p>
@@ -98,7 +106,7 @@
 
                 @if ($can['manage'])
                     <input type="hidden" name="op" value="configure_volume">
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 vol-bulk" data-vol-bulk>
                         <p class="text-sm font-semibold text-slate-800">Change a volume on the selected devices</p>
                         <p class="mt-1 text-xs text-slate-500">Sends a configuration command that lists only the setting below. You review the exact devices before anything is sent. A device refuses an overlay change while its filter is active in the current session.</p>
                         <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -167,25 +175,26 @@
                     </div>
                 @endif
 
-                <div class="overflow-x-auto">
-                    <table class="pr-table min-w-[66rem]">
+                <div class="overflow-x-auto vol-wrap">
+                    <table class="pr-table min-w-[66rem] vol-table">
                         <thead>
                             <tr>
-                                @if ($can['manage'])<th class="w-8"><input type="checkbox" data-pr-select-all aria-label="Select all rows" class="rounded border-slate-300"></th>@endif
+                                @if ($can['manage'])<th class="w-8 vol-th-pick"><input type="checkbox" data-pr-select-all aria-label="Select all rows" class="rounded border-slate-300"><span class="mu-only vol-k">Select all rows</span></th>@endif
                                 <th>Device</th><th>Device status</th><th>Volume</th><th>Now</th><th>Next restart</th><th>Driver</th><th>File system</th><th>Free space</th><th>Overlay</th><th>Last report</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($volumes as $row)
-                                <tr data-volume-row="{{ $row['device_id'] }}:{{ $row['volume'] }}">
-                                    @if ($can['manage'])<td><input type="checkbox" name="device_ids[]" value="{{ $row['device_id'] }}" aria-label="Select {{ $row['hostname'] }}" class="rounded border-slate-300"></td>@endif
-                                    <td><a href="{{ route('admin.protection.devices.show', ['deviceId' => $row['device_id']]) }}" class="font-semibold text-slate-900 hover:underline">{{ $row['hostname'] }}</a></td>
-                                    <td><x-protection.status :status="$row['display_status']" /></td>
-                                    <td class="pr-mono text-xs font-semibold">{{ $row['volume'] ?? '?' }}</td>
+                                <tr data-volume-row="{{ $row['device_id'] }}:{{ $row['volume'] }}" data-state="{{ $row['display_status'] }}">
+                                    @if ($can['manage'])<td class="vol-c-pick"><input type="checkbox" name="device_ids[]" value="{{ $row['device_id'] }}" aria-label="Select {{ $row['hostname'] }}" class="rounded border-slate-300"></td>@endif
+                                    <td class="vol-c-dev"><a href="{{ route('admin.protection.devices.show', ['deviceId' => $row['device_id']]) }}" class="font-semibold text-slate-900 hover:underline">{{ $row['hostname'] }}</a></td>
+                                    <td class="vol-c-status"><x-protection.status :status="$row['display_status']" /></td>
+                                    <td class="pr-mono text-xs font-semibold vol-c-letter">{{ $row['volume'] ?? '?' }}</td>
                                     @php $stale = in_array($row['display_status'], ['offline', 'unknown'], true); @endphp
-                                    <td>{{ $onOff($row['protected_current']) }}@if ($stale)<p class="text-[11px] text-slate-500">last report</p>@endif</td>
-                                    <td>{{ $onOff($row['protected_next']) }}@if ($stale)<p class="text-[11px] text-slate-500">last report</p>@endif @if ($row['convergence_pending']) <x-protection.badge tone="amber">changes at restart</x-protection.badge>@endif</td>
-                                    <td>
+                                    <td class="vol-c-now" data-flag="{{ $row['protected_current'] === null ? '' : ($row['protected_current'] ? 'on' : 'off') }}"><span class="mu-only vol-k">Now</span>{{ $onOff($row['protected_current']) }}@if ($stale)<p class="text-[11px] text-slate-500">last report</p>@endif</td>
+                                    <td class="vol-c-next" data-flag="{{ $row['protected_next'] === null ? '' : ($row['protected_next'] ? 'on' : 'off') }}"><span class="mu-only vol-k">Next restart</span>{{ $onOff($row['protected_next']) }}@if ($stale)<p class="text-[11px] text-slate-500">last report</p>@endif @if ($row['convergence_pending']) <x-protection.badge tone="amber">changes at restart</x-protection.badge>@endif</td>
+                                    <td class="vol-c-driver">
+                                        <span class="mu-only vol-k">Driver</span>
                                         @if ($row['driver_state'])
                                             <x-protection.badge :tone="match ($row['driver_state']) { 'protected' => 'emerald', 'protection_failed' => 'rose', 'not_attached' => 'amber', default => 'slate' }" data-driver-state="{{ $row['driver_state'] }}">{{ str_replace('_', ' ', $row['driver_state']) }}</x-protection.badge>
                                             @if ($row['writes_failed'])<p class="text-[11px] text-rose-700">{{ number_format($row['writes_failed']) }} writes failed</p>@endif
@@ -194,16 +203,17 @@
                                             <span class="text-slate-400">{{ ProtectionFormat::EMPTY }}</span>
                                         @endif
                                     </td>
-                                    <td>{{ $row['filesystem'] ?? ProtectionFormat::EMPTY }}</td>
-                                    <td>
+                                    <td class="vol-c-fs"><span class="mu-only vol-k">File system</span>{{ $row['filesystem'] ?? ProtectionFormat::EMPTY }}</td>
+                                    <td class="vol-c-free">
+                                        <span class="mu-only vol-k">Free space</span>
                                         @if ($row['free_percent'] !== null)
                                             <x-protection.bar :percent="100 - $row['free_percent']" :tone="$row['free_percent'] < 10 ? 'rose' : 'sky'" :label="ProtectionFormat::bytes($row['free_bytes']).' free of '.ProtectionFormat::bytes($row['size_bytes'])" />
                                         @else
                                             <span class="text-slate-400">{{ ProtectionFormat::EMPTY }}</span>
                                         @endif
                                     </td>
-                                    <td>@if ($row['overlay_used_percent'] !== null)<x-protection.bar :percent="$row['overlay_used_percent']" :tone="match ($row['overlay_status']) { 'critical', 'exhausted' => 'rose', 'warning' => 'amber', default => 'sky' }" :label="ProtectionFormat::megabytes($row['overlay_used_mb']).' of '.ProtectionFormat::megabytes($row['overlay_max_mb'])" />@endif @if ($row['overlay_status'])<x-protection.badge :tone="match ($row['overlay_status']) { 'critical', 'exhausted' => 'rose', 'warning' => 'amber', default => 'slate' }">{{ $row['overlay_status'] }}</x-protection.badge>@else<span class="text-slate-400">{{ ProtectionFormat::EMPTY }}</span>@endif</td>
-                                    <td><x-protection.time :value="$row['reported_at']" /></td>
+                                    <td class="vol-c-overlay"><span class="mu-only vol-k">Overlay</span>@if ($row['overlay_used_percent'] !== null)<x-protection.bar :percent="$row['overlay_used_percent']" :tone="match ($row['overlay_status']) { 'critical', 'exhausted' => 'rose', 'warning' => 'amber', default => 'sky' }" :label="ProtectionFormat::megabytes($row['overlay_used_mb']).' of '.ProtectionFormat::megabytes($row['overlay_max_mb'])" />@endif @if ($row['overlay_status'])<x-protection.badge :tone="match ($row['overlay_status']) { 'critical', 'exhausted' => 'rose', 'warning' => 'amber', default => 'slate' }">{{ $row['overlay_status'] }}</x-protection.badge>@else<span class="text-slate-400">{{ ProtectionFormat::EMPTY }}</span>@endif</td>
+                                    <td class="vol-c-seen"><span class="mu-only vol-k">Last report</span><x-protection.time :value="$row['reported_at']" /></td>
                                 </tr>
                             @endforeach
                         </tbody>

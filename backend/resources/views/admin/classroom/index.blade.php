@@ -62,9 +62,9 @@
                         <x-ui.progress class="mt-1.5" :value="$onlineCount" :max="max(1, $links->count())" label="PCs online" :tone="$links->count() > 0 && $onlineCount === 0 ? 'warning' : 'success'" />
                     </div>
                     @if ($run)
-                        <p class="flex items-center gap-1.5 text-sm"><x-icon name="clock" :size="16" /> <span><strong translate="no">{{ $run->title }}</strong> <span>until</span> {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}</span></p>
+                        <p class="flex items-center gap-1.5 text-sm"><x-icon name="clock" :size="16" /> <span><strong translate="no">{{ $run->title }}</strong> <span>until</span> <span data-utc="{{ $run->ends_at->utc()->toIso8601String() }}" data-fmt="time">{{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}</span></span></p>
                     @elseif ($nextRun)
-                        <p class="flex items-center gap-1.5 text-sm text-slate-600"><x-icon name="calendar-clock" :size="16" /> <span><span>Next:</span> <span translate="no">{{ $nextRun->title }}, {{ $nextRun->starts_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</span></span></p>
+                        <p class="flex items-center gap-1.5 text-sm text-slate-600"><x-icon name="calendar-clock" :size="16" /> <span><span>Next:</span> <span translate="no">{{ $nextRun->title }}, <span data-utc="{{ $nextRun->starts_at->utc()->toIso8601String() }}" data-fmt="datetime">{{ $nextRun->starts_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</span></span></span></p>
                     @endif
                     <div>
                         @if ($canOpen)
@@ -86,4 +86,17 @@
             </div>
         @endforelse
     </section>
+@unless ($orgTz ?? false)
+    <script>
+        (function () {
+            // Same as the Bookings page: without an organization time zone, times are shown in the time zone of the browser.
+            function p(v) { return (v < 10 ? '0' : '') + v; }
+            document.querySelectorAll('[data-utc]').forEach(function (n) {
+                var d = new Date(n.getAttribute('data-utc')); if (isNaN(d)) { return; }
+                var t = p(d.getHours()) + ':' + p(d.getMinutes());
+                n.textContent = n.getAttribute('data-fmt') === 'time' ? t : d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + t;
+            });
+        })();
+    </script>
+    @endunless
 </x-classroom.page>

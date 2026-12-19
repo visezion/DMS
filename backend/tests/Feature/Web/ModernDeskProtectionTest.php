@@ -28,6 +28,8 @@ class ModernDeskProtectionTest extends TestCase
             $this->assertStringContainsString('data-count-group="'.$group.'"', $html);
             $this->assertStringContainsString('data-mu-ring="'.$group.'"', $html);
         }
+        $this->assertStringContainsString('data-mu-desk="protection-admin"', $html);
+        $this->assertStringContainsString('Next maintenance window', $html);
         $this->assertStringContainsString('mu-protection-control', $html);
         $this->assertStringContainsString('Restart PCs', $html);
         $this->assertStringContainsString('Get a recovery code', $html);

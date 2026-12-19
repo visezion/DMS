@@ -12,9 +12,10 @@
     @endphp
     <div class="space-y-5" data-gpo-show="{{ $guid }}">
         @include('admin.group-policy.partials.subnav', ['title' => $gpo?->name ?? (string) $guid, 'description' => 'One Group Policy object'])
+        @include('partials.modern-desk.gpo-show', ['gpo' => $gpo, 'links' => $links, 'tabs' => $tabs])
 
         @if ($gpo)
-            <div class="grid gap-3 md:grid-cols-4">
+            <div class="grid gap-3 md:grid-cols-4" data-gl-classic>
                 <x-ui.stat label="Computer part" :value="$gpo->computerEnabled() ? 'On' : 'Off'" :tone="$gpo->computerEnabled() ? 'success' : 'warning'" icon="monitor" />
                 <x-ui.stat label="User part" :value="$gpo->userEnabled() ? 'On' : 'Off'" :tone="$gpo->userEnabled() ? 'success' : 'warning'" icon="user-round" />
                 <x-ui.stat label="Version (computer / user)" :value="$gpo->computerVersion().' / '.$gpo->userVersion()" icon="hash" />
@@ -24,7 +25,7 @@
             @if ($gpo->otherSettings() !== [])<x-ui.alert tone="info">This GPO also holds {{ implode(', ', $gpo->otherSettings()) }}. DMS keeps them as they are and edits only registry-based settings.</x-ui.alert>@endif
         @endif
 
-        <x-ui.tabs label="GPO sections" :items="$tabs" />
+        <div data-gl-classic><x-ui.tabs label="GPO sections" :items="$tabs" /></div>
 
         @if ($tab === 'settings')
             @if ($conflicts !== [])
@@ -64,6 +65,8 @@
                     <p class="text-xs text-slate-500">Settings as read {{ $cache->read_at->diffForHumans() }}. @if ($canWrite)<form method="POST" action="{{ route('admin.gpo.settings.read', $guidUrl) }}" class="inline">@csrf<button type="submit" class="underline">Read again</button></form>@endif</p>
                 @endif
 
+                <div class="gl-pane" data-gl-pane="settings">
+                @include('partials.modern-desk.gpo-tab-settings')
                 <form method="POST" action="{{ route('admin.gpo.settings', $guidUrl) }}" class="space-y-5" data-gpo-settings-form>@csrf
                     <input type="hidden" name="base_version" value="{{ $cache->version_number }}">
                     @foreach ($categories as $catKey => $catLabel)
@@ -137,13 +140,17 @@
                     </x-ui.card>
 
                     @if ($editable)
-                        <div class="flex items-center gap-3"><x-ui.button type="submit" variant="primary" icon="circle-check">Save settings</x-ui.button><span class="text-xs text-slate-500">Only the differences are sent to the domain controller.</span></div>
+                        <div class="flex items-center gap-3 gl-applybar"><x-ui.button type="submit" variant="primary" icon="circle-check">Save settings</x-ui.button><span class="text-xs text-slate-500">Only the differences are sent to the domain controller.</span></div>
                     @endif
                 </form>
+                </div>
             @endif
         @endif
 
         @if ($tab === 'links')
+            <div class="gl-pane" data-gl-pane="links">
+            @include('partials.modern-desk.gpo-tab-links')
+            <div data-gl-classic>
             <x-ui.card title="Where this GPO is linked" description="Order 1 on a container wins when two GPOs there set the same thing. Enforced links also apply below containers that block inheritance." flush>
                 @if ($links === [])
                     <x-ui.empty icon="network" title="Not linked" text="This GPO applies nowhere until you link it to the domain or an OU." />
@@ -184,6 +191,7 @@
                     </table></div>
                 @endif
             </x-ui.card>
+            </div>
             @if ($canWrite && $gpo)
                 <x-ui.card title="Link to a container" icon="network">
                     <form method="POST" action="{{ route('admin.gpo.links.store') }}" class="grid gap-3 md:grid-cols-2" data-gpo-link-form>@csrf
@@ -194,17 +202,21 @@
                             </select>
                         </x-ui.field>
                         <div class="space-y-1 text-sm">
-                            <label class="block"><input type="checkbox" name="enforced" value="1"> Enforced (also applies where inheritance is blocked)</label>
-                            <label class="block"><input type="checkbox" name="disabled" value="1"> Link but keep turned off</label>
-                            <label class="block"><input type="checkbox" name="confirm_sensitive" value="1"> I understand that linking to the whole domain or the Domain Controllers OU affects every computer or every domain controller</label>
+                            <label class="block"><input type="checkbox" role="switch" name="enforced" value="1"> Enforced (also applies where inheritance is blocked)</label>
+                            <label class="block"><input type="checkbox" role="switch" name="disabled" value="1"> Link but keep turned off</label>
+                            <label class="block"><input type="checkbox" role="switch" name="confirm_sensitive" value="1"> I understand that linking to the whole domain or the Domain Controllers OU affects every computer or every domain controller</label>
                         </div>
                         <div class="md:col-span-2"><x-ui.button type="submit" variant="primary">Link</x-ui.button></div>
                     </form>
                 </x-ui.card>
             @endif
+            </div>
         @endif
 
         @if ($tab === 'status' && $gpo)
+            <div class="gl-pane" data-gl-pane="status">
+            @include('partials.modern-desk.gpo-tab-status')
+            <div class="space-y-5" data-gl-classic>
             <x-ui.card title="Computer and user parts" description="Turning a part off makes every PC skip it, wherever the GPO is linked. Faster than unlinking, and easy to undo.">
                 @if ($editable)
                     <form method="POST" action="{{ route('admin.gpo.status', $guidUrl) }}" class="flex flex-wrap items-end gap-4" data-gpo-status-form>@csrf
@@ -224,6 +236,8 @@
                     <div><dt class="text-xs uppercase text-slate-500">Directory entry</dt><dd><code class="break-all">{{ $gpo->dn }}</code></dd></div>
                 </dl>
             </x-ui.card>
+            </div>
+            <div class="gl-pn__actions space-y-5">
             @if ($canWrite)
                 <x-ui.card title="Export" icon="download" description="Download this GPO as a DMS file: its registry settings, which parts are on, its WMI filter and its security filtering (group names). Import it here or in another DMS. Links are not exported." data-gpo-export>
                     <x-ui.button :href="route('admin.gpo.export', $guidUrl)" icon="download">Download export file</x-ui.button>
@@ -249,17 +263,27 @@
                     </form>
                 </x-ui.card>
             @endif
+            </div>
+            </div>
         @endif
 
         @if ($tab === 'filtering' && $gpo)
+            <div class="gl-pane" data-gl-pane="filtering">
             @include('admin.group-policy.partials.filtering')
+            </div>
         @endif
 
         @if ($tab === 'history')
-            @include('admin.group-policy.partials.history-table', ['changes' => $history, 'actors' => \App\Models\User::query()->whereIn('id', $history->pluck('actor_user_id')->filter()->unique()->all())->pluck('name', 'id')])
+            @php $historyActors = \App\Models\User::query()->whereIn('id', $history->pluck('actor_user_id')->filter()->unique()->all())->pluck('name', 'id'); @endphp
+            @include('partials.modern-desk.gpo-tab-history', ['actors' => $historyActors])
+            <div data-gl-classic>
+            @include('admin.group-policy.partials.history-table', ['changes' => $history, 'actors' => $historyActors])
+            </div>
         @endif
 
         @if ($tab === 'pcs')
+            @include('partials.modern-desk.gpo-tab-pcs')
+            <div data-gl-classic>
             <x-ui.card title="PCs that reported this GPO" description="From the latest Group Policy report of each PC (agent 1.7.9 or newer). Ask a PC for a new report from its page." flush>
                 @if ($reports->isEmpty())
                     <x-ui.empty icon="monitor" title="No PC has reported this GPO yet" text="Reports arrive daily, or open a PC and choose Collect report." />
@@ -279,6 +303,7 @@
                     </table></div>
                 @endif
             </x-ui.card>
+            </div>
         @endif
     </div>
 </x-admin-layout>

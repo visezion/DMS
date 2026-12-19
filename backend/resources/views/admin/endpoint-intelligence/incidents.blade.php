@@ -46,7 +46,7 @@
         ])
 
         <section class="grid gap-5 xl:grid-cols-[0.85fr,1.15fr]">
-            <x-ui.card title="Simple incident workflow" description="How To Use This Page" icon="list-checks">
+            <x-ui.card data-ei-classic title="Simple incident workflow" description="How To Use This Page" icon="list-checks">
                 <ol class="ds-steps">
                     <x-ui.step number="1" state="current" title="Start with critical incidents">Those incidents usually represent the fastest path to real risk or production impact.</x-ui.step>
                     <x-ui.step number="2" title="Read the summary first">The summary explains the event in plain language before you open the full timeline.</x-ui.step>

@@ -1,5 +1,8 @@
 <x-assets.page title="Asset register" description="Every device and piece of equipment" help="Every device and piece of equipment with its tag, owner, location, purchase and warranty data. Managed computers appear here by themselves from the agent inventory.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    {{-- Modern view only: the tag shelf (partials/modern-desk/assets-register); it hides the two classic blocks marked data-areg-classic. --}}
+    @include('partials.modern-desk.assets-kit')
+    @include('partials.modern-desk.assets-register')
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-areg-classic>
         <form method="get" class="flex flex-wrap items-end gap-2" data-asset-filter>
             <label class="text-xs text-slate-600">Search<input class="pr-field" name="q" value="{{ $q }}" placeholder="Tag, name, serial" maxlength="100"><span class="pr-hint block">Also searches model, person and room.</span></label>
             <label class="text-xs text-slate-600">Status
@@ -21,7 +24,7 @@
         </div>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-areg-classic>
         @if ($assets->isEmpty() && ($q !== '' || $status !== '' || $kind !== ''))
             <x-protection.empty title="No asset matches this filter">Clear the search or choose another status or kind.</x-protection.empty>
         @elseif ($assets->isEmpty())

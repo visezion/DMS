@@ -168,8 +168,8 @@ class OverviewBoardTest extends TestCase
         $this->assertStringContainsString('data-os="Windows 11"', $html);
         $this->assertStringContainsString('data-agent="1.15.12"', $html);
         $this->assertStringContainsString('cc-od--quarantined', $html);
-        $this->assertStringContainsString('>Physics lab</span>', $html);
-        $this->assertStringContainsString('>No group</span>', $html);
+        $this->assertStringContainsString('aria-label="Physics lab"', $html);
+        $this->assertStringContainsString('aria-label="No group"', $html);
         $this->assertStringContainsString('data-url="'.route('admin.groups.show', ['groupId' => $group->id]).'"', $html);
         $this->assertStringContainsString('data-url="'.route('admin.devices.show', ['deviceId' => $pc->id]).'"', $html);
     }
@@ -185,7 +185,7 @@ class OverviewBoardTest extends TestCase
 
         $this->assertMatchesRegularExpression('/data-gk="([^"]+)" data-state="on" data-name="ORBIT-PC-01"/', $html);
         preg_match('/data-gk="([^"]+)" data-state="on" data-name="ORBIT-PC-01"/', $html, $m);
-        $this->assertMatchesRegularExpression('/data-cc-ov-pick="'.preg_quote($m[1], '/').'"[^>]*>\s*<i class="cc-ov-sw"><\/i>\s*<span class="cc-ov-gname"\s+translate="no"\s+data-cc-ov-gname>Lab A<\/span>/', $html);
+        $this->assertMatchesRegularExpression('/class="cc-ov-group" data-gk="'.preg_quote($m[1], '/').'"[^>]*aria-label="Lab A"/', $html);
         $this->assertStringContainsString('data-url="'.route('admin.groups.show', ['groupId' => $a->id]).'"', $html);
     }
 
@@ -281,7 +281,7 @@ class OverviewBoardTest extends TestCase
         $this->device('ROOM-PC-BAD', 'quarantined');
 
         $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.devices'))->assertOk()->getContent();
-        $start = strpos($html, '<nav class="mu-devices-caps"');
+        $start = strpos($html, '<nav class="mu-dv-seg"');
         $caps = substr($html, $start, strpos($html, '</nav>', $start) - $start);
         $this->assertMatchesRegularExpression('/All statuses<\/span>\s*<strong translate="no">25<\/strong>/', $caps);
         $this->assertMatchesRegularExpression('/Offline<\/span>\s*<strong translate="no">23<\/strong>/', $caps);

@@ -7,8 +7,9 @@
 <x-printing.page :title="$editing ? 'Edit printer' : 'Add a printer'" description="Give the printer a name and tell DMS where it is.">
     <section class="ds-card p-5">
         <form method="post" action="{{ $editing ? route('admin.printing.printers.update', ['printerId' => $printer->id]) : route('admin.printing.printers.store') }}" class="grid gap-3 sm:grid-cols-2" data-printer-form>@csrf
+            @include('partials.modern-desk.printing-printer-form')
             <label class="text-xs">Name (also the printer name on the PC)<input name="name" value="{{ $v('name') }}" required maxlength="64" class="mt-1 w-full rounded {{ $bc('name') }} text-sm"><x-printing.field-error name="name" /></label>
-            <label class="text-xs">Kind
+            <label class="text-xs" data-pk-kind-field>Kind
                 <select name="kind" class="mt-1 w-full rounded border-slate-300 text-sm" data-kind>
                     <option value="ipp" @selected($kind === 'ipp')>IPP (CUPS queue or network printer)</option>
                     <option value="smb" @selected($kind === 'smb')>Shared on a Samba or Windows print server (SMB)</option>
@@ -51,7 +52,7 @@
                 <label class="text-xs">Port<input name="port" value="{{ $v('port', 9100) }}" inputmode="numeric" class="mt-1 w-full rounded {{ $bc('port') }} text-sm" @if ($kind !== 'tcpip') disabled @endif><x-printing.field-error name="port" /></label>
                 <label class="text-xs">Protocol
                     <select name="protocol" class="mt-1 w-full rounded {{ $bc('protocol') }} text-sm" @if ($kind !== 'tcpip') disabled @endif>
-                        <option value="raw" @selected($v('protocol', 'raw') === 'raw')>Raw (port 9100)</option>
+                        <option value="raw" @selected($v('protocol', 'raw') === 'raw')>Raw</option>
                         <option value="lpr" @selected($v('protocol', 'raw') === 'lpr')>LPR</option>
                     </select><x-printing.field-error name="protocol" /></label>
                 <label class="text-xs">LPR queue (LPR only)<input name="lpr_queue" value="{{ $v('lpr_queue') }}" maxlength="80" class="mt-1 w-full rounded {{ $bc('lpr_queue') }} text-sm" @if ($kind !== 'tcpip') disabled @endif><x-printing.field-error name="lpr_queue" /></label>
@@ -120,7 +121,7 @@
                     plain: 'The connection is not encrypted.',
                     name: '(printer name)', queue: '(queue name)', ippAddress: '(IPP address)', share: '(share name)', server: '(print server)',
                     loaded: 'Queue names loaded. Pick one or type your own.', readFail: 'DMS could not read the queues.',
-                    host: '(host name)', driver: '(driver name needed)', raw: 'Raw (port 9100)', lpr: 'LPR'
+                    host: '(host name)', driver: '(driver name needed)', raw: 'Raw', lpr: 'LPR', badTcp: 'Enter a valid host name or IPv4 address and a port from 1 to 65535 to see what the PC will receive.'
                 };
                 function fill(t) { var a = Array.prototype.slice.call(arguments, 1), i = 0; return t.replace(/%s/g, function () { return a[i++]; }); }
                 function preview() {
@@ -134,7 +135,13 @@
                         var s2 = val('connector_instance_id'), sh = val('queue_name');
                         text = fill(T.smb, name, (s2 && bases[s2] ? bases[s2].smb : '\\\\' + T.server + '\\') + (sh || T.share));
                     } else {
-                        text = fill(T.tcp, name, (val('host') || T.host) + ':' + (val('port') || '9100') + ' (' + (val('protocol') === 'lpr' ? T.lpr : T.raw) + ')', val('driver_name') || T.driver);
+                        var hostV = val('host'), portV = val('port') || '9100', portN = /^[0-9]{1,5}$/.test(portV) ? parseInt(portV, 10) : 0;
+                        var hostOk = hostV === '' || /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/.test(hostV);
+                        if (!hostOk || portN < 1 || portN > 65535) {
+                            form.querySelector('[data-preview-text]').textContent = T.badTcp;
+                            return;
+                        }
+                        text = fill(T.tcp, name, (hostV || T.host) + ':' + portN + ' (' + (val('protocol') === 'lpr' ? T.lpr : T.raw) + ')', val('driver_name') || T.driver);
                     }
                     form.querySelector('[data-preview-text]').textContent = text + '.' + (enc ? ' ' + enc : '');
                 }

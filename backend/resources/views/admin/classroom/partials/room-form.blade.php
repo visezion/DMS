@@ -20,6 +20,8 @@
         <div class="grid max-h-56 gap-1 overflow-y-auto sm:grid-cols-2">
             @foreach ($devices as $d)
                 @php $in = $pickedIds !== null ? in_array((string) $d->id, $pickedIds, true) : $members->has($d->id); $elsewhere = isset($taken[$d->id]) && ($room === null || $taken[$d->id] !== $room->id); @endphp
+                {{-- A PC in another room cannot be ticked here and is never sent: it is not listed, so a large fleet does not put every PC into every room form. --}}
+                @continue($elsewhere)
                 <label class="flex items-center gap-2 {{ $elsewhere ? 'text-slate-400' : 'text-slate-700' }}">
                     <input type="checkbox" name="device_ids[]" value="{{ $d->id }}" @checked($in) @disabled($elsewhere)>
                     <span translate="no">{{ $d->hostname }}</span>
@@ -27,6 +29,10 @@
                 </label>
             @endforeach
         </div>
+        @php $elsewhereCount = collect($taken)->filter(fn ($roomOfPc) => $room === null || $roomOfPc !== $room->id)->count(); @endphp
+        @if ($elsewhereCount > 0)
+            <p class="mt-2 text-xs text-slate-500" data-room-elsewhere><span translate="no">{{ $elsewhereCount }}</span> <span>{{ $elsewhereCount === 1 ? 'PC is in another room and is not listed here.' : 'PCs are in other rooms and are not listed here.' }}</span></p>
+        @endif
     </fieldset>
     <label class="text-xs text-slate-600 md:col-span-2">Notes<textarea class="pr-field w-full" name="notes" rows="2" maxlength="2000">{{ $pick('notes', $room->notes ?? '') }}</textarea></label>
     <div class="md:col-span-2"><button class="pr-btn pr-btn-primary" type="submit">Save room</button></div>

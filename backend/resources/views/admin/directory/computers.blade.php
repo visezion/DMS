@@ -1,7 +1,10 @@
 <x-admin-layout title="Computers" heading="Directory">
     @include('admin.directory.partials.subnav', ['title' => 'Computers', 'description' => 'Computers in your organization', 'help' => 'Computer objects of your organization. Linking one to an enrolled device ties the directory entry to the managed machine.'])
 
-    <div class="space-y-6">
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-computers')
+
+    <div class="space-y-6" data-dir-classic>
         <x-ui.card>
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <form method="GET" class="flex flex-wrap gap-2" role="search">
@@ -26,7 +29,7 @@
                             <td>
                                 @if($canManage)
                                     <form method="POST" action="{{ route('admin.directory.computers.link', $c->id) }}" class="flex flex-wrap gap-1">@csrf
-                                        <select name="device_id" class="ds-input" aria-label="Device for {{ $c->name }}"><option value="">(none)</option>@foreach($allDevices as $d)<option value="{{ $d->id }}" @selected($c->device_id === $d->id)>{{ $d->hostname }}</option>@endforeach</select>
+                                        <select name="device_id" class="ds-input" aria-label="Linked device"><option value="">(none)</option>@foreach($allDevices as $d)<option value="{{ $d->id }}" @selected($c->device_id === $d->id)>{{ $d->hostname }}</option>@endforeach</select>
                                         <x-ui.button type="submit" size="sm">Save</x-ui.button></form>
                                 @else{{ $devices[$c->device_id]->hostname ?? '-' }}@endif
                             </td>

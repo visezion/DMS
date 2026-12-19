@@ -68,4 +68,57 @@ class ModernDeskGroupsTest extends TestCase
         $this->assertStringContainsString('<h3>No groups yet</h3>', $html);
         $this->assertStringContainsString(route('admin.groups.create-page'), $html);
     }
+
+    public function test_cards_show_health_and_quick_actions_and_the_orbit_has_no_repeated_group_list(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $on = $this->makeDevice(['hostname' => 'HEALTH-ON-01']);
+        $group = $this->makeGroup([$on->id], 'Health Lab');
+
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.groups'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('class="mu-orbit__bar" role="img" aria-label="1 / 1" data-full="1"', $html);
+        $this->assertStringContainsString('href="'.route('admin.groups.show', $group->id).'#pcs"', $html);
+        $this->assertStringContainsString('data-mu-orbit-focus="'.$group->id.'"', $html);
+        // The orbit keeps its Selected panel but no longer repeats the groups as a list (the cards say it).
+        $this->assertStringContainsString('cc-ov-sel-h', $html);
+        $this->assertStringNotContainsString('data-cc-ov-glist', $html);
+
+        $tr = (string) $this->withSession(['locale' => 'tr'])->get(route('admin.groups'))->assertOk()->getContent();
+        $this->assertStringContainsString('Yörüngede göster', $tr);
+    }
+
+    public function test_group_page_has_a_hero_with_the_online_ring_and_keeps_its_delete_confirmation(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $on = $this->makeDevice(['hostname' => 'HERO-ON-01']);
+        $off = $this->makeDevice(['hostname' => 'HERO-OFF-02', 'status' => 'offline', 'last_seen_at' => now()->subDay()]);
+        $group = $this->makeGroup([$on->id, $off->id], 'Hero Lab');
+
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.groups.show', $group->id))->assertOk()->getContent();
+
+        $this->assertStringContainsString('mu-only mu-desk-gd', $html);
+        $this->assertStringContainsString('role="img" aria-label="1 / 2"', $html);
+        $this->assertStringContainsString('action="'.route('admin.groups.delete', $group->id).'" onsubmit="return confirm(', $html);
+        $this->assertStringContainsString('html[data-ui="modern"] [data-gd-classic] { display: none !important; }', $html);
+        $this->assertStringContainsString('action="'.route('admin.groups.members.add', $group->id).'"', $html);
+
+        $tr = (string) $this->withSession(['locale' => 'tr'])->get(route('admin.groups.show', $group->id))->assertOk()->getContent();
+        $this->assertStringContainsString('Bilgisayar ekle', $tr);
+        $this->assertStringContainsString('Son güncelleme', $tr);
+    }
+
+    public function test_create_page_keeps_its_form_and_gets_the_modern_sheet(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+
+        $html = (string) $this->withSession(['locale' => 'en'])->get(route('admin.groups.create-page'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('mu-only mu-desk-gc', $html);
+        $this->assertStringContainsString('action="'.route('admin.groups.create').'"', $html);
+        foreach (['name="name"', 'name="description"', 'name="mode" value="static"', 'name="mode" value="dynamic"', 'name="device_ids[]"', 'name="rule_attribute[]"'] as $field) {
+            $this->assertStringContainsString($field, $html);
+        }
+        $this->assertStringContainsString('html[data-ui="modern"] [data-gc-classic] { display: none !important; }', $html);
+    }
 }

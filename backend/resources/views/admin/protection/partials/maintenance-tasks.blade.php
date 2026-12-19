@@ -42,6 +42,6 @@
         @error('task_script')<p class="pr-error">{{ $message }}</p>@enderror
     </div>
 
-    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="task_inventory" value="1" class="mt-1 rounded border-slate-300" @checked(! empty($v['task_inventory']))><span>Refresh the software inventory at the end</span></label>
-    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="task_continue_on_error" value="1" class="mt-1 rounded border-slate-300" @checked(! empty($v['task_continue_on_error']))><span>Keep going when a task fails (otherwise the first failure stops the remaining tasks; the device is frozen again either way)</span></label>
+    <label class="flex items-start gap-2 text-sm ps-switch"><input type="checkbox" name="task_inventory" value="1" class="mt-1 rounded border-slate-300 mu-switch" @checked(! empty($v['task_inventory']))><span>Refresh the software inventory at the end</span></label>
+    <label class="flex items-start gap-2 text-sm ps-switch"><input type="checkbox" name="task_continue_on_error" value="1" class="mt-1 rounded border-slate-300 mu-switch" @checked(! empty($v['task_continue_on_error']))><span>Keep going when a task fails (otherwise the first failure stops the remaining tasks; the device is frozen again either way)</span></label>
 </fieldset>

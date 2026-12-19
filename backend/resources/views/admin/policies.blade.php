@@ -47,6 +47,10 @@
         @media (prefers-reduced-motion: reduce) { .pol-preset { transition: none; } }
     </style>
 
+    {{-- Modern view only: the policies as a rules deck (partials/modern-desk/policies-deck); it hides the classic header, numbers and list. --}}
+    @include('partials.modern-desk.policies-deck')
+
+    <div data-pol-classic>
     <x-ui.page-header title="Policies" description="Create and manage policies" help="Your policies first: open one to edit its versions and assign it to groups or PCs. Below, start a new policy from a ready-made preset or from scratch." icon="scroll-text">
         <x-ui.button variant="secondary" icon="layers" :href="route('admin.catalog')">Preset library</x-ui.button>
         <x-ui.button variant="primary" icon="plus" href="#create-policy" data-jump-create>New policy</x-ui.button>
@@ -58,10 +62,11 @@
         <x-ui.stat label="Assigned" :value="$totals['assigned']" icon="users" hint="Reach at least one group or PC" />
         <x-ui.stat label="Privileged" :value="$totals['privileged']" icon="shield-alert" :tone="$totals['privileged'] > 0 ? 'warning' : null" hint="Run as SYSTEM" />
     </section>
+    </div>
 
     <div class="policy-shell space-y-6">
         {{-- Your policies --}}
-        <section class="ds-card ds-card--flush" aria-labelledby="policies-title">
+        <section class="ds-card ds-card--flush" aria-labelledby="policies-title" data-pol-classic>
             <div class="ds-card__header">
                 <div class="min-w-0">
                     <h2 id="policies-title" class="ds-card__title"><x-icon name="scroll-text" :size="18" /><span>Your policies</span></h2>
@@ -79,7 +84,7 @@
                             <input id="policy-search" type="search" placeholder="Search name, slug, category" class="ds-input w-full" style="padding-left: 2.25rem">
                         </div>
                         <div class="flex flex-wrap gap-2" role="group" aria-label="Show policies by status">
-                            @foreach (['all' => 'All', 'active' => 'Active', 'draft' => 'Draft', 'disabled' => 'Disabled'] as $key => $label)
+                            @foreach (['all' => 'All', 'active' => 'Active', 'draft' => 'Draft', 'retired' => 'Retired'] as $key => $label)
                                 <button type="button" class="ds-chip-btn pol-filter" data-status-filter="{{ $key }}" aria-pressed="{{ $key === 'all' ? 'true' : 'false' }}">{{ $label }}</button>
                             @endforeach
                         </div>
@@ -241,6 +246,13 @@
 
     <script>
         (function () {
+            // A rejected create form reloads the page at the top: bring the form (and its error) into view.
+            @if ($errors->hasAny(['name', 'slug', 'category', 'priority', 'preset']))
+            window.addEventListener('load', function () {
+                const bad = document.querySelector('.create-policy-form .ds-error, .create-policy-form .is-invalid');
+                if (bad && bad.scrollIntoView) bad.scrollIntoView({ block: 'center' });
+            });
+            @endif
             const nameInput = document.getElementById('policy-name');
             const slugInput = document.getElementById('policy-slug');
             const categoryInput = document.querySelector('.create-policy-category');

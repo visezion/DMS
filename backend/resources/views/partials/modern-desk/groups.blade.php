@@ -31,7 +31,7 @@
             <h2>Groups</h2>
             <p>Each group is an orbit: every dot is one of its PCs, lit while it is online.</p>
         </div>
-        <a class="mu-orbits-cta" href="{{ route('admin.groups.create-page') }}"><x-icon name="plus" :size="16" /> <span>Create Group</span></a>
+        <a class="mu-orbits-cta" href="{{ route('admin.groups.create-page') }}"><x-icon name="plus" :size="16" /> <span>Create group</span></a>
         <ul class="mu-orbits-chips">
             <li><x-icon name="layers" :size="15" /> <strong translate="no">{{ $groups->total() }}</strong> <span>Groups</span></li>
             <li><x-icon name="monitor" :size="15" /> <strong translate="no">{{ $totals['members'] }}</strong> <span>PCs in groups</span></li>
@@ -119,17 +119,23 @@
                                 <span>No PCs yet</span>
                             @endif
                         </p>
+                        @if ($muEntry['members'] > 0)
+                            <span class="mu-orbit__bar" role="img" aria-label="{{ $muOn }} / {{ $muEntry['members'] }}" data-full="{{ $muOn === $muEntry['members'] ? 1 : 0 }}"><i style="width: {{ round($muOn / $muEntry['members'] * 100) }}%"></i></span>
+                        @endif
                         <ul class="mu-orbit__moons">
                             <li data-n="{{ $muEntry['policies'] }}"><x-icon name="shield-check" :size="14" /> <strong translate="no">{{ $muEntry['policies'] }}</strong> <span>Policies</span></li>
                             <li data-n="{{ $muEntry['packages'] }}"><x-icon name="package" :size="14" /> <strong translate="no">{{ $muEntry['packages'] }}</strong> <span>Packages</span></li>
                         </ul>
                         <div class="mu-orbit__foot">
                             <a class="mu-orbit__open" href="{{ route('admin.groups.show', $muGroup->id) }}"><span>Open group</span> <x-icon name="arrow-right" :size="15" /></a>
+                            <a class="mu-orbit__quick" href="{{ route('admin.groups.show', $muGroup->id) }}#pcs"><x-icon name="pencil" :size="14" /> <span>Manage members</span></a>
+                            @if (($fleetOrbit ?? null) !== null && $muEntry['members'] > 0)
+                                <button type="button" class="mu-orbit__quick mu-orbit__quick--icon" data-mu-orbit-focus="{{ $muGroup->id }}" aria-pressed="false" title="{{ \App\Support\Admin\UiText::t('Show on orbit') }}"><x-icon name="circle-dashed" :size="15" /><span class="sr-only">Show on orbit</span></button>
+                            @endif
                             <span class="mu-orbit__when" translate="no" title="{{ \App\Support\Admin\UiText::t('Updated') }}">{{ $muGroup->updated_at?->isoFormat('YYYY-MM-DD') }}</span>
                             <details class="mu-orbit__menu" data-mu-orbit-menu>
                                 <summary aria-label="{{ \App\Support\Admin\UiText::t('More actions') }}"><x-icon name="ellipsis-vertical" :size="17" /></summary>
                                 <div class="mu-orbit__menu-list">
-                                    <a href="{{ route('admin.groups.show', $muGroup->id) }}"><x-icon name="pencil" :size="15" /> <span>Manage members</span></a>
                                     <form method="POST" action="{{ route('admin.groups.delete', $muGroup->id) }}" data-confirm-message="{{ $muDeleteText->translatePlain('Delete group "'.$muGroup->name.'"? Members will be detached and cleanup jobs will be queued.', app()->getLocale())['text'] }}">
                                         @csrf
                                         @method('DELETE')
@@ -167,48 +173,49 @@
     {{-- Orbits replace the classic header, number cards, tools and list; pagination stays. --}}
     html[data-ui="modern"] [data-groups-classic] { display: none !important; }
 
-    html[data-ui="modern"] .mu-only.mu-desk-groups { display: grid !important; gap: 22px; margin-bottom: 16px; color: #f1f3f6; }
+    html[data-ui="modern"] .mu-only.mu-desk-groups { display: grid !important; gap: 22px; margin-bottom: 16px; color: var(--lg-text); font-family: var(--lg-font); }
     html[data-ui="modern"] .mu-desk-groups h2, html[data-ui="modern"] .mu-desk-groups h3 { margin: 0; color: #fff; letter-spacing: -.02em; }
     html[data-ui="modern"] .mu-desk-groups a:is(:link, :visited) { color: inherit; text-decoration: none; }
 
     {{-- Head: a big title, one line of glass chips, and Create --}}
     html[data-ui="modern"] .mu-orbits-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 20px; align-items: end; padding: 6px 4px 0; animation: mu-orbits-rise .6s cubic-bezier(.2, .8, .2, 1) backwards; }
-    html[data-ui="modern"] .mu-orbits-head__title h2 { font-size: clamp(2rem, 3.2vw, 2.9rem); font-weight: 700; line-height: 1.05; }
-    html[data-ui="modern"] .mu-orbits-head__title p { margin: 8px 0 0; font-size: 14.5px; color: rgba(255, 255, 255, .72); }
+    html[data-ui="modern"] .mu-orbits-head__title h2 { font-size: clamp(2.2rem, 3.6vw, 3.2rem); font-weight: 800; letter-spacing: -.035em; line-height: 1.02; }
+    html[data-ui="modern"] .mu-orbits-head__title p { margin: 8px 0 0; font-size: 15px; color: var(--lg-text-2); }
     html[data-ui="modern"] .mu-orbits-chips { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-    html[data-ui="modern"] .mu-orbits-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 99px; font-size: 13px; color: rgba(255, 255, 255, .86); border: 1px solid rgba(255, 255, 255, .15); border-top-color: rgba(255, 255, 255, .3); background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    html[data-ui="modern"] .mu-orbits-chips li { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 99px; font-size: 13px; color: var(--lg-text-2); border: 1px solid var(--lg-border); background: var(--lg-fill), var(--lg-tint); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); box-shadow: var(--lg-edge); }
     html[data-ui="modern"] .mu-orbits-chips strong { color: #fff; font-variant-numeric: tabular-nums; }
-    html[data-ui="modern"] .mu-orbits-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: rgba(255, 255, 255, .3); }
-    html[data-ui="modern"] :is(.mu-orbits-chips li[data-on="1"], .mu-orbit__live) .mu-orbits-dot:not([data-on="0"]) { background: #34d399; box-shadow: 0 0 10px rgba(52, 211, 153, .8); animation: mu-orbits-beat 2.4s ease-in-out infinite; }
-    @keyframes mu-orbits-beat { 50% { box-shadow: 0 0 2px rgba(52, 211, 153, .4); } }
-    html[data-ui="modern"] .mu-orbits-cta { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 99px; font-size: 14px; font-weight: 600; color: #fff !important; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .34); border-top-color: rgba(255, 255, 255, .65); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 10px 26px rgba(0, 0, 0, .25); transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), background .2s; }
-    html[data-ui="modern"] .mu-orbits-cta:hover { transform: translateY(-2px) scale(1.03); background: rgba(255, 255, 255, .28); }
+    html[data-ui="modern"] .mu-orbits-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--lg-text-3); }
+    html[data-ui="modern"] :is(.mu-orbits-chips li[data-on="1"], .mu-orbit__live) .mu-orbits-dot:not([data-on="0"]) { background: var(--lg-ok); animation: mu-orbits-beat 2.4s ease-in-out infinite; }
+    @keyframes mu-orbits-beat { 50% { opacity: .45; } }
+    html[data-ui="modern"] .mu-orbits-cta { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border-radius: 99px; font-size: 14.5px; font-weight: 600; color: var(--lg-on-light) !important; background: var(--lg-control-on); border: 0; box-shadow: 0 10px 26px rgba(0, 0, 0, .28); transition: transform .3s var(--lg-spring), filter .2s; }
+    html[data-ui="modern"] .mu-orbits-cta:hover { transform: translateY(-2px) scale(1.03); filter: brightness(1.05); } html[data-ui="modern"] .mu-orbits-cta:active { transform: scale(.97); } html[data-ui="modern"] .mu-desk-groups :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
     {{-- Tools: search, filter capsules and sort on one slim line --}}
     html[data-ui="modern"] .mu-orbits-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; animation: mu-orbits-rise .6s cubic-bezier(.2, .8, .2, 1) backwards .08s; }
     html[data-ui="modern"] .mu-orbits-search { position: relative; flex: 1 1 280px; display: flex; align-items: center; }
-    html[data-ui="modern"] .mu-orbits-search > .ds-icon { position: absolute; left: 14px; color: rgba(255, 255, 255, .7); pointer-events: none; }
-    html[data-ui="modern"] .mu-orbits-search input { width: 100%; height: 42px; padding: 0 16px 0 42px; border-radius: 99px; font-size: 14px; color: #fff; border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .07); outline: none; transition: border-color .2s, background .2s; }
-    html[data-ui="modern"] .mu-orbits-search input::placeholder { color: rgba(255, 255, 255, .55); }
-    html[data-ui="modern"] .mu-orbits-search input:focus { border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .12); }
-    html[data-ui="modern"] .mu-orbits-filter { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); }
-    html[data-ui="modern"] .mu-orbits-filter button { padding: 6px 13px; border-radius: 99px; font-size: 13px; color: rgba(255, 255, 255, .75); background: transparent; border: 0; cursor: pointer; transition: background .2s, color .2s; }
-    html[data-ui="modern"] .mu-orbits-filter button:hover { color: #fff; background: rgba(255, 255, 255, .08); }
-    html[data-ui="modern"] .mu-orbits-filter button[aria-pressed="true"] { color: #fff; background: rgba(255, 255, 255, .2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
-    html[data-ui="modern"] .mu-orbits-sort select { height: 42px; padding: 0 34px 0 16px; border-radius: 99px; font-size: 13px; color: #fff; border: 1px solid rgba(255, 255, 255, .18); background-color: rgba(255, 255, 255, .07); }
+    html[data-ui="modern"] .mu-orbits-search > .ds-icon { position: absolute; left: 15px; color: var(--lg-text-2); pointer-events: none; }
+    html[data-ui="modern"] .mu-orbits-search input { width: 100%; height: 44px; padding: 0 16px 0 44px; border-radius: 99px; font-size: 14.5px; color: var(--lg-text); border: 1px solid var(--lg-border); background: var(--lg-fill), var(--lg-tint); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); box-shadow: var(--lg-edge); outline: none; transition: border-color .2s; }
+    html[data-ui="modern"] .mu-orbits-search input::placeholder { color: var(--lg-text-3); }
+    html[data-ui="modern"] .mu-orbits-search input:focus { border-color: rgba(255, 255, 255, .55); }
+    html[data-ui="modern"] .mu-orbits-filter { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 99px; border: 1px solid var(--lg-border); background: var(--lg-control); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); }
+    html[data-ui="modern"] .mu-orbits-filter button { padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 500; color: var(--lg-text-2); background: transparent; border: 0; cursor: pointer; transition: background .3s var(--lg-spring), color .2s, transform .2s; } html[data-ui="modern"] .mu-orbits-filter button:active { transform: scale(.97); }
+    html[data-ui="modern"] .mu-orbits-filter button:hover { color: var(--lg-text); }
+    html[data-ui="modern"] .mu-orbits-filter button[aria-pressed="true"] { color: var(--lg-on-light); background: var(--lg-control-on); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+    html[data-ui="modern"] .mu-orbits-sort select { height: 44px; padding: 0 34px 0 18px; border-radius: 99px; font-size: 13.5px; color: var(--lg-text); border: 1px solid var(--lg-border); background-color: var(--lg-control); }
     html[data-ui="modern"] .mu-orbits-sort select option { color: #111; }
 
     {{-- The sky: one card per group --}}
     html[data-ui="modern"] .mu-orbits-sky { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 18px; }
     html[data-ui="modern"] .mu-orbit {
-        position: relative; display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 18px; align-items: center; padding: 16px 20px 16px 14px; border-radius: 26px;
-        border: 1px solid rgba(255, 255, 255, .15); border-top-color: rgba(255, 255, 255, .34); background: var(--mu-panel-fill);
-        -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 18px 44px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .14);
-        animation: mu-orbits-rise .7s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(.14s + var(--i, 0) * 80ms);
-        transition: transform .3s cubic-bezier(.3, 1.3, .5, 1), border-color .3s, box-shadow .3s;
+        position: relative; isolation: isolate; display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 18px; align-items: center; padding: 18px 22px 18px 16px; border-radius: var(--lg-r-xl);
+        border: 1px solid var(--lg-border); background: var(--lg-fill), var(--lg-tint);
+        -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); box-shadow: var(--lg-edge), var(--lg-shadow);
+        animation: mu-orbits-rise .7s var(--lg-spring) backwards; animation-delay: calc(.14s + var(--i, 0) * 80ms);
+        transition: transform .4s var(--lg-spring), box-shadow .3s;
     }
+    html[data-ui="modern"] .mu-orbit::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--lg-sheen); pointer-events: none; }
     html[data-ui="modern"] .mu-orbit[hidden] { display: none; }
-    html[data-ui="modern"] .mu-orbit:hover { transform: translateY(-4px); border-color: rgba(255, 255, 255, .38); box-shadow: 0 26px 56px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .25); }
+    html[data-ui="modern"] .mu-orbit:hover { transform: translateY(-4px); }
     @keyframes mu-orbits-rise { from { opacity: 0; transform: translateY(16px); } }
     html[data-ui="modern"] .mu-orbit__system { display: block; width: 168px; height: 168px; }
     html[data-ui="modern"] .mu-orbit__system svg, html[data-ui="modern"] svg.mu-orbit__system { width: 100%; height: 100%; overflow: visible; }
@@ -232,25 +239,25 @@
     html[data-ui="modern"] .mu-orbit__more { fill: rgba(255, 255, 255, .7); font-size: 11px; }
 
     html[data-ui="modern"] .mu-orbit__body { display: grid; gap: 8px; min-width: 0; }
-    html[data-ui="modern"] .mu-orbit__name { font-size: 1.3rem; font-weight: 700; color: #fff; line-height: 1.2; overflow-wrap: anywhere; }
+    html[data-ui="modern"] .mu-orbit__name { font-size: 1.4rem; font-weight: 800; letter-spacing: -.025em; color: var(--lg-text); line-height: 1.15; overflow-wrap: anywhere; }
     html[data-ui="modern"] .mu-orbit__name:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(255, 255, 255, .5); }
-    html[data-ui="modern"] .mu-orbit__desc { margin: -4px 0 0; font-size: 13.5px; color: rgba(255, 255, 255, .7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html[data-ui="modern"] .mu-orbit__desc { margin: -4px 0 0; font-size: 13.5px; color: var(--lg-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     html[data-ui="modern"] .mu-orbit__desc--none { font-style: italic; color: rgba(255, 255, 255, .5); }
     html[data-ui="modern"] .mu-orbit__live { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; color: rgba(255, 255, 255, .82); }
     html[data-ui="modern"] .mu-orbit__live strong { color: #fff; font-variant-numeric: tabular-nums; }
     html[data-ui="modern"] .mu-orbit__moons { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-    html[data-ui="modern"] .mu-orbit__moons li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 99px; font-size: 12.5px; color: rgba(255, 255, 255, .78); border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); }
+    html[data-ui="modern"] .mu-orbit__moons li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 99px; font-size: 12.5px; color: var(--lg-text-2); background: var(--lg-control); }
     html[data-ui="modern"] .mu-orbit__moons li[data-n="0"] { opacity: .6; }
     html[data-ui="modern"] .mu-orbit__moons strong { color: #fff; font-variant-numeric: tabular-nums; }
-    html[data-ui="modern"] .mu-orbit__foot { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
-    html[data-ui="modern"] .mu-orbit__open { display: inline-flex; align-items: center; gap: 7px; padding: 7px 15px; border-radius: 99px; font-size: 13.5px; font-weight: 600; color: #fff !important; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3); border-top-color: rgba(255, 255, 255, .55); transition: gap .25s, background .2s; }
-    html[data-ui="modern"] .mu-orbit__open:hover { gap: 12px; background: rgba(255, 255, 255, .26); }
-    html[data-ui="modern"] .mu-orbit__when { margin-left: auto; font-size: 12px; color: rgba(255, 255, 255, .55); font-family: var(--mu-mono); }
+    html[data-ui="modern"] .mu-orbit__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; } html[data-ui="modern"] .mu-orbit__bar { display: block; height: 5px; border-radius: 5px; background: var(--lg-control); overflow: hidden; } html[data-ui="modern"] .mu-orbit__bar i { display: block; height: 100%; border-radius: 5px; background: var(--lg-text-2); transform-origin: left; animation: mu-orbits-grow .9s var(--lg-spring) backwards .5s; } html[data-ui="modern"] .mu-orbit__bar[data-full="1"] i { background: var(--lg-ok); } @keyframes mu-orbits-grow { from { transform: scaleX(0); } }
+    html[data-ui="modern"] .mu-orbit__open { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border-radius: 99px; font-size: 13.5px; font-weight: 600; color: var(--lg-on-light) !important; background: var(--lg-control-on); transition: gap .25s, transform .2s; } html[data-ui="modern"] .mu-orbit__quick { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 99px; font-size: 13px; font-weight: 500; color: var(--lg-text) !important; background: var(--lg-control); border: 0; cursor: pointer; transition: background .2s, transform .2s; } html[data-ui="modern"] .mu-orbit__quick:hover, html[data-ui="modern"] .mu-orbit__quick[aria-pressed="true"] { background: rgba(255, 255, 255, .26); } html[data-ui="modern"] .mu-orbit__quick--icon { padding: 8px; } html[data-ui="modern"] .mu-orbit__open:active, html[data-ui="modern"] .mu-orbit__quick:active { transform: scale(.97); }
+    html[data-ui="modern"] .mu-orbit__open:hover { gap: 11px; }
+    html[data-ui="modern"] .mu-orbit__when { margin-left: auto; font-size: 12px; color: var(--lg-text-3); font-variant-numeric: tabular-nums; }
     html[data-ui="modern"] .mu-orbit__menu { position: relative; }
-    html[data-ui="modern"] .mu-orbit__menu > summary { list-style: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; color: #fff; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .06); }
+    html[data-ui="modern"] .mu-orbit__menu > summary { list-style: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; color: var(--lg-text); background: var(--lg-control); }
     html[data-ui="modern"] .mu-orbit__menu > summary::-webkit-details-marker { display: none; }
     html[data-ui="modern"] .mu-orbit__menu > summary:hover, html[data-ui="modern"] .mu-orbit__menu[open] > summary { background: rgba(255, 255, 255, .18); }
-    html[data-ui="modern"] .mu-orbit__menu-list { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30; min-width: 190px; padding: 6px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .2); background: var(--mu-menu, var(--mu-solid)); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); animation: mu-orbits-menu .18s ease; }
+    html[data-ui="modern"] .mu-orbit__menu-list { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30; min-width: 190px; padding: 6px; border-radius: var(--lg-r-md); border: 1px solid var(--lg-border); background: var(--lg-fill), rgba(20, 20, 24, .86); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); box-shadow: var(--lg-edge), var(--lg-shadow); animation: mu-orbits-menu .18s ease; }
     @keyframes mu-orbits-menu { from { opacity: 0; transform: translateY(6px) scale(.97); } }
     html[data-ui="modern"] .mu-orbit__menu-list :is(a, button) { display: flex; width: 100%; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 9px; font-size: 13.5px; color: #fff; background: transparent; border: 0; text-align: left; cursor: pointer; }
     html[data-ui="modern"] .mu-orbit__menu-list :is(a, button):hover { background: rgba(255, 255, 255, .12); }
@@ -259,7 +266,7 @@
     html[data-ui="modern"] .mu-orbits-none { margin: 0; padding: 30px; text-align: center; font-size: 14px; color: rgba(255, 255, 255, .7); }
 
     {{-- Empty: one lonely system and a way to start --}}
-    html[data-ui="modern"] .mu-orbits-empty { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: center; padding: 24px; border-radius: 26px; border: 1px solid rgba(255, 255, 255, .15); background: var(--mu-panel-fill); }
+    html[data-ui="modern"] .mu-orbits-empty { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: center; padding: 26px; border-radius: var(--lg-r-xl); border: 1px solid var(--lg-border); background: var(--lg-fill), var(--lg-tint); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); box-shadow: var(--lg-edge), var(--lg-shadow); }
     html[data-ui="modern"] .mu-orbits-empty .mu-orbit__system { width: 220px; height: 220px; }
     html[data-ui="modern"] .mu-orbits-empty__text { display: grid; gap: 10px; justify-items: start; }
     html[data-ui="modern"] .mu-orbits-empty__text p { margin: 0; color: rgba(255, 255, 255, .72); font-size: 14px; }
@@ -308,6 +315,14 @@
                 filters.forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
                 apply();
             });
+        });
+        // Show on orbit: light this group on the Fleet orbit above and scroll to it.
+        sky.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-mu-orbit-focus]');
+            if (!b || !window.muFleetOrbitFocus) { return; }
+            window.muFleetOrbitFocus(b.dataset.muOrbitFocus);
+            var o = document.getElementById('fleet-orbit');
+            if (o) { o.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); }
         });
         // One menu open at a time; a click elsewhere or Escape closes it.
         document.addEventListener('click', function (e) { sky.querySelectorAll('[data-mu-orbit-menu][open]').forEach(function (m) { if (!m.contains(e.target)) { m.removeAttribute('open'); } }); });

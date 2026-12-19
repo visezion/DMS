@@ -102,7 +102,11 @@
         ->values();
 @endphp
 
+{{-- Modern view: the Cortex dial replaces the workflow card below (partials/modern-desk/intelligence-shell); the card stays for the classic view. --}}
+@include('partials.modern-desk.intelligence-shell')
+
 @if ($currentGuide)
+<div data-ei-classic>
     <x-ui.card title="Endpoint Intelligence Workflow" description="Use the sidebar for navigation. Use this panel for guidance." icon="map" class="ei-smart-nav">
         <x-slot:actions>
             <span class="ds-chip" data-tone="info"><x-icon name="flag" :size="14" /><span>Current stage: {{ $currentGuide['stage'] }}</span></span>
@@ -121,4 +125,5 @@
             @endif
         </div>
     </x-ui.card>
+</div>
 @endif

@@ -104,7 +104,7 @@
         ])
 
         <section class="grid gap-4 xl:grid-cols-[1.1fr,0.9fr]">
-            <x-ui.card title="One simple flow for every plan" description="How To Use This Page" icon="list-checks">
+            <x-ui.card data-ei-classic title="One simple flow for every plan" description="How To Use This Page" icon="list-checks">
                 <ol class="ds-steps">
                     <x-ui.step number="1" state="current" title="Review">Open the plan card and confirm the target, risk, and actions.</x-ui.step>
                     <x-ui.step number="2" title="Decide">Validate first. Approve only if the plan is waiting for human review.</x-ui.step>

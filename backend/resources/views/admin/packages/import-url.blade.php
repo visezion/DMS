@@ -4,7 +4,9 @@
         $status = $import['status'] ?? null;
         $facts = $import['inspection'] ?? [];
     @endphp
-    <div class="space-y-5">
+    <div class="swi-page space-y-5">
+        {{-- Modern view: the guided import (its own title and three steps; the classic header is hidden there). --}}
+        @include('partials.modern-desk.software-import')
         <x-ui.page-header title="Import from URL" description="Paste an installer's download link" icon="download">
             <x-ui.button :href="route('admin.packages')" icon="package">Back to packages</x-ui.button>
         </x-ui.page-header>
@@ -57,7 +59,7 @@
             <form method="POST" action="{{ route('admin.packages.import.confirm', $import['id']) }}" class="rounded-2xl border border-slate-200 bg-white p-4 text-sm" data-import-confirm>
                 @csrf
                 <h3 class="font-semibold text-slate-900">Check, then create the package</h3>
-                <div class="mt-3 grid gap-3 md:grid-cols-3">
+                <div class="mt-3 grid gap-3 md:grid-cols-3 swi-group">
                     <div><label class="text-xs uppercase text-slate-500" for="ic-name">Name *</label><input id="ic-name" name="name" required maxlength="255" value="{{ old('name', $facts['name'] ?? '') }}" class="{{ $input }}"></div>
                     <div><label class="text-xs uppercase text-slate-500" for="ic-publisher">Publisher</label><input id="ic-publisher" name="publisher" maxlength="255" value="{{ old('publisher') }}" class="{{ $input }}"></div>
                     <div><label class="text-xs uppercase text-slate-500" for="ic-version">Version *</label><input id="ic-version" name="version" required maxlength="100" value="{{ old('version', $facts['version'] ?? '') }}" class="{{ $input }}"></div>

@@ -10,6 +10,7 @@ return [
             'Open "Sources and sign-in" to see or change connected directory servers and single sign-on.',
         ],
         'sees' => [
+            'In Modern view: contacts layout: tiles on the overview, contacts grouped by letter on People, folder cards for groups, machine cards for computers, and grouped settings rows for sources.',
             'People: the number of active people, plus how many are suspended or disabled.',
             'Groups: the number of groups and how many units they sit in.',
             'Computers: the number of directory computers and how many are linked to an enrolled device.',
@@ -35,6 +36,7 @@ return [
             'Units: create a unit (optionally inside another unit) or delete a unit that was created in DMS.',
         ],
         'sees' => [
+            'In Modern view: contacts layout: tiles on the overview, contacts grouped by letter on People, folder cards for groups, machine cards for computers, and grouped settings rows for sources.',
             'Columns: user name, name, department, unit, status and where the person comes from.',
             'Status badge: active (green), suspended (amber), disabled (gray), deleted (red).',
             'From: "DMS" means added here; "Directory server" means synchronized from an external directory.',
@@ -58,6 +60,7 @@ return [
             'Click a group name to open that group.',
         ],
         'sees' => [
+            'In Modern view: contacts layout: tiles on the overview, contacts grouped by letter on People, folder cards for groups, machine cards for computers, and grouped settings rows for sources.',
             'A yellow note when the person comes from a directory server. It also shows the last sync and how many syncs in a row did not find the person.',
             'The help text under the title shows the current status and since when.',
             'Groups: every group the person is in, including groups reached through nested groups.',
@@ -100,6 +103,7 @@ return [
             'For a dynamic group, set the rule: choose "all" or "any" must match, then up to two conditions (attribute, operator, value).',
         ],
         'sees' => [
+            'In Modern view: contacts layout: tiles on the overview, contacts grouped by letter on People, folder cards for groups, machine cards for computers, and grouped settings rows for sources.',
             'Columns: group, type, number of members and where it comes from.',
             'Static: you choose the members. Dynamic (rule): a rule fills the group automatically, for example department equals Science.',
             'From: "DMS" or "Directory server".',
@@ -121,6 +125,7 @@ return [
             'Click a member or a parent group to open it.',
         ],
         'sees' => [
+            'In Modern view: contacts layout: tiles on the overview, contacts grouped by letter on People, folder cards for groups, machine cards for computers, and grouped settings rows for sources.',
             'The help text under the title says static or dynamic and the total number of people, counting nested groups.',
             'Members: people, groups ("Group: ...") and computers ("Computer: ...").',
             '"Also a member of" lists groups that contain this group.',
@@ -143,6 +148,7 @@ return [
             'Add a computer: name, optional linked device and unit.',
         ],
         'sees' => [
+            'In Modern view: contacts layout: tiles on the overview, contacts grouped by letter on People, folder cards for groups, machine cards for computers, and grouped settings rows for sources.',
             'Columns: computer (with operating system), unit, status, linked device and where it comes from.',
             'Linked device: the managed machine this directory entry belongs to.',
         ],
@@ -163,6 +169,7 @@ return [
             'Save policy stores the sign-in and privileged access policy below.',
         ],
         'sees' => [
+            'In Modern view: contacts layout: tiles on the overview, contacts grouped by letter on People, folder cards for groups, machine cards for computers, and grouped settings rows for sources.',
             'Each source: name, type (directory server read-only sync, or single sign-on with OpenID Connect), state, last check time and last error.',
             'For a directory server: the result of the last sync (people, groups, computers) or why it stopped, and the preview details.',
             'For single sign-on: the redirect address to register at your identity provider.',
@@ -185,6 +192,7 @@ return [
             'Manage a local administrator account: pick a computer, give the account name and optionally how often to change (hours), then press "Start managing". Needs directory manage permission.',
         ],
         'sees' => [
+            'In Modern view: key cards or boarding passes with status, times and the approval buttons.',
             'Columns: computer, account, status, when the password was last changed and when the next change is due.',
             'Status: ok (green), pending or rotating (amber), failed (red) with the last error shown under it.',
             'A "Waiting for your decision" box with requests and the reason given.',
@@ -205,6 +213,7 @@ return [
             'Back to the list.',
         ],
         'sees' => [
+            'In Modern view: key cards or boarding passes with status, times and the approval buttons.',
             'The help text under the title: status, when it was last changed and the generation number.',
             'An amber box with the password after a successful reveal.',
             'Messages such as "No password is stored yet" or that your password was not accepted.',
@@ -245,6 +254,7 @@ return [
             'Make new recovery codes: enter your password and press the button.',
         ],
         'sees' => [
+            'In Modern view: a topology map of your network (hub, switches, subnets), a radar of unknown devices, a rack of switches with port lights, a switchboard of remote sessions, an ID badge for your profile, a keychain for your security keys, and a vault for endpoint backups.',
             'Registered keys with name, date added and when last used.',
             'The number of unused recovery codes.',
             'A yellow box with new recovery codes after they are made.',
@@ -504,6 +514,7 @@ return [
             'Disable MFA: enter your current password.',
         ],
         'sees' => [
+            'In Modern view: a topology map of your network (hub, switches, subnets), a radar of unknown devices, a rack of switches with port lights, a switchboard of remote sessions, an ID badge for your profile, a keychain for your security keys, and a vault for endpoint backups.',
             'Account card with your avatar, name and email.',
             'MFA badge: Enabled or Disabled, and a policy note that says whether MFA is required.',
             'Recovery codes in a yellow box, shown once after enabling.',

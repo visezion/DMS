@@ -8,7 +8,8 @@
             <p class="mt-1 text-xs">New addresses appear when the sweep finishes, usually within one or two minutes. This page refreshes by itself until then.</p>
         </div>
     @endif
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    @include('partials.modern-desk.network-subnets')
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-net-classic>
         @if ($stats->isEmpty())
             <p class="text-sm text-slate-600">No subnets yet.</p>
         @else
@@ -17,8 +18,8 @@
     </section>
     @foreach ($stats as $row)
         @php $s = $row['subnet']; @endphp
-        <details class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-subnet-edit="{{ $s->cidr }}">
-            <summary class="cursor-pointer text-sm font-semibold"><span translate="no">{{ $s->cidr }} {{ $s->name }}</span></summary>
+        <details class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-subnet-edit="{{ $s->cidr }}" id="subnet-{{ $s->id }}">
+            <summary class="cursor-pointer text-sm font-semibold"><span translate="no" data-net-classic>{{ $s->cidr }} {{ $s->name }}</span>@include('partials.modern-desk.network-subnet-summary', ['row' => $row])</summary>
             @if ($can['manage'])
                 <form method="post" action="{{ route('admin.network.subnets.update', ['subnetId' => $s->id]) }}" class="mt-3 grid gap-3 sm:grid-cols-4">@csrf
                     <div class="ds-field"><label class="ds-label">Name</label><input name="name" value="{{ $s->name }}" class="ds-input"></div>
@@ -52,7 +53,7 @@
         </details>
     @endforeach
     @if ($can['manage'])
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-net-sheet id="add-subnet">
             <h3 class="font-semibold text-slate-900">Add a subnet</h3>
             <form method="post" action="{{ route('admin.network.subnets.store') }}" class="mt-3 grid gap-3 sm:grid-cols-5">@csrf
                 <div class="ds-field"><label class="ds-label">Network (like 192.168.10.0/24)</label><input name="cidr" required value="{{ old('cidr') }}" class="ds-input @error('cidr') is-invalid @enderror"><x-ui.field-error name="cidr" /></div>

@@ -71,10 +71,10 @@ class InfrastructureFixesTest extends TestCase
         $this->actingAs($this->makeSuperAdmin());
         [$room, $devices] = $this->room('Lab 1', now()->subDay());
 
-        $this->post(route('admin.classroom.room.lock', ['roomId' => $room->id]), [])->assertSessionHas('classroom_note', 2)->assertSessionHas('status', 'Screen lock sent to 2 PC(s).');
+        $this->post(route('admin.classroom.room.lock', ['roomId' => $room->id]), [])->assertSessionHas('classroom_note', 2)->assertSessionHas('status', 'Screen lock sent to 2 PCs.');
         $this->post(route('admin.classroom.room.lock', ['roomId' => $room->id]), ['device_ids' => [$devices[0]->id]])->assertSessionHas('classroom_note', 1);
-        $page = $this->withSession(['classroom_note' => 2, 'status' => 'Screen lock sent to 2 PC(s).'])->get(route('admin.classroom.room', ['roomId' => $room->id]))->assertOk();
-        $page->assertSee('data-classroom-offline', false)->assertSee('2 PC(s) are offline.', false);
+        $page = $this->withSession(['classroom_note' => 2, 'status' => 'Screen lock sent to 2 PCs.'])->get(route('admin.classroom.room', ['roomId' => $room->id]))->assertOk();
+        $page->assertSee('data-classroom-offline', false)->assertSee('2 PCs are offline.', false);
         $page->assertSee('Restart all PCs of this room?', false)->assertSee('Restart the selected PCs?', false)->assertSee('Sign out all PCs of this room?', false);
 
         [$online] = $this->room('Lab 2');

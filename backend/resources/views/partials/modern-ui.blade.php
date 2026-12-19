@@ -43,6 +43,22 @@
         --mu-solid: rgba(50, 54, 66, .86); --mu-menu: rgba(40, 44, 54, .97);
         --mu-ease: cubic-bezier(.2, .8, .2, 1);
         --mu-r: 22px;
+        {{-- Liquid glass (the phone-OS look): a clear lens with a light rim, a soft sheen and depth. Every surface of the modern view
+             uses these, through the .mu-lg class or the tokens. Black-and-white only; color stays on status marks. --}}
+        --lg-fill: linear-gradient(145deg, rgba(255, 255, 255, calc(.11 + var(--mu-frost) * .12)), rgba(255, 255, 255, calc(.03 + var(--mu-frost) * .08)) 55%, rgba(255, 255, 255, calc(.06 + var(--mu-frost) * .10)));
+        --lg-tint: rgba(14, 14, 18, calc(.34 + var(--mu-frost) * .24));
+        --lg-blur: blur(calc(18px + var(--mu-frost) * 22px)) saturate(180%);
+        --lg-border: rgba(255, 255, 255, .2);
+        --lg-edge: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -1px 0 rgba(255, 255, 255, .1), inset 1px 0 0 rgba(255, 255, 255, .18), inset -1px 0 0 rgba(255, 255, 255, .08);
+        --lg-shadow: 0 18px 44px rgba(0, 0, 0, .32), 0 2px 8px rgba(0, 0, 0, .18);
+        --lg-sheen: linear-gradient(125deg, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, .06) 22%, rgba(255, 255, 255, 0) 45%, rgba(255, 255, 255, 0) 75%, rgba(255, 255, 255, .08) 100%);
+        --lg-r-xl: 34px; --lg-r-lg: 26px; --lg-r-md: 18px; --lg-r-sm: 12px;
+        --lg-spring: cubic-bezier(.32, .72, 0, 1);
+        --lg-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+        --lg-text: #f5f5f7; --lg-text-2: rgba(235, 235, 245, .72); --lg-text-3: rgba(235, 235, 245, .64);
+        --lg-sep: rgba(255, 255, 255, .12);
+        --lg-control: rgba(255, 255, 255, .14); --lg-control-on: #f5f5f7; --lg-on-light: #0b0b0f;
+        --lg-ok: #34d399; --lg-warn: #fbbf24; --lg-bad: #fb7185;
         --theme-page: transparent;
         --theme-sidebar: var(--mu-panel-fill);
         --theme-surface: var(--mu-panel-fill);
@@ -275,6 +291,10 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-hero { background: rgba(255, 255, 255, .06) !important; }
     {{-- Black-and-white: the tone strip on top of a hero is gray; the state is in its text and status dots. --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-hero::before { height: 2px; background: rgba(255, 255, 255, .35) !important; }
+    {{-- Liquid glass surface for any element: <div class="mu-lg">. The sheen sits behind the content. --}}
+    html[data-ui="modern"] .mu-lg { position: relative; isolation: isolate; background: var(--lg-fill), var(--lg-tint); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
+        border: 1px solid var(--lg-border); border-radius: var(--lg-r-lg); box-shadow: var(--lg-edge), var(--lg-shadow); color: var(--lg-text); }
+    html[data-ui="modern"] .mu-lg::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--lg-sheen); pointer-events: none; }
     html[data-ui="modern"] body.admin-layout-shell .ds-card__header { border-bottom-color: rgba(255, 255, 255, .07); padding: 13px 18px 11px; }
     html[data-ui="modern"] body.admin-layout-shell .ds-card__title { color: #fff; font-weight: 600; font-size: 14.5px; }
     html[data-ui="modern"] body.admin-layout-shell .ds-card__desc { color: #d6dde6; }
@@ -285,7 +305,10 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-stat::after { height: 2px; border-radius: 2px; left: 16px; right: 16px; }
     html[data-ui="modern"] body.admin-layout-shell a.ds-stat:hover { background: rgba(255, 255, 255, .11) !important; border-color: rgba(255, 255, 255, .34) !important; transform: translateY(-1px); }
     {{-- A section holding an open menu sits above the next one. --}}
-    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-card, .ds-hero, .bg-white):is(:focus-within, :has(details[open])) { position: relative; z-index: 7; }
+    {{-- Raise a card while it is in use. position is set with zero specificity (:where) so a sticky or fixed bar keeps its own
+         position: overriding it made sticky action bars jump away on mousedown and the click landed elsewhere. --}}
+    :where(html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-card, .ds-hero, .bg-white):is(:focus-within, :has(details[open]))) { position: relative; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-card, .ds-hero, .bg-white):is(:focus-within, :has(details[open])) { z-index: 7; }
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-table th, .ds-page th) { font-family: var(--mu-mono); font-size: 11px; font-weight: 600; text-transform: lowercase; letter-spacing: .04em; }
 
     {{-- ---- Tables, inputs, buttons, menus ------------------------------------------------------------------------------ --}}
@@ -485,6 +508,6 @@
         html[data-ui="modern"] body.admin-layout-shell .ds-main::before { display: none; }
     }
 </style>
-@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills', 'flow', 'clear-panels', 'menu-modes'] as $muArea)
+@foreach (['overview-people', 'devices-directory', 'intelligence-imaging', 'software-protection', 'settings-security', 'apps', 'motion', 'glass-icons', 'topbar-pills', 'flow', 'clear-panels', 'menu-modes', 'liquid-kit'] as $muArea)
     @include('partials.modern-ui.'.$muArea)
 @endforeach

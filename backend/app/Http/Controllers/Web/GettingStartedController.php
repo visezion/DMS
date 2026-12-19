@@ -44,7 +44,11 @@ class GettingStartedController extends Controller
         if ($found === null || $found['target'] === null) {
             return redirect()->route('admin.getting-started');
         }
-        $request->session()->put(self::RETURN_KEY, ['key' => $found['key'], 'title' => $found['title']]);
+        $request->session()->put(self::RETURN_KEY, [
+            'key' => $found['key'],
+            'title' => $found['title'],
+            'path' => trim((string) parse_url((string) $found['target'], PHP_URL_PATH), '/'),
+        ]);
 
         return redirect()->to($found['target']);
     }

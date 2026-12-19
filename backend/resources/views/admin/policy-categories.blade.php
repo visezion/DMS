@@ -6,7 +6,10 @@
         $totalPresets = (int) $categoryRows->sum(fn ($row) => (int) ($row['preset_count'] ?? 0));
         $inUseCount = $categoryRows->filter(fn ($row) => ((int) ($row['policy_count'] ?? 0) + (int) ($row['preset_count'] ?? 0)) > 0)->count();
     @endphp
-<div class="policy-cat-shell space-y-4">
+    {{-- Modern view only: the categories as an inset grouped list (partials/modern-desk/policies-categories); it hides the classic layout. --}}
+    @include('partials.modern-desk.policies-categories')
+
+<div class="policy-cat-shell space-y-4" data-pcat-classic>
         <x-ui.page-header title="Policy Categories" description="Organize policies by category" help="Organize policies and catalog presets under stable category paths, then rename or retire them safely." icon="layers">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
         </x-ui.page-header>

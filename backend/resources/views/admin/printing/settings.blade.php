@@ -1,4 +1,6 @@
 <x-printing.page title="Printing settings" description="Turn printing on and choose who manages printers">
+    @include('partials.modern-desk.printing-settings')
+    <div class="space-y-5" data-pk-classic>
     <x-ui.card title="Printing" icon="settings">
         <form method="post" action="{{ route('admin.printing.settings.update') }}" class="space-y-4" data-printing-settings>@csrf
             @if ($enablePending)<x-ui.alert tone="warning" data-enable-pending>The box below is ticked for you. Click Save to turn printing on.</x-ui.alert>@endif
@@ -38,4 +40,5 @@
             @if ($can['integrations'])<p class="mt-2"><x-ui.button size="sm" icon="plus" :href="route('admin.integrations.create', ['connector' => 'papercut', 'return' => 'printing-settings'])">Connect PaperCut</x-ui.button></p>@endif
         @endif
     </x-ui.card>
+    </div>
 </x-printing.page>

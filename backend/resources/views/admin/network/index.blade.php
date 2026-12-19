@@ -1,4 +1,6 @@
 <x-network.page title="Network overview" description="What the agents can see" help="What the computers running the DMS agent can see on the network. Nothing is scanned unless you turn a sweep on for a subnet.">
+    @include('partials.modern-desk.network-index')
+    <div class="space-y-5" data-net-classic>
     <section class="ds-stats" aria-label="Network summary">
         <div class="ds-stat" data-stat><p class="ds-stat__label"><x-icon name="network" :size="16" /><span>Subnets</span></p><p class="ds-stat__value" data-count-subnets>{{ $stats->count() }}</p></div>
         <div class="ds-stat" data-stat><p class="ds-stat__label"><x-icon name="globe" :size="16" /><span>Addresses seen</span></p><p class="ds-stat__value">{{ $addressCount }}</p></div>
@@ -30,11 +32,12 @@
         <x-slot:actions><x-ui.button variant="ghost" size="sm" icon="arrow-right" :href="route('admin.network.switches')">Switches and ports</x-ui.button></x-slot:actions>
         @forelse ($switches as $s)
             <p class="mt-2 text-sm"><a class="underline" href="{{ route('admin.network.switches.show', ['switchId' => $s->id]) }}">{{ $s->name }}</a> ({{ $s->address }}) &middot;
-                {{ $s->last_poll_status === 'ok' ? 'read '.$s->last_polled_at?->diffForHumans() : ($s->last_poll_status === 'failed' ? 'last read failed' : 'not read yet') }}</p>
+                @if ($s->last_poll_status === 'ok')<span>read</span> <span>{{ $s->last_polled_at?->diffForHumans() }}</span>@elseif ($s->last_poll_status === 'failed')<span>last read failed</span>@else<span>not read yet</span>@endif</p>
         @empty
             <x-ui.empty icon="server" title="No switches added." text="Add a switch to see which device is plugged into which port.">
                 <x-ui.button variant="primary" icon="plus" :href="route('admin.network.switches')">Add a switch</x-ui.button>
             </x-ui.empty>
         @endforelse
     </x-ui.card>
+    </div>
 </x-network.page>

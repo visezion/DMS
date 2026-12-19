@@ -51,8 +51,11 @@
         <a href="{{ route('admin.protection.devices') }}" class="pr-btn pr-btn-secondary">All computers</a>
     </x-slot:actions>
 
+    {{-- Modern view only: the machine bay hero (partials/modern-desk/protection-pc-device); it replaces the title row of the status card below. --}}
+    @include('partials.modern-desk.protection-pc-device')
+
     <section class="pr-status-card" data-tone="{{ $group }}" data-device-status-card data-status-group="{{ $group }}">
-        <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex flex-wrap items-start justify-between gap-3" data-pd-classic>
             <div class="min-w-0">
                 <p class="flex flex-wrap items-center gap-2"><x-protection.status :status="$status" />
                     <span class="text-xs text-slate-500"><span>{{ $device['online'] ? 'online' : 'offline' }}</span> · last seen <span>{{ ProtectionFormat::ago($device['last_seen_at']) ?? 'never' }}</span></span></p>

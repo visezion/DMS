@@ -154,9 +154,17 @@ class PatchController extends Controller
 
         try {
             $user = $this->user($request);
-            $run = $service->create($input, $user, $this->actorType($request), function () use ($request, $user): void {
-                // Only asked for when the run thaws protected PCs; a wrong password creates nothing.
+            // A password that was typed is always checked (the form asks for it on every run); a wrong one creates nothing.
+            $confirmed = false;
+            if ((string) $request->input('confirm_password', '') !== '') {
                 app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'patch.run.create', 'patch_run', 'new');
+                $confirmed = true;
+            }
+            $run = $service->create($input, $user, $this->actorType($request), function () use ($request, $user, $confirmed): void {
+                // Required when the run thaws protected PCs (and not yet checked above).
+                if (! $confirmed) {
+                    app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'patch.run.create', 'patch_run', 'new');
+                }
             });
         } catch (PatchException $e) {
             // withInput(): the form keeps what was typed (a ring form with a wrong number used to come back empty).

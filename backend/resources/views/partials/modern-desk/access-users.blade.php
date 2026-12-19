@@ -20,20 +20,19 @@
             </g>
         </svg>
         <div class="mu-ubh__title">
-            <h2>Badge wall</h2>
             <p>Everyone who can sign in wears a badge. Tilt one, then flip it open to edit the account.</p>
         </div>
         <div class="mu-ubh__actions">
-            <button type="button" class="mu-ubh__cta" data-open-access-user-modal><x-icon name="plus" :size="16" /> <span>Add User</span></button>
-            <a class="mu-ubh__ghost" href="{{ route('admin.access.roles') }}"><x-icon name="shield-check" :size="16" /> <span>Open Roles</span></a>
+            <button type="button" class="mu-ubh__cta" data-open-access-user-modal><x-icon name="plus" :size="16" /> <span>Add user</span></button>
+            <a class="mu-ubh__ghost" href="{{ route('admin.access.roles') }}"><x-icon name="shield-check" :size="16" /> <span>Open roles</span></a>
         </div>
         <ul class="mu-ubh__chips">
-            <li><x-icon name="users" :size="15" /> <strong translate="no">{{ $userCollection->count() }}</strong> <span>Total Users</span></li>
+            <li><x-icon name="users" :size="15" /> <strong translate="no">{{ $userCollection->count() }}</strong> <span>Total users</span></li>
             <li data-lit="{{ $activeUsers > 0 ? 1 : 0 }}"><i aria-hidden="true"></i> <strong translate="no">{{ $activeUsers }}</strong> <span>Active</span></li>
             <li data-warn="{{ $inactiveUsers > 0 ? 1 : 0 }}"><x-icon name="user-x" :size="15" /> <strong translate="no">{{ $inactiveUsers }}</strong> <span>Inactive</span></li>
-            <li><x-icon name="shield-check" :size="15" /> <strong translate="no">{{ $superAdminUsers }}</strong> <span>Super Admins</span></li>
+            <li><x-icon name="shield-check" :size="15" /> <strong translate="no">{{ $superAdminUsers }}</strong> <span>Super admins</span></li>
             @if($tenantScopedMode)
-                <li><x-icon name="layers" :size="15" /> <strong translate="no">{{ $platformUsers }}</strong> <span>Platform Users</span></li>
+                <li><x-icon name="layers" :size="15" /> <strong translate="no">{{ $platformUsers }}</strong> <span>Platform users</span></li>
             @else
                 <li data-warn="{{ $usersWithoutRole > 0 ? 1 : 0 }}"><x-icon name="user-x" :size="15" /> <strong translate="no">{{ $usersWithoutRole }}</strong> <span>Users without a role</span></li>
             @endif

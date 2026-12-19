@@ -12,6 +12,7 @@ return [
             '"More details" expands technical sections: fleet counts, status ring, engine versions, protection types, upcoming maintenance windows, active releases, recent commands and recent events.',
         ],
         'sees' => [
+            'In Modern view: you see a glass strip of the key numbers, then rooms as gauge tiles, events as a timeline with a 14-day chart, and readiness as a checklist.',
             'Protected: the engine confirmed protection is active now, so changes are erased at restart. In maintenance: changes are kept until refreeze.',
             'Needs attention covers PCs that are unprotected, pending restart, in error or unsupported. Offline PCs are counted separately because their protection cannot be confirmed.',
             'A PC that has not checked in recently is always shown as Offline, never as Protected. A PC that never reported is Unknown.',
@@ -44,6 +45,7 @@ return [
             'Click a PC name to open its detail page.',
         ],
         'sees' => [
+            'In Modern view: computers as glass tiles with a status bar and filters, a floating action bar for the ticked PCs, and one PC as a machine bay with its state, actions and technical sections.',
             'Status badge per PC: Protected, Unprotected, Maintenance, Pending restart, Offline, Unsupported, Error, Unknown. A maintenance phase is shown under Maintenance.',
             'Requested mode shows what the PC is set to do; "restart needed to apply" means the change waits for a restart.',
             'Protection type and engine: the active provider, a stability badge when it is not production, driver details for the native driver, warning badges, and the engine version or "not installed".',
@@ -75,6 +77,7 @@ return [
             'Command history lists every command sent to this PC, with Cancel for commands not yet finished. Group badges link to the group page.',
         ],
         'sees' => [
+            'In Modern view: computers as glass tiles with a status bar and filters, a floating action bar for the ticked PCs, and one PC as a machine bay with its state, actions and technical sections.',
             'A headline and next step for the current status, with "Why does it say this?" explaining how the status was decided.',
             'A yellow note when a change waits for a restart, and a red list "What the PC reported as wrong" with error codes and hints.',
             'Technical details (collapsed): status details, engine and provider availability, Windows compatibility, drives and overlay (Now and Next restart per volume), exclusions and applied policy, recovery key stored or not, kernel driver, maintenance sessions, recent events.',
@@ -110,6 +113,7 @@ return [
             '"Manage groups" (for PCs in no group, if you may view groups) opens the general Groups page, where groups are created and filled.',
         ],
         'sees' => [
+            'In Modern view: you see a glass strip of the key numbers, then rooms as gauge tiles, events as a timeline with a 14-day chart, and readiness as a checklist.',
             'One card per group with its name, description and the number of PCs.',
             'The share of PCs confirmed protected in that group.',
             'A colored bar and legend counting the group\'s PCs per status (Protected, Unprotected, Maintenance, Pending restart, Offline, Unsupported, Error, Unknown).',
@@ -161,6 +165,7 @@ return [
             '"Cancel, send nothing" returns you to the page you came from.',
         ],
         'sees' => [
+            'In Modern view: computers as glass tiles with a status bar and filters, a floating action bar for the ticked PCs, and one PC as a machine bay with its state, actions and technical sections.',
             '"Affected devices": the number of PCs, a description of how they were chosen, and a sample of their names.',
             'A summary of what the action does, with a warning box for risky actions.',
             'For dangerous actions, a notice and a password field: you confirm with your own password and the action is sent at once.',
@@ -188,6 +193,7 @@ return [
             'Click a PC name to open it. "Protected Devices" at the top returns to the list.',
         ],
         'sees' => [
+            'In Modern view: computers as glass tiles with a status bar and filters, a floating action bar for the ticked PCs, and one PC as a machine bay with its state, actions and technical sections.',
             'A summary: action, who requested it, when, how many PCs, and the reason.',
             'Status badges with counts: waiting for approval, queued, sent, acknowledged, running, succeeded, failed, expired, canceled, rejected.',
             'The approval box (if any) with its risk level, reason, expiry and decision note.',
@@ -213,6 +219,7 @@ return [
             'Open "details" on an event to see its technical data.',
         ],
         'sees' => [
+            'In Modern view: you see a glass strip of the key numbers, then rooms as gauge tiles, events as a timeline with a 14-day chart, and readiness as a checklist.',
             'A 14-day chart of events per day split into info, warning and critical.',
             'The table: Occurred, Severity, Event (type and message), Device, Source and Received.',
             'Occurred is when it happened on the PC; Received is when the server got it.',
@@ -238,6 +245,7 @@ return [
             'Filter the audit table by purpose and status.',
         ],
         'sees' => [
+            'In Modern view: computers as glass tiles with a status bar and filters, a floating action bar for the ticked PCs, and one PC as a machine bay with its state, actions and technical sections.',
             'Coverage boxes: PCs with a recovery key, engines installed, installed without a key, approvals waiting, codes issued in 24 hours.',
             'Each waiting approval: what it is for, risk level, reason, who asked, when it expires and which permission can decide it.',
             'The audit table: When, Device, Purpose, Challenge (last 3 digits only), Status (issued, pending approval, approved, rejected, expired), Requested by and Reason.',
@@ -286,7 +294,10 @@ return [
     'admin.protection.readiness' => [
         'purpose' => 'What still keeps DMS Native Protection experimental, measured from this installation\'s own records instead of a promise.',
         'actions' => ['Read each line: "Not yet" shows what is missing, with the numbers behind it.', 'Close the gaps on spare lab PCs with a full disk backup: convert more PCs, run freeze/thaw cycles, test uninstall and the recovery boot, move PCs to HTTPS.'],
-        'sees' => ['Ten criteria with Met or Not yet and the evidence for each, and how many are met.'],
+        'sees' => [
+            'In Modern view: you see a glass strip of the key numbers, then rooms as gauge tiles, events as a timeline with a 14-day chart, and readiness as a checklist.',
+            'Ten criteria with Met or Not yet and the evidence for each, and how many are met.',
+        ],
         'know' => ['DMS never removes the "experimental" label by itself; a person decides once every criterion holds.', 'Counts come from protection commands and the reported state of each PC, so they only include what DMS did.'],
         'related' => [['Engine updates', 'admin.protection.releases'], ['Protection settings', 'admin.protection.settings']],
     ],
@@ -326,6 +337,7 @@ return [
             'Click a PC name in the "Fullest overlays" table to open it.',
         ],
         'sees' => [
+            'In Modern view: you see a glass strip of the key numbers, then rooms as gauge tiles, events as a timeline with a 14-day chart, and readiness as a checklist.',
             'Attention boxes: In error, Restart pending, Overlay critical or full, Silent for 24 h, Critical events in 24 h.',
             'Status distribution: how many PCs are in each status right now.',
             'Maintenance outcomes for the range: number of runs, success rate (completed out of finished runs) and a bar per status.',
@@ -385,6 +397,7 @@ return [
             '"Preview the next 5 windows" shows upcoming start times without saving; the create button saves.',
         ],
         'sees' => [
+            'In Modern view: the maintenance schedule form previews the window on a 24-hour track with a calendar and the first windows; the workflow pages draw the flow of the definition as cards you can move or remove.',
             'The start is a wall-clock time in the chosen zone, so it keeps its local time across daylight-saving changes. The length is in real minutes.',
             'In monthly schedules, months with fewer days run on their last day.',
             'After a preview, a list of the next windows with local start and end times.',
@@ -413,6 +426,7 @@ return [
             'Untick Enabled to pause the schedule.',
         ],
         'sees' => [
+            'In Modern view: the maintenance schedule form previews the window on a 24-hour track with a calendar and the first windows; the workflow pages draw the flow of the definition as cards you can move or remove.',
             'The same fields as when creating a schedule, filled with the current values.',
             'The next windows list after you press Preview.',
             'Validation errors next to the fields.',

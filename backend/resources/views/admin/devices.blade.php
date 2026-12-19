@@ -8,11 +8,11 @@
         $pendingCount = $pageDevices->where('status', 'pending')->count();
     @endphp
 
-    {{-- Modern view only: the Fleet wall is the page title, the filters, the device tiles (each with its action menu) and the pagination. The header and the Device List below stay for the classic view and are hidden in the modern one. --}}
+    {{-- Modern view only: the device roster is the page title, the filters, the device tiles (each with its action menu) and the pagination. The header and the Device List below stay for the classic view and are hidden in the modern one. --}}
     @include('partials.modern-desk.devices')
 
     <x-ui.page-header title="Devices" description="Every enrolled device" help="See every enrolled device, check its status and open it to manage it." icon="monitor">
-        <x-ui.button variant="primary" icon="plus" :href="route('admin.enroll-devices')">Enroll New Device</x-ui.button>
+        <x-ui.button variant="primary" icon="plus" :href="route('admin.enroll-devices')">Enroll new device</x-ui.button>
     </x-ui.page-header>
 
     <section class="ds-stats" aria-label="Fleet summary">

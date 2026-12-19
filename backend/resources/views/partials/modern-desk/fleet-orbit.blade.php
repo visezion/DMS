@@ -123,24 +123,6 @@
                     <span data-cc-w="never">Never</span>
                 </div>
             </section>
-
-            <section class="cc-panel cc-glass" aria-labelledby="cc-ov-groups-h">
-                <h2 class="cc-h" id="cc-ov-groups-h"><x-icon name="boxes" :size="18" /> <span>Groups</span></h2>
-                @if ($ov['groups'] === [])
-                    <p class="cc-na">No devices enrolled yet.</p>
-                @else
-                    <ul class="cc-ov-glist" data-cc-ov-glist>
-                        @foreach ($ov['groups'] as $g)
-                            <li><button type="button" data-cc-ov-pick="{{ $g['key'] }}" style="--c: {{ $g['color'] }}">
-                                <i class="cc-ov-sw"></i>
-                                <span class="cc-ov-gname" @if ($g['kind'] === 'group') translate="no" @endif data-cc-ov-gname>{{ $ovGroupName($g) }}</span>
-                                <span class="cc-ov-gnum" translate="no">{{ $g['counts']['on'] }}/{{ $g['count'] }}</span>
-                                <span class="cc-ov-gbar"><i style="width: {{ $g['count'] > 0 ? round($g['counts']['on'] / $g['count'] * 100) : 0 }}%"></i></span>
-                            </button></li>
-                        @endforeach
-                    </ul>
-                @endif
-            </section>
         </div>
     </div>
 </div>
@@ -149,7 +131,7 @@
     {{-- The Fleet orbit: smoky glass windows that follow the Glass slider (--mu-frost), the same look as the Overview board. --}}
     html[data-ui="modern"] .mu-fleetorbit {
         --cc-line: rgba(255, 255, 255, .12); --cc-line-strong: rgba(255, 255, 255, .34); --cc-text: #eef2f7; --cc-dim: #e3e9f1; --cc-faint: #c9d2de;
-        --cc-cyan: #f4f4f5; --cc-cyan-soft: rgba(255, 255, 255, .10); --cc-ok: #34d399; --cc-warn: #fbbf24; --cc-bad: #fb7185; --cc-idle: #a1a1aa; --cc-r: 22px;
+        --cc-cyan: #f4f4f5; --cc-cyan-soft: rgba(255, 255, 255, .10); --cc-ok: #34d399; --cc-warn: #fbbf24; --cc-bad: #fb7185; --cc-idle: #a1a1aa; --cc-r: 34px;
         container: mu-fleetorbit / inline-size; margin: 0 0 22px; color: var(--cc-text); font-size: 14px; line-height: 1.45; scroll-margin-top: 96px;
     }
     html[data-ui="modern"] .mu-fleetorbit :is(h2, h3, p, ul) { margin: 0; padding: 0; }
@@ -157,17 +139,14 @@
     html[data-ui="modern"] .mu-fleetorbit .cc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     html[data-ui="modern"] .mu-fleetorbit :focus-visible { outline: 2px solid var(--cc-cyan); outline-offset: 2px; border-radius: 8px; }
     html[data-ui="modern"] .mu-fleetorbit .cc-glass {
-        position: relative; border-radius: var(--cc-r);
-        background: linear-gradient(160deg, rgba(8, 8, 12, calc(.42 + var(--mu-frost, 0) * .30)), rgba(0, 0, 0, calc(.52 + var(--mu-frost, 0) * .30)));
-        -webkit-backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)) saturate(calc(115% + var(--mu-frost, 0) * 40%));
-        backdrop-filter: blur(calc(2px + var(--mu-frost, 0) * 24px)) saturate(calc(115% + var(--mu-frost, 0) * 40%));
-        border: 1px solid rgba(255, 255, 255, .12); border-top-color: rgba(255, 255, 255, .22); border-left-color: rgba(255, 255, 255, .16);
-        box-shadow: 0 24px 60px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .10); text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+        position: relative; isolation: isolate; border-radius: var(--lg-r-xl); background: var(--lg-fill), var(--lg-tint);
+        -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
+        border: 1px solid var(--lg-border); box-shadow: var(--lg-edge), var(--lg-shadow); font-family: var(--lg-font);
     }
-    html[data-ui="modern"] .mu-fleetorbit .cc-glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(150deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, 0) 30%); }
+    html[data-ui="modern"] .mu-fleetorbit .cc-glass::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--lg-sheen); }
     html[data-ui="modern"] .mu-fleetorbit .cc-glass > * { position: relative; }
     html[data-ui="modern"] .mu-fleetorbit .cc-panel { padding: 16px 18px; min-width: 0; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-h { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 16px; font-weight: 600; color: var(--cc-text); }
+    html[data-ui="modern"] .mu-fleetorbit .cc-h { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 19px; font-weight: 700; letter-spacing: -.02em; color: var(--cc-text); }
     html[data-ui="modern"] .mu-fleetorbit .cc-h svg { color: #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
     html[data-ui="modern"] .mu-fleetorbit .cc-sub { color: var(--cc-dim); font-size: 12.5px; }
     html[data-ui="modern"] .mu-fleetorbit .cc-live { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: var(--cc-text); padding: 4px 11px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .40); }
@@ -184,7 +163,7 @@
     html[data-ui="modern"] .mu-fleetorbit .cc-legend span { display: inline-flex; align-items: center; gap: 6px; }
     html[data-ui="modern"] .mu-fleetorbit .cc-sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 
-    {{-- Layout: the orbit, and beside it the Selected and Groups panels. --}}
+    {{-- Layout: the orbit, and beside it the Selected and panel. --}}
     html[data-ui="modern"] .mu-fleetorbit .cc-orbitview { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 18px; }
@@ -193,7 +172,7 @@
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-find { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .40); color: var(--cc-dim); }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-find input { background: none; border: 0; color: var(--cc-text); font: inherit; width: 170px; outline: none; box-shadow: none; padding: 0; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-find input::placeholder { color: rgba(255, 255, 255, .5); }
-    {{-- On a narrow orbit the group names would be a few pixels tall; the Groups list beside it names them. --}}
+    {{-- On a narrow orbit the group names would be a few pixels tall; the group cards below name them. --}}
     @container mu-fleetorbit (max-width: 560px) { html[data-ui="modern"] .mu-fleetorbit .cc-ov-label { display: none; } }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-nomatch { font-size: .75rem; font-weight: 600; color: #fb7185; white-space: nowrap; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-find:has(.cc-ov-nomatch:not([hidden])) { border-color: rgba(251, 113, 133, .55); }
@@ -246,7 +225,7 @@
     @keyframes mu-fo-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
     @keyframes mu-fo-fade { from { opacity: 0; } }
 
-    {{-- Selected and Groups panels --}}
+    {{-- Selected and panel --}}
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-clear { margin-left: auto; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(0, 0, 0, .3); color: var(--cc-text); cursor: pointer; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-clear[hidden] { display: none; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-title { margin: 0 0 12px; font-size: 18px; font-weight: 700; word-break: break-word; }
@@ -258,13 +237,6 @@
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-members button:hover { border-color: rgba(255, 255, 255, .5); }
     html[data-ui="modern"] .mu-fleetorbit :is(.cc-ov-members i, .cc-ov-sw) { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
     html[data-ui="modern"] .mu-fleetorbit .cc-ov-sw { background: var(--c); box-shadow: 0 0 8px var(--c); }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-glist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 340px; overflow: auto; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-glist button { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; padding: 8px 10px; border-radius: 12px; font: inherit; color: var(--cc-text); text-align: left; background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .10); cursor: pointer; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-glist button:is(:hover, [aria-pressed="true"]) { border-color: var(--c); background: rgba(0, 0, 0, .45); }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-gname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-gnum { font-size: 12px; color: var(--cc-dim); font-variant-numeric: tabular-nums; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-gbar { grid-column: 1 / -1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .10); overflow: hidden; }
-    html[data-ui="modern"] .mu-fleetorbit .cc-ov-gbar i { display: block; height: 100%; background: var(--c); }
 
     {{-- Narrow windows: the panels go under the orbit. --}}
     @container mu-fleetorbit (max-width: 1100px) {
@@ -290,9 +262,8 @@
         var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); };
         var word = function (k) { var el = q('[data-cc-w="' + k + '"]'); return el ? el.textContent.trim() : k; };
         var groupName = function (gk) {
-            var b = qa('[data-cc-ov-pick]').filter(function (x) { return x.dataset.ccOvPick === gk; })[0];
-            var n = b ? b.querySelector('[data-cc-ov-gname]') : null;
-            return n ? n.textContent.trim() : '';
+            var g = qa('.cc-ov-group').filter(function (x) { return x.dataset.gk === gk; })[0];
+            return g ? (g.getAttribute('aria-label') || '') : '';
         };
         var sel = null; // {type: 'device'|'group', key}
 
@@ -317,7 +288,7 @@
             if (!ov || !none) return;
             var ring = ov.querySelector('[data-cc-ov-selring]');
             ov.querySelectorAll('.cc-ov-d.is-sel, .cc-ov-group.is-sel').forEach(function (el) { el.classList.remove('is-sel'); });
-            qa('[data-cc-ov-pick]').forEach(function (b) { b.setAttribute('aria-pressed', sel && sel.type === 'group' && b.dataset.ccOvPick === sel.key ? 'true' : 'false'); });
+            document.querySelectorAll('[data-mu-orbit-focus]').forEach(function (b) { b.setAttribute('aria-pressed', sel && sel.type === 'group' && b.dataset.muOrbitFocus === sel.key ? 'true' : 'false'); });
             if (ring) ring.classList.remove('is-on');
             var dot = sel && sel.type === 'device' ? Array.prototype.slice.call(ov.querySelectorAll('.cc-ov-d')).filter(function (d) { return d.dataset.id === sel.key; })[0] : null;
             if (sel && sel.type === 'device' && !dot) sel = null;
@@ -352,11 +323,13 @@
         };
         var select = function (next) { sel = next; var find = q('[data-cc-ov-find]'); if (find) find.value = ''; var none = q('[data-cc-ov-nomatch]'); if (none) none.hidden = true; paint(); };
 
+        // The group cards below the orbit light their group here (partials/modern-desk/groups).
+        window.muFleetOrbitFocus = function (gk) { select(sel && sel.type === 'group' && sel.key === gk ? null : { type: 'group', key: gk }); };
         root.addEventListener('click', function (e) {
             var dot = e.target.closest('.cc-ov-d');
             if (dot) { select({ type: 'device', key: dot.dataset.id }); return; }
-            var grp = e.target.closest('.cc-ov-group, [data-cc-ov-pick]');
-            if (grp) { var gk = grp.dataset.gk || grp.dataset.ccOvPick; select(sel && sel.type === 'group' && sel.key === gk ? null : { type: 'group', key: gk }); return; }
+            var grp = e.target.closest('.cc-ov-group');
+            if (grp) { var gk = grp.dataset.gk; select(sel && sel.type === 'group' && sel.key === gk ? null : { type: 'group', key: gk }); return; }
             var dev = e.target.closest('[data-cc-ov-dev]');
             if (dev) { select({ type: 'device', key: dev.dataset.ccOvDev }); return; }
             if (e.target.closest('[data-cc-ov-clear]')) { select(null); return; }
@@ -418,7 +391,7 @@
                     ['state', 'seen', 'os', 'agent', 'name'].forEach(function (k) { d.dataset[k] = f.dataset[k] || ''; });
                     d.setAttribute('class', f.getAttribute('class'));
                 });
-                ['[data-cc-ov-glist]', '[data-cc-ov-none]', '[data-cc-ov-coreline]'].forEach(function (s) {
+                ['[data-cc-ov-none]', '[data-cc-ov-coreline]'].forEach(function (s) {
                     var a = root.querySelector(s), b = fresh.querySelector(s);
                     if (a && b) a.innerHTML = b.innerHTML;
                 });

@@ -8,6 +8,18 @@
     ];
 @endphp
 <x-protection.page title="Rooms and groups" description="Status per room or group" help="Protection status per room or group. Open one to act on all of its PCs at once.">
+    @php
+        $muRows = collect($groups->items());
+        $muComputers = (int) $muRows->sum('device_count');
+        $muAttention = $muRows->filter(fn ($g) => ((int) ($g['by_status']['unprotected'] ?? 0) + (int) ($g['by_status']['pending_restart'] ?? 0) + (int) ($g['by_status']['error'] ?? 0)) > 0)->count();
+        $muFull = $muRows->filter(fn ($g) => (int) $g['device_count'] > 0 && (float) ($g['protected_percent'] ?? 0) >= 100)->count();
+    @endphp
+    @include('partials.modern-desk.protection-admin-strip', ['stats' => [
+        ['label' => 'Rooms and groups', 'value' => number_format($groups->total())],
+        ['label' => 'Computers', 'value' => number_format($muComputers), 'hint' => 'On this page'],
+        ['label' => 'Fully protected', 'value' => number_format($muFull), 'tone' => $muFull > 0 ? 'ok' : null, 'hint' => 'On this page'],
+        ['label' => 'Needs attention', 'value' => number_format($muAttention), 'tone' => $muAttention > 0 ? 'warn' : 'ok', 'hint' => 'On this page'],
+    ]])
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <form method="GET" action="{{ route('admin.protection.groups') }}" class="flex flex-wrap items-end gap-3">
             <div class="min-w-[14rem] flex-1">
@@ -19,7 +31,9 @@
         </form>
     </section>
 
-    <section class="space-y-3">
+    @include('partials.modern-desk.protection-groups')
+
+    <section class="space-y-3" data-x-classic-groups>
         @forelse ($groups as $group)
             @php $count = (int) $group['device_count']; @endphp
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-group-row="{{ $group['group_id'] ?? 'ungrouped' }}">

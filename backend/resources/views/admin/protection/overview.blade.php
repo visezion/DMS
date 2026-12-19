@@ -52,7 +52,7 @@
     @if ($total === 0)
         <x-protection.empty title="No computers are enrolled yet" icon="monitor">
             Enroll a PC first. Once its agent sends a protection report it shows up here with a status.
-            @if (auth()->user()?->hasPermission('devices.write'))<p class="mt-3"><a href="{{ route('admin.enroll-devices') }}"class="ds-btn ds-btn--primary">Enroll devices</a></p>@endif
+            @if (auth()->user()?->hasPermission('devices.write'))<p class="mt-3"><a href="{{ route('admin.enroll-devices') }}" class="ds-btn ds-btn--primary">Enroll devices</a></p>@endif
         </x-protection.empty>
     @else
 

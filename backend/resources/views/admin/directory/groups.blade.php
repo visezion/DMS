@@ -1,7 +1,9 @@
 <x-admin-layout title="Groups" heading="Directory">
     @include('admin.directory.partials.subnav', ['title' => 'Groups', 'description' => 'Static and dynamic groups', 'help' => 'A static group has the members you add (people, computers or other groups). A dynamic group fills itself from a rule, for example "department equals Science".'])
+    @include('partials.modern-desk.directory-kit')
+    @include('partials.modern-desk.directory-groups')
 
-    <div class="space-y-6">
+    <div class="space-y-6" data-dir-classic>
         <x-ui.card>
             <form method="GET" class="flex flex-wrap gap-2" role="search">
                 <input name="q" value="{{ $q }}" placeholder="Search groups" class="ds-input" aria-label="Search groups">

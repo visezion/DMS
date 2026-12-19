@@ -1,4 +1,6 @@
 <x-helpdesk.page title="New ticket" description="Open a ticket for a device" help="Link the device or asset so the technician sees its health and can reach the existing actions from the ticket.">
+        {{-- Modern view only: the restyle of this sheet (partials/modern-desk/helpdesk-forms). --}}
+    @include('partials.modern-desk.helpdesk-forms')
     <form method="post" action="{{ route('admin.helpdesk.store') }}" class="space-y-5" data-ticket-form>
         @csrf
         <x-ui.card title="What happened" icon="ticket"><div class="grid gap-3 md:grid-cols-2">

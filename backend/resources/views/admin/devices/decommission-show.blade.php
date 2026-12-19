@@ -27,13 +27,15 @@
     <x-ui.page-header title="Removal from DMS and the domain" description="Progress of each step" icon="monitor" eyebrow="Devices">
         <a href="{{ route('admin.devices.show', $device->id) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:border-slate-400">Back to the device</a>
     </x-ui.page-header>
-    <div class="mb-4">
+    {{-- Modern view only: the timeline of the steps. The classic header, name block and plain list below are hidden there. --}}
+    @include('partials.modern-desk.device-decommission', ['dcMode' => 'show'])
+    <div class="mb-4" data-dc-classic>
         <p class="text-lg font-semibold text-slate-800" translate="no">{{ $run->hostname }}</p>
         <p class="text-sm text-slate-600"><span>Started:</span> {{ $run->created_at?->format('Y-m-d H:i') }} · <span>Reason:</span> <span translate="no">{{ $run->reason }}</span></p>
     </div>
 
-    @if (session('status'))<p class="mb-3 rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">{{ session('status') }}</p>@endif
-    @error('decommission')<p class="mb-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{{ $message }}</p>@enderror
+    @if (session('status'))<p data-decommission-flash class="mb-3 rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">{{ session('status') }}</p>@endif
+    @error('decommission')<p data-decommission-flash class="mb-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{{ $message }}</p>@enderror
 
     <section class="mb-4 rounded-2xl border p-4 text-sm {{ $runBadge[$run->status][0] ?? '' }}" data-decommission-status="{{ $run->status }}">
         <p class="font-semibold">{{ $runBadge[$run->status][1] ?? $run->status }}</p>
@@ -43,8 +45,8 @@
         @endif
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4">
-        <ol class="space-y-3 text-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4" data-dc-wrap>
+        <ol class="space-y-3 text-sm" data-dc-classic>
             @foreach ($run->steps as $i => $step)
                 @php [$cls, $text] = $badge[$step['status']] ?? ['bg-slate-100', $step['status']]; @endphp
                 <li class="flex flex-wrap items-start gap-3 border-b border-slate-100 pb-3 last:border-0" data-step="{{ $step['key'] }}" data-step-status="{{ $step['status'] }}">
@@ -61,7 +63,7 @@
         </ol>
 
         @if ($run->isActive())
-            <div class="mt-4 flex flex-wrap items-center gap-2">
+            <div class="mt-4 flex flex-wrap items-center gap-2" data-decommission-actions>
                 @if ($run->status === 'failed')
                     <form method="POST" action="{{ route('admin.devices.decommission.act', [$device->id, $run->id, 'retry']) }}">@csrf<button class="rounded-lg bg-skyline px-3 py-2 text-xs font-medium text-white" data-decommission-retry>Retry this step</button></form>
                     <form method="POST" action="{{ route('admin.devices.decommission.act', [$device->id, $run->id, 'skip']) }}" onsubmit="return confirm('Skip this step and go on with the next one? What this step should have removed may stay on the PC.')">@csrf<button class="rounded-lg border border-amber-400 bg-white px-3 py-2 text-xs font-medium text-amber-800" data-decommission-skip>Skip this step</button></form>

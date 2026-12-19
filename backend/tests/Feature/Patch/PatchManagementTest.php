@@ -130,7 +130,7 @@ class PatchManagementTest extends TestCase
 
         $html = $this->get(route('admin.patch.index'))->assertOk()->getContent();
         $this->assertStringContainsString('1 of 2 PCs scanned', $html);
-        $this->assertStringContainsString('1 PC(s) have not been scanned yet and are not counted as up to date', $html);
+        $this->assertStringContainsString('1 PC has not been scanned yet and is not counted as up to date', $html);
     }
 
     // ---- approvals ------------------------------------------------------------------------------------------------

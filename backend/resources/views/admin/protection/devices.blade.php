@@ -24,12 +24,15 @@
     $moreActive = collect(['engine_version', 'overlay_status', 'requested_mode', 'engine_installed', 'restart_required', 'has_recovery_key', 'capable'])->contains(fn ($k) => array_key_exists($k, $filters));
 @endphp
 <x-protection.page title="Computers" description="Every enrolled PC and its status" help="Every enrolled PC and its status. Tick PCs, choose what to do, and Continue. You always review before anything is sent.">
+    {{-- Modern view only: the fleet shelf header (partials/modern-desk/protection-pc-fleet-head); it replaces the classic stat tiles and status tabs below, which carry the same links. --}}
+    @include('partials.modern-desk.protection-pc-fleet-head')
+
     @if (isset($taskHints[$task]))
         <p class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-task-hint role="note">{{ $taskHints[$task] }}</p>
     @endif
 
     @if ($totalAll > 0)
-        <section class="ds-stats" aria-label="Computers by state" data-devices-summary>
+        <section class="ds-stats" aria-label="Computers by state" data-devices-summary data-pd-classic>
             <x-ui.stat label="Computers" :value="number_format($totalAll)" icon="monitor" :href="$tabUrl(null)" />
             <x-ui.stat label="Protected" :value="number_format($statusCounts['protected'] ?? 0)" icon="shield-check" tone="success" :href="$tabUrl('protected')" />
             <x-ui.stat label="Needs attention" :value="number_format($attentionCount)" icon="triangle-alert" :tone="$attentionCount > 0 ? 'warning' : null" :href="$tabUrl(implode(',', $attentionList))" />
@@ -37,8 +40,8 @@
         </section>
     @endif
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <nav class="flex flex-wrap gap-2" aria-label="Filter by status">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-pd-filters>
+        <nav class="flex flex-wrap gap-2" aria-label="Filter by status" data-pd-classic>
             <a href="{{ $tabUrl(null) }}" class="pr-tab {{ $activeStatus === [] ? 'is-active' : '' }}">All <span class="text-slate-500">{{ number_format($totalAll) }}</span></a>
             <a href="{{ $tabUrl(implode(',', $attentionList)) }}" class="pr-tab {{ $activeStatus === $attentionList ? 'is-active' : '' }}" data-attention-tab>Needs attention <span class="text-slate-500">{{ number_format($attentionCount) }}</span></a>
             @foreach (ProtectionStatus::DISPLAY_STATUSES as $statusKey)
@@ -46,7 +49,7 @@
             @endforeach
         </nav>
 
-        <form method="GET" action="{{ route('admin.protection.devices') }}" class="mt-4 space-y-3">
+        <form method="GET" action="{{ route('admin.protection.devices') }}" class="mt-4 space-y-3 pd-filter-form">
             @if ($activeStatus !== [])
                 <input type="hidden" name="status" value="{{ implode(',', $activeStatus) }}">
             @endif
@@ -123,8 +126,8 @@
         </form>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm pd-plain">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2" data-pd-classic>
             <h3 class="flex items-center gap-2 font-semibold text-slate-900"><x-icon name="monitor" :size="16" /><span>Devices</span></h3>
             <p class="text-xs text-slate-500">
                 @if ($devices->total() > 0)
@@ -146,9 +149,14 @@
                 @endif
             </x-protection.empty>
         @else
-            <form method="POST" action="{{ route('admin.protection.actions.start') }}" id="bulk-devices" class="space-y-3">
-                @include('admin.protection.partials.action-bar', ['formId' => 'bulk-devices', 'bulkFilters' => $filters, 'bulkTotal' => $devices->total(), 'bulkLabel' => 'Apply to every device matching the current filters and status tab, not only the selected rows', 'preselect' => $preselect])
-                @include('admin.protection.partials.device-table', ['devices' => $devices, 'selectable' => ! empty($ops)])
+            <form method="POST" action="{{ route('admin.protection.actions.start') }}" id="bulk-devices" class="space-y-3 pd-bulk">
+                <div class="pd-dock" data-pd-dock>
+                    @include('admin.protection.partials.action-bar', ['formId' => 'bulk-devices', 'bulkFilters' => $filters, 'bulkTotal' => $devices->total(), 'bulkLabel' => 'Apply to every device matching the current filters and status tab, not only the selected rows', 'preselect' => $preselect])
+                </div>
+                <div data-pd-classic>
+                    @include('admin.protection.partials.device-table', ['devices' => $devices, 'selectable' => ! empty($ops)])
+                </div>
+                @include('partials.modern-desk.protection-pc-fleet-tiles', ['devices' => $devices, 'selectable' => ! empty($ops)])
             </form>
             <div class="mt-4">{{ $devices->links('admin.protection.partials.pagination') }}</div>
         @endif
