@@ -13,11 +13,11 @@
     $rmStepO = $session->started_at ? 'done' : ($rmSt === 'ready' ? 'current' : (in_array($rmSt, ['declined', 'failed', 'cancelled', 'expired'], true) ? 'bad' : 'todo'));
     $rmStepE = $session->ended_at ? 'done' : ($rmSt === 'active' ? 'current' : 'todo');
     $rmSteps = [
-        ['Requested', 'done', $session->created_at?->format('Y-m-d H:i')],
-        ['Approved', $rmStepA, $rmApproved ? ($approver?->name ?? '').' '.$session->approved_at?->format('H:i') : ($rmStepA === 'skip' ? 'Not required by the rule' : '')],
-        ['Person at the PC', $rmStepC, $consent[$rmCons] ?? $rmCons],
-        ['Opened', $rmStepO, $session->started_at?->format('H:i') ?? ''],
-        ['Ended', $rmStepE, $session->ended_at?->format('H:i') ?? ''],
+        ['Requested', 'done', $session->created_at?->format('Y-m-d H:i'), false],
+        ['Approved', $rmStepA, $rmApproved ? ($approver?->name ?? '').' '.$session->approved_at?->format('H:i') : ($rmStepA === 'skip' ? 'Not required by the rule' : ''), ! $rmApproved],
+        ['Person at the PC', $rmStepC, $consent[$rmCons] ?? $rmCons, isset($consent[$rmCons])],
+        ['Opened', $rmStepO, $session->started_at?->format('H:i') ?? '', false],
+        ['Ended', $rmStepE, $session->ended_at?->format('H:i') ?? '', false],
     ];
 @endphp
 <section class="mu-only rm-root" data-mu-desk="remote-session" aria-label="Remote session" data-state="{{ $session->status }}">
@@ -28,8 +28,8 @@
         <p><span translate="no">{{ ucfirst($session->provider) }}, {{ $session->method }}</span>@if ($requester) &middot; <span translate="no">{{ $requester->name }}</span>@endif</p>
         @if ($session->reason)<p>{{ $session->reason }}</p>@endif
         <ol class="rm-steps" data-rm-steps>
-            @foreach ($rmSteps as $i => [$t, $st, $note])
-                <li data-s="{{ $st }}" style="--i: {{ $i }}"><b>@if ($st === 'done')<x-icon name="check" :size="14" />@elseif ($st === 'bad')<x-icon name="x" :size="14" />@else{{ $i + 1 }}@endif</b><strong>{{ $t }}</strong><span translate="no">{{ $note }}</span></li>
+            @foreach ($rmSteps as $i => [$t, $st, $note, $noteText])
+                <li data-s="{{ $st }}" style="--i: {{ $i }}"><b>@if ($st === 'done')<x-icon name="check" :size="14" />@elseif ($st === 'bad')<x-icon name="x" :size="14" />@else{{ $i + 1 }}@endif</b><strong>{{ $t }}</strong><span @unless ($noteText) translate="no" @endunless>{{ $note }}</span></li>
             @endforeach
         </ol>
     </div>

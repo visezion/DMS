@@ -23,8 +23,8 @@
             <p>Everyone who can sign in wears a badge. Tilt one, then flip it open to edit the account.</p>
         </div>
         <div class="mu-ubh__actions">
-            <button type="button" class="mu-ubh__cta" data-open-access-user-modal><x-icon name="plus" :size="16" /> <span>Add User</span></button>
-            <a class="mu-ubh__ghost" href="{{ route('admin.access.roles') }}"><x-icon name="shield-check" :size="16" /> <span>Open Roles</span></a>
+            <button type="button" class="mu-ubh__cta" data-open-access-user-modal><x-icon name="plus" :size="16" /> <span>Add user</span></button>
+            <a class="mu-ubh__ghost" href="{{ route('admin.access.roles') }}"><x-icon name="shield-check" :size="16" /> <span>Open roles</span></a>
         </div>
         <ul class="mu-ubh__chips">
             <li><x-icon name="users" :size="15" /> <strong translate="no">{{ $userCollection->count() }}</strong> <span>Total users</span></li>

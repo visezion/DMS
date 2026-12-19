@@ -1,4 +1,4 @@
-@php $sevTone = ['critical' => 'danger', 'important' => 'warning', 'moderate' => 'info', 'low' => 'neutral']; $maxMissing = max(1, (int) collect($missing)->max()); $rebootWords = ['never' => 'never restarts', 'always' => 'always restarts', 'can_request' => 'can request a restart', 'can_request_reboot' => 'can request a restart']; @endphp
+@php $sevTone = ['critical' => 'danger', 'important' => 'warning', 'moderate' => 'info', 'low' => 'neutral']; $maxMissing = max(1, (int) collect($missing)->max()); $classWords = ['security' => 'Security update', 'critical' => 'Critical update', 'rollup' => 'Rollup', 'update' => 'Other update', 'definition' => 'Definition update', 'other' => 'Other update']; $rebootWords = ['never' => 'never restarts', 'always' => 'always restarts', 'can_request' => 'can request a restart', 'can_request_reboot' => 'can request a restart']; @endphp
 <x-patch.page title="Updates" description="Approve missing updates" help="The updates PCs are missing. Approve what should be installed. Declined updates are never installed.">
     <x-ui.card title="Updates" icon="list-checks" data-ops-triage>
         <nav class="flex flex-wrap gap-2 text-sm" aria-label="Filter">
@@ -25,7 +25,7 @@
                         <div class="flex flex-wrap items-start justify-between gap-2">
                             <div class="min-w-0">
                                 <p class="font-medium text-slate-900 break-words">{{ $u->title }}</p>
-                                <p class="text-xs text-slate-500">{{ $u->kb ?? 'No KB number' }} &middot; {{ str_replace('_', ' ', $u->classification) }} &middot; {{ number_format($u->size_bytes / 1048576, 0) }} MB &middot; @if ($u->release_date) released {{ $u->release_date->format('Y-m-d') }} @else release date unknown @endif &middot; restart: {{ $rebootWords[$u->reboot_behavior ?? 'unknown'] ?? str_replace('_', ' ', $u->reboot_behavior ?? 'unknown') }}</p>
+                                <p class="text-xs text-slate-500">@if ($u->kb)<span translate="no">{{ $u->kb }}</span>@else<span>No KB number</span>@endif &middot; <span>{{ $classWords[$u->classification] ?? str_replace('_', ' ', (string) $u->classification) }}</span> &middot; <span translate="no">{{ number_format($u->size_bytes / 1048576, 0) }} MB</span> &middot; @if ($u->release_date)<span>released</span> <span translate="no">{{ $u->release_date->format('Y-m-d') }}</span>@else<span>release date unknown</span>@endif &middot; <span>restart:</span> <span>{{ $rebootWords[$u->reboot_behavior ?? 'unknown'] ?? str_replace('_', ' ', $u->reboot_behavior ?? 'unknown') }}</span></p>
                             </div>
                             <div class="flex flex-wrap gap-1">
                                 @if ($u->severity)<x-ui.badge :tone="$sevTone[$u->severity] ?? 'neutral'">{{ $u->severity }}</x-ui.badge>@endif

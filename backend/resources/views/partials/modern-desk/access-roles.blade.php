@@ -4,7 +4,7 @@
     sheen over the card; the card slides in as if swiped through a reader. Included by admin/access/roles.blade.php, so it reads that view's counters
     ($roleCollection, $customRoleCount, $protectedRoleCount, $totalAssignments). Shown only in the modern view (.mu-only). The classic cards stay and are
     restyled below with the data-kc markers, so the real permission checkboxes, the delete confirmation and the create form are the classic ones; only the
-    classic hero and the tab captions are hidden (the Gallery and Create Role buttons stay, as a glass switch).
+    classic hero and the tab captions are hidden (the Gallery and Create role buttons stay, as a glass switch).
 --}}
 <section class="mu-only mu-desk-kc" data-mu-desk="access-roles" aria-label="Keycards">
     <header class="mu-kch">
@@ -24,7 +24,7 @@
             <p>Every role is a keycard. See what it opens and who holds it, or flip one open to change what it allows.</p>
         </div>
         <div class="mu-kch__actions">
-            <a class="mu-kch__ghost" href="{{ route('admin.access.users') }}"><x-icon name="users" :size="16" /> <span>Open Users</span></a>
+            <a class="mu-kch__ghost" href="{{ route('admin.access.users') }}"><x-icon name="users" :size="16" /> <span>Open users</span></a>
         </div>
         <ul class="mu-kch__chips">
             <li><x-icon name="shield-check" :size="15" /> <strong translate="no">{{ $roleCollection->count() }}</strong> <span>Total roles</span></li>
@@ -66,7 +66,7 @@
     html[data-ui="modern"] .mu-kch__chips li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 99px; font-size: 13px; color: rgba(255, 255, 255, .86); border: 1px solid rgba(255, 255, 255, .15); border-top-color: rgba(255, 255, 255, .3); background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
     html[data-ui="modern"] .mu-kch__chips strong { color: #fff; font-variant-numeric: tabular-nums; }
 
-    {{-- The wall and the switch between Gallery and Create Role (the classic buttons, restyled by their pressed state) --}}
+    {{-- The wall and the switch between Gallery and Create role (the classic buttons, restyled by their pressed state) --}}
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-kc-wall][data-kc-wall] { background: none !important; background-color: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin-top: 10px !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-kc-tools] { display: flex !important; justify-content: flex-start; margin: 0 0 18px !important; }
     html[data-ui="modern"] body.admin-layout-shell .ds-page [data-kc-tools] > div { display: inline-flex; gap: 4px; padding: 4px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .16); background: var(--mu-panel-fill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
@@ -145,7 +145,7 @@
     html[data-ui="modern"] [data-kc-edit] label:has(input[type="checkbox"]) { background: rgba(255, 255, 255, .06) !important; border-color: rgba(255, 255, 255, .16) !important; border-radius: 12px !important; }
     html[data-ui="modern"] [data-kc-edit] label { color: rgba(255, 255, 255, .85) !important; }
 
-    {{-- The Create Role tab: the form card gets a stripe too --}}
+    {{-- The Create role tab: the form card gets a stripe too --}}
     html[data-ui="modern"] #access-roles-create-view > div > article:first-child { position: relative; overflow: hidden; border-radius: 24px !important; padding-top: 56px !important; }
     html[data-ui="modern"] #access-roles-create-view > div > article:first-child::before { content: ""; position: absolute; left: 0; right: 0; top: 14px; height: 28px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .05) 0 2px, transparent 2px 5px), linear-gradient(180deg, #1a1a1f, #050507 60%, #121216); pointer-events: none; }
     html[data-ui="modern"] #access-roles-create-view > div > article:last-child { border-radius: 24px !important; }

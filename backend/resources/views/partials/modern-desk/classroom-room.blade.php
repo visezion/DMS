@@ -50,7 +50,7 @@
     html[data-ui="modern"][data-theme] body.admin-layout-shell .cr-rm__counts dt { font-size: 11.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--lg-text-3); }
 
     {{-- Teacher controls: one docked glass bar. The buttons are the classic ones. --}}
-    html[data-ui="modern"][data-theme] body.admin-layout-shell [data-room-actions] { position: sticky; bottom: 12px; z-index: 6; order: 9; border-radius: 30px; background: rgba(20, 20, 26, .9); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
+    html[data-ui="modern"][data-theme] body.admin-layout-shell [data-room-actions] { position: sticky; bottom: 12px; z-index: 6; order: 9; border-radius: 30px; background: rgba(20, 20, 26, .92) !important; -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
         border: 1px solid var(--lg-border); box-shadow: var(--lg-edge), 0 24px 60px rgba(0, 0, 0, .45); animation: cr-rise .6s var(--lg-spring) .15s backwards; }
     {{-- The layout lifts a focused card with position: relative; that unstuck this bar on mousedown (focus moves to the button) and the click missed. --}}
     html[data-ui="modern"][data-theme] body.admin-layout-shell .ds-page [data-room-actions]:is(:focus-within, :hover) { position: sticky; }

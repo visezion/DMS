@@ -56,8 +56,8 @@
         </div>
         <x-slot:aside>
             <div class="flex flex-wrap items-center gap-2 lg:justify-end">
-                <x-ui.button variant="primary" icon="plus" id="open-access-user-modal">Add User</x-ui.button>
-                <x-ui.button icon="shield-check" :href="route('admin.access.roles')">Open Roles</x-ui.button>
+                <x-ui.button variant="primary" icon="plus" id="open-access-user-modal">Add user</x-ui.button>
+                <x-ui.button icon="shield-check" :href="route('admin.access.roles')">Open roles</x-ui.button>
             </div>
         </x-slot:aside>
     </x-ui.hero>
@@ -293,8 +293,8 @@
                     </svg>
                 </article>
             @empty
-                <x-ui.empty class="col-span-full" icon="users" title="No users found" text="Use Add User to create your first admin account.">
-                    <x-ui.button variant="primary" icon="plus" data-open-access-user-modal>Add User</x-ui.button>
+                <x-ui.empty class="col-span-full" icon="users" title="No users found" text="Use Add user to create your first admin account.">
+                    <x-ui.button variant="primary" icon="plus" data-open-access-user-modal>Add user</x-ui.button>
                 </x-ui.empty>
             @endforelse
         </div>
@@ -375,7 +375,7 @@
                         @empty
                             <tr>
                                 <td colspan="6" class="px-4 py-2">
-                                    <x-ui.empty icon="users" title="No users found" text="Use Add User to create your first admin account." />
+                                    <x-ui.empty icon="users" title="No users found" text="Use Add user to create your first admin account." />
                                 </td>
                             </tr>
                         @endforelse

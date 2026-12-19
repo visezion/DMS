@@ -79,7 +79,7 @@
             'percent' => $score, 'line' => 'Security score', 'tone' => $score >= 85 ? 'ok' : ($score >= 65 ? 'warn' : 'bad')],
         ['key' => 'power', 'icon' => 'power', 'title' => 'Power', 'url' => $power !== null ? route('admin.power.index') : null,
             'percent' => $power !== null ? $share((int) $power['pcs'], $total) : null,
-            'line' => $power === null ? 'Not available for your role' : ((int) $power['active'] > 0 ? (int) $power['active'].' schedule(s) on, '.(int) $power['pcs'].' PC(s)' : 'No schedule is on'),
+            'line' => $power === null ? 'Not available for your role' : ((int) $power['active'] > 0 ? (int) $power['active'].((int) $power['active'] === 1 ? ' schedule on, ' : ' schedules on, ').(int) $power['pcs'].((int) $power['pcs'] === 1 ? ' PC' : ' PCs') : 'No schedule is on'),
             'tone' => $power !== null && (int) $power['active'] > 0 ? 'ok' : 'idle'],
         ['key' => 'health', 'icon' => 'heart-pulse', 'title' => 'Server health', 'url' => $can('settings.manage') ? route('admin.health-check') : null,
             'percent' => $share($healthPass, $healthCounted),

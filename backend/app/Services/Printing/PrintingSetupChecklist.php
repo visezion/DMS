@@ -42,7 +42,7 @@ final class PrintingSetupChecklist
 
         $hasServer = $servers->isNotEmpty();
         $steps[] = $this->step('server', 'A print server is added', $hasServer || $noServer,
-            $hasServer ? $servers->count().' print server(s) added.' : ($noServer ? 'You said you only use direct network printers.' : 'Add the CUPS or Samba server that shares your printers, or say you only use direct network printers.'),
+            $hasServer ? $servers->count().($servers->count() === 1 ? ' print server added.' : ' print servers added.') : ($noServer ? 'You said you only use direct network printers.' : 'Add the CUPS or Samba server that shares your printers, or say you only use direct network printers.'),
             route('admin.printing.servers'), 'Add a print server');
 
         $reach = $this->reachability($servers);
@@ -119,7 +119,7 @@ final class PrintingSetupChecklist
             return ['done' => false, 'detail' => 'A print server does not answer'.($why === '.' ? '.' : $why), 'url' => $list.'#server-'.$first->id];
         }
 
-        return ['done' => true, 'detail' => $enabled->count().' print server(s) answer.', 'url' => $list];
+        return ['done' => true, 'detail' => $enabled->count().($enabled->count() === 1 ? ' print server answers.' : ' print servers answer.'), 'url' => $list];
     }
 
     /** @return array{ready:int,refused:int,detail:string,url:string,action:string} */

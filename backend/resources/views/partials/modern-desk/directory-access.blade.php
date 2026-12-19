@@ -77,7 +77,7 @@
 
 <style>
     html[data-ui="modern"] .mud-pass__new { position: relative; }
-    html[data-ui="modern"] .mud-pass__new[open] .mud-sheet__body { position: absolute; right: 0; z-index: 8; width: min(640px, 88vw); }
+    html[data-ui="modern"] .mud-pass__new[open] .mud-sheet__body { position: absolute; right: 0; z-index: 8; width: min(640px, 88vw); background: rgb(20, 20, 26) !important; box-shadow: 0 28px 70px rgba(0, 0, 0, .65), 0 0 0 1px rgba(255, 255, 255, .12); }
     html[data-ui="modern"] .mud-pass__list { display: grid; gap: 14px; }
     html[data-ui="modern"] .mud-pass__card { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 0 22px; padding: 20px 22px; border-radius: var(--lg-r-lg); }
     html[data-ui="modern"] .mud-pass__main { display: grid; gap: 4px; align-content: start; min-width: 0; }

@@ -390,7 +390,7 @@
             'It helps less experienced admins work consistently because the platform explains what is wrong and which next action is appropriate.',
         ];
     @endphp
-<x-ui.page-header title="Docs" description="Operator handbook" help="The operator handbook for daily administration, incident response and rollout tasks." icon="book-open" />
+<x-ui.page-header title="Documentation" description="Operator handbook" help="The operator handbook for daily administration, incident response and rollout tasks." icon="book-open" />
     @php
         // Table of contents. Section ids are stable anchors: keep them when you rename a title.
         $toc = [

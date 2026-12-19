@@ -29,7 +29,7 @@
             <x-ui.alert tone="success" data-classroom-status>{{ $classroomStatus }}</x-ui.alert>
         @endif
         @if ($classroomOffline > 0)
-            <x-ui.alert tone="warning" data-classroom-offline>{{ $classroomOffline }} PC(s) are offline. The command is queued and applies only if they come back online soon.</x-ui.alert>
+            <x-ui.alert tone="warning" data-classroom-offline>{{ (int) $classroomOffline === 1 ? '1 PC is offline. The command is queued and applies only if it comes back online soon.' : $classroomOffline.' PCs are offline. The command is queued and applies only if they come back online soon.' }}</x-ui.alert>
         @endif
         @if ($errors->any())
             <x-ui.alert tone="danger">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</x-ui.alert>

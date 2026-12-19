@@ -62,7 +62,7 @@
         <div class="ops-pov__col">
             @php
                 $opsNotes = [];
-                if ($overview['pending_approval'] > 0) { $opsNotes[] = ['warn', 'list-checks', $overview['pending_approval'].' update(s) wait for your decision.', route('admin.patch.updates')]; }
+                if ($overview['pending_approval'] > 0) { $opsNotes[] = ['warn', 'list-checks', ($overview['pending_approval'] === 1 ? '1 update waits for your decision.' : $overview['pending_approval'].' updates wait for your decision.'), route('admin.patch.updates')]; }
                 if ($overview['devices_not_scanned'] > 0) { $opsNotes[] = ['off', 'refresh-cw', $overview['devices_not_scanned'].($overview['devices_not_scanned'] === 1 ? ' PC has not been scanned yet and is not counted as up to date.' : ' PCs have not been scanned yet and are not counted as up to date.'), null]; }
                 if ($overview['devices_stale'] > 0) { $opsNotes[] = ['warn', 'clock', $overview['devices_stale'].' scan(s) are older than 7 days.', null]; }
                 if ($overview['devices_reboot_required'] > 0) { $opsNotes[] = ['warn', 'power', ($overview['devices_reboot_required'] === 1 ? $overview['devices_reboot_required'].' PC is waiting for a restart.' : $overview['devices_reboot_required'].' PCs are waiting for a restart.'), null]; }

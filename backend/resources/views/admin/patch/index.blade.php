@@ -35,7 +35,7 @@
             @if ($overview['devices_not_scanned'] > 0){{ $overview['devices_not_scanned'] }} {{ $overview['devices_not_scanned'] === 1 ? 'PC has not been scanned yet and is not counted as up to date' : 'PCs have not been scanned yet and are not counted as up to date' }}. @endif
             @if ($overview['devices_stale'] > 0){{ $overview['devices_stale'] }} scan(s) are older than 7 days. @endif
             @if ($overview['devices_reboot_required'] > 0){{ $overview['devices_reboot_required'] === 1 ? $overview['devices_reboot_required'].' PC is waiting for a restart.' : $overview['devices_reboot_required'].' PCs are waiting for a restart.' }} @endif
-            @if ($overview['pending_approval'] > 0)<a class="underline" href="{{ route('admin.patch.updates') }}">{{ $overview['pending_approval'] }} update(s) wait for your decision.</a>@endif
+            @if ($overview['pending_approval'] > 0)<a class="underline" href="{{ route('admin.patch.updates') }}">{{ $overview['pending_approval'] === 1 ? '1 update waits for your decision.' : $overview['pending_approval'].' updates wait for your decision.' }}</a>@endif
         </p>
     </section>
 

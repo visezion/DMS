@@ -49,7 +49,7 @@
                 <li style="--r: {{ $loop->index }}">
                     <span class="cr-hf__when" translate="no" data-utc="{{ $run->starts_at->utc()->toIso8601String() }}" data-fmt="datetime">{{ $run->starts_at->timezone($tz)->format('Y-m-d H:i') }}</span>
                     <span class="cr-hf__what"><strong translate="no">{{ $run->title }}</strong> <span translate="no">{{ $rooms[$run->room_id]->name ?? '' }}</span></span>
-                    <span class="cr-hf__who"><span>{{ $summary[$run->id]['students'] ?? 0 }} user(s) on {{ $summary[$run->id]['pcs'] ?? 0 }} PC(s)</span></span>
+                    <span class="cr-hf__who"><span>{{ $summary[$run->id]['students'] ?? 0 }} {{ ($summary[$run->id]['students'] ?? 0) === 1 ? 'user' : 'users' }} on {{ $summary[$run->id]['pcs'] ?? 0 }} {{ ($summary[$run->id]['pcs'] ?? 0) === 1 ? 'PC' : 'PCs' }}</span></span>
                 </li>
             @empty
                 <li class="cr-hf__none"><span>No sessions have run yet</span></li>

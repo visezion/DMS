@@ -16,11 +16,11 @@
         <p class="cr-ag__tz">@if ($orgTz)<span>Times are shown in the time zone</span> <span translate="no">{{ $tz }}</span>@else<span>Times are shown in the time zone of your browser:</span> <span translate="no" data-browser-zone>{{ $tz }}</span>@endif</p>
         @forelse ($tgDays as $tgDay => $tgRuns)
             @php $tgDate = \Carbon\Carbon::createFromFormat('Y-m-d', $tgDay, $tz)->locale($tgLocale); @endphp
-            <div class="cr-ag__day" style="--d: {{ $loop->index }}">
+            <div class="cr-ag__day" style="--d: {{ $loop->index }}" data-ag-day="{{ $tgDay }}">
                 <div class="cr-ag__date" aria-hidden="true" translate="no"><b>{{ $tgDate->format('j') }}</b><span>{{ $tgDate->isoFormat('ddd MMM') }}</span></div>
                 <ol class="cr-ag__list">
                     @foreach ($tgRuns as $run)
-                        <li class="cr-ev" data-state="{{ $run->state }}" @if ($run->exam_mode) data-strict @endif style="--e: {{ $loop->index }}">
+                        <li class="cr-ev" data-ag-start="{{ $run->starts_at->utc()->toIso8601String() }}" data-state="{{ $run->state }}" @if ($run->exam_mode) data-strict @endif style="--e: {{ $loop->index }}">
                             <div class="cr-ev__time" translate="no"><span data-utc="{{ $run->starts_at->utc()->toIso8601String() }}" data-fmt="time">{{ $run->starts_at->timezone($tz)->format('H:i') }}</span><span data-utc="{{ $run->ends_at->utc()->toIso8601String() }}" data-fmt="time">{{ $run->ends_at->timezone($tz)->format('H:i') }}</span></div>
                             <div class="cr-ev__what">
                                 <strong translate="no">{{ $run->title }}</strong>
@@ -56,6 +56,50 @@
         </ul>
     </aside>
 </section>
+@unless ($orgTz)
+    {{-- No organization time zone: the times follow the browser, so the days must too. Each session moves under the day it starts on in the
+         browser's zone (a session at 22:22 UTC is on the next day in Nicosia), and the big date of each day is redrawn in that zone. --}}
+    <script>
+        (function () {
+            var main = document.querySelector('[data-mu-desk="classroom-agenda"] .cr-ag__main'); if (!main) { return; }
+            var days = Array.prototype.slice.call(main.querySelectorAll('[data-ag-day]')); if (!days.length) { return; }
+            var lang = document.documentElement.lang || undefined;
+            function p(v) { return (v < 10 ? '0' : '') + v; }
+            function key(d) { return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+            function tile(day, k) {
+                var parts = k.split('-'), d = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+                var box = day.querySelector('.cr-ag__date'); if (!box) { return; }
+                box.querySelector('b').textContent = String(d.getDate());
+                try { box.querySelector('span').textContent = new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(d) + ' ' + new Intl.DateTimeFormat(lang, { month: 'short' }).format(d); } catch (e) { }
+            }
+            var byKey = {};
+            days.forEach(function (day) { byKey[day.getAttribute('data-ag-day')] = day; });
+            var moved = false;
+            main.querySelectorAll('li[data-ag-start]').forEach(function (li) {
+                var d = new Date(li.getAttribute('data-ag-start')); if (isNaN(d)) { return; }
+                var k = key(d), home = li.closest('[data-ag-day]');
+                if (!home || home.getAttribute('data-ag-day') === k) { return; }
+                var target = byKey[k];
+                if (!target) {
+                    target = home.cloneNode(true);
+                    target.setAttribute('data-ag-day', k);
+                    target.querySelector('.cr-ag__list').innerHTML = '';
+                    byKey[k] = target;
+                }
+                target.querySelector('.cr-ag__list').appendChild(li);
+                moved = true;
+            });
+            if (!moved) { return; }
+            Object.keys(byKey).sort().forEach(function (k) {
+                var day = byKey[k], list = day.querySelector('.cr-ag__list');
+                if (!list.children.length) { day.remove(); return; }
+                Array.prototype.slice.call(list.children).sort(function (x, y) { return new Date(x.getAttribute('data-ag-start')) - new Date(y.getAttribute('data-ag-start')); }).forEach(function (li) { list.appendChild(li); });
+                tile(day, k);
+                main.appendChild(day);
+            });
+        })();
+    </script>
+@endunless
 
 <style>
     html[data-ui="modern"][data-theme] body.admin-layout-shell .cr-ag.mu-only { display: grid !important; }

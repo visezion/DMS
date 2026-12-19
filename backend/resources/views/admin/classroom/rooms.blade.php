@@ -18,7 +18,7 @@
                     <form method="post" action="{{ route('admin.classroom.rooms.delete', ['roomId' => $room->id]) }}" onsubmit="return confirm('Delete this room? Its PC list is cleared. The PCs themselves stay.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Delete this room</button></form>
                 </div>
             @else
-                <p class="text-sm text-slate-600"><span>{{ $members->count() }} PC(s).</span> <span translate="no">{{ collect([$room->building, $room->site])->filter()->implode(', ') }}</span></p>
+                <p class="text-sm text-slate-600"><span>{{ $members->count() }} {{ $members->count() === 1 ? 'PC.' : 'PCs.' }}</span> <span translate="no">{{ collect([$room->building, $room->site])->filter()->implode(', ') }}</span></p>
             @endif
         </x-ui.card>
     @empty

@@ -6,6 +6,9 @@
 --}}
 @php
     $muL = \App\Support\AutomationLabels::class;
+    // The words of a step action key: "notify" becomes "Send a notification" (the label of the action registry), or the key made readable.
+    $muRegistry = app(\App\Services\Automation\ActionRegistry::class);
+    $muActionLabel = fn (string $action): string => $muRegistry->has($action) ? $muRegistry->get($action)->label() : ucfirst(str_replace(['.', '_'], ' ', $action));
     $muTriggerIcon = ['schedule' => 'clock', 'event' => 'zap', 'manual' => 'play'];
     $muStepIcon = function (string $action): string {
         return match (true) {
@@ -21,7 +24,7 @@
             default => 'zap',
         };
     };
-    $muFlows = $workflows->map(function ($w) use ($muL, $muTriggerIcon, $muStepIcon): array {
+    $muFlows = $workflows->map(function ($w) use ($muL, $muTriggerIcon, $muStepIcon, $muActionLabel): array {
         $def = is_array($w->definition) ? $w->definition : [];
         $steps = collect(is_array($def['steps'] ?? null) ? $def['steps'] : [])->filter(fn ($s) => is_array($s))->values();
         $shown = $steps->take(4)->map(fn (array $s): array => [
@@ -29,7 +32,7 @@
             'action' => (string) ($s['action'] ?? ''),
             'icon' => $muStepIcon((string) ($s['action'] ?? '')),
             'approval' => in_array(($s['action'] ?? ''), ['approval', 'approval.require'], true),
-            'label' => $muL::action((string) ($s['action'] ?? '')),
+            'label' => $muActionLabel((string) ($s['action'] ?? '')),
         ])->all();
         $type = (string) ($w->trigger_type ?: 'manual');
 

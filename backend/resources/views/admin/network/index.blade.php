@@ -32,7 +32,7 @@
         <x-slot:actions><x-ui.button variant="ghost" size="sm" icon="arrow-right" :href="route('admin.network.switches')">Switches and ports</x-ui.button></x-slot:actions>
         @forelse ($switches as $s)
             <p class="mt-2 text-sm"><a class="underline" href="{{ route('admin.network.switches.show', ['switchId' => $s->id]) }}">{{ $s->name }}</a> ({{ $s->address }}) &middot;
-                {{ $s->last_poll_status === 'ok' ? 'read '.$s->last_polled_at?->diffForHumans() : ($s->last_poll_status === 'failed' ? 'last read failed' : 'not read yet') }}</p>
+                @if ($s->last_poll_status === 'ok')<span>read</span> <span>{{ $s->last_polled_at?->diffForHumans() }}</span>@elseif ($s->last_poll_status === 'failed')<span>last read failed</span>@else<span>not read yet</span>@endif</p>
         @empty
             <x-ui.empty icon="server" title="No switches added." text="Add a switch to see which device is plugged into which port.">
                 <x-ui.button variant="primary" icon="plus" :href="route('admin.network.switches')">Add a switch</x-ui.button>

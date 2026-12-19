@@ -197,7 +197,7 @@ class ClassroomController extends Controller
             // PCs that are offline do not do it now: the command waits for them (GUI test: "locked" was claimed for offline PCs).
             $offline = $this->offlineTargets($request, $room);
             $count = (int) $action($user, $room);
-            $redirect = back()->with('status', sprintf($okFormat, $count));
+            $redirect = back()->with('status', sprintf(str_replace('PC(s)', $count === 1 ? 'PC' : 'PCs', $okFormat), $count));
 
             return $offline > 0 && $count > 0 ? $redirect->with('classroom_note', $offline) : $redirect;
         } catch (ClassroomException $e) {

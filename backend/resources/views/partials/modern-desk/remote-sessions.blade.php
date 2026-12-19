@@ -19,7 +19,7 @@
         <div class="rm-filter" role="group" aria-label="Filter" data-rm-filter>
             <button type="button" aria-pressed="true" data-f="all">All <span>{{ $sessions->count() }}</span></button>
             <button type="button" aria-pressed="false" data-f="open">Open now <span>{{ $openCount }}</span></button>
-            <button type="button" aria-pressed="false" data-f="wait">Waiting for approval <span>{{ $waitingCount }}</span></button>
+            <button type="button" aria-pressed="false" data-f="wait">Waiting <span>{{ $waitingCount }}</span></button>
             <button type="button" aria-pressed="false" data-f="bad">Declined <span>{{ $deniedCount }}</span></button>
         </div>
     </div>
@@ -80,7 +80,7 @@
                     var f = b.getAttribute('data-f');
                     document.querySelectorAll('[data-remote-sessions-modern] li[data-grp]').forEach(function (li) {
                         var g = li.getAttribute('data-grp');
-                        li.hidden = !(f === 'all' || g === f || (f === 'open' && g === 'wait'));
+                        li.hidden = !(f === 'all' || g === f);
                     });
                     document.querySelectorAll('[data-rm-day]').forEach(function (d) { d.hidden = !d.querySelector('li[data-grp]:not([hidden])'); });
                 });

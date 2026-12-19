@@ -65,7 +65,7 @@
                                 <span class="nt-led" data-s="{{ $ntS }}" aria-hidden="true"></span>
                                 <span><strong translate="no">{{ $s->name }}</strong><small translate="no">{{ $s->address }}</small></span>
                             </span>
-                            <small>{{ $s->last_poll_status === 'ok' ? 'read '.$s->last_polled_at?->diffForHumans() : ($s->last_poll_status === 'failed' ? 'last read failed' : 'not read yet') }}</small>
+                            <small>@if ($s->last_poll_status === 'ok')<span>read</span> <span>{{ $s->last_polled_at?->diffForHumans() }}</span>@elseif ($s->last_poll_status === 'failed')<span>last read failed</span>@else<span>not read yet</span>@endif</small>
                         </a>
                     </li>
                 @endforeach

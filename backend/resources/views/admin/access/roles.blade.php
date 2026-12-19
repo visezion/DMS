@@ -35,7 +35,7 @@
         </div>
         <x-slot:aside>
             <div class="flex flex-wrap items-center gap-2 lg:justify-end">
-                <x-ui.button icon="users" :href="route('admin.access.users')">Open Users</x-ui.button>
+                <x-ui.button icon="users" :href="route('admin.access.users')">Open users</x-ui.button>
             </div>
         </x-slot:aside>
     </x-ui.hero>
@@ -69,7 +69,7 @@
                         <path d="M12 5v14"></path>
                         <path d="M5 12h14"></path>
                     </svg>
-                    <span>Create Role</span>
+                    <span>Create role</span>
                 </button>
             </div>
         </div>
@@ -82,7 +82,7 @@
                         ->sortBy('slug')
                         ->groupBy(fn ($permission) => \Illuminate\Support\Str::before((string) $permission->slug, '.') ?: 'misc');
                     $isSuperAdminRole = (string) $role->slug === 'super-admin';
-                    $roleScopeLabel = $tenantScopedMode ? ($role->tenant_id ? 'Tenant Role' : 'Platform Role') : 'Global Role';
+                    $roleScopeLabel = $tenantScopedMode ? ($role->tenant_id ? 'Tenant role' : 'Platform role') : 'Global role';
                 @endphp
                 <article class="rounded-xl border border-slate-200 bg-slate-50/50 p-3" data-kc @if($isSuperAdminRole) data-kc-master @endif style="--kc-h: {{ crc32((string) $role->id) % 360 }}; --kc-i: {{ min($loop->index, 12) }}">
                     {{-- Modern view only: the chip, the sheen that sweeps over the card, and the permissions grouped by area. --}}
@@ -208,7 +208,7 @@
                 <article class="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Create Role</p>
+                            <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Create role</p>
                             <h3 class="mt-2 text-lg font-semibold text-slate-900">Add a new role</h3>
                             <p class="mt-2 text-sm text-slate-600">Fill in the role name, slug, and select permissions. Keep roles small and specific.</p>
                         </div>
@@ -268,7 +268,7 @@
                         </div>
 
                         <div class="flex justify-end">
-                            <x-ui.button type="submit" variant="primary" icon="plus">Create Role</x-ui.button>
+                            <x-ui.button type="submit" variant="primary" icon="plus">Create role</x-ui.button>
                         </div>
                     </form>
                 </article>
@@ -288,7 +288,7 @@
                             <p class="text-sm font-medium text-slate-900">3. Assign from Users page</p>
                             <p class="mt-1 text-xs text-slate-500">After creating the role, go to Users and assign it to the right people.</p>
                             <a href="{{ route('admin.access.users') }}" class="mt-3 inline-flex rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                                Open Users
+                                Open users
                             </a>
                         </div>
                     </div>

@@ -87,7 +87,11 @@ The release workflow copies the section of a version into its GitHub release, so
   9100 for every port; a refused print profile import shows as an error with its reasons; the Getting started banner shows
   only on the step's page; error pages are black and white; Settings shows Integrations as its title; searches with no
   result say so instead of "nothing yet"; policy forms scroll to their error; headings use sentence case; "(s)" plurals
-  and many missing Turkish texts are fixed.
+  and many missing Turkish texts are fixed. After the re-test: the room console's button bar is solid again (a card
+  style made it see-through, so its text lay over the PC tiles); the remote sessions "Open now" filter shows only open
+  sessions; Bookings puts each session under the day it starts on in your time zone; the temporary admin rights form
+  is solid; Documentation, switch read times, remote session steps, update notes and the drivers page read fully in
+  Turkish; Users and Roles buttons use sentence case.
 
 ### Added
 
