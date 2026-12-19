@@ -1,5 +1,5 @@
-<x-admin-layout title="Agent Delivery" heading="Agent Delivery and Client Install">
-    <div data-ops-classic><x-ui.page-header title="Agent Delivery" description="Build and roll out the Windows agent" help="Build, upload and roll out the Windows agent, and keep one stable active release." icon="download" /></div>
+<x-admin-layout title="Agent delivery" heading="Agent delivery and client install">
+    <div data-ops-classic><x-ui.page-header title="Agent delivery" description="Build and roll out the Windows agent" help="Build, upload and roll out the Windows agent, and keep one stable active release." icon="download" /></div>
 
     @include('admin.partials.trust-root-warning')
 

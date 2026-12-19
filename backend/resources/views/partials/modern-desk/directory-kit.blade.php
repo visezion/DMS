@@ -17,6 +17,7 @@
     html[data-ui="modern"] .mud-title { font-size: clamp(30px, 4.2vw, 44px); line-height: 1.04; font-weight: 750; letter-spacing: -.035em; color: var(--lg-text); }
     html[data-ui="modern"] .mud-sub { margin-top: 6px; font-size: 15px; line-height: 1.45; color: var(--lg-text-2); max-width: 62ch; }
     html[data-ui="modern"] .mud-eyebrow { font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--lg-text-3); }
+    html[data-ui="modern"][data-theme] body.admin-layout-shell .ds-page header.mud-head { background: none !important; border-color: transparent !important; box-shadow: none !important; }
     html[data-ui="modern"] .mud-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
 
     /* Glass surfaces: .mu-lg plus a radius */
@@ -82,13 +83,15 @@
     html[data-ui="modern"] .mud-sheet > summary::-webkit-details-marker { display: none; }
     html[data-ui="modern"] .mud-sheet[open] > .mud-sheet__body { animation: mud-rise .45s var(--lg-spring) backwards; }
     html[data-ui="modern"] .mud-sheet__body { margin-top: 12px; }
+    html[data-ui="modern"] .mud-sheet__body.mud-glass { background: rgba(20, 20, 26, .94); }
 
     /* iOS switch */
     html[data-ui="modern"] .mud-switch { position: relative; flex: none; width: 51px; height: 31px; }
     html[data-ui="modern"] .mud-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 2; }
     html[data-ui="modern"] .mud-switch i { position: absolute; inset: 0; border-radius: 999px; background: rgba(255, 255, 255, .22); transition: background-color .25s; }
     html[data-ui="modern"] .mud-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); transition: transform .3s var(--lg-spring); }
-    html[data-ui="modern"] .mud-switch input:checked + i { background: var(--lg-ok); }
+    html[data-ui="modern"] .mud-switch input:checked + i { background: var(--lg-control-on); }
+    html[data-ui="modern"] .mud-switch input:checked + i::after { background: var(--lg-on-light, #0b0b0f); }
     html[data-ui="modern"] .mud-switch input:checked + i::after { transform: translateX(20px); }
     html[data-ui="modern"] .mud-switch input:focus-visible + i { outline: 2px solid #f5f5f7; outline-offset: 2px; }
 
@@ -108,3 +111,16 @@
         html[data-ui="modern"] .mud-btn, html[data-ui="modern"] .mud-switch i, html[data-ui="modern"] .mud-switch i::after { transition: none !important; }
     }
 </style>
+<script>
+    (function () {
+        if (window.__mudInvalidOpen) return;
+        window.__mudInvalidOpen = true;
+        // A required field inside a closed sheet cannot be focused: open the sheet and focus the field instead.
+        document.addEventListener('invalid', function (e) {
+            var d = e.target.closest && e.target.closest('details:not([open])');
+            if (!d) return;
+            d.open = true;
+            setTimeout(function () { try { e.target.focus(); } catch (x) {} }, 0);
+        }, true);
+    })();
+</script>

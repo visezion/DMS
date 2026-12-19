@@ -188,7 +188,8 @@ class PrintProfileController extends Controller
             return redirect()->route('admin.printing.profiles.index')->with('status', $status);
         }
 
-        return redirect()->route('admin.printing.profiles.index')->with('status', $status)->with('print_profile_import_plan', $plan);
+        // An error, not a success: the banner is in error colors and lists the reasons (they are also in the import panel below).
+        return redirect()->route('admin.printing.profiles.index')->with('printing_error', $status)->with('printing_error_detail', array_slice($plan['errors'], 0, 5))->with('print_profile_import_plan', $plan);
     }
 
     public function import(Request $request, PrintProfileTransfer $transfer): RedirectResponse

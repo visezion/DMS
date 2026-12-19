@@ -116,7 +116,7 @@
     html[data-ui="modern"] .swd-strip dd.is-warn { color: var(--lg-warn); }
 
     {{-- The dock: one floating glass capsule that stays under the top of the window while the page scrolls. --}}
-    html[data-ui="modern"] .swd-dock { position: sticky; top: 96px; z-index: 30; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; padding: 6px; border-radius: 99px; background: var(--lg-fill), rgba(18, 18, 22, .88); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); border: 1px solid var(--lg-border); box-shadow: var(--lg-edge), var(--lg-shadow); animation: swd-rise .65s var(--lg-spring) backwards .15s; }
+    html[data-ui="modern"] .swd-dock { position: sticky; top: 96px; z-index: 30; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; padding: 6px; border-radius: 99px; background: var(--lg-fill), rgba(20, 20, 26, .94); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); border: 1px solid var(--lg-border); box-shadow: var(--lg-edge), var(--lg-shadow); animation: swd-rise .65s var(--lg-spring) backwards .15s; }
     html[data-ui="modern"] .swd-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border: 0; border-radius: 99px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; color: var(--lg-text) !important; text-decoration: none; background: transparent; transition: transform .3s var(--lg-spring), background .2s; }
     html[data-ui="modern"] .swd-btn:hover { background: var(--lg-control); }
     html[data-ui="modern"] .swd-btn:active { transform: scale(.96); }

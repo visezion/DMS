@@ -66,7 +66,7 @@
                     @foreach ($sources as $s)
                         <li>
                             <span class="mud-row__main"><strong>{{ $s->name }}</strong><small>{{ $s->connector === 'ldap' ? 'directory server' : 'single sign-on' }}</small></span>
-                            <span class="mud-chip" data-tone="{{ in_array($s->state, ['enabled', 'active'], true) ? 'success' : (in_array($s->state, ['error', 'failed'], true) ? 'danger' : 'warning') }}">{{ $s->state }}</span>
+                            <span class="mud-chip" data-tone="{{ in_array($s->state, ['enabled', 'active'], true) ? 'success' : (in_array($s->state, ['error', 'failed'], true) ? 'danger' : 'warning') }}">{{ \App\Models\ConnectorInstance::stateLabel($s->state) }}</span>
                         </li>
                     @endforeach
                 </ul>

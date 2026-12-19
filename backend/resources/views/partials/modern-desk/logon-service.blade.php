@@ -5,7 +5,7 @@
     shown. Reads the page's own data. Shown only in the modern view (.mu-only).
 --}}
 @php
-    $muLamp = ! $enabled ? 'warning' : ($stale ? 'warning' : 'success');
+    $muLamp = $enabled ? 'success' : 'warning'; // a stale check-in is shown on the Last seen line, not on the state lamp
 @endphp
 
 <section class="mu-only mud mud-svc" data-mu-desk="logon-service" aria-label="Windows sign-in service">

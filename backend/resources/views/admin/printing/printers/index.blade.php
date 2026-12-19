@@ -1,4 +1,4 @@
-<x-printing.page title="Printers" description="Printers DMS puts on your PCs">
+<x-printing.page title="Printers" description="Printers DMS puts on your PCs" :inline-errors="['address', 'printer_name']">
     @if ($can['manage'])
         <x-ui.card title="Paste a printer address" icon="link" data-add-by-address>
             <p class="text-sm text-slate-600">The fastest way to add a printer: paste the address you copied from the print server or a PC. DMS works out the rest.</p>

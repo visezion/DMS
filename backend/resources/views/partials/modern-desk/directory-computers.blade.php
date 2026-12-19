@@ -27,8 +27,13 @@
     @if($computers->count() === 0)
         <div class="mu-lg mud-glass mud-glass--xl mud-empty">
             <x-icon name="monitor" :size="34" />
-            <h3>No computers yet.</h3>
-            <p>Add a computer below, or link them by host name once devices are enrolled.</p>
+            @if(trim((string) $q) !== '')
+                <h3>Nothing matches your search.</h3>
+                <p><a href="{{ url()->current() }}">Clear the search</a></p>
+            @else
+                <h3>No computers yet.</h3>
+                <p>Add a computer below, or link them by host name once devices are enrolled.</p>
+            @endif
         </div>
     @else
         <ul class="mud-dc-shelf">

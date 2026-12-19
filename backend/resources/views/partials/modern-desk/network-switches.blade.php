@@ -31,7 +31,7 @@
                 <li class="nt-unit" style="--i: {{ $loop->index }}" data-switch="{{ $s->address }}">
                     <div class="nt-unit__id">
                         <a href="{{ route('admin.network.switches.show', ['switchId' => $s->id]) }}"><span class="nt-led" data-s="{{ $ntS }}" aria-hidden="true"></span><span translate="no">{{ $s->name }}</span></a>
-                        <small><span translate="no">{{ $s->address }}</span> &middot; @if ($s->last_poll_status === 'ok')<span>read {{ $s->last_polled_at?->diffForHumans() }}</span>@elseif ($s->last_poll_status === 'failed')<span>last read failed</span>: <span translate="no">{{ $s->last_error }}</span>@else<span>not read yet</span>@endif</small>
+                        <small><span translate="no">{{ $s->address }}</span> &middot; @if ($s->last_poll_status === 'ok')<span>read</span> <span>{{ $s->last_polled_at?->diffForHumans() }}</span>@elseif ($s->last_poll_status === 'failed')<span>last read failed</span>: <span translate="no">{{ $s->last_error }}</span>@else<span>not read yet</span>@endif</small>
                         @if ($ntTotal > 0)<small>{{ $ntUp }} of {{ $ntTotal }} ports up</small>@endif
                     </div>
                     <div class="nt-unit__side">

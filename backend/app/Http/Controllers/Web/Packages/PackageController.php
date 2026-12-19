@@ -798,8 +798,11 @@ class PackageController extends Controller
         ];
     }
 
-    public function packageWindowsStoreIcon(Request $request): JsonResponse
+    public function packageWindowsStoreIcon(Request $request): JsonResponse|RedirectResponse
     {
+        // The package cards use this address as an <img> source: an image request is sent on to the
+        // store picture (https, Microsoft hosts only); a script still gets the JSON.
+        $wantsImage = ! $request->expectsJson() && str_contains(strtolower((string) $request->header('Accept', '')), 'image/');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255'],
@@ -819,6 +822,17 @@ class PackageController extends Controller
 
         if (! is_array($resolved) || ! is_string($resolved['icon_url'] ?? null) || trim((string) $resolved['icon_url']) === '') {
             return response()->json(['icon_url' => null], 404);
+        }
+
+        if ($wantsImage) {
+            $iconUrl = (string) $resolved['icon_url'];
+            $host = strtolower((string) parse_url($iconUrl, PHP_URL_HOST));
+            $trusted = str_starts_with($iconUrl, 'https://') && ($host === 'microsoft.com' || str_ends_with($host, '.microsoft.com') || str_ends_with($host, '.s-microsoft.com'));
+            if (! $trusted) {
+                return response()->json(['icon_url' => null], 404);
+            }
+
+            return redirect()->away($iconUrl)->setCache(['private' => true, 'max_age' => 43200]);
         }
 
         return response()->json([

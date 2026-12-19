@@ -30,7 +30,7 @@
                 <div class="mx-sheet__head"><div><h2 class="mx-sheet__title">Choose the computers</h2><p class="mx-sheet__sub">A whole group, single computers, or both.</p></div></div>
                 <form method="POST" action="{{ route('admin.imaging.deploy.review', $version) }}" class="mx-form mx-form--2" data-imaging-choose-modern>@csrf
                     <label class="mx-f" for="m-d-group"><span class="mx-lbl">A whole group</span>
-                        <select id="m-d-group" class="mx-in" name="group_id"><option value="">none</option>@foreach ($groups as $g)<option value="{{ $g->id }}" translate="no">{{ $g->name }}</option>@endforeach</select></label>
+                        <select id="m-d-group" class="mx-in" name="group_id"><option value="">None</option>@foreach ($groups as $g)<option value="{{ $g->id }}" translate="no">{{ $g->name }}</option>@endforeach</select></label>
                     <div class="mx-f">
                         <label class="mx-lbl" for="m-d-devices">And/or single computers (Ctrl+click for several)</label>
                         <input type="search" class="mx-in mx-find" placeholder="Find a computer" aria-label="Find a computer" autocomplete="off" data-deploy-find>

@@ -24,8 +24,13 @@
     @if($groups->count() === 0)
         <div class="mu-lg mud-glass mud-glass--xl mud-empty">
             <x-icon name="users-round" :size="34" />
-            <h3>No groups yet.</h3>
-            <p>Create a group below. A static group has the members you add; a dynamic group fills itself from a rule.</p>
+            @if(trim((string) $q) !== '')
+                <h3>Nothing matches your search.</h3>
+                <p><a href="{{ url()->current() }}">Clear the search</a></p>
+            @else
+                <h3>No groups yet.</h3>
+                <p>Create a group below. A static group has the members you add; a dynamic group fills itself from a rule.</p>
+            @endif
         </div>
     @else
         <ul class="mud-dg-grid">

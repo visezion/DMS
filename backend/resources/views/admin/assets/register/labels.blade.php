@@ -33,7 +33,7 @@
     <div class="bar" data-screen-only>
         <a class="btn" href="{{ route('admin.assets.register') }}">Back to register</a>
         <button type="button" class="btn primary" onclick="window.print()">Print</button>
-        <span class="note">{{ count($assets) }} label(s). Barcode type: Code 39 (letters, digits and - . $ / + % space).</span>
+        <span class="note"><span>{{ count($assets) }} {{ count($assets) === 1 ? 'label' : 'labels' }}.</span> <span>Barcode type: Code 39 (letters, digits and - . $ / + % space).</span>@if (($skipped ?? 0) > 0) <span data-labels-skipped>Retired and disposed assets are not printed: {{ $skipped }}.</span>@endif</span>
         @if (! empty($sizes))
             <span class="sizes"><span>Label size:</span>@foreach ($sizes as $name)<a class="{{ $name === $size ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['size' => $name]) }}">{{ ucfirst($name) }}</a>@endforeach</span>
         @endif

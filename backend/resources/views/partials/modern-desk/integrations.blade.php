@@ -20,7 +20,7 @@
 <section class="mu-only mu-desk-integrations" data-mu-desk="integrations" aria-label="Integrations">
     <header class="ib-head">
         <div class="ib-head__title">
-            <h2>Patch bay</h2>
+            <h2>Integrations</h2>
             <p>Plug in your mail server, SIEM, sign-in and more. A lit cable means the module is connected to DMS.</p>
         </div>
         <a class="ib-cta" href="{{ route('admin.settings.organization') }}"><x-icon name="building-2" :size="16" /> <span>Organization settings</span></a>
@@ -42,6 +42,7 @@
             <li><strong translate="no">{{ $instances->count() }}</strong> <span>Configured integrations</span></li>
             <li data-tone="live"><strong translate="no">{{ $ibLive }}</strong> <span>Enabled</span></li>
             <li data-tone="{{ $ibWarn > 0 ? 'warn' : 'off' }}"><strong translate="no">{{ $ibWarn }}</strong> <span>Needs attention</span></li>
+            <li data-tone="off" data-ib-available><strong translate="no">{{ count($ibFree) }}</strong> <span>Connector types to add</span></li>
         </ul>
     </div>
 

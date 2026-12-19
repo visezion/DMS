@@ -63,24 +63,24 @@
                             <div class="grid gap-3 sm:grid-cols-2">
                                 <div>
                                     <label class="ds-label mb-1 block">Label</label>
-                                    <input name="label" value="{{ old('label') }}" placeholder="Disable USB Write" required class="field" />
+                                    <input name="label" value="{{ old('label') }}" placeholder="e.g. Disable USB Write" required class="field" />
                                 </div>
                                 <div>
                                     <label class="ds-label mb-1 block">Policy Name</label>
-                                    <input name="name" value="{{ old('name') }}" placeholder="USB Storage Lockdown" required class="field" />
+                                    <input name="name" value="{{ old('name') }}" placeholder="e.g. USB Storage Lockdown" required class="field" />
                                 </div>
                                 <div>
                                     <label class="ds-label mb-1 block">Slug</label>
-                                    <input name="slug" value="{{ old('slug') }}" placeholder="usb-storage-lockdown" required class="field" />
+                                    <input name="slug" value="{{ old('slug') }}" placeholder="e.g. usb-storage-lockdown" required class="field" />
                                 </div>
                                 <div>
                                     <label class="ds-label mb-1 block">Category</label>
-                                    <input name="category" value="{{ old('category') }}" list="policy-category-options" placeholder="security/device_control" required class="field" />
+                                    <input name="category" value="{{ old('category') }}" list="policy-category-options" placeholder="e.g. security/device_control" required class="field" />
                                 </div>
                             </div>
                             <div class="mt-3">
                                 <label class="ds-label mb-1 block">Description</label>
-                                <input name="description" value="{{ old('description') }}" placeholder="Short note for admins using this preset" class="field" />
+                                <input name="description" value="{{ old('description') }}" placeholder="e.g. Short note for admins using this preset" class="field" />
                             </div>
                         </x-ui.step>
 
@@ -125,6 +125,7 @@
                             <div class="mt-3">
                                 <label class="ds-label mb-1 block">Remove Rule Type</label>
                                 <select name="remove_rule_type" class="field">
+                                    <option value="" @selected(old('remove_rule_type', '') === '')>Same as the rule type</option>
                                     @foreach(['registry','scheduled_task','command','firewall','remote_desktop','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
                                         <option value="{{ $ruleType }}" @selected(old('remove_rule_type') === $ruleType)>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
                                     @endforeach
@@ -170,7 +171,7 @@
                                         <span class="ds-chip">{{ ($item['rule_type'] ?? '') !== '' ? \App\Support\Admin\RuleTypeLabel::label($item['rule_type']) : '-' }}</span>
                                         <span class="ds-chip" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($item['category'] ?? '') !!}>{{ ($item['category'] ?? '') !== '' ? \App\Support\Admin\PolicyCategoryLabel::label($item['category']) : '-' }}</span>
                                         <span class="ds-chip"><span>Applies:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::appliesToLabel($item['applies_to'] ?? 'both') }}</span></span>
-                                        <span class="ds-chip"><span>Remove:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel($entry['remove_mode']) }}</span>@if($entry['remove_type'] !== '') / <span>{{ \App\Support\Admin\RuleTypeLabel::label($entry['remove_type']) }}</span>@endif</span>
+                                        <span class="ds-chip"><span>Remove:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel($entry['remove_mode']) }}</span>@if($entry['remove_type'] !== '' && $entry['remove_mode'] !== 'auto') / <span>{{ \App\Support\Admin\RuleTypeLabel::label($entry['remove_type']) }}</span>@endif</span>
                                     </div>
                                     <p class="mono mt-3 text-[11px]" style="color: var(--ds-muted)" translate="no">{{ $item['slug'] ?? '-' }}</p>
                                 </div>
@@ -232,6 +233,7 @@
                                             <option value="command" {{ $entry['remove_mode'] === 'command' ? 'selected' : '' }}>Remove mode: Command</option>
                                         </select>
                                         <select name="remove_rule_type" class="field">
+                                            <option value="" {{ ($entry['remove_type'] ?? '') === '' ? 'selected' : '' }}>Same as the rule type</option>
                                             @foreach(['registry','scheduled_task','command','firewall','remote_desktop','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
                                                 <option value="{{ $ruleType }}" {{ $entry['remove_type'] === $ruleType ? 'selected' : '' }}>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
                                             @endforeach

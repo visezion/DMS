@@ -49,8 +49,8 @@
                     <div class="mud-pass__main">
                         <p class="mud-eyebrow"><span translate="no">{{ $g->account }}</span></p>
                         <h3 translate="no">{{ $devices[$g->device_id]->hostname ?? $g->device_id }}</h3>
-                        <p class="mud-hint">{{ $g->reason }}@if($g->ticket) &middot; Ticket {{ $g->ticket }}@endif</p>
-                        <p class="mud-hint">Asked by {{ $users[$g->requested_by]->name ?? '?' }}@if($g->decided_by), decided by {{ $users[$g->decided_by]->name ?? '?' }}@endif</p>
+                        <p class="mud-hint"><span translate="no">{{ $g->reason }}</span>@if($g->ticket) &middot; <span>Ticket</span> <span translate="no">{{ $g->ticket }}</span>@endif</p>
+                        <p class="mud-hint"><span>Asked by</span> <span translate="no">{{ $users[$g->requested_by]->name ?? '?' }}</span>@if($g->decided_by) &middot; <span>decided by</span> <span translate="no">{{ $users[$g->decided_by]->name ?? '?' }}</span>@endif</p>
                         @if($g->last_error)<p class="mud-err">{{ $g->last_error }}</p>@endif
                     </div>
                     <div class="mud-pass__stub">

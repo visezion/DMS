@@ -211,9 +211,9 @@
     {{-- Find an address: Spotlight --}}
     html[data-ui="modern"] .nt-spot { display: grid; gap: 16px; justify-items: center; padding: 34px 20px 8px; }
     html[data-ui="modern"] .nt-spot h2 { font-size: clamp(1.8rem, 1.2rem + 1.8vw, 2.5rem); font-weight: 700; letter-spacing: -.04em; text-align: center; }
-    html[data-ui="modern"] .nt-search { display: flex; align-items: center; gap: 12px; width: min(680px, 100%); padding: 8px 8px 8px 20px; border-radius: 999px; transition: box-shadow .3s var(--lg-spring), transform .3s var(--lg-spring); }
+    html[data-ui="modern"] .nt-search { box-sizing: border-box; max-width: 100%; display: flex; align-items: center; gap: 12px; width: min(680px, 100%); padding: 8px 8px 8px 20px; border-radius: 999px; transition: box-shadow .3s var(--lg-spring), transform .3s var(--lg-spring); }
     html[data-ui="modern"] .nt-search:focus-within { transform: scale(1.015); box-shadow: var(--lg-edge), 0 0 0 4px rgba(255, 255, 255, .2), var(--lg-shadow); }
-    html[data-ui="modern"] .nt-search input { flex: 1; min-width: 0; height: 44px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; color: var(--lg-text); font: 500 18px var(--lg-font); letter-spacing: -.01em; outline: 0; }
+    html[data-ui="modern"] .nt-search input { flex: 1 1 0; min-width: 0; width: 0; height: 44px; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; color: var(--lg-text); font: 500 18px var(--lg-font); letter-spacing: -.01em; outline: 0; }
     html[data-ui="modern"] .nt-search input::placeholder { color: var(--lg-text-3); }
     html[data-ui="modern"] .nt-spot p.nt-hint { color: var(--lg-text-3); font-size: 13px; text-align: center; max-width: 60ch; }
     html[data-ui="modern"] .nt-group { display: grid; gap: 8px; }

@@ -84,7 +84,7 @@
         <nav class="mu-software-seg" aria-label="{{ \App\Support\Admin\UiText::t('Package Type') }}">
             <a class="mu-software-cap {{ $muType === '' ? 'is-active' : '' }}" href="{{ $muUrl(['q' => $muQuery]) }}" @if ($muType === '') aria-current="page" @endif><span>All software</span> <span class="mu-software-cap__n" translate="no">{{ $muLibraryTotal }}</span></a>
             @foreach ($muTypeCounts as $muKind => $muCount)
-                <a class="mu-software-cap {{ $muType === $muKind ? 'is-active' : '' }}" href="{{ $muUrl(['q' => $muQuery, 'type' => $muKind]) }}" @if ($muType === $muKind) aria-current="page" @endif><span translate="no">{{ $muTypeLabels[$muKind] ?? \Illuminate\Support\Str::headline(str_replace('_', ' ', $muKind)) }}</span> <span class="mu-software-cap__n" translate="no">{{ $muCount }}</span></a>
+                <a class="mu-software-cap {{ $muType === $muKind ? 'is-active' : '' }}" href="{{ $muUrl(['q' => $muQuery, 'type' => $muKind]) }}" @if ($muType === $muKind) aria-current="page" @endif><span>{{ $muTypeLabels[$muKind] ?? \Illuminate\Support\Str::headline(str_replace('_', ' ', $muKind)) }}</span> <span class="mu-software-cap__n" translate="no">{{ $muCount }}</span></a>
             @endforeach
         </nav>
     </div>
@@ -124,11 +124,13 @@
                     <h3 translate="no">{{ $muFeatured['name'] }}</h3>
                     <p class="mu-software-pub">@if ($muFeatured['publisher'] !== '')<span translate="no">{{ $muFeatured['publisher'] }}</span>@else<span>Unknown publisher</span>@endif</p>
                     <p class="mu-software-meta">
-                        <span class="mu-software-pill"><x-icon name="{{ $muFeatured['icon'] }}" :size="13" /> <span translate="no">{{ $muFeatured['typeLabel'] }}</span></span>
-                        @if (strcasecmp((string) $muFeatured['version'], 'latest') === 0)
+                        <span class="mu-software-pill"><x-icon name="{{ $muFeatured['icon'] }}" :size="13" /> <span>{{ $muFeatured['typeLabel'] }}</span></span>
+                        @if (strcasecmp((string) $muFeatured['version'], 'latest') === 0 || ($muFeatured['type'] === 'winget' && ! $muFeatured['version']))
                             <span class="mu-software-pill"><span>Always the newest version</span></span>
+                        @elseif (! $muFeatured['version'])
+                            <span class="mu-software-pill"><span>No version yet</span></span>
                         @else
-                            <span class="mu-software-pill"><span>Latest</span> <span translate="no">{{ $muFeatured['version'] ?: '-' }}</span></span>
+                            <span class="mu-software-pill"><span>Latest</span> <span translate="no">{{ $muFeatured['version'] }}</span></span>
                         @endif
                         @if ($muFeatured['updated'])<span class="mu-software-pill"><span>Updated</span> <span translate="no">{{ $muFeatured['updated']->isoFormat('YYYY-MM-DD') }}</span></span>@endif
                     </p>
@@ -150,9 +152,9 @@
                             <strong translate="no" title="{{ $c['name'] }}">{{ $c['name'] }}</strong>
                             <span class="mu-software-pub">@if ($c['publisher'] !== '')<span translate="no">{{ $c['publisher'] }}</span>@else<span>Unknown publisher</span>@endif</span>
                             <span class="mu-software-line">
-                                <span translate="no">{{ $c['typeLabel'] }}</span>
+                                <span>{{ $c['typeLabel'] }}</span>
                                 <span class="mu-software-line__dot" aria-hidden="true"></span>
-                                <span translate="no">{{ $c['version'] ?: '-' }}</span>
+                                <span translate="no">{{ $c['version'] ?: ($c['type'] === 'winget' ? 'latest' : '-') }}</span>
                             </span>
                         </span>
                     </a>

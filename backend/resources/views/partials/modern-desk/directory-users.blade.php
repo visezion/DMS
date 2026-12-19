@@ -60,9 +60,15 @@
             @if ($users->count() === 0)
                 <div class="mu-lg mud-glass mud-rise" style="--i:3"><div class="mud-empty">
                     <x-icon name="users" :size="34" />
-                    <h3>No people found.</h3>
-                    <p>Add a person below, or import people from a CSV file.</p>
-                    @if ($canManage)<a class="mud-btn mud-btn--primary mud-btn--sm" href="{{ route('admin.directory.users.import') }}"><x-icon name="upload" :size="15" /> <span>Import from CSV</span></a>@endif
+                    @php $muFiltered = trim((string) $filters['q']) !== '' || ($filters['state'] ?? 'live') !== 'live' || ($filters['source'] ?? '') !== '' || ($filters['ou'] ?? '') !== ''; @endphp
+                    @if ($muFiltered)
+                        <h3>Nothing matches your search.</h3>
+                        <p><a href="{{ url()->current() }}">Clear the search</a></p>
+                    @else
+                        <h3>No people found.</h3>
+                        <p>Add a person below, or import people from a CSV file.</p>
+                    @endif
+                    @if ($canManage && ! $muFiltered)<a class="mud-btn mud-btn--primary mud-btn--sm" href="{{ route('admin.directory.users.import') }}"><x-icon name="upload" :size="15" /> <span>Import from CSV</span></a>@endif
                 </div></div>
             @else
                 @php $muN = 0; @endphp

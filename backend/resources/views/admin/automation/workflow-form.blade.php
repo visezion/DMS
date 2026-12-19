@@ -45,7 +45,7 @@
         <x-ui.card title="Available actions" icon="list-checks" class="min-w-0 self-start lg:sticky lg:top-4" data-action-reference>
             <ul class="max-h-[34rem] space-y-2 overflow-y-auto text-sm">
                 @foreach ($actions as $key => $action)
-                    <li class="break-words"><code translate="no">{{ $key }}</code> <span class="text-xs" style="color:var(--ds-muted)">({{ $action->risk() }})</span>: {{ $action->label() }}. {{ $action->describe() }}</li>
+                    <li class="break-words"><code translate="no">{{ $key }}</code> <span class="text-xs" style="color:var(--ds-muted)">(<span>{{ $action->risk() }}</span>)</span>: <span>{{ $action->label() }}</span>. <span>{{ $action->describe() }}</span></li>
                 @endforeach
             </ul>
             <p class="mt-2 text-xs" style="color:var(--ds-muted)">@verbatim Values can use {{ steps.STEP_ID.FIELD }}, {{ trigger.data.device_id }} and {{ run.id }}. @endverbatim Actions marked "change" need an approval.require step before them.</p>

@@ -33,7 +33,7 @@
                         });
                     });
                 </script>
-                <p class="mt-1"><span>Put it in the relay's</span> <code>Identity:EnrolmentToken</code> <span>setting. It works once. Expiry:</span> <span translate="no">{{ $token['expires_at'] }}</span> <span>It is not stored and cannot be shown again.</span></p>
+                <p class="mt-1"><span>Put it in the relay's</span> <code>Identity:EnrolmentToken</code> <span>setting. It works once. Expiry:</span> <span translate="no">{{ $token['expires_at'] }}</span>. <span>It is not stored and cannot be shown again.</span></p>
             </section>
         @endif
 
@@ -79,7 +79,7 @@
                         <div><dt class="text-xs text-slate-500">Last seen</dt><dd data-relay-last-seen @if ($relay->last_seen_at) title="{{ \App\Support\Protection\ProtectionFormat::dateTime($relay->last_seen_at) }}" @endif>{{ $relay->last_seen_at ? $relay->last_seen_at->diffForHumans() : 'never' }}</dd></div>
                         <div><dt class="text-xs text-slate-500">Queue waiting</dt><dd data-relay-queue>{{ $relay->queue_pending ?? '-' }}@if ($relay->queue_pending_bytes) <span class="text-xs text-slate-500">({{ $fmtBytes($relay->queue_pending_bytes) }})</span>@endif</dd></div>
                         <div><dt class="text-xs text-slate-500">Refused by server</dt><dd class="{{ (int) $relay->queue_rejected > 0 ? 'font-semibold text-rose-700' : '' }}" data-relay-rejected>{{ $relay->queue_rejected ?? '-' }}</dd></div>
-                        <div><dt class="text-xs text-slate-500">Download cache</dt><dd>{{ $fmtBytes($relay->cache_bytes) }}@if ($relay->cache_max_bytes) <span class="text-xs text-slate-500">of {{ $fmtBytes($relay->cache_max_bytes) }}</span>@endif</dd></div>
+                        <div><dt class="text-xs text-slate-500">Download cache</dt><dd>{{ $fmtBytes($relay->cache_bytes) }}@if ($relay->cache_max_bytes) <span class="text-xs text-slate-500">/ {{ $fmtBytes($relay->cache_max_bytes) }}</span>@endif</dd></div>
                         <div><dt class="text-xs text-slate-500">Uptime</dt><dd>{{ $fmtUptime($relay->uptime_seconds) }}</dd></div>
                         <div><dt class="text-xs text-slate-500">Server link</dt><dd>{{ $relay->upstream_online === null ? '-' : ($relay->upstream_online ? 'up' : 'down') }}</dd></div>
                     </dl>

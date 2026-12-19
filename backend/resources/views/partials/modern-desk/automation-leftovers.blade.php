@@ -459,6 +459,8 @@
         html[data-ui="modern"] .al-pick { border-radius: 24px; width: 100%; }
         html[data-ui="modern"] .al-pick button { flex: 1 1 calc(50% - 4px); justify-content: center; }
         html[data-ui="modern"] .al-flow__add { border-radius: 24px; }
+        html[data-ui="modern"] .al-flow__add select { flex: 1 1 100%; width: 100%; text-overflow: ellipsis; }
+        html[data-ui="modern"] .al-flow__add .al-capsule { flex: 1 1 100%; justify-content: center; }
         html[data-ui="modern"] [data-ai-status] { padding: 14px; }
         html[data-ui="modern"] .al-step { flex-wrap: wrap; }
     }

@@ -112,7 +112,7 @@
 
 <style>
     html[data-ui="modern"] [data-pd-classic] { display: none !important; }
-    html[data-ui="modern"] #policy-settings, html[data-ui="modern"] #publish-version, html[data-ui="modern"] #policy-versions, html[data-ui="modern"] #policy-danger, html[data-ui="modern"] [data-policy-version] { scroll-margin-top: 150px; }
+    html[data-ui="modern"] #policy-settings, html[data-ui="modern"] #publish-version, html[data-ui="modern"] #policy-versions, html[data-ui="modern"] #policy-danger, html[data-ui="modern"] [data-policy-version] { scroll-margin-top: 175px; }
 
     html[data-ui="modern"] .mu-only.mu-desk-pd { display: contents !important; color: var(--lg-text); font-family: var(--lg-font); }
     html[data-ui="modern"] .mu-desk-pd h2 { margin: 0; color: #fff; font-size: clamp(2rem, 3.6vw, 3.1rem); font-weight: 800; letter-spacing: -.035em; line-height: 1.04; overflow-wrap: anywhere; }
@@ -165,7 +165,7 @@
 
     {{-- Sticky section bar --}}
     html[data-ui="modern"] .mu-pd-bar { position: sticky; top: 94px; z-index: 20; width: fit-content; max-width: 100%; margin-bottom: 14px; animation: mu-pd-rise .6s var(--lg-spring) backwards .1s; }
-    html[data-ui="modern"] .mu-pd-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 99px; border: 1px solid var(--lg-border); background: var(--lg-fill), rgba(20, 20, 24, .72); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); box-shadow: var(--lg-edge), var(--lg-shadow); }
+    html[data-ui="modern"] .mu-pd-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 99px; border: 1px solid var(--lg-border); background: var(--lg-fill), rgba(20, 20, 26, .94); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); box-shadow: var(--lg-edge), var(--lg-shadow); }
     html[data-ui="modern"] .mu-pd-seg a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 99px; font-size: 13.5px; font-weight: 500; color: var(--lg-text-2) !important; transition: background .3s var(--lg-spring), color .2s, transform .2s; }
     html[data-ui="modern"] .mu-pd-seg a em { font-style: normal; font-size: 12px; opacity: .7; font-variant-numeric: tabular-nums; }
     html[data-ui="modern"] .mu-pd-seg a:hover { color: #fff !important; }
@@ -242,15 +242,17 @@
         root.querySelectorAll('[data-mu-pd-nav]').forEach(function (a) { links[a.getAttribute('data-mu-pd-nav')] = a; });
         var targets = Object.keys(links).map(function (id) { return document.getElementById(id); }).filter(Boolean);
         function mark(id) { Object.keys(links).forEach(function (k) { if (k === id) { links[k].setAttribute('aria-current', 'true'); } else { links[k].removeAttribute('aria-current'); } }); }
-        if ('IntersectionObserver' in window && targets.length) {
-            var seen = {};
-            var io = new IntersectionObserver(function (entries) {
-                entries.forEach(function (en) { seen[en.target.id] = en.isIntersecting ? en.boundingClientRect.top : null; });
-                var best = null;
-                targets.forEach(function (t) { if (seen[t.id] != null && (best === null || seen[t.id] < seen[best])) { best = t.id; } });
-                if (best) { mark(best); }
-            }, { rootMargin: '-90px 0px -55% 0px', threshold: 0 });
-            targets.forEach(function (t) { io.observe(t); });
+        if (targets.length) {
+            // The current section is the last one whose top has passed under the section bar (the scroll box may be the page or the main area).
+            var ticking = false;
+            function spy() {
+                ticking = false;
+                var cur = targets[0].id;
+                targets.forEach(function (t) { if (t.getBoundingClientRect().top <= 190) { cur = t.id; } });
+                mark(cur);
+            }
+            document.addEventListener('scroll', function () { if (!ticking) { ticking = true; window.requestAnimationFrame(spy); } }, { passive: true, capture: true });
+            spy();
         }
     }
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', muPolicyObject); } else { muPolicyObject(); }

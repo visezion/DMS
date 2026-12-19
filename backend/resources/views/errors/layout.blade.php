@@ -17,24 +17,24 @@
     @include('partials.branding-head')
     @include('partials.theme-init')
     <style>
-        :root { color-scheme: light dark; --bg:#f4f6f9; --card:#fff; --ink:#0f172a; --muted:#475569; --line:#dfe5ee; }
+        /* Monochrome on purpose: ink on paper, no brand or accent color (the error pages must look the same whatever the data says). */
+        :root { color-scheme: light dark; --bg:#f4f4f5; --card:#fff; --ink:#18181b; --muted:#52525b; --line:#e4e4e7; --acc:#18181b; --acc-on:#fff; }
         /* The theme chosen in the dashboard (localStorage dms-theme-preference) wins; without it the system setting decides. */
-        @media (prefers-color-scheme: dark) { html:not([data-theme]) { --bg:#0b1220; --card:#111c2d; --ink:#e2eaf4; --muted:#b3c0d2; --line:#2a3a52; } }
-        html[data-theme="dark"] { --bg:#0b1220; --card:#111c2d; --ink:#e2eaf4; --muted:#b3c0d2; --line:#2a3a52; }
-        html[data-theme="light"] { --bg:#f4f6f9; --card:#fff; --ink:#0f172a; --muted:#475569; --line:#dfe5ee; }
+        @media (prefers-color-scheme: dark) { html:not([data-theme]) { --bg:#0e0e11; --card:#17171b; --ink:#f4f4f5; --muted:#a1a1aa; --line:#2e2e35; --acc:#f4f4f5; --acc-on:#0e0e11; } }
+        html[data-theme="dark"] { --bg:#0e0e11; --card:#17171b; --ink:#f4f4f5; --muted:#a1a1aa; --line:#2e2e35; --acc:#f4f4f5; --acc-on:#0e0e11; }
+        html[data-theme="light"] { --bg:#f4f4f5; --card:#fff; --ink:#18181b; --muted:#52525b; --line:#e4e4e7; --acc:#18181b; --acc-on:#fff; }
         * { box-sizing: border-box; }
         body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink); }
         main { width:100%; max-width:30rem; background:var(--card); border:1px solid var(--line); border-radius:var(--brand-radius-lg,12px); padding:28px 24px; }
-        .badge { display:flex; align-items:center; justify-content:center; width:56px; height:56px; margin:20px 0 0; border-radius:16px; background:color-mix(in srgb, var(--brand-primary-strong,#0369a1) 12%, transparent); color:var(--brand-primary-strong,#0369a1); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--brand-primary-strong,#0369a1) 25%, transparent); }
-        html[data-theme="dark"] .badge, html[data-theme="dark"] .code { color:var(--brand-primary-on-dark,#38bdf8); }
-        @media (prefers-color-scheme: dark) { html:not([data-theme]) .badge, html:not([data-theme]) .code { color:var(--brand-primary-on-dark,#38bdf8); } }
-        .code { margin:14px 0 0; font-size:.8rem; font-weight:700; letter-spacing:.08em; color:var(--brand-primary-strong,#0369a1); }
+        .badge { display:flex; align-items:center; justify-content:center; width:56px; height:56px; margin:20px 0 0; border-radius:16px; background:transparent; color:var(--ink); border:1px solid var(--line); }
+        .code { margin:14px 0 0; font-size:.8rem; font-weight:700; letter-spacing:.08em; color:var(--muted); }
         h1 { font-size:1.4rem; margin:4px 0 8px; }
         .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
         a.btn.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
         p { color:var(--muted); margin:0 0 12px; }
-        a.btn { display:inline-block; margin-top:8px; padding:10px 18px; border-radius:8px; background:var(--brand-primary-strong,#0369a1); color:var(--brand-primary-on-strong,#fff); font-weight:600; text-decoration:none; }
-        a.btn:focus-visible { outline:2px solid var(--brand-primary-strong,#0369a1); outline-offset:2px; }
+        a.btn { display:inline-block; margin-top:8px; padding:10px 18px; border-radius:8px; background:var(--acc); color:var(--acc-on); border:1px solid var(--acc); font-weight:600; text-decoration:none; }
+        a.btn:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+        .brand-lockup > span[aria-hidden] { background:var(--acc) !important; color:var(--acc-on) !important; }
     </style>
 </head>
 <body>

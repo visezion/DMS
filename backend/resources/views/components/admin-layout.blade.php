@@ -683,7 +683,7 @@
                             </details>
                             @unless(request()->routeIs('admin.agent'))
                             <div class="mt-2 flex flex-wrap gap-2">
-                                <a href="{{ route('admin.agent') }}" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Open Agent Delivery</a>
+                                <a href="{{ route('admin.agent') }}" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Open agent delivery</a>
                             </div>
                             @endunless
                         </div>
@@ -704,7 +704,7 @@
             @endif
 
             @php $gettingStartedReturn = session(\App\Http\Controllers\Web\GettingStartedController::RETURN_KEY); @endphp
-            @if (is_array($gettingStartedReturn) && ! request()->routeIs('admin.getting-started'))
+            @if (is_array($gettingStartedReturn) && ! request()->routeIs('admin.getting-started') && isset($gettingStartedReturn['path']) && trim((string) parse_url(request()->url(), PHP_URL_PATH), '/') === $gettingStartedReturn['path'])
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-950" data-getting-started-return="{{ $gettingStartedReturn['key'] ?? '' }}">
                     <p><span class="font-semibold">Getting started:</span> <span>{{ $gettingStartedReturn['title'] ?? '' }}</span></p>
                     <div class="flex items-center gap-2">
@@ -1377,6 +1377,8 @@
             appBody.appendChild(side);
             appBody.appendChild(pageEl);
             side.appendChild(node);
+            // A view-transition name must be unique on the page: when a menu marks more than one item active, only the first animates.
+            side.querySelectorAll('.ds-tab.is-active').forEach(function (tab, i) { if (i > 0) { tab.style.viewTransitionName = 'none'; } });
         }
         appSidebar();
         document.addEventListener('dms:ui-changed', appSidebar);

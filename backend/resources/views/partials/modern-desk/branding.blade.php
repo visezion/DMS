@@ -16,6 +16,8 @@
     $bsRadius = max(0, min(32, (int) old('border_radius_px', $branding['border_radius_px'] ?? 12)));
     $bsName = trim((string) old('project_name', $branding['project_name'] ?? '')) ?: 'DMS';
     $bsTagline = (string) old('project_tagline', $branding['project_tagline'] ?? '');
+    // The built-in default tagline is interface text and is translated; a tagline the admin typed is data.
+    $bsTagNo = $bsTagline === \App\Support\Branding::DEFAULT_TAGLINE ? '' : 'translate="no"';
     $bsLogo = is_string($branding['logo_url'] ?? null) ? $branding['logo_url'] : '';
     $bsFav = is_string($branding['favicon_url'] ?? null) ? $branding['favicon_url'] : '';
     $bsPic = $wallPicture !== '' ? $wallPicture : '';
@@ -53,7 +55,7 @@
             </div>
             <div class="bs-word">
                 <h2 class="bs-word__name" translate="no" data-bs-name>{{ $bsName }}</h2>
-                <p class="bs-word__tag" translate="no" data-bs-tagline>{{ $bsTagline }}</p>
+                <p class="bs-word__tag" {!! $bsTagNo !!} data-bs-tagline>{{ $bsTagline }}</p>
                 <p class="bs-word__note">Change anything below and every place your brand appears is redrawn at once.</p>
             </div>
 
@@ -100,7 +102,7 @@
                             <span class="bs-si">
                                 <span class="bs-logo bs-logo--si"><img data-bs-logo alt="" @if ($bsLogo !== '') src="{{ $bsLogo }}" @else hidden @endif><b data-bs-mark @if ($bsLogo !== '') hidden @endif>{{ $bsLetter }}</b></span>
                                 <strong translate="no" data-bs-name>{{ $bsName }}</strong>
-                                <small translate="no" data-bs-tagline>{{ $bsTagline }}</small>
+                                <small {!! $bsTagNo !!} data-bs-tagline>{{ $bsTagline }}</small>
                                 <i class="bs-si__field"></i><i class="bs-si__field"></i>
                                 <i class="bs-si__go"></i>
                             </span>

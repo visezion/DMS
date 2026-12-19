@@ -93,7 +93,9 @@
     {{-- The save dock: a glass capsule that stays under the fields instead of floating over them --}}
     html[data-ui="modern"] [data-power-form] .pf-foot { position: sticky; bottom: 14px; margin: 14px 14px 0; padding: 14px 18px; border: 1px solid var(--lg-border); border-radius: var(--lg-r-lg); background: linear-gradient(145deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .04)), rgba(14, 14, 18, .95); -webkit-backdrop-filter: blur(34px) saturate(180%); backdrop-filter: blur(34px) saturate(180%); box-shadow: var(--lg-edge), 0 18px 40px rgba(0, 0, 0, .45); }
     html[data-ui="modern"] [data-power-form] .pf-foot .pf-switch { background: rgba(255, 255, 255, .22); }
-    html[data-ui="modern"] [data-power-form] input:checked + .pf-switch { background: var(--lg-ok); }
+    html[data-ui="modern"] [data-power-form] input:checked + .pf-switch { background: var(--lg-control-on); }
+    html[data-ui="modern"] [data-power-form] input:checked + .pf-switch::after { background: var(--lg-on-light, #0b0b0f); }
+    html[data-ui="modern"] [data-power-form] .pf-foot input:not([type="checkbox"]):not([type="hidden"]) { background: rgba(0, 0, 0, .55) !important; }
     html[data-ui="modern"] [data-power-form] .pf-pw button { color: var(--lg-text-2); }
     html[data-ui="modern"] [data-power-form] .pf-foot :is(.ds-btn, button[type="submit"]) { border-radius: 99px; }
     @media (max-width: 767px) { html[data-ui="modern"] [data-power-form] .pf-foot { position: static; margin: 10px; } html[data-ui="modern"] .mu-pwf-ticket__times { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } html[data-ui="modern"] .mu-pwf-bar { grid-column: 1 / -1; grid-row: 2; } }

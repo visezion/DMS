@@ -1,4 +1,4 @@
-@props(['title', 'description' => null, 'linkErrors' => false])
+@props(['title', 'description' => null, 'linkErrors' => false, 'inlineErrors' => []])
 @php
     $tabs = [
         ['label' => 'Overview', 'route' => 'admin.printing.index', 'patterns' => ['admin.printing.index']],
@@ -37,14 +37,15 @@
             </x-ui.alert>
         @endif
         @if (is_string($printingError) && $printingError !== '')
-            <x-ui.alert tone="danger" data-printing-error><p class="font-semibold">{{ $printingError }}</p></x-ui.alert>
+            <x-ui.alert tone="danger" data-printing-error><p class="font-semibold">{{ $printingError }}</p>@if (is_array(session('printing_error_detail')) && session('printing_error_detail') !== [])<ul class="mt-1 list-disc pl-5">@foreach (session('printing_error_detail') as $detail)<li>{{ $detail }}</li>@endforeach</ul>@endif</x-ui.alert>
         @endif
         @if (is_string($printingStatus) && $printingStatus !== '')
             <x-ui.alert tone="success" data-printing-status>{{ $printingStatus }}</x-ui.alert>
         @endif
-        @if ($errors->any())
+        @php $summaryErrors = collect($errors->messages())->except($inlineErrors); @endphp
+        @if ($summaryErrors->isNotEmpty())
             <x-ui.alert tone="danger" data-error-summary>
-                @foreach ($errors->messages() as $field => $messages)
+                @foreach ($summaryErrors as $field => $messages)
                     @foreach ($messages as $message)
                         @if ($linkErrors)<p><a class="underline" href="#field-{{ explode('.', (string) $field)[0] }}" data-error-link>{{ $message }}</a></p>@else<p>{{ $message }}</p>@endif
                     @endforeach

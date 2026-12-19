@@ -11,7 +11,6 @@
 <section class="mu-only mu-ak mu-sua" data-mu-desk="software-usage-all" aria-label="All programs">
     <header class="mu-sua-head mu-lg" style="--i: 0">
         <div class="mu-sua-head__t">
-            <p class="mu-ak-eyebrow">Software usage</p>
             <h2 class="mu-ak-title">Top programs by hours</h2>
             <p class="mu-ak-sub">Every program that ran on a PC that reports usage, most hours first, with the number of PCs that used it. Programs inside the Windows folder and the DMS agent itself are left out.</p>
             <nav class="mu-ak-seg" aria-label="Period">

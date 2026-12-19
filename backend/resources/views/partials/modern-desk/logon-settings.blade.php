@@ -48,7 +48,7 @@
                         <label class="mud-field"><span>OpenLDAP (where people sign in today)</span>
                             <select name="ldap_connector_id" {{ $muDis }}>
                                 <option value="">Not chosen</option>
-                                @foreach ($ldapInstances as $i)<option value="{{ $i->id }}" @selected(old('ldap_connector_id', $s['ldap_connector_id']) === $i->id)>{{ $i->name }} ({{ \App\Models\ConnectorInstance::stateLabel($i->state) }})</option>@endforeach
+                                @foreach ($ldapInstances as $i)<option value="{{ $i->id }}" @selected(old('ldap_connector_id', $s['ldap_connector_id']) === $i->id) translate="no">{{ $i->name }} ({{ app(\App\Support\UiTextLocalizer::class)->translatePlain(\App\Models\ConnectorInstance::stateLabel($i->state), app()->getLocale())['text'] }})</option>@endforeach
                             </select></label>
                         <small class="mud-hint">Choose a directory server (LDAP) connection.</small>
                     </li>
@@ -56,7 +56,7 @@
                         <label class="mud-field"><span>Samba AD (what Windows signs in to)</span>
                             <select name="samba_connector_id" {{ $muDis }}>
                                 <option value="">Not chosen</option>
-                                @foreach ($sambaInstances as $i)<option value="{{ $i->id }}" @selected(old('samba_connector_id', $s['samba_connector_id']) === $i->id)>{{ $i->name }} ({{ \App\Models\ConnectorInstance::stateLabel($i->state) }})</option>@endforeach
+                                @foreach ($sambaInstances as $i)<option value="{{ $i->id }}" @selected(old('samba_connector_id', $s['samba_connector_id']) === $i->id) translate="no">{{ $i->name }} ({{ app(\App\Support\UiTextLocalizer::class)->translatePlain(\App\Models\ConnectorInstance::stateLabel($i->state), app()->getLocale())['text'] }})</option>@endforeach
                             </select></label>
                         <small class="mud-hint">Choose a Samba AD connection.</small>
                     </li>

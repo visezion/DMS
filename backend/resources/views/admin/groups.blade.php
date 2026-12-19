@@ -88,7 +88,7 @@
 
         <div class="space-y-5" data-groups-classic>
         <x-ui.page-header title="Groups" description="Organize devices into groups" help="Organize devices into groups. Open a group to manage its members, policies and packages." icon="layers">
-            <x-ui.button variant="primary" icon="plus" :href="route('admin.groups.create-page')">Create Group</x-ui.button>
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.groups.create-page')">Create group</x-ui.button>
         </x-ui.page-header>
 
         <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Group summary" data-groups-totals>

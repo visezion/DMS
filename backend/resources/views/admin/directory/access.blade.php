@@ -15,7 +15,7 @@
                         <tr data-grant="{{ $g->id }}">
                             <td>{{ $devices[$g->device_id]->hostname ?? $g->device_id }}</td><td>{{ $g->account }}</td><td>{{ $g->minutes }} min</td>
                             <td class="text-xs">{{ $g->reason }}@if($g->ticket)<span class="block text-slate-500">Ticket {{ $g->ticket }}</span>@endif
-                                <span class="block text-slate-500">Asked by {{ $users[$g->requested_by]->name ?? '?' }}@if($g->decided_by), decided by {{ $users[$g->decided_by]->name ?? '?' }}@endif</span></td>
+                                <span class="block text-slate-500"><span>Asked by</span> <span translate="no">{{ $users[$g->requested_by]->name ?? '?' }}</span>@if($g->decided_by) &middot; <span>decided by</span> <span translate="no">{{ $users[$g->decided_by]->name ?? '?' }}</span>@endif</span></td>
                             <td><x-ui.badge :tone="$tones[$g->status] ?? 'neutral'" :label="$g->status" />@if($g->last_error)<span class="block text-xs text-red-700">{{ $g->last_error }}</span>@endif</td>
                             <td class="text-xs">{{ $g->expires_at?->format('Y-m-d H:i') ?? '-' }}</td>
                             <td class="text-xs">

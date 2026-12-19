@@ -66,11 +66,11 @@
                     <div class="mud-rl-if">
                         <span class="mud-rl-kw">{{ ($rule->conditions['match'] ?? 'all') === 'any' ? 'Any of:' : 'All of:' }}</span>
                         <div class="mud-rl-chips">
-                            @foreach ($rule->conditions['conditions'] ?? [] as $c)<span class="mud-rl-pill" translate="no">{{ $describe($c) }}</span>@endforeach
+                            @foreach ($rule->conditions['conditions'] ?? [] as $c)<span class="mud-rl-pill">{{ $describe($c) }}</span>@endforeach
                         </div>
                         @if (! empty($rule->exceptions))
                             <span class="mud-rl-kw">Except:</span>
-                            <div class="mud-rl-chips">@foreach ($rule->exceptions as $c)<span class="mud-rl-pill mud-rl-pill--not" translate="no">{{ $describe($c) }}</span>@endforeach</div>
+                            <div class="mud-rl-chips">@foreach ($rule->exceptions as $c)<span class="mud-rl-pill mud-rl-pill--not">{{ $describe($c) }}</span>@endforeach</div>
                         @endif
                     </div>
                     <span class="mud-rl-arrow" aria-hidden="true"><x-icon name="arrow-right" :size="22" /></span>

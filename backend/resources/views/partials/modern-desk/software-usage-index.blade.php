@@ -13,9 +13,7 @@
 <section class="mu-only mu-ak mu-sui" data-mu-desk="software-usage-index" aria-label="Software usage">
     <header class="mu-sui-head mu-lg" style="--i: 0">
         <div class="mu-sui-head__t">
-            <p class="mu-ak-eyebrow">Software usage</p>
             <h2 class="mu-ak-title">Seats you pay for, seats in use</h2>
-            <p class="mu-ak-sub">Which licensed programs are really used</p>
             <nav class="mu-ak-seg" aria-label="Period">
                 @foreach ($siPeriods as $p)<a href="{{ route('admin.software-usage.index', ['days' => $p]) }}" data-mu-period-link="{{ $p }}" @if ($p === (int) $days) aria-current="true" @endif><span>Last</span> <span>{{ $p }}</span> <span>days</span></a>@endforeach
             </nav>
@@ -74,7 +72,7 @@
                         <span class="mu-sui-saving">
                             @if ($r['possible_saving'] !== null)<b translate="no">{{ $cost($r['possible_saving']) }}</b> <small>Possible saving</small>
                             @elseif ($r['spare_seats'] !== null && $r['spare_seats'] > 0)<span><span translate="no">{{ $r['spare_seats'] }}</span> <span>spare seats, no cost set</span></span>
-                            @else<small>None</small>@endif
+                            @else<small>No saving possible</small>@endif
                         </span>
                     </div>
                     <div class="mu-sui-rail" role="img" aria-label="{{ $r['used_pcs'] }} / {{ $own ?? '-' }}">

@@ -21,17 +21,16 @@
             </g>
         </svg>
         <div class="mu-kch__title">
-            <h2>Keycards</h2>
             <p>Every role is a keycard. See what it opens and who holds it, or flip one open to change what it allows.</p>
         </div>
         <div class="mu-kch__actions">
             <a class="mu-kch__ghost" href="{{ route('admin.access.users') }}"><x-icon name="users" :size="16" /> <span>Open Users</span></a>
         </div>
         <ul class="mu-kch__chips">
-            <li><x-icon name="shield-check" :size="15" /> <strong translate="no">{{ $roleCollection->count() }}</strong> <span>Total Roles</span></li>
-            <li><x-icon name="key-round" :size="15" /> <strong translate="no">{{ $customRoleCount }}</strong> <span>Custom Roles</span></li>
-            <li><x-icon name="lock" :size="15" /> <strong translate="no">{{ $protectedRoleCount }}</strong> <span>Protected Roles</span></li>
-            <li><x-icon name="users" :size="15" /> <strong translate="no">{{ $totalAssignments }}</strong> <span>Role Assignments</span></li>
+            <li><x-icon name="shield-check" :size="15" /> <strong translate="no">{{ $roleCollection->count() }}</strong> <span>Total roles</span></li>
+            <li><x-icon name="key-round" :size="15" /> <strong translate="no">{{ $customRoleCount }}</strong> <span>Custom roles</span></li>
+            <li><x-icon name="lock" :size="15" /> <strong translate="no">{{ $protectedRoleCount }}</strong> <span>Protected roles</span></li>
+            <li><x-icon name="users" :size="15" /> <strong translate="no">{{ $totalAssignments }}</strong> <span>Role assignments</span></li>
         </ul>
     </header>
 </section>

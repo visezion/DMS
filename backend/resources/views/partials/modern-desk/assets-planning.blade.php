@@ -76,7 +76,8 @@
     html[data-ui="modern"] .mu-apl-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
     html[data-ui="modern"] .mu-apl-switch i { position: relative; flex: none; width: 46px; height: 28px; border-radius: 99px; background: rgba(255, 255, 255, .18); transition: background .3s var(--lg-spring); }
     html[data-ui="modern"] .mu-apl-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); transition: transform .35s var(--lg-spring); }
-    html[data-ui="modern"] .mu-apl-switch input:checked + i { background: var(--lg-ok); }
+    html[data-ui="modern"] .mu-apl-switch input:checked + i { background: var(--lg-control-on); }
+    html[data-ui="modern"] .mu-apl-switch input:checked + i::after { background: var(--lg-on-light, #0b0b0f); }
     html[data-ui="modern"] .mu-apl-switch input:checked + i::after { transform: translateX(18px); }
     html[data-ui="modern"] .mu-apl-switch input:focus-visible + i { outline: 2px solid #f5f5f7; outline-offset: 2px; }
     html[data-ui="modern"] .mu-apl-list { display: grid; gap: 10px; }

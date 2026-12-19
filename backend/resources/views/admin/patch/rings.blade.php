@@ -12,7 +12,7 @@
                 <h3 class="ds-card__title"><x-icon name="layers" :size="16" /><span translate="no">{{ $ring->name }}</span></h3>
                 <span class="flex flex-wrap gap-1">
                     <x-ui.badge tone="info" icon="layers">{{ ['pilot' => 'Pilot', 'broad' => 'Broad', 'late' => 'Late'][$ring->kind] ?? $ring->kind }}</x-ui.badge>
-                    <x-ui.badge tone="neutral" icon="monitor">{{ $ringDevices[$ring->id] ?? 0 }} PC(s)</x-ui.badge>
+                    <x-ui.badge tone="neutral" icon="monitor">{{ $ringDevices[$ring->id] ?? 0 }} {{ ($ringDevices[$ring->id] ?? 0) === 1 ? 'PC' : 'PCs' }}</x-ui.badge>
                     <x-ui.badge :tone="$ring->requires_approval ? 'warning' : 'danger'">{{ $ring->requires_approval ? 'needs approval' : 'installs everything not declined' }}</x-ui.badge>
                 </span>
             </div>

@@ -48,7 +48,8 @@ html[data-ui="modern"] .pk-err { margin: 5px 4px 0; font: 500 12px/1.3 var(--lg-
 /* ---- switch (a real checkbox) ---- */
 html[data-ui="modern"] .pk-switch { appearance: none; -webkit-appearance: none; flex: none; width: 52px; height: 32px; margin: 0; border-radius: 999px; background: rgba(255, 255, 255, .16); border: 1px solid var(--lg-border); position: relative; cursor: pointer; transition: background .3s var(--lg-spring); }
 html[data-ui="modern"] .pk-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border-radius: 50%; background: #f5f5f7; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); transition: transform .35s var(--lg-spring); }
-html[data-ui="modern"] .pk-switch:checked { background: var(--lg-ok); border-color: transparent; }
+html[data-ui="modern"] .pk-switch:checked { background: var(--lg-control-on); border-color: transparent; }
+html[data-ui="modern"] .pk-switch:checked::after { background: var(--lg-on-light, #0b0b0f); }
 html[data-ui="modern"] .pk-switch:checked::after { transform: translateX(20px); }
 html[data-ui="modern"] .pk-switch:focus-visible { outline: 2px solid #f4f4f5; outline-offset: 2px; }
 html[data-ui="modern"] .pk-switch:disabled { opacity: .5; cursor: not-allowed; }

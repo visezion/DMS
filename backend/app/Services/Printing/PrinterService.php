@@ -186,7 +186,7 @@ final class PrinterService
             return $this->create(['name' => $this->nameFor($name, $queue), 'kind' => 'smb', 'connector_instance_id' => (string) $connector->id, 'queue_name' => $queue, 'enabled' => true], $userId);
         }
 
-        throw ValidationException::withMessages(['address' => 'Paste a printer address such as http://print.example.org:631/printers/lab1 or \\\\print.example.org\\lab1. Direct TCP/IP printers are added on the Printers page.']);
+        throw ValidationException::withMessages(['address' => 'Paste a printer address such as http://print.example.org:631/printers/lab1 or \\\\print.example.org\\lab1. To add a direct TCP/IP printer, use Add a printer.']);
     }
 
     /** A free printer name from the given name or the queue name (characters the rules do not allow become a dash). */

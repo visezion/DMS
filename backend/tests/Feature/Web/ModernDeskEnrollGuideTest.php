@@ -38,7 +38,7 @@ class ModernDeskEnrollGuideTest extends TestCase
 
         $tr = (string) $this->withSession(['locale' => 'tr'])->get(route('admin.enroll-devices', ['ip' => '10.0.0.5', 'mac' => 'aa-bb-cc-00-00-05']))->assertOk()->getContent();
         $this->assertStringContainsString('Cihazı seçin', $tr);
-        $this->assertStringContainsString('İstemci Kurulum Bağlantısı Oluştur', $tr);
+        $this->assertStringContainsString('İstemci kurulum bağlantısı oluştur', $tr);
         $en = (string) $this->withSession(['locale' => 'en'])->get(route('admin.enroll-devices', ['ip' => '10.0.0.5', 'mac' => 'aa-bb-cc-00-00-05']))->getContent();
         $this->assertSame([], array_values(app(UiTextLocalizer::class)->untranslated($en, 'tr')));
     }

@@ -36,4 +36,5 @@ return [
     'Received' => 'Alındı',
     'protected' => 'korumalı',
     'A build is running' => 'Bir derleme sürüyor',
+    'Edit schedule' => 'Zamanlamayı düzenle',
 ];

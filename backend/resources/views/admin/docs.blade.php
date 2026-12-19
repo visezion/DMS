@@ -1,4 +1,4 @@
-<x-admin-layout title="Docs" heading="Project Documentation">
+<x-admin-layout title="Documentation" heading="Project Documentation">
     @php
         $featureGuides = [
             [
@@ -790,16 +790,16 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li>Open <strong>Enroll Devices</strong> in the console (<code>/admin/enroll-devices</code>).</li>
                     <li>Click <strong>One-Click Install Agent</strong>. DMS makes a fresh enrollment token and opens a signed PowerShell script.</li>
                     <li>On the PC, open PowerShell <strong>as Administrator</strong> and run the script. The agent enrolls, starts its Windows service and begins to check in.</li>
-                    <li>Open <strong>Devices</strong>. The PC appears within minutes. Add it to a group so it receives policies and packages.</li>
+                    <li>Open the Devices page. The PC appears within minutes. Add it to a group so it receives policies and packages.</li>
                 </ol>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Nothing is pushed to a PC for you</strong>On Network, Unknown devices, "How to enroll" only opens Enroll Devices. You must run the generated command on the PC yourself, as administrator. If the PC cannot reach the install address, use a LAN IP or a DNS name that the PC can resolve.</div></x-ui.alert>
 
                 <h3 id="first-policy">4. Make your first policy</h3>
                 <ol class="dk-steps">
-                    <li>Open <strong>Groups</strong>, create a group (for example "Lab - Floor 2") and add the enrolled PCs.</li>
-                    <li>Open <strong>Policies</strong> or the <strong>Catalog</strong> and pick a ready-made rule, for example "Disable Control Panel".</li>
+                    <li>Open the Groups page, create a group (for example "Lab - Floor 2") and add the enrolled PCs.</li>
+                    <li>Open the Policies page or the Catalog and pick a ready-made rule, for example "Disable Control Panel".</li>
                     <li>Assign the policy version to the group.</li>
-                    <li>Open <strong>Jobs</strong> to confirm it ran on each PC. Remove the assignment later and cleanup logic restores the previous setting where supported.</li>
+                    <li>Open the Jobs page to confirm it ran on each PC. Remove the assignment later and cleanup logic restores the previous setting where supported.</li>
                 </ol>
                 <p>Next: read the guide for the module you need, such as <a href="#workstation-protection">Protection (DMS Freeze)</a> or <a href="#guide-windows-signin">Windows sign-in</a>.</p>
             </section>

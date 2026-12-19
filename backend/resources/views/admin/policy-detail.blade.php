@@ -1386,6 +1386,14 @@ C:\ProgramData\DMS\Uwf</textarea>
     </datalist>
     <script>
         (function () {
+            // A rejected publish/edit form reloads the page at the top: bring the form with the error into view.
+            @if ($errors->any() && old('_form') !== null && (old('_form') === 'publish' || str_starts_with((string) old('_form'), 'edit-')))
+            window.addEventListener('load', function () {
+                const bad = document.querySelector('#publish-version .ds-error, #publish-version [role="alert"], .policy-rule-form [role="alert"]');
+                const target = bad || document.getElementById('publish-version');
+                if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
+            });
+            @endif
             document.querySelectorAll('form').forEach(function (formEl) {
                 const type = formEl.querySelector('select[name="target_type"]');
                 const target = formEl.querySelector('select[name="target_id"]');

@@ -88,7 +88,7 @@ class ClassroomController extends Controller
 
         return view('admin.classroom.index', [
             'rooms' => $rooms, 'deviceIdsByRoom' => $deviceIdsByRoom, 'onlineIds' => $onlineIds, 'active' => $active, 'next' => $next, 'mine' => $mine,
-            'roomsById' => $rooms->keyBy('id'), 'can' => $this->can($user), 'control' => $this->control, 'user' => $user,
+            'roomsById' => $rooms->keyBy('id'), 'can' => $this->can($user), 'control' => $this->control, 'user' => $user, 'orgTz' => $this->orgTimezoneSet(),
             'suggestions' => $suggestions->suggestions(),
         ]);
     }
@@ -246,7 +246,15 @@ class ClassroomController extends Controller
     {
         $user = $this->manager($request);
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:190'], 'building' => ['nullable', 'string', 'max:190'], 'site' => ['nullable', 'string', 'max:190'],
+            'name' => ['required', 'string', 'max:190', function (string $attribute, mixed $value, \Closure $fail) use ($roomId) {
+                // Compared in PHP: SQL lower() is ASCII-only on SQLite, so "Lab Ö" and "Lab ö" would slip through. Rooms are few.
+                $wanted = mb_strtolower(trim((string) $value));
+                $same = ClassroomRoom::query()->when($roomId, fn ($q) => $q->where('id', '!=', $roomId))->pluck('name')
+                    ->contains(fn ($name) => mb_strtolower(trim((string) $name)) === $wanted);
+                if ($same) {
+                    $fail(trans('A room with this name already exists. Pick another name.'));
+                }
+            }], 'building' => ['nullable', 'string', 'max:190'], 'site' => ['nullable', 'string', 'max:190'],
             'capacity' => ['nullable', 'integer', 'min:0', 'max:5000'], 'notes' => ['nullable', 'string', 'max:2000'],
             'device_group_id' => ['nullable', 'string', 'max:64'], 'device_ids' => ['nullable', 'array'], 'device_ids.*' => ['string', 'max:64'],
         ], [], ['capacity' => trans('validation.labels.room_seats')]);
@@ -395,7 +403,7 @@ class ClassroomController extends Controller
             'first_starts_at' => $start, 'duration_minutes' => (int) $data['duration_minutes'], 'recurrence' => $data['recurrence'],
             'recurrence_until' => ($data['recurrence_until'] ?? null) ?: null, 'status' => 'active', 'created_by' => $user->id,
         ]);
-        $clash = $this->clash($session);
+        $clash = $this->clash($session, $zone);
         if ($clash !== null) {
             return back()->withInput()->with('classroom_error', ['code' => 'room_clash', 'message' => 'This room is already booked then: '.$clash]);
         }
@@ -407,7 +415,7 @@ class ClassroomController extends Controller
     }
 
     /** Looks at the next 12 weeks of occurrences for an overlap with other active sessions in the same room. */
-    private function clash(ClassroomSession $new): ?string
+    private function clash(ClassroomSession $new, ?string $zone = null): ?string
     {
         $from = CarbonImmutable::now()->subDay();
         $to = CarbonImmutable::now()->addWeeks(12);
@@ -420,7 +428,7 @@ class ClassroomController extends Controller
                 $oEnd = $o->addMinutes((int) $other->duration_minutes);
                 foreach ($mine as $m) {
                     if ($m->lessThan($oEnd) && $m->addMinutes((int) $new->duration_minutes)->greaterThan($o)) {
-                        return $other->title.' on '.$o->setTimezone((string) config('app.timezone', 'UTC'))->format('D j M H:i');
+                        return $other->title.' on '.$o->setTimezone($zone ?: (string) config('app.timezone', 'UTC'))->format('D j M H:i');
                     }
                 }
             }

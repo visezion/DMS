@@ -9,7 +9,7 @@
     $muTriggerIcon = ['schedule' => 'clock', 'event' => 'zap', 'manual' => 'play'];
     $muStepIcon = function (string $action): string {
         return match (true) {
-            $action === 'approval' => 'user-check',
+            in_array($action, ['approval', 'approval.require'], true) => 'user-check',
             $action === 'notify' => 'bell',
             str_starts_with($action, 'ticket') => 'ticket',
             str_starts_with($action, 'patch') => 'refresh-cw',
@@ -28,7 +28,8 @@
             'id' => (string) ($s['id'] ?? ''),
             'action' => (string) ($s['action'] ?? ''),
             'icon' => $muStepIcon((string) ($s['action'] ?? '')),
-            'approval' => ($s['action'] ?? '') === 'approval',
+            'approval' => in_array(($s['action'] ?? ''), ['approval', 'approval.require'], true),
+            'label' => $muL::action((string) ($s['action'] ?? '')),
         ])->all();
         $type = (string) ($w->trigger_type ?: 'manual');
 
@@ -100,7 +101,7 @@
                         <div class="mu-automation-node is-trigger" style="--n: 0"><x-icon :name="$f['tIcon']" :size="22" /><span class="mu-automation-node__t">{{ $f['trigger'] }}</span>@if ($f['event'])<span class="mu-automation-node__s">{{ $f['event'] }}</span>@endif</div>
                         @foreach ($f['steps'] as $muS => $s)
                             <span class="mu-automation-link" style="--n: {{ $muS * 2 + 1 }}"></span>
-                            <div class="mu-automation-node @if ($s['approval']) is-approval @endif" style="--n: {{ $muS * 2 + 2 }}"><x-icon :name="$s['icon']" :size="22" /><span class="mu-automation-node__t" translate="no">{{ $s['id'] !== '' ? $s['id'] : $s['action'] }}</span><span class="mu-automation-node__s" translate="no">{{ $s['action'] }}</span></div>
+                            <div class="mu-automation-node @if ($s['approval']) is-approval @endif" style="--n: {{ $muS * 2 + 2 }}" @if ($s['id'] !== '') data-step-id="{{ $s['id'] }}" @endif><x-icon :name="$s['icon']" :size="22" /><span class="mu-automation-node__t">{{ $s['label'] }}</span></div>
                         @endforeach
                         @if ($f['more'] > 0)
                             <span class="mu-automation-link" style="--n: 9"></span>

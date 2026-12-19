@@ -31,7 +31,7 @@
             <h2>Groups</h2>
             <p>Each group is an orbit: every dot is one of its PCs, lit while it is online.</p>
         </div>
-        <a class="mu-orbits-cta" href="{{ route('admin.groups.create-page') }}"><x-icon name="plus" :size="16" /> <span>Create Group</span></a>
+        <a class="mu-orbits-cta" href="{{ route('admin.groups.create-page') }}"><x-icon name="plus" :size="16" /> <span>Create group</span></a>
         <ul class="mu-orbits-chips">
             <li><x-icon name="layers" :size="15" /> <strong translate="no">{{ $groups->total() }}</strong> <span>Groups</span></li>
             <li><x-icon name="monitor" :size="15" /> <strong translate="no">{{ $totals['members'] }}</strong> <span>PCs in groups</span></li>

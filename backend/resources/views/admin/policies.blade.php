@@ -246,6 +246,13 @@
 
     <script>
         (function () {
+            // A rejected create form reloads the page at the top: bring the form (and its error) into view.
+            @if ($errors->hasAny(['name', 'slug', 'category', 'priority', 'preset']))
+            window.addEventListener('load', function () {
+                const bad = document.querySelector('.create-policy-form .ds-error, .create-policy-form .is-invalid');
+                if (bad && bad.scrollIntoView) bad.scrollIntoView({ block: 'center' });
+            });
+            @endif
             const nameInput = document.getElementById('policy-name');
             const slugInput = document.getElementById('policy-slug');
             const categoryInput = document.querySelector('.create-policy-category');

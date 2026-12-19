@@ -34,7 +34,7 @@
     @else
         @if ($rmLive->isNotEmpty())
             <div class="rm-day" data-rm-live>
-                <p class="rm-cap">Open now</p>
+                <p class="rm-cap">Active and waiting</p>
                 <ul class="rm-live">
                     @foreach ($rmLive as $s)
                         <li><a class="rm-call rm-glass" style="--i: {{ $loop->index }}" href="{{ route('admin.remote.sessions.show', ['id' => $s->id]) }}">

@@ -305,7 +305,10 @@
     html[data-ui="modern"] body.admin-layout-shell .ds-stat::after { height: 2px; border-radius: 2px; left: 16px; right: 16px; }
     html[data-ui="modern"] body.admin-layout-shell a.ds-stat:hover { background: rgba(255, 255, 255, .11) !important; border-color: rgba(255, 255, 255, .34) !important; transform: translateY(-1px); }
     {{-- A section holding an open menu sits above the next one. --}}
-    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-card, .ds-hero, .bg-white):is(:focus-within, :has(details[open])) { position: relative; z-index: 7; }
+    {{-- Raise a card while it is in use. position is set with zero specificity (:where) so a sticky or fixed bar keeps its own
+         position: overriding it made sticky action bars jump away on mousedown and the click landed elsewhere. --}}
+    :where(html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-card, .ds-hero, .bg-white):is(:focus-within, :has(details[open]))) { position: relative; }
+    html[data-ui="modern"] body.admin-layout-shell .ds-page :is(.ds-card, .ds-hero, .bg-white):is(:focus-within, :has(details[open])) { z-index: 7; }
     html[data-ui="modern"] body.admin-layout-shell :is(.ds-table th, .ds-page th) { font-family: var(--mu-mono); font-size: 11px; font-weight: 600; text-transform: lowercase; letter-spacing: .04em; }
 
     {{-- ---- Tables, inputs, buttons, menus ------------------------------------------------------------------------------ --}}

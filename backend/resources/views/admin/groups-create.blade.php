@@ -1,4 +1,4 @@
-<x-admin-layout title="Create Group" heading="Create Group">
+<x-admin-layout title="Create group" heading="Create group">
     @php
         $totalDevices = (int) collect($devices ?? [])->count();
         $mode = old('mode', 'static');
@@ -26,7 +26,7 @@
     </style>
     <div class="group-create-form space-y-4">
         @include('partials.modern-desk.groups-create')
-        <div data-gc-classic><x-ui.page-header title="Create Group" description="Create a device group" help="Create the group now. You can always add more members, policies, and packages later." icon="users">
+        <div data-gc-classic><x-ui.page-header title="Create group" description="Create a device group" help="Create the group now. You can always add more members, policies, and packages later." icon="users">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.groups')">Back to Groups</x-ui.button>
         </x-ui.page-header></div>
 
@@ -104,7 +104,7 @@
                 </x-ui.alert>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <x-ui.button variant="primary" type="submit">Create Group</x-ui.button>
+                    <x-ui.button variant="primary" type="submit">Create group</x-ui.button>
                     <x-ui.button variant="ghost" :href="route('admin.groups')">Cancel</x-ui.button>
                 </div>
             </form>

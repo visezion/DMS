@@ -4,7 +4,7 @@
         @forelse ($switches as $s)
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 first:border-0" data-switch="{{ $s->address }}">
                 <div><a class="font-semibold underline" href="{{ route('admin.network.switches.show', ['switchId' => $s->id]) }}" translate="no">{{ $s->name }}</a>
-                    <span class="text-sm text-slate-600"><span translate="no">{{ $s->address }}</span> &middot; @if ($s->last_poll_status === 'ok')<span>read {{ $s->last_polled_at?->diffForHumans() }}</span>@elseif ($s->last_poll_status === 'failed')<span>last read failed</span>: <span translate="no">{{ $s->last_error }}</span>@else<span>not read yet</span>@endif</span></div>
+                    <span class="text-sm text-slate-600"><span translate="no">{{ $s->address }}</span> &middot; @if ($s->last_poll_status === 'ok')<span>read</span> <span>{{ $s->last_polled_at?->diffForHumans() }}</span>@elseif ($s->last_poll_status === 'failed')<span>last read failed</span>: <span translate="no">{{ $s->last_error }}</span>@else<span>not read yet</span>@endif</span></div>
                 @if ($can['probe'])<form method="post" action="{{ route('admin.network.switches.poll', ['switchId' => $s->id]) }}">@csrf<x-ui.button type="submit" size="sm">Poll now</x-ui.button></form>@endif
             </div>
         @empty

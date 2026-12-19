@@ -66,7 +66,7 @@
                                 <div><dt>Last seen</dt><dd @if ($relay->last_seen_at) title="{{ \App\Support\Protection\ProtectionFormat::dateTime($relay->last_seen_at) }}" @endif>{{ $relay->last_seen_at ? $relay->last_seen_at->diffForHumans() : 'never' }}</dd></div>
                                 <div><dt>Queue waiting</dt><dd>{{ $relay->queue_pending ?? '-' }}@if ($relay->queue_pending_bytes) <small>({{ $fmtBytes($relay->queue_pending_bytes) }})</small>@endif</dd></div>
                                 <div><dt>Refused by server</dt><dd @if ((int) $relay->queue_rejected > 0) class="is-bad" @endif>{{ $relay->queue_rejected ?? '-' }}</dd></div>
-                                <div><dt>Download cache</dt><dd>{{ $fmtBytes($relay->cache_bytes) }}@if ($relay->cache_max_bytes) <small>of {{ $fmtBytes($relay->cache_max_bytes) }}</small>@endif</dd></div>
+                                <div><dt>Download cache</dt><dd>{{ $fmtBytes($relay->cache_bytes) }}@if ($relay->cache_max_bytes) <small translate="no">/ {{ $fmtBytes($relay->cache_max_bytes) }}</small>@endif</dd></div>
                                 <div><dt>Uptime</dt><dd>{{ $fmtUptime($relay->uptime_seconds) }}</dd></div>
                                 <div><dt>Server link</dt><dd>{{ $relay->upstream_online === null ? '-' : ($relay->upstream_online ? 'up' : 'down') }}</dd></div>
                             </dl>

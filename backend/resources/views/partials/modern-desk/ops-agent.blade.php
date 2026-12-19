@@ -13,11 +13,11 @@
     $opsSigned = (bool) ($opsAct?->signed_thumbprint);
 @endphp
 
-<section class="mu-only ops-app ops-agent" data-mu-desk="ops-agent" aria-label="Agent Delivery">
+<section class="mu-only ops-app ops-agent" data-mu-desk="ops-agent" aria-label="Agent delivery">
     <div class="ops-title">
         <div>
             <p class="ops-title__eyebrow">Build and roll out the Windows agent</p>
-            <h2>Agent Delivery</h2>
+            <h2>Agent delivery</h2>
         </div>
         <div class="ops-actions">
             <span class="ops-pill" data-s="{{ $opsBackend }}">{{ ['ok' => 'Agent backend: running', 'bad' => 'Agent backend: not running', 'off' => 'Agent backend: not configured'][$opsBackend] }}</span>

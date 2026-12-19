@@ -40,4 +40,13 @@ final class AutomationLabels
 
         return (string) (EventCatalog::all()[$event]['label'] ?? EnumLabel::words(str_replace('.', '_', $event)));
     }
+
+    /** The words of a step action key: "notify" becomes "Send a notification" (the label of the action registry), or the key made readable. */
+    public static function action(?string $action): string
+    {
+        $action = (string) $action;
+        $registry = app(\App\Services\Automation\ActionRegistry::class);
+
+        return $registry->has($action) ? $registry->get($action)->label() : ucfirst(str_replace(['.', '_'], ' ', $action));
+    }
 }

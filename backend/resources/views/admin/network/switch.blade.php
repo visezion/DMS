@@ -2,7 +2,7 @@
     @include('partials.modern-desk.network-switch')
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-net-classic>
         <p class="text-sm text-slate-600"><span translate="no">{{ $switch->address }}</span> &middot;
-            @if ($switch->last_poll_status === 'ok')<span>read {{ $switch->last_polled_at?->diffForHumans() }}</span>
+            @if ($switch->last_poll_status === 'ok')<span>read</span> <span>{{ $switch->last_polled_at?->diffForHumans() }}</span>
             @elseif ($switch->last_poll_status === 'failed')<span class="text-rose-700" data-poll-failed><span>last read failed</span>: <span translate="no">{{ $switch->last_error }}</span></span>
             @else<span>not read yet</span>@endif</p>
         @if ($switch->sys_descr || $switch->sys_uptime_seconds)

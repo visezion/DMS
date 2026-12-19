@@ -30,7 +30,7 @@
                     <circle class="ops-orbit__arc {{ $paused ? 'is-paused' : '' }}" cx="150" cy="150" r="{{ $r }}" stroke-dasharray="{{ number_format($c, 2, '.', '') }}" style="stroke-width: {{ $opsStroke }}; --c: {{ number_format($c, 2, '.', '') }}; --o: {{ number_format($c * (1 - ($share > 0 ? max(.06, $share) : 0)), 2, '.', '') }}; --i: {{ $i }}; opacity: {{ number_format(max(.45, 1 - $i * .16), 2, '.', '') }}"></circle>
                 @endforeach
             </svg>
-            <div class="ops-orbit__core"><strong translate="no">{{ number_format($opsTotalPcs) }}</strong><span>PC(s)</span></div>
+            <div class="ops-orbit__core"><strong translate="no">{{ number_format($opsTotalPcs) }}</strong><span>{{ $opsTotalPcs === 1 ? 'PC' : 'PCs' }}</span></div>
         </div>
         <div class="ops-rings__side">
             <p class="ops-title__eyebrow">Roll updates out in steps</p>
@@ -41,7 +41,7 @@
                         <button type="button" data-ops-ring-go="{{ $ring->id }}">
                             <span class="ops-legend__n" translate="no">{{ $i + 1 }}</span>
                             <span class="ops-legend__main"><strong translate="no">{{ $ring->name }}</strong>
-                                <small>{{ $opsKinds[$ring->kind] ?? $ring->kind }} - <span translate="no">{{ $ringDevices[$ring->id] ?? 0 }}</span> PC(s)</small></span>
+                                <small>{{ $opsKinds[$ring->kind] ?? $ring->kind }} - <span translate="no">{{ $ringDevices[$ring->id] ?? 0 }}</span> {{ ($ringDevices[$ring->id] ?? 0) === 1 ? 'PC' : 'PCs' }}</small></span>
                             <span class="ops-legend__tags">
                                 <span class="ops-pill" data-s="{{ $ring->requires_approval ? 'warn' : 'bad' }}">{{ $ring->requires_approval ? 'needs approval' : 'installs everything not declined' }}</span>
                                 @if ($ring->pause_updates)<span class="ops-pill" data-s="bad">Pause Windows updates (up to 35 days)</span>@endif
@@ -118,7 +118,8 @@
     html[data-ui="modern"] [data-ring-row].is-open [data-ring-head]::after { transform: rotate(225deg); }
     html[data-ui="modern"] [data-ring-row] [data-ring-head] { align-items: center; }
     html[data-ui="modern"] [data-ring-form] fieldset { border-color: var(--lg-sep) !important; border-radius: var(--lg-r-md) !important; background: rgba(0, 0, 0, .18); }
-    html[data-ui="modern"] [data-ring-form] :is(.text-slate-600, .text-slate-700, .text-slate-500) { color: var(--lg-text-2) !important; }
+    html[data-ui="modern"][data-theme] body.admin-layout-shell [data-ring-form] :is(.text-slate-600, .text-slate-700, .text-slate-500) { color: var(--lg-text) !important; font-weight: 500; }
+    html[data-ui="modern"][data-theme] body.admin-layout-shell .ds-page [data-ring-form] :is(input, select):is(.pr-field.pr-field.pr-field):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not([type="file"]) { background: rgba(20, 20, 26, .55) !important; background-color: rgba(20, 20, 26, .55) !important; border: 1px solid var(--lg-border) !important; color: var(--lg-text) !important; }
     @media (max-width: 860px) {
         html[data-ui="modern"] .ops-rings__stage { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 22px 16px; }
         html[data-ui="modern"] .ops-orbit { width: 260px; height: 260px; }

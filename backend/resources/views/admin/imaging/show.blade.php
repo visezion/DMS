@@ -7,6 +7,8 @@
     <div class="space-y-5" data-img-page data-imaging-show="{{ $image->id }}">
         @include('admin.imaging.partials.subnav', ['title' => $image->name, 'description' => 'Versions of this Windows image', 'icon' => 'hard-drive'])
 
+        <a class="mx-back text-sm font-medium underline" href="{{ route('admin.imaging.index') }}"><x-icon name="arrow-left" :size="14" /> <span>Images</span></a>
+
         @include('admin.imaging.partials.modern-show')
 
         <div data-img-classic>

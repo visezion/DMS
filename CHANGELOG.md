@@ -77,6 +77,18 @@ The release workflow copies the section of a version into its GitHub release, so
   Turkish translations that conflicted between files now agree; Application control no longer shows "6 PCS"; the
   people search keeps the unit filter; room seats sort A2 before A10; Group Policy pages are no longer 719 px wide on
   phones; WMI filter and settings-list titles no longer show a literal &quot;.
+- **GUI test round 9 fixes (every page clicked through in English and Turkish, Modern and Classic, desktop and phone).**
+  Sticky action bars no longer jump away when a button on them is pressed, so the first click on Lock screens and Unlock
+  in a room console works; package icons now show (the card image asked for JSON, so it always fell back to a letter);
+  the sign-in captcha draws its characters as strokes, so the answer is no longer readable as text in the image; switches
+  are black and white and the Settings switch no longer covers its label; a typed password on Schedule a patch run is
+  always checked; the temporary admin rights form no longer lies over the request list; two rooms can no longer have the
+  same name; the room conflict message and the floor plan use your time zone; the printer preview no longer says port
+  9100 for every port; a refused print profile import shows as an error with its reasons; the Getting started banner shows
+  only on the step's page; error pages are black and white; Settings shows Integrations as its title; searches with no
+  result say so instead of "nothing yet"; policy forms scroll to their error; headings use sentence case; "(s)" plurals
+  and many missing Turkish texts are fixed.
+
 ### Added
 
 - **DMS Desktop (new, optional).** A small Windows program (`desktop/`) that shows the DMS dashboard in its own window,

@@ -376,7 +376,9 @@ class PolicyCatalogController extends Controller
             'remaining_count' => $categories->count(),
         ], $request->user()?->id);
 
-        return back()->with('status', 'Policy category deleted.');
+        return back()->with('status', $replaceWith !== '' && ($policyUsage > 0 || $catalogUsage > 0)
+            ? 'Policy category deleted. Its policies and presets moved to the replacement category.'
+            : 'Policy category deleted.');
     }
 
     public function policyCategoriesPage(): View

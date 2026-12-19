@@ -18,7 +18,7 @@
     ];
 @endphp
 
-<section class="mu-only mu-desk-enroll" data-mu-desk="enroll" data-method="browser" data-os="windows" aria-label="Enroll Devices">
+<section class="mu-only mu-desk-enroll" data-mu-desk="enroll" data-method="browser" data-os="windows" aria-label="Enroll devices">
     {{-- Warnings: what blocks or weakens an install, before anything else --}}
     @if ($muTrustMissing)
         <div class="mu-en-alert mu-en-alert--bad" role="alert" data-mu-trust-root>
@@ -72,7 +72,7 @@
                 <h2 class="mu-en-h" id="mu-en-h2"><span class="mu-en-num" aria-hidden="true">2</span> <span>Choose how to enroll</span></h2>
                 <div class="mu-en-seg" role="tablist" aria-labelledby="mu-en-h2">
                     <span class="mu-en-seg__thumb" aria-hidden="true"></span>
-                    <button type="button" role="tab" id="mu-en-tab-browser" aria-selected="true" aria-controls="mu-en-pane-browser" data-mu-en-method="browser">Browser Based Enrollment</button>
+                    <button type="button" role="tab" id="mu-en-tab-browser" aria-selected="true" aria-controls="mu-en-pane-browser" data-mu-en-method="browser">Browser based enrollment</button>
                     <button type="button" role="tab" id="mu-en-tab-agent" aria-selected="false" aria-controls="mu-en-pane-agent" data-mu-en-method="agent">Agent Based Enrollment</button>
                 </div>
 
@@ -116,7 +116,7 @@
                             @else
                                 <span class="mu-en-nolive">No active release found. Activate a release in Agent Delivery first.</span>
                             @endif
-                            <a href="{{ $agentPage }}" class="mu-en-btn">Open Agent Delivery</a>
+                            <a href="{{ $agentPage }}" class="mu-en-btn">Open agent delivery</a>
                         </div>
                         <p id="mu-one-click-status" class="mu-en-status" role="status" aria-live="polite" hidden></p>
                     </div>
@@ -140,7 +140,7 @@
         {{-- Step 3: the installer link settings --}}
         <aside class="mu-en-side">
             <section class="mu-en-panel mu-lg" style="--n: 2" aria-labelledby="mu-en-h3">
-                <h2 class="mu-en-h" id="mu-en-h3"><span class="mu-en-num" aria-hidden="true">3</span> <span>Generate Client Installer Link</span></h2>
+                <h2 class="mu-en-h" id="mu-en-h3"><span class="mu-en-num" aria-hidden="true">3</span> <span>Generate client installer link</span></h2>
                 @if ($releases->isEmpty())
                     <div class="mu-en-alert mu-en-alert--warn">
                         <span class="mu-en-alert__mark" aria-hidden="true"></span>
@@ -405,7 +405,8 @@
     html[data-ui="modern"] .mu-en-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
     html[data-ui="modern"] .mu-en-switch__ui { position: relative; flex: none; width: 51px; height: 31px; border-radius: 99px; background: rgba(255, 255, 255, .2); transition: background .3s; }
     html[data-ui="modern"] .mu-en-switch__ui::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); transition: transform .35s var(--lg-spring); }
-    html[data-ui="modern"] .mu-en-switch input:checked + .mu-en-switch__ui { background: var(--lg-ok); }
+    html[data-ui="modern"] .mu-en-switch input:checked + .mu-en-switch__ui { background: var(--lg-control-on); }
+    html[data-ui="modern"] .mu-en-switch input:checked + .mu-en-switch__ui::after { background: var(--lg-on-light, #0b0b0f); }
     html[data-ui="modern"] .mu-en-switch input:checked + .mu-en-switch__ui::after { transform: translateX(20px); }
     html[data-ui="modern"] .mu-en-switch input:focus-visible + .mu-en-switch__ui { outline: 2px solid #f5f5f7; outline-offset: 2px; }
     html[data-ui="modern"] .mu-en-switch--row .mu-en-switch__ui { order: -1; }

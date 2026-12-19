@@ -18,9 +18,6 @@
 
     <header class="mu-sus-hero mu-lg" style="--i: 0">
         <div class="mu-sus-hero__t">
-            <p class="mu-ak-eyebrow">Licensed program</p>
-            <h2 class="mu-ak-title" translate="no">{{ $program->name }}</h2>
-            <p class="mu-ak-sub">Use of this licensed program on your PCs</p>
             <ul class="mu-sus-how" aria-label="How it is recognized">
                 <li><span>Program files:</span> <code translate="no">{{ implode(', ', $program->exeNames()) }}</code></li>
                 @if ($program->match_path_contains)<li><span>Path contains:</span> <code translate="no">{{ $program->match_path_contains }}</code></li>@endif

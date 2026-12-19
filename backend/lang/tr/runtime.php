@@ -142,7 +142,7 @@ return [
     'Autobuild requires the .NET SDK 10.x (x64) on the host that runs the build script.' => 'Autobuild, derleme betiğini çalıştıran makinede .NET SDK 10.x (x64) gerektirir.',
     'Autonomous Decisions' => 'Otonom Kararlar',
     'Autonomous Policies' => 'Otonom İlkeler',
-    'Autonomous Response Policies' => 'Otonom Yanıt İlkeleri',
+    'Autonomous Response Policies' => 'Otonom yanıt ilkeleri',
     'Autonomy' => 'Otonomi',
     'Autonomy Policy Settings' => 'Otonomi İlke Ayarları',
     'Avatar' => 'Avatar',

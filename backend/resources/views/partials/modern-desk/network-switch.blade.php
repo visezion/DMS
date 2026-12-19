@@ -15,7 +15,7 @@
                 <p class="nt-eyebrow"><span class="nt-led" data-s="{{ $ntS }}" aria-hidden="true"></span> <span>Network switch</span></p>
                 <h2 translate="no">{{ $switch->name }}</h2>
                 <p><span translate="no">{{ $switch->address }}</span> &middot;
-                    @if ($switch->last_poll_status === 'ok')<span>read {{ $switch->last_polled_at?->diffForHumans() }}</span>
+                    @if ($switch->last_poll_status === 'ok')<span>read</span> <span>{{ $switch->last_polled_at?->diffForHumans() }}</span>
                     @elseif ($switch->last_poll_status === 'failed')<span data-poll-failed><span>last read failed</span>: <span translate="no">{{ $switch->last_error }}</span></span>
                     @else<span>not read yet</span>@endif</p>
                 @if ($switch->sys_descr || $switch->sys_uptime_seconds)

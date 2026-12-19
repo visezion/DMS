@@ -23,5 +23,5 @@ return [
     'People and OUs' => 'Kişiler ve OU\'lar',
     'Sections' => 'Bölümler',
     'Settings' => 'Ayarlar',
-    'Publish' => 'Yayınla',
+    'Publish' => 'Yayımla',
 ];

@@ -51,7 +51,7 @@
             </div>
         </div>
         <span class="mu-dv-live"><span class="mu-dv-live__dot"></span> <span>Live</span></span>
-        <a class="mu-dv-primary" href="{{ route('admin.enroll-devices') }}"><x-icon name="plus" :size="15" /> <span>Enroll New Device</span></a>
+        <a class="mu-dv-primary" href="{{ route('admin.enroll-devices') }}"><x-icon name="plus" :size="15" /> <span>Enroll new device</span></a>
     </header>
 
     @foreach (['device_delete', 'device_force_delete'] as $muErrKey)

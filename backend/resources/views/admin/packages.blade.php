@@ -151,7 +151,7 @@
                                 </div>
                                 <div class="meta-box rounded-xl p-3 text-center">
                                     <p class="text-[10px] uppercase tracking-wide text-slate-500">Latest</p>
-                                    <p class="mt-1 text-sm font-semibold leading-none text-slate-900">{{ $latestVersion ?: 'None' }}</p>
+                                    <p class="mt-1 text-sm font-semibold leading-none text-slate-900">{{ $latestVersion ?: ($type === 'winget' ? 'latest' : 'None') }}</p>
                                 </div>
                             </div>
 

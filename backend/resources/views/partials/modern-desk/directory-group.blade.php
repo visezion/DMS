@@ -30,7 +30,7 @@
             <div class="mud-dgd-chips">
                 <span class="mud-chip">{{ $muDyn ? 'Dynamic (rule)' : 'Static' }}</span>
                 <span class="mud-chip">{{ $readOnly ? $sourceLabel : 'DMS' }}</span>
-                <span class="mud-chip" data-tone="{{ $effective > 0 ? 'success' : 'warning' }}">{{ $effective }} person(s) in total, counting nested groups.</span>
+                <span class="mud-chip" data-tone="{{ $effective > 0 ? 'success' : 'warning' }}">{{ $effective }} {{ $effective === 1 ? 'person' : 'people' }} in total, counting nested groups.</span>
             </div>
             @if($parents->isNotEmpty())
                 <p class="mud-hint mud-dgd-parents">Also a member of: @foreach($parents as $p)<a href="{{ route('admin.directory.groups.show', $p->id) }}" translate="no">{{ $p->name }}</a>@unless($loop->last), @endunless @endforeach</p>

@@ -4,9 +4,9 @@
     admin/groups-create.blade.php; the form, its field names, routes and script are the page's own and stay as they are.
     Shown only in the modern view (.mu-only); it hides the classic page header (data-gc-classic).
 --}}
-<section class="mu-only mu-desk-gc" data-mu-desk="groups-create" aria-label="Create Group">
+<section class="mu-only mu-desk-gc" data-mu-desk="groups-create" aria-label="Create group">
     <a class="mu-gc-back" href="{{ route('admin.groups') }}"><x-icon name="arrow-left" :size="15" /> <span>Back to Groups</span></a>
-    <h2>Create Group</h2>
+    <h2>Create group</h2>
     <p>Create the group now. You can always add more members, policies, and packages later.</p>
     <ol class="mu-gc-steps" aria-hidden="true">
         <li><span>1</span> Group name</li>

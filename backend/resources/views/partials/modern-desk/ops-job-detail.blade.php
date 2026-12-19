@@ -127,6 +127,7 @@
     html[data-ui="modern"] .ops-chip[data-s="run"] .ops-chip__dot { background: var(--lg-text); animation: ops-pulse 1.6s ease-in-out infinite; }
 
     html[data-ui="modern"] .ops-dock { position: fixed; z-index: 40; left: 50%; bottom: 22px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px; width: max-content; max-width: calc(100vw - 32px); border-radius: 99px; transform: translateX(-50%); animation: ops-dock .7s var(--lg-spring) backwards .3s; }
+    html[data-ui="modern"] .ops-dock.mu-lg { background: rgba(20, 20, 26, .9); }
     html[data-ui="modern"] .ops-dock form { margin: 0; display: inline-flex; }
     @keyframes ops-dock { from { opacity: 0; transform: translate(-50%, 30px); } }
 

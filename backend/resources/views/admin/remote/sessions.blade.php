@@ -3,7 +3,7 @@
     $tone = ['awaiting_approval' => 'warning', 'awaiting_consent' => 'warning', 'ready' => 'info', 'active' => 'success', 'ended' => 'neutral', 'declined' => 'danger', 'expired' => 'neutral', 'failed' => 'danger', 'cancelled' => 'neutral'];
     $consent = ['not_required' => 'Not required by the rule', 'pending' => 'Asked, no answer yet', 'granted' => 'Person said yes', 'denied' => 'Person said no', 'timeout' => 'No answer (counts as no)', 'no_user' => 'Nobody signed in', 'notified' => 'Person was told', 'failed' => 'Could not ask'];
     $openStates = ['awaiting_approval', 'awaiting_consent', 'ready', 'active'];
-    $openCount = $sessions->whereIn('status', $openStates)->count();
+    $openCount = $sessions->whereIn('status', ['ready', 'active'])->count();
     $waitingCount = $sessions->whereIn('status', ['awaiting_approval', 'awaiting_consent'])->count();
     $deniedCount = $sessions->whereIn('status', ['declined', 'failed'])->count();
 @endphp

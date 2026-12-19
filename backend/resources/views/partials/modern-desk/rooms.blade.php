@@ -82,11 +82,11 @@
                             <x-icon name="user" :size="15" />
                             <span class="mu-rooms-room__hosttext">
                                 @if ($muHostName)<span>Hosted by</span> <strong translate="no">{{ $muHostName }}</strong><br>@endif
-                                <strong translate="no">{{ $muRun->title }}</strong> <span>until</span> <span translate="no">{{ $muRun->ends_at->timezone(config('app.timezone'))->format('H:i') }}</span>
+                                <strong translate="no">{{ $muRun->title }}</strong> <span>until</span> <span translate="no" data-utc="{{ $muRun->ends_at->utc()->toIso8601String() }}" data-fmt="time">{{ $muRun->ends_at->timezone(config('app.timezone'))->format('H:i') }}</span>
                             </span>
                         @elseif ($muNext)
                             <x-icon name="calendar-clock" :size="15" />
-                            <span class="mu-rooms-room__hosttext"><span>Next:</span> <span translate="no">{{ $muNext->title }}, {{ $muNext->starts_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</span></span>
+                            <span class="mu-rooms-room__hosttext"><span>Next:</span> <span translate="no">{{ $muNext->title }}, <span data-utc="{{ $muNext->starts_at->utc()->toIso8601String() }}" data-fmt="datetime">{{ $muNext->starts_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</span></span></span>
                         @else
                             <x-icon name="circle-dashed" :size="15" />
                             <span class="mu-rooms-room__hosttext"><span>free</span></span>

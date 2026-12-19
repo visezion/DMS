@@ -1,6 +1,6 @@
 <x-admin-layout title="Group" heading="Directory">
     @php $rule = $group->rule ?? ['match' => 'all', 'conditions' => []]; @endphp
-    @include('admin.directory.partials.subnav', ['title' => $group->name, 'description' => 'Directory group', 'help' => ($group->kind === 'dynamic' ? 'Dynamic group: members follow the rule.' : 'Static group.').' '.$effective.' person(s) in total, counting nested groups.'])
+    @include('admin.directory.partials.subnav', ['title' => $group->name, 'description' => 'Directory group', 'help' => ($group->kind === 'dynamic' ? 'Dynamic group: members follow the rule.' : 'Static group.').' '.$effective.($effective === 1 ? ' person' : ' people').' in total, counting nested groups.'])
 
     @include('partials.modern-desk.directory-kit')
     @include('partials.modern-desk.directory-group')

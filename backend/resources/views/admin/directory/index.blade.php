@@ -26,7 +26,7 @@
                 @forelse($sources as $s)
                     <div class="flex items-center justify-between gap-3 border-b py-2 text-sm" style="border-color: var(--ds-border)">
                         <span>{{ $s->name }} <span class="text-xs text-slate-500">({{ $s->connector === 'ldap' ? 'directory server' : 'single sign-on' }})</span></span>
-                        <x-ui.badge tone="neutral" :label="$s->state" />
+                        <x-ui.badge tone="neutral" :label="\App\Models\ConnectorInstance::stateLabel($s->state)" />
                     </div>
                 @empty
                     <x-ui.empty icon="plug" title="No sources connected" text="None. DMS works fully without them; people can be added by hand or imported from a CSV file.">

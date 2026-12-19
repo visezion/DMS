@@ -14,7 +14,7 @@
     $opsOther = (int) ($sev['moderate'] + $sev['low'] + $sev['unrated']);
     $opsMax = max(1, (int) $sev['critical'], (int) $sev['important'], $opsOther);
     $opsLadder = [
-        ['key' => 'critical', 'label' => 'Missing critical', 'n' => (int) $sev['critical'], 'tone' => $sev['critical'] > 0 ? 'bad' : 'off', 'note' => $overview['devices_missing_critical'].' PC(s) affected'],
+        ['key' => 'critical', 'label' => 'Missing critical', 'n' => (int) $sev['critical'], 'tone' => $sev['critical'] > 0 ? 'bad' : 'off', 'note' => $overview['devices_missing_critical'].($overview['devices_missing_critical'] === 1 ? ' PC affected' : ' PCs affected')],
         ['key' => 'important', 'label' => 'Missing important', 'n' => (int) $sev['important'], 'tone' => $sev['important'] > 0 ? 'warn' : 'off', 'note' => 'Rated important by Microsoft'],
         ['key' => 'other', 'label' => 'Moderate, low or unrated', 'n' => $opsOther, 'tone' => 'run', 'note' => 'Lower priority'],
     ];
@@ -29,7 +29,7 @@
                 <circle class="ops-gauge__track" cx="90" cy="90" r="78"></circle>
                 <circle class="ops-gauge__fill" cx="90" cy="90" r="78" stroke-dasharray="{{ number_format($opsCirc, 2, '.', '') }}" style="--c: {{ number_format($opsCirc, 2, '.', '') }}; --o: {{ number_format($opsCirc * (1 - ($opsTotal > 0 ? $opsUp / $opsTotal : 0)), 2, '.', '') }}"></circle>
             </svg>
-            <div class="ops-gauge__n"><strong translate="no">{{ $opsPct }}%</strong><span>Up to date</span><em translate="no">{{ $opsScanned }} / {{ $opsTotal }}</em></div>
+            <div class="ops-gauge__n"><strong translate="no">{{ app()->getLocale() === 'tr' ? '%'.$opsPct : $opsPct.'%' }}</strong><span>Up to date</span><em translate="no">{{ $opsScanned }} / {{ $opsTotal }}</em></div>
         </div>
         <div class="ops-pov__verdict">
             <p class="ops-title__eyebrow">Windows updates across PCs</p>
@@ -63,9 +63,9 @@
             @php
                 $opsNotes = [];
                 if ($overview['pending_approval'] > 0) { $opsNotes[] = ['warn', 'list-checks', $overview['pending_approval'].' update(s) wait for your decision.', route('admin.patch.updates')]; }
-                if ($overview['devices_not_scanned'] > 0) { $opsNotes[] = ['off', 'refresh-cw', $overview['devices_not_scanned'].' PC(s) have not been scanned yet and are not counted as up to date.', null]; }
+                if ($overview['devices_not_scanned'] > 0) { $opsNotes[] = ['off', 'refresh-cw', $overview['devices_not_scanned'].($overview['devices_not_scanned'] === 1 ? ' PC has not been scanned yet and is not counted as up to date.' : ' PCs have not been scanned yet and are not counted as up to date.'), null]; }
                 if ($overview['devices_stale'] > 0) { $opsNotes[] = ['warn', 'clock', $overview['devices_stale'].' scan(s) are older than 7 days.', null]; }
-                if ($overview['devices_reboot_required'] > 0) { $opsNotes[] = ['warn', 'power', $overview['devices_reboot_required'].' PC(s) are waiting for a restart.', null]; }
+                if ($overview['devices_reboot_required'] > 0) { $opsNotes[] = ['warn', 'power', ($overview['devices_reboot_required'] === 1 ? $overview['devices_reboot_required'].' PC is waiting for a restart.' : $overview['devices_reboot_required'].' PCs are waiting for a restart.'), null]; }
             @endphp
             <h3 class="ops-h">Waiting for a person</h3>
             <ul class="ops-inset mu-lg">
@@ -83,7 +83,7 @@
                 <h3 class="ops-h">Worth a look</h3>
                 <p class="ops-h__sub">Suggestions only. Nothing is approved or run until a person does it.</p>
                 <ul class="ops-inset mu-lg" data-ops-suggestions>
-                    @foreach ($suggestions as $s)<li data-s="bare"><x-icon name="sparkles" :size="18" /><span>{{ $s['text'] }}</span></li>@endforeach
+                    @foreach ($suggestions as $s)<li data-s="bare"><x-icon name="sparkles" :size="18" /><span>@if (isset($s['label']))<span translate="no">{{ $s['label'] }}</span> <span>{{ $s['devices'] === 1 ? 'is rated critical and missing on '.$s['devices'].' PC.' : 'is rated critical and missing on '.$s['devices'].' PCs.' }}</span> <span>Suggestion: approve it for the pilot ring first.</span>@else{{ $s['text'] }}@endif</span></li>@endforeach
                 </ul>
             @endif
         </div>

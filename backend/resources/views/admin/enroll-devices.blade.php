@@ -1,4 +1,4 @@
-<x-admin-layout title="Enroll Devices" heading="Enroll Devices">
+<x-admin-layout title="Enroll devices" heading="Enroll devices">
     @php
         $status = (string) session('status', '');
         $agentPage = route('admin.agent');
@@ -6,7 +6,7 @@
     @endphp
 
 <div class="enroll-shell space-y-5">
-    <x-ui.page-header title="Enroll Devices" description="Add new PCs" help="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
+    <x-ui.page-header title="Enroll devices" description="Add new PCs" help="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
     {{-- Modern view: the guided installer (partials/modern-desk/enroll-guide) replaces the blocks marked data-enroll-classic. --}}
     <div data-enroll-classic>@include('admin.partials.trust-root-warning')</div>
 
@@ -53,13 +53,13 @@
         <div class="grid gap-0 p-5 lg:grid-cols-12">
             <div class="lg:col-span-7 lg:pr-5">
                 <div class="mb-3 flex items-center gap-2 border-b border-slate-200 text-sm">
-                    <button type="button" data-enroll-tab-btn="browser" class="rounded-t-lg border border-b-0 border-slate-300 bg-sky-50 px-3 py-2 font-medium text-sky-700">Browser Based Enrollment</button>
+                    <button type="button" data-enroll-tab-btn="browser" class="rounded-t-lg border border-b-0 border-slate-300 bg-sky-50 px-3 py-2 font-medium text-sky-700">Browser based enrollment</button>
                     <button type="button" data-enroll-tab-btn="agent" class="rounded-t-lg border border-b-0 border-slate-300 bg-white px-3 py-2 text-slate-500">Agent Based Enrollment</button>
                 </div>
 
                 <div data-enroll-tab-panel="browser" class="enroll-pane rounded-xl border border-slate-200 bg-slate-50/40 p-5">
                     <div class="mb-4">
-                        <p class="font-semibold text-slate-900">Browser Based Enrollment</p>
+                        <p class="font-semibold text-slate-900">Browser based enrollment</p>
                         <p class="mt-1 text-sm text-slate-700">Click the button below to generate a fresh token and open the PowerShell install script.</p>
                     </div>
 
@@ -120,7 +120,7 @@
                             @else
                                 <span class="text-xs text-amber-700">No active release found. Activate a release in Agent Delivery first.</span>
                             @endif
-                            <a href="{{ $agentPage }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700">Open Agent Delivery</a>
+                            <a href="{{ $agentPage }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700">Open agent delivery</a>
                         </div>
                         <div id="browser-one-click-status" class="mt-3 hidden rounded-lg border px-3 py-2 text-xs"></div>
                     </div>
@@ -150,7 +150,7 @@
             <div class="border-t border-slate-200 pt-5 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
                 <div class="space-y-4">
                     <div class="enroll-side-panel rounded-xl border border-slate-200 bg-slate-50/40 p-4">
-                        <h4 class="mb-3 font-semibold text-slate-900">Generate Client Installer Link</h4>
+                        <h4 class="mb-3 font-semibold text-slate-900">Generate client installer link</h4>
                         @if($releases->isEmpty())
                             {{-- Without a release the form had an empty list and the button did nothing visible (GUI test). --}}
                             <div class="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">

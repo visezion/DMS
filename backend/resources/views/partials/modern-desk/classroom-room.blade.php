@@ -52,6 +52,8 @@
     {{-- Teacher controls: one docked glass bar. The buttons are the classic ones. --}}
     html[data-ui="modern"][data-theme] body.admin-layout-shell [data-room-actions] { position: sticky; bottom: 12px; z-index: 6; order: 9; border-radius: 30px; background: rgba(20, 20, 26, .9); -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur);
         border: 1px solid var(--lg-border); box-shadow: var(--lg-edge), 0 24px 60px rgba(0, 0, 0, .45); animation: cr-rise .6s var(--lg-spring) .15s backwards; }
+    {{-- The layout lifts a focused card with position: relative; that unstuck this bar on mousedown (focus moves to the button) and the click missed. --}}
+    html[data-ui="modern"][data-theme] body.admin-layout-shell .ds-page [data-room-actions]:is(:focus-within, :hover) { position: sticky; }
     html[data-ui="modern"][data-theme] body.admin-layout-shell [data-room-actions] > .ds-card__body { padding: 14px 16px; display: grid; gap: 10px; }
     html[data-ui="modern"][data-theme] body.admin-layout-shell [data-room-actions] .flex { gap: 8px !important; align-items: center !important; }
     html[data-ui="modern"][data-theme] body.admin-layout-shell [data-room-actions] > .ds-card__body > div:nth-child(2) { border-top: 0 !important; padding-top: 0 !important; margin-top: 0 !important; }

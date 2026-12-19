@@ -19,7 +19,7 @@
         <x-ui.step :number="1" :state="$review ? 'done' : 'current'" title="Choose the computers">
         <x-ui.card icon="monitor">
             <form method="POST" action="{{ route('admin.imaging.deploy.review', $version) }}" class="grid gap-3 md:grid-cols-2" data-imaging-choose>@csrf
-                <x-ui.field label="A whole group" for="d-group"><select id="d-group" class="ds-select" name="group_id"><option value="">none</option>@foreach ($groups as $g)<option value="{{ $g->id }}" translate="no">{{ $g->name }}</option>@endforeach</select></x-ui.field>
+                <x-ui.field label="A whole group" for="d-group"><select id="d-group" class="ds-select" name="group_id"><option value="">None</option>@foreach ($groups as $g)<option value="{{ $g->id }}" translate="no">{{ $g->name }}</option>@endforeach</select></x-ui.field>
                 <x-ui.field label="And/or single computers (Ctrl+click for several)" for="d-devices"><select id="d-devices" class="ds-select" name="device_ids[]" multiple size="8">@foreach ($devices as $d)<option value="{{ $d->id }}" translate="no">{{ $d->hostname }} ({{ __('imaging.agent_label') }} {{ $d->agent_version ?: '?' }})</option>@endforeach</select></x-ui.field>
                 <div class="md:col-span-2"><x-ui.button type="submit" variant="secondary" icon="list-checks">Check these computers</x-ui.button></div>
             </form>

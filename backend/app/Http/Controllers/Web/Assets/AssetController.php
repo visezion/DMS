@@ -129,6 +129,7 @@ class AssetController extends Controller
         $selected = $request->query('ids') !== null && $request->query('ids') !== [];
         $status = isset(Asset::STATUSES[(string) $request->query('status', '')]) ? (string) $request->query('status') : '';
         $query = Asset::query();
+        $skipped = 0;
         if ($selected) {
             // Explicitly chosen assets only: ids that match nothing show an empty page, never every asset.
             $query->whereIn('id', $requested ?: ['00000000-0000-0000-0000-000000000000']);
@@ -136,13 +137,14 @@ class AssetController extends Controller
             $query->where('status', $status);
         } else {
             // Retired and disposed equipment is not labelled unless the list is filtered to it or chosen by id.
+            $skipped = Asset::query()->whereIn('status', ['retired', 'disposed'])->count();
             $query->whereNotIn('status', ['retired', 'disposed']);
         }
         $assets = $query->orderBy('asset_tag')->limit(200)->get()->all();
         $size = (string) $request->query('size', 'standard');
 
         return view('admin.assets.register.labels', [
-            'assets' => $assets, 'sizes' => array_keys(self::LABEL_SIZES), 'size' => isset(self::LABEL_SIZES[$size]) ? $size : 'standard',
+            'assets' => $assets, 'skipped' => $skipped, 'sizes' => array_keys(self::LABEL_SIZES), 'size' => isset(self::LABEL_SIZES[$size]) ? $size : 'standard',
             'sizeWidth' => self::LABEL_SIZES[$size] ?? self::LABEL_SIZES['standard'],
         ]);
     }
