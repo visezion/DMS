@@ -27,7 +27,7 @@
                 <select name="op" id="{{ $formId }}-op" class="pr-field" required>
                     <option value="">Choose what to do...</option>
                     @foreach ($ops as $group)
-                        <optgroup label="{{ $group['label'] }}">
+                        <optgroup label="{{ \App\Support\Admin\UiText::t($group['label']) }}">
                             @foreach ($group['ops'] as $operation)
                                 <option value="{{ $operation->key }}" @disabled(! $operation->supported())@selected(($preselect ?? null) === $operation->key)>{{ $operation->label }}@unless ($operation->supported()) - not supported in this engine build @endunless</option>
                             @endforeach

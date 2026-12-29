@@ -10,6 +10,14 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+- **Microsoft UWF actions on the Computers page.** The "What should the selected PCs do?" list has a new Microsoft UWF
+  group: "UWF: set up and freeze C:" (the same settings as the policy "Microsoft UWF: Freeze C:", for one-off use
+  without a policy), UWF freeze now or at the next restart, and UWF unfreeze now or at the next restart. PCs that UWF
+  cannot serve are skipped and listed on the review page before anything is sent: editions without UWF, PCs that DMS
+  Native Protection protects, and (for freeze and unfreeze) PCs where UWF is not set up yet. The PC page's UWF card has a
+  "Set up UWF now" button. On a PC where the UWF feature is off, the first setup turns it on and reports that a restart
+  is needed; restart the PC and run the setup again. Not tested on a real Windows Education or Enterprise PC yet.
+
 - **Microsoft UWF on the PC page.** A PC whose Windows edition has UWF (Enterprise, Education, IoT) and that nothing
   protects yet now says so and tells you to assign the policy "Microsoft UWF: Freeze C:" (UWF needs almost no extra disk
   space, unlike DMS Native Protection). A PC with no active protection type is no longer offered Refreeze, maintenance or

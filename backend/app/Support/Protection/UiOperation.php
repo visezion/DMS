@@ -19,6 +19,7 @@ final class UiOperation
      * @param  string|null  $unsupported  reason the current engine build cannot do this; the operation is shown disabled and never submitted
      * @param  string|null  $fields  review-page partial that renders the operation's own inputs
      * @param  list<string>  $restartChoices  allowed `restart_when` values when the operation can restart the device
+     * @param  string|null  $provider  the protection provider the operation is for (`uwf`): PCs that provider cannot serve are skipped
      */
     public function __construct(
         public readonly string $key,
@@ -32,6 +33,7 @@ final class UiOperation
         public readonly ?string $unsupported = null,
         public readonly ?string $fields = null,
         public readonly array $restartChoices = [],
+        public readonly ?string $provider = null,
     ) {
     }
 

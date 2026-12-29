@@ -19,6 +19,8 @@ final class CommandSubmission
      *                                       through ActionConfirmation): an approval-gated action is approved in their name and runs at once
      * @param  array<string,mixed>|null  $maintenanceContext  scheduled maintenance only: execution_id, maintenance_id, schedule_id,
      *                                                       window_start, window_end (links the command to its maintenance execution)
+     * @param  string|null  $requireProvider  only `uwf` so far: the request is a Microsoft UWF action, and PCs UWF cannot serve are
+     *                                        skipped (server side only; it is not sent to the device)
      */
     public function __construct(
         public readonly string $action,
@@ -37,6 +39,7 @@ final class CommandSubmission
         public readonly ?int $waveSize = null,
         public readonly ?int $waveGapMinutes = null,
         public readonly ?\App\Models\User $confirmedBy = null,
+        public readonly ?string $requireProvider = null,
     ) {
     }
 }

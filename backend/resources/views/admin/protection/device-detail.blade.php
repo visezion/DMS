@@ -171,8 +171,11 @@
     @if ($uwfReady)
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-uwf-ready>
             <h3 class="font-semibold text-slate-900">Protect this PC with Microsoft UWF</h3>
-            <p class="mt-1 text-sm text-slate-600"><span>This PC's Windows edition includes the Unified Write Filter, so it can be frozen without DMS Native Protection and without the extra disk space that needs.</span> <span>Assign the policy "Microsoft UWF: Freeze C:" to this PC or to its group.</span> <span>If the UWF feature is not turned on yet, the policy turns it on first and the PC restarts.</span></p>
-            <a href="{{ route('admin.protection.policies') }}" class="pr-btn pr-btn-secondary mt-3">Open protection policies</a>
+            <p class="mt-1 text-sm text-slate-600"><span>This PC's Windows edition includes the Unified Write Filter, so it can be frozen without DMS Native Protection and without the extra disk space that needs.</span> <span>Assign the policy "Microsoft UWF: Freeze C:" to this PC or to its group.</span> <span>If the UWF feature is not turned on yet, the policy turns it on first and the PC restarts.</span> <span>To do it once, without a policy, use "Set up UWF now"; the actions list also has UWF freeze and unfreeze.</span></p>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+                @include('admin.protection.partials.quick-action', ['op' => 'uwf_setup', 'label' => 'Set up UWF now', 'deviceId' => $device['id'], 'class' => 'pr-btn pr-btn-primary'])
+                <a href="{{ route('admin.protection.policies') }}" class="pr-btn pr-btn-secondary">Open protection policies</a>
+            </div>
         </section>
     @endif
 

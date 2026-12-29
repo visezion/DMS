@@ -58,6 +58,7 @@ final class ActionRunner
             waveSize: self::nullableInt($delivery['wave_size'] ?? null),
             waveGapMinutes: self::nullableInt($delivery['wave_gap_minutes'] ?? null),
             confirmedBy: $confirmed ? $user : null,
+            requireProvider: $op->provider,
         ));
     }
 
