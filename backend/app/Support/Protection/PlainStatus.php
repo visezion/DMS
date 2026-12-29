@@ -172,6 +172,29 @@ final class PlainStatus
         return false;
     }
 
+    /**
+     * True when nothing protects the PC yet and Microsoft UWF can: the edition has it and it is either on already or only its Windows feature
+     * is not turned on yet (the UWF policy turns the feature on first).
+     *
+     * @param  array<int,mixed>|null  $providers
+     */
+    public static function uwfReady(?array $providers, ?string $activeProvider): bool
+    {
+        if ($activeProvider !== null && $activeProvider !== '' && $activeProvider !== ProtectionProviders::NONE) {
+            return false;
+        }
+        foreach ((array) $providers as $provider) {
+            if (is_array($provider) && ($provider['id'] ?? null) === ProtectionProviders::UWF) {
+                return ($provider['available'] ?? null) === true || ($provider['reason'] ?? null) === 'feature_not_installed';
+            }
+        }
+
+        return false;
+    }
+
+    /** What to do on a PC that Microsoft UWF can protect but nothing protects yet. */
+    public const UWF_NEXT_STEP = 'Nothing protects this PC yet. Its Windows edition includes Microsoft UWF: assign the policy "Microsoft UWF: Freeze C:" to this PC or its group. If the UWF feature is not turned on yet, the policy turns it on first and the PC restarts.';
+
     /** One plain sentence: what is this PC's state, in words a lab assistant uses. */
     public static function headline(?string $status, ?string $requestedMode = null, bool $nativeReady = false, ?string $engineProblem = null): string
     {
@@ -201,10 +224,13 @@ final class PlainStatus
     }
 
     /** What to do next, in plain words. */
-    public static function nextStep(?string $status, ?string $requestedMode = null, bool $nativeReady = false, ?string $engineProblem = null): string
+    public static function nextStep(?string $status, ?string $requestedMode = null, bool $nativeReady = false, ?string $engineProblem = null, bool $uwfReady = false): string
     {
         if (self::refreezePending($status, $requestedMode)) {
             return 'The PC has been asked to freeze, but it has not restarted yet, so it is NOT protected now and keeps every change. Restart it to finish the refreeze.';
+        }
+        if ($uwfReady && in_array($status, ['unprotected', 'unsupported'], true)) {
+            return self::UWF_NEXT_STEP;
         }
         if ($status === 'unsupported' && $nativeReady) {
             return 'Check this PC, then install DMS Native Protection (experimental). Windows Unified Write Filter is not available on this edition, so DMS Native Protection is the way to protect it.';

@@ -85,6 +85,8 @@ return [
             'If the PC is offline, the values shown are its last report and are not confirmed now.',
             'A red warning "The protection engine is not running" when a PC says it is protected but its engine has been down, or the clean disk for the next restart not ready, for more than 10 minutes. Such a PC counts under Needs attention.',
             'A PC with the engine but without Windows UWF shows "Ready for DMS Native Protection": it is not protected yet; check it, then install.',
+            'A PC whose Windows edition has Microsoft UWF (Enterprise, Education, IoT) and that nothing protects yet shows "Protect this PC with Microsoft UWF": assign the policy "Microsoft UWF: Freeze C:" to it or its group. UWF needs almost no extra disk space. While no protection type is active, the page offers Refresh status and diagnostics instead of Refreeze.',
+            'A PC that Microsoft UWF already protects cannot get DMS Native Protection on top: the install is refused until UWF is turned off.',
         ],
         'know' => [
             'Protected means the engine confirmed it in the current session. Offline or never-reported PCs are never shown as Protected.',

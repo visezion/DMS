@@ -9,6 +9,10 @@
     $status = $p['display_status'];
     $nativeReady = $reported && $status === 'unsupported' && PlainStatus::nativeReady($p['engine']['installed'] ?? null, $p['providers'] ?? [], $p['active_provider'] ?? null, $p['boot'] ?? null);
     $engineHealth = $reported && $status !== 'offline' ? ($p['engine_health'] ?? null) : null;
+    // Nothing protects the PC yet, but its edition has Microsoft UWF (on, or only the Windows feature still off).
+    $uwfReady = $reported && $status !== 'offline' && PlainStatus::uwfReady($p['providers'] ?? [], $p['active_provider'] ?? null);
+    // No protection type is active at all: Refreeze, maintenance and discard have nothing to act on.
+    $noProvider = $reported && empty($p['active_provider']);
     $yesNo = fn ($value) => $value === null ? ProtectionFormat::EMPTY : ($value ? 'Yes' : 'No');
     $onOff = fn ($value) => $value === null ? 'Unknown' : ($value ? 'On' : 'Off');
     $permissionFlags = [
@@ -64,7 +68,7 @@
                     <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::RECOVERY_BOOT_NEXT_STEP }}</p>
                 @else
                     <h3 class="mt-2 text-xl font-semibold text-slate-900" data-status-headline>{{ PlainStatus::headline($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</h3>
-                    <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::nextStep($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</p>
+                    <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ PlainStatus::nextStep($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null, $uwfReady) }}</p>
                 @endif
                 @if ($status === 'offline' && $reported)
                     <p class="mt-1 text-xs text-slate-500">The last report from this PC said: <span>{{ ProtectionFormat::statusLabel($p['last_reported_display_status'] ?? null) }}</span>. That is not confirmed now.</p>
@@ -124,14 +128,14 @@
                 $primary = match ($status) {
                     'protected' => ['maintenance_now', 'Start maintenance'],
                     'maintenance' => ['freeze_now', 'Refreeze (restarts the PC)'],
-                    'unprotected' => ['freeze_now', 'Refreeze (restarts the PC)'],
+                    'unprotected' => $noProvider ? ['status', 'Refresh status'] : ['freeze_now', 'Refreeze (restarts the PC)'],
                     'pending_restart' => ['restart', 'Restart the PC'],
                     default => ['status', 'Refresh status'],
                 };
                 $secondary = match ($status) {
                     'protected' => [['restart', 'Restart'], ['status', 'Refresh status']],
                     'maintenance' => [['maintenance_cancel', 'Cancel maintenance'], ['discard_maintenance', 'Discard maintenance changes'], ['restart', 'Restart']],
-                    'unprotected' => [['maintenance_now', 'Start maintenance'], ['discard_maintenance', 'Discard changes'], ['restart', 'Restart']],
+                    'unprotected' => $noProvider ? [['diagnostics', 'Collect diagnostics']] : [['maintenance_now', 'Start maintenance'], ['discard_maintenance', 'Discard changes'], ['restart', 'Restart']],
                     'pending_restart' => [['status', 'Refresh status']],
                     'offline' => [['wake_on_lan', 'Wake up']],
                     default => [['diagnostics', 'Collect diagnostics']],
@@ -145,7 +149,7 @@
                 @if ($can['recovery'])
                     <a href="#recovery" class="pr-btn pr-btn-secondary" onclick="var d=document.getElementById('recovery'); if (d) { d.open = true; }">Give a recovery code</a>
                 @endif
-                @if (! $hasLayout && ! empty($native))
+                @if (! $hasLayout && ! empty($native) && ! $usesUwf)
                     <a href="#native-protection" class="pr-btn pr-btn-secondary" onclick="var d=document.getElementById('native-wrap'); if (d) { d.open = true; }">Install protection</a>
                 @endif
                 <a href="#more-actions" class="text-sm text-slate-600 underline" onclick="var d=document.getElementById('more-actions'); if (d) { d.open = true; }">More actions</a>
@@ -164,12 +168,20 @@
         </section>
     @endif
 
-    @if ($reported && ! empty($p['vhdx']) && ($p['vhdx']['present'] || $p['vhdx']['active']))
+    @if ($uwfReady)
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-uwf-ready>
+            <h3 class="font-semibold text-slate-900">Protect this PC with Microsoft UWF</h3>
+            <p class="mt-1 text-sm text-slate-600"><span>This PC's Windows edition includes the Unified Write Filter, so it can be frozen without DMS Native Protection and without the extra disk space that needs.</span> <span>Assign the policy "Microsoft UWF: Freeze C:" to this PC or to its group.</span> <span>If the UWF feature is not turned on yet, the policy turns it on first and the PC restarts.</span></p>
+            <a href="{{ route('admin.protection.policies') }}" class="pr-btn pr-btn-secondary mt-3">Open protection policies</a>
+        </section>
+    @endif
+
+    @if ($reported && ! empty($p['vhdx']) && ($p['vhdx']['active'] || ($p['vhdx']['present'] && ! $usesUwf)))
         @include('admin.protection.partials.vhdx-card', ['vhdx' => $p['vhdx']])
     @endif
 
     @if (! empty($native))
-        <details class="pr-tech rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="native-wrap" @if (! $hasLayout || $nativeBusy) open @endif>
+        <details class="pr-tech rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="native-wrap" @if ((! $hasLayout && ! $usesUwf && ! $uwfReady) || $nativeBusy) open @endif>
             <summary class="font-semibold text-slate-900">{{ $hasLayout ? 'Manage DMS Native Protection on this PC' : 'Install DMS Native Protection on this PC' }}</summary>
             <div class="mt-3">
                 @include('admin.protection.partials.native-install-card', ['native' => $native])
