@@ -10,6 +10,10 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-29
+
+### Changed and fixed
+
 - **Microsoft UWF actions on the Computers page.** The "What should the selected PCs do?" list has a new Microsoft UWF
   group: "UWF: set up and freeze C:" (the same settings as the policy "Microsoft UWF: Freeze C:", for one-off use
   without a policy), UWF freeze now or at the next restart, and UWF unfreeze now or at the next restart. PCs that UWF
