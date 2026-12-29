@@ -10,6 +10,16 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+- **Microsoft UWF on the PC page.** A PC whose Windows edition has UWF (Enterprise, Education, IoT) and that nothing
+  protects yet now says so and tells you to assign the policy "Microsoft UWF: Freeze C:" (UWF needs almost no extra disk
+  space, unlike DMS Native Protection). A PC with no active protection type is no longer offered Refreeze, maintenance or
+  discard, which had nothing to act on. A PC that UWF already protects can no longer get DMS Native Protection on top:
+  the install is refused (`other_provider_active`) on the page, in batches and through the API, because with UWF on
+  everything the install writes would be thrown away at the next restart; its page no longer shows the Native
+  Protection health card. The older "Lab Non-Persistent: Enable UWF" preset is now "Older UWF setup (agent only)",
+  says to use the engine preset instead and never both, and also keeps `C:\ProgramData\DMS\Agent\state`. Checked
+  with tests and on reported UWF states; real UWF on a Windows Education PC is not tested yet.
+
 - **Command Center page removed; its board is the Overview and its Fleet orbit is on Groups.** In Modern view the Overview
   window shows the board that was the Command Center (areas, server resources, needs attention, the control graph around
   the DMS core, the fleet map, the jobs, health and fleet console and the live activity stream) as glass that follows the

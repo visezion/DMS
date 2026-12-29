@@ -82,6 +82,15 @@ final class NativeInstallFacts
             return ['native_layout_present', 'This PC already reports a DMS Native Protection layout. Uninstall it first if you want to install again.'];
         }
 
+        // Another provider already protects this PC. With Microsoft UWF on, everything the install writes (the capture, the boot entry) lands
+        // in the UWF overlay and is thrown away at the next restart, and the engine's own pre-flight does not look at UWF.
+        $active = $state?->active_provider;
+        if (in_array($active, [\App\Support\Protection\ProtectionProviders::UWF, \App\Support\Protection\ProtectionProviders::NATIVE], true)) {
+            return ['other_provider_active', $active === \App\Support\Protection\ProtectionProviders::UWF
+                ? 'Microsoft UWF already protects this PC. Remove its UWF policy and turn UWF off first; DMS Native Protection cannot be installed while UWF is on.'
+                : 'The DMS native driver already protects this PC. Turn it off first; DMS Native Protection cannot be installed while another protection type is on.'];
+        }
+
         if ($state?->engine_installed !== false && ! self::engineCanInstall($state?->engine_version)) {
             return ['native_engine_outdated', 'This PC has engine '.($state?->engine_version ?? 'of an unknown version').'. Engines before '.self::MIN_INSTALL_ENGINE_VERSION
                 .' start the protected Windows with the wrong drive letter, so sign-in loops (lab finding E-lab-5). Update the engine first.'];

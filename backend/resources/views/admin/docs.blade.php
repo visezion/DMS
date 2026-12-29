@@ -856,6 +856,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                         <p class="dk-tile-title">Microsoft UWF <x-ui.badge tone="neutral" label="Optional" /></p>
                         <p>Wire id <code>uwf</code>. Windows' own Unified Write Filter. Works only on Enterprise, Education and IoT editions.</p>
                         <p class="dk-muted">A UWF rule on an edition without UWF stays non-compliant with the reason "not supported on this Windows edition".</p>
+                        <p class="dk-muted">Needs almost no extra disk space, so it suits PCs with little free space. A PC that can use it and is not protected yet says so on its page. DMS Native Protection cannot be installed on a PC while UWF protects it. Use the preset "Microsoft UWF: Freeze C:", not "Older UWF setup (agent only)", and never both on one PC. Not tested on a real Windows Education or Enterprise PC yet.</p>
                     </div>
                 </div>
                 <p>Auto, DMS Kernel Protection (<code>native</code>) and DMS Recovery are hidden from policy choices. Existing policies that use them keep working, and the Volume Management page still shows and manages them.</p>

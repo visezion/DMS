@@ -40,7 +40,7 @@
                     <p class="mu-pd-sub">{{ PlainStatus::RECOVERY_BOOT_NEXT_STEP }}</p>
                 @else
                     <h2 class="mu-pd-title pd-bay-headline">{{ PlainStatus::headline($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</h2>
-                    <p class="mu-pd-sub">{{ PlainStatus::nextStep($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null) }}</p>
+                    <p class="mu-pd-sub">{{ PlainStatus::nextStep($status, $p['requested_mode'] ?? null, $nativeReady, $engineHealth['code'] ?? null, $uwfReady) }}</p>
                 @endif
                 @if ($status === 'offline' && $reported)
                     <p class="pd-bay-note">The last report from this PC said: <span>{{ ProtectionFormat::statusLabel($p['last_reported_display_status'] ?? null) }}</span>. That is not confirmed now.</p>
