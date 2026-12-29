@@ -1,3 +1,10 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-modern-view-uwf">
+            <p class="font-medium text-slate-900">0.16.0: Modern view, Microsoft UWF on the Computers page, a lock-screen sign-in and DMS Desktop.</p>
+            <p>- New: the Modern view button in the top bar turns the dashboard into a desktop. Every menu group is its own app with its own design and menu, in black-and-white glass over the Branding wallpaper. The Classic view stays as it was, and you can switch at any time.</p>
+            <p>- New: Microsoft UWF on the Computers page. The action list has a Microsoft UWF group (set up and freeze C:, freeze, unfreeze) for Enterprise, Education and IoT Enterprise PCs, and the PC page shows when a PC can use UWF. PCs that UWF cannot serve are skipped and listed before anything is sent. DMS Native Protection can no longer be installed on a PC that UWF protects. Not tested on a real Education or Enterprise PC yet.</p>
+            <p>- New: the sign-in page is a lock screen with a clock over the Branding wallpaper; the wallpaper and the menus are set in Settings, Branding. DMS Desktop is an optional small Windows program that shows the dashboard in its own window.</p>
+            <p>- Fixed: integrations open again after a server key change, and many fixes from a test of every page in English and Turkish, Modern and Classic, desktop and phone.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-domain-join-overview">
             <p class="font-medium text-slate-900">0.15.0: Join a computer to the domain from DMS, a new Overview page and video tutorials.</p>
             <p>- New: Windows sign-in, Service, Join a computer to the domain joins an enrolled PC without anyone going to it. Choose the PC and the OU; the domain controller prepares an offline join that DMS hands out once, encrypted to that PC (agent 1.15.11 or newer), and the PC restarts about a minute later. Tested on a Windows 11 PC with a Samba domain controller.</p>
