@@ -19,6 +19,7 @@ final class UiOperations
 {
     public const GROUPS = [
         'mode' => 'Protection mode',
+        'uwf' => 'Microsoft UWF',
         'maintenance' => 'Maintenance',
         'status' => 'Status and diagnostics',
         'power' => 'Power and sessions',
@@ -68,6 +69,27 @@ final class UiOperations
                 'Thawed mode with ordinary interactive use restricted.', null, 'neutral', self::ENGINE_BUILD_NOTE),
             new UiOperation('audit_only', 'Audit only (record changes)', 'set_mode', 'mode', true,
                 'No write redirection; protection-relevant changes are recorded as events.', null, 'neutral', self::ENGINE_BUILD_NOTE),
+
+            // Microsoft UWF (Enterprise, Education and IoT editions). PCs that UWF cannot serve are skipped, with the reason, before anything is sent.
+            new UiOperation('uwf_setup', 'UWF: set up and freeze C:', 'configure', 'uwf', true,
+                'Sets up Microsoft UWF on C: with the same settings as the policy "Microsoft UWF: Freeze C:" (disk overlay, the DMS agent folders kept, fast startup off). A PC that was never frozen is frozen from the next restart. If the UWF feature is not turned on yet, the PC turns it on first and reports that a restart is needed: restart it, then run this again.',
+                'Only for Enterprise, Education and IoT Enterprise editions; other PCs are skipped, and so are PCs that DMS Native Protection protects. It does not change the freeze state of a PC that already has one: a PC that was unfrozen stays unfrozen until you freeze it.',
+                'caution', null, null, ['now', 'if_no_users', 'none'], ProtectionProviders::UWF),
+            new UiOperation('uwf_freeze_now', 'UWF: freeze now (restart now)', 'set_mode', 'uwf', true,
+                'Freezes the PCs that Microsoft UWF protects and restarts them so C: is restored at every restart from then on.',
+                'The PCs restart. Users lose unsaved work. PCs without UWF set up are skipped.',
+                'caution', null, null, $restartSoon, ProtectionProviders::UWF),
+            new UiOperation('uwf_freeze_next', 'UWF: freeze on next restart', 'set_mode', 'uwf', false,
+                'Freezes the PCs that Microsoft UWF protects from their next restart; no restart is requested. PCs without UWF set up are skipped.',
+                null, 'neutral', null, null, [], ProtectionProviders::UWF),
+            new UiOperation('uwf_thaw_now', 'UWF: unfreeze now (restart now)', 'set_mode', 'uwf', true,
+                'Turns Microsoft UWF protection off and restarts the PCs, so changes are kept from the restart on.',
+                'The PCs restart and stay unprotected afterwards: every change made to them is permanent until they are frozen again. Users lose unsaved work.',
+                'danger', null, null, $restartSoon, ProtectionProviders::UWF),
+            new UiOperation('uwf_thaw_next', 'UWF: unfreeze on next restart', 'set_mode', 'uwf', true,
+                'Turns Microsoft UWF protection off from the next restart; no restart is requested. PCs without UWF set up are skipped.',
+                'Unfrozen PCs keep every change made to them, including unwanted ones, until they are frozen again.',
+                'danger', null, null, [], ProtectionProviders::UWF),
 
             new UiOperation('maintenance_now', 'Start maintenance now', 'maintenance', 'maintenance', true,
                 'Thaws the device, runs the chosen tasks, and freezes it again when they finish or the window ends.',
@@ -374,6 +396,12 @@ final class UiOperations
             'thaw_restarts' => ['mode' => 'thawed_restarts', 'restarts' => (int) $input['restarts'], 'restart' => self::restart($op, $input)],
             'thaw_locked' => ['mode' => 'thawed_locked', 'restart' => self::noRestart()],
             'audit_only' => ['mode' => 'audit_only', 'restart' => self::noRestart()],
+
+            'uwf_setup' => UwfBaseline::CONFIG + ['restart' => self::restart($op, $input)],
+            'uwf_freeze_now' => ['mode' => 'frozen', 'restart' => self::restart($op, $input)],
+            'uwf_freeze_next' => ['mode' => 'frozen', 'restart' => self::noRestart()],
+            'uwf_thaw_now' => ['mode' => 'thawed', 'restart' => self::restart($op, $input)],
+            'uwf_thaw_next' => ['mode' => 'thawed', 'restart' => self::noRestart()],
 
             'maintenance_now' => self::maintenance($input),
             'discard_maintenance' => ['restart' => self::restart($op, $input)],

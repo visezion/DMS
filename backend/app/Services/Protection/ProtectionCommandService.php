@@ -14,6 +14,7 @@ use App\Models\ProtectionCommand;
 use App\Models\ProtectionEngineRelease;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\Protection\UwfBaseline;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -67,6 +68,10 @@ class ProtectionCommandService
             throw ProtectionException::validation(['wave_size' => ['wave_size (1-500) and wave_gap_minutes (1-1440) must be given together.']]);
         }
 
+        if ($submission->requireProvider !== null && $submission->requireProvider !== 'uwf') {
+            throw ProtectionException::validation(['require_provider' => ['require_provider must be uwf or empty.']]);
+        }
+
         $params = $this->validator->normalize($action, $submission->params);
         $this->assertActionPreconditions($action, $params);
 
@@ -82,7 +87,7 @@ class ProtectionCommandService
         $skipped = [];
         $eligible = new Collection();
         foreach ($devices as $device) {
-            $skip = $this->skipReason($action, $params, $device, $states->get($device->id), $release);
+            $skip = $this->skipReason($action, $params, $device, $states->get($device->id), $release, $submission->requireProvider);
             if ($skip !== null) {
                 $skipped[] = ['device_id' => $device->id, 'hostname' => $device->hostname, 'code' => $skip[0], 'reason' => $skip[1]];
                 continue;
@@ -786,7 +791,7 @@ class ProtectionCommandService
      * @param  list<string>  $deviceIds
      * @return list<array{device_id:string,hostname:?string,code:string,reason:string}>
      */
-    public function previewSkips(string $action, array $deviceIds): array
+    public function previewSkips(string $action, array $deviceIds, ?string $requireProvider = null): array
     {
         if ($deviceIds === [] || in_array($action, [ProtectionActionCatalog::ENGINE_INSTALL, ProtectionActionCatalog::NATIVE_INSTALL], true)) {
             return [];
@@ -800,7 +805,7 @@ class ProtectionCommandService
                 ->get(['device_id', 'engine_installed', 'engine_version', 'active_provider', 'providers', 'boot', 'errors', 'desired_config'])
                 ->keyBy('device_id');
             foreach ($devices as $device) {
-                $skip = $this->skipReason($action, [], $device, $states->get($device->id), null);
+                $skip = $this->skipReason($action, [], $device, $states->get($device->id), null, $requireProvider);
                 if ($skip !== null) {
                     $skipped[] = ['device_id' => $device->id, 'hostname' => $device->hostname, 'code' => $skip[0], 'reason' => $skip[1]];
                 }
@@ -816,12 +821,23 @@ class ProtectionCommandService
      * @param  array<string,mixed>  $params
      * @return array{0:string,1:string}|null [code, reason]
      */
-    private function skipReason(string $action, array $params, Device $device, ?DeviceProtectionState $state, ?ProtectionEngineRelease $release): ?array
+    private function skipReason(string $action, array $params, Device $device, ?DeviceProtectionState $state, ?ProtectionEngineRelease $release, ?string $requireProvider = null): ?array
     {
         $definition = ProtectionActionCatalog::definition($action);
 
         if ($definition['requires_engine'] && $state !== null && $state->engine_installed === false) {
             return ['engine_not_installed', 'The protection engine is not installed on this device.'];
+        }
+
+        // Microsoft UWF actions: only PCs UWF can serve (set up: an edition with UWF and no other protection; freeze/unfreeze: UWF active).
+        if ($requireProvider === 'uwf' && $state !== null) {
+            $providers = is_array($state->providers) ? $state->providers : null;
+            $block = $action === ProtectionActionCatalog::CONFIGURE
+                ? UwfBaseline::setupBlock($state->active_provider, $providers)
+                : UwfBaseline::modeBlock($state->active_provider, $providers, $state->active_provider !== null || ! empty($providers));
+            if ($block !== null) {
+                return $block;
+            }
         }
 
         // The engine is there but no protection method is set up (no UWF feature, no DMS Native Protection layout): the device can only answer

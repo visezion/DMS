@@ -119,7 +119,7 @@ class ProtectionActionController extends ProtectionWebController
             'payload' => $payload,
             'v' => $values,
             'count' => count($payload['device_ids']),
-            'skipped' => app(ProtectionCommandService::class)->previewSkips($op->action, array_values(array_map('strval', (array) $payload['device_ids']))),
+            'skipped' => app(ProtectionCommandService::class)->previewSkips($op->action, array_values(array_map('strval', (array) $payload['device_ids'])), $op->provider),
             'expiryDefault' => $settings->defaultCommandExpiryMinutes(),
             'artifactBase' => $base,
             'artifactBaseLocal' => PackagePayloadBuilder::isLocalOnlyHost($base),
