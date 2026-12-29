@@ -87,7 +87,7 @@ return [
             'A PC with the engine but without Windows UWF shows "Ready for DMS Native Protection": it is not protected yet; check it, then install.',
             'A PC whose Windows edition has Microsoft UWF (Enterprise, Education, IoT) and that nothing protects yet shows "Protect this PC with Microsoft UWF": assign the policy "Microsoft UWF: Freeze C:" to it or its group. UWF needs almost no extra disk space. While no protection type is active, the page offers Refresh status and diagnostics instead of Refreeze.',
             'A PC that Microsoft UWF already protects cannot get DMS Native Protection on top: the install is refused until UWF is turned off.',
-            'The actions list has a Microsoft UWF group: "UWF: set up and freeze C:", UWF freeze (now or at the next restart) and UWF unfreeze (now or at the next restart). PCs that UWF cannot serve (Pro editions, PCs on DMS Native Protection, PCs without UWF set up) are listed as skipped on the review page before anything is sent.',
+            'The actions list has a Microsoft UWF group: "UWF: set up and freeze C:", UWF freeze (now or at the next restart) and UWF unfreeze (now or at the next restart). PCs that UWF cannot serve (Pro editions, PCs on DMS Native Protection, PCs without UWF set up) are listed as skipped on the review page before anything is sent. The group only appears for PCs whose Windows edition has UWF: on the Computers list once such a PC is ticked, and on the page of such a PC.',
         ],
         'know' => [
             'Protected means the engine confirmed it in the current session. Offline or never-reported PCs are never shown as Protected.',

@@ -43,7 +43,7 @@
                 @endphp
                 <tr data-device-row="{{ $row['device_id'] }}">
                     @if ($selectable)
-                        <td><input type="checkbox" name="device_ids[]" value="{{ $row['device_id'] }}" aria-label="{{ \App\Support\Admin\UiText::t('Select') }} {{ $row['hostname'] }}" class="rounded border-slate-300"></td>
+                        <td><input type="checkbox" name="device_ids[]" value="{{ $row['device_id'] }}" data-uwf="{{ ($row['uwf_edition'] ?? false) ? '1' : '0' }}" aria-label="{{ \App\Support\Admin\UiText::t('Select') }} {{ $row['hostname'] }}" class="rounded border-slate-300"></td>
                     @endif
                     <td>
                         <a href="{{ route('admin.protection.devices.show', ['deviceId' => $row['device_id']]) }}" class="font-semibold text-slate-900 hover:underline">{{ $row['hostname'] }}</a>

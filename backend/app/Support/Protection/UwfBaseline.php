@@ -22,6 +22,27 @@ final class UwfBaseline
     public const FIXABLE_REASONS = ['feature_not_installed', 'feature_pending_restart'];
 
     /**
+     * True when the PC's Windows edition has Microsoft UWF (Enterprise, Education, IoT Enterprise), from its last report: UWF is the
+     * active provider, or the uwf provider is listed with any reason other than edition_unsupported. A PC that never reported its
+     * providers counts as false, so the UWF actions are only offered for PCs known to have it.
+     *
+     * @param  array<int,mixed>|null  $providers
+     */
+    public static function editionSupports(?string $activeProvider, ?array $providers): bool
+    {
+        if ($activeProvider === ProtectionProviders::UWF) {
+            return true;
+        }
+        foreach ((array) $providers as $provider) {
+            if (is_array($provider) && ($provider['id'] ?? null) === ProtectionProviders::UWF) {
+                return ($provider['reason'] ?? null) !== 'edition_unsupported';
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Why a PC cannot be set up for UWF, from its last report, or null when it can (or when the report says too little:
      * then the PC decides). Returns [code, reason].
      *

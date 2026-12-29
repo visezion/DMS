@@ -1,9 +1,14 @@
 {{--
     Action picker for lists, group members and one device. Must sit INSIDE a <form method="POST" action="actions.start">.
     Inputs: $ops (UiOperations::picker), $formId, optional $fixedDevice (a device id: the action applies to that one device),
-            optional $bulkFilters + $bulkTotal + $bulkLabel (offers "all devices matching the filters").
+            optional $bulkFilters + $bulkTotal + $bulkLabel (offers "all devices matching the filters"),
+            optional $hideGroups (picker group keys not offered here, e.g. ['uwf'] on a PC whose Windows edition has no UWF).
+    In lists the Microsoft UWF group is only shown while at least one ticked PC has a Windows edition with UWF (data-uwf="1" on its
+    checkbox; a checkbox without the attribute counts as "may have it"), or when "all matching devices" is chosen. The server skips the
+    PCs UWF cannot serve in any case.
 --}}
 @php
+    $hideGroups = $hideGroups ?? [];
     $fixedDevice = $fixedDevice ?? null;
     $bulkFilters = $bulkFilters ?? null;
     $bulkTotal = $bulkTotal ?? null;
@@ -26,8 +31,9 @@
                 <label for="{{ $formId }}-op" class="pr-label">{{ $fixedDevice ? 'Other actions for this PC' : 'What should the selected PCs do?' }}</label>
                 <select name="op" id="{{ $formId }}-op" class="pr-field" required>
                     <option value="">Choose what to do...</option>
-                    @foreach ($ops as $group)
-                        <optgroup label="{{ \App\Support\Admin\UiText::t($group['label']) }}">
+                    @foreach ($ops as $groupKey => $group)
+                        @continue(in_array($groupKey, $hideGroups, true))
+                        <optgroup label="{{ \App\Support\Admin\UiText::t($group['label']) }}" data-op-group="{{ $groupKey }}">
                             @foreach ($group['ops'] as $operation)
                                 <option value="{{ $operation->key }}" @disabled(! $operation->supported())@selected(($preselect ?? null) === $operation->key)>{{ $operation->label }}@unless ($operation->supported()) - not supported in this engine build @endunless</option>
                             @endforeach
@@ -63,13 +69,27 @@
                 // The device table, and its select-all box, come after this bar in the form: they are not in the page yet
                 // when this script runs, so the box is looked up whenever it is needed, never once at load time.
                 function master() { return form.querySelector('[data-pr-select-all]:not(:disabled)'); }
+                // Microsoft UWF actions: only while a ticked PC has a Windows edition with UWF (or "all matching" is chosen).
+                function syncUwf(anyUwf) {
+                    var group = form.querySelector('select[name="op"] optgroup[data-op-group="uwf"]');
+                    if (!group) { return; }
+                    var show = anyUwf || !!(all && all.checked);
+                    group.hidden = !show;
+                    group.disabled = !show;
+                    var select = group.parentNode;
+                    if (!show && select.selectedOptions.length && select.selectedOptions[0].parentNode === group) { select.value = ''; }
+                }
                 function refresh() {
                     var n = 0;
-                    boxes().forEach(function (b) { if (b.checked) { n++; } });
+                    var anyUwf = false;
+                    boxes().forEach(function (b) {
+                        if (b.checked) { n++; if (b.getAttribute('data-uwf') !== '0') { anyUwf = true; } }
+                    });
                     if (counter) { counter.textContent = counter.textContent.replace(/^\d+/, String(n)); }
                     if (submit) { submit.disabled = !(n > 0 || (all && all.checked)); }
                     var m = master();
                     if (m) { m.checked = n > 0 && n === boxes().length; }
+                    syncUwf(anyUwf);
                 }
                 form.addEventListener('change', function (event) {
                     var m = master();

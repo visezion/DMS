@@ -85,6 +85,8 @@ final class ProtectionPresenter
             ],
             'active_provider' => $row->active_provider ?? null,
             'protection_capable' => (bool) ($row->protection_capable ?? false),
+            // The Windows edition has Microsoft UWF: the UWF actions are only offered for these PCs.
+            'uwf_edition' => \App\Support\Protection\UwfBaseline::editionSupports($row->active_provider ?? null, self::decodeJson($row->providers ?? null)),
             'overlay' => [
                 'status' => $row->overlay_status ?? null,
                 'used_mb' => $usedMb,
