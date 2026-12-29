@@ -10,6 +10,11 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+- **Microsoft UWF actions only for PCs that have UWF.** The Microsoft UWF group of the action list is no longer offered for
+  PCs whose Windows edition has no UWF (Pro, Home) or that never reported their edition. On the Computers list it appears
+  once a ticked PC has UWF (or "all matching devices" is chosen) and disappears again when none does; on a PC page it is
+  only there for such a PC. The server still skips PCs UWF cannot serve.
+
 ## [0.16.0] - 2026-12-29
 
 ### Changed and fixed

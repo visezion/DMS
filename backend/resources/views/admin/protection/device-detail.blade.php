@@ -197,7 +197,8 @@
             <summary class="font-semibold text-slate-900">More actions for this PC</summary>
             <p class="mt-3 text-sm text-slate-600">Everything else you can do, including actions that turn protection off, uninstall software or need your password. Each one shows a review page first.</p>
             <form method="POST" action="{{ route('admin.protection.actions.start') }}" id="device-actions" class="mt-3">
-                @include('admin.protection.partials.action-bar', ['formId' => 'device-actions', 'fixedDevice' => $device['id']])
+                @include('admin.protection.partials.action-bar', ['formId' => 'device-actions', 'fixedDevice' => $device['id'],
+                    'hideGroups' => \App\Support\Protection\UwfBaseline::editionSupports($p['active_provider'] ?? null, $p['providers'] ?? null) ? [] : ['uwf']])
             </form>
         </details>
     @endif

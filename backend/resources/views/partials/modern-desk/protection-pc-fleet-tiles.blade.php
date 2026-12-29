@@ -23,7 +23,7 @@
         @endphp
         <article class="pd-tile mu-lg" data-state="{{ $tone }}" data-pd-tile="{{ $row['device_id'] }}" style="--i: {{ min($loop->index, 14) }}">
             @if ($selectable)
-                <label class="pd-pick"><input type="checkbox" name="device_ids[]" value="{{ $row['device_id'] }}" aria-label="{{ \App\Support\Admin\UiText::t('Select') }} {{ $row['hostname'] }}" disabled><span class="pd-pick__mark" aria-hidden="true"></span></label>
+                <label class="pd-pick"><input type="checkbox" name="device_ids[]" value="{{ $row['device_id'] }}" data-uwf="{{ ($row['uwf_edition'] ?? false) ? '1' : '0' }}" aria-label="{{ \App\Support\Admin\UiText::t('Select') }} {{ $row['hostname'] }}" disabled><span class="pd-pick__mark" aria-hidden="true"></span></label>
             @endif
             <a class="pd-tile__head" href="{{ route('admin.protection.devices.show', ['deviceId' => $row['device_id']]) }}">
                 <span class="pd-screen" aria-hidden="true"><i class="mu-pd-dot"></i></span>

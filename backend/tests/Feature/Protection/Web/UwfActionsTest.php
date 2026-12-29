@@ -94,7 +94,7 @@ class UwfActionsTest extends TestCase
         $this->uwfProtected();
 
         $html = $this->get(route('admin.protection.devices'))->assertOk()->getContent();
-        $this->assertStringContainsString('<optgroup label="Microsoft UWF">', $html);
+        $this->assertStringContainsString('<optgroup label="Microsoft UWF"', $html);
         foreach (['uwf_setup' => 'UWF: set up and freeze C:', 'uwf_freeze_now' => 'UWF: freeze now (restart now)', 'uwf_freeze_next' => 'UWF: freeze on next restart',
             'uwf_thaw_now' => 'UWF: unfreeze now (restart now)', 'uwf_thaw_next' => 'UWF: unfreeze on next restart'] as $key => $label) {
             $this->assertMatchesRegularExpression('/<option value="'.$key.'"\s*>'.preg_quote($label, '/').'/', $html, $key);
@@ -181,8 +181,8 @@ class UwfActionsTest extends TestCase
         $pro = $this->proPc();
 
         $list = (string) $this->withSession(['locale' => 'tr'])->get(route('admin.protection.devices'))->assertOk()->getContent();
-        $this->assertStringContainsString('<optgroup label="Koruma modu">', $list);
-        $this->assertStringContainsString('<optgroup label="Konsol parolası">', $list);
+        $this->assertStringContainsString('<optgroup label="Koruma modu"', $list);
+        $this->assertStringContainsString('<optgroup label="Konsol parolası"', $list);
         $this->assertStringContainsString('UWF: kur ve C: sürücüsünü dondur', $list);
 
         $localizer = app(\App\Support\UiTextLocalizer::class);
@@ -196,6 +196,38 @@ class UwfActionsTest extends TestCase
             $left = array_values(array_filter($localizer->untranslated($html, 'tr', $allowed), fn (string $p) => preg_match('/ on \d+ devices?$/', $p) !== 1));
             $this->assertSame([], $left, $op);
         }
+    }
+
+    public function test_uwf_actions_are_only_offered_for_pcs_whose_windows_edition_has_uwf(): void
+    {
+        $edu = $this->uwfNotSetUp();
+        $uwf = $this->uwfProtected();
+        $pro = $this->proPc();
+        $unknown = $this->deviceWithState('NO-REPORT-01', ['active_provider' => null, 'providers' => null]);
+
+        // PC page: a Pro PC has no Microsoft UWF group among its actions; Education PCs (set up or not) have it.
+        $this->get(route('admin.protection.devices.show', $pro->id))->assertOk()->assertDontSee('data-op-group="uwf"', false)->assertSee('data-op-group="mode"', false);
+        $this->get(route('admin.protection.devices.show', $unknown->id))->assertOk()->assertDontSee('data-op-group="uwf"', false);
+        foreach ([$edu, $uwf] as $device) {
+            $this->get(route('admin.protection.devices.show', $device->id))->assertOk()->assertSee('data-op-group="uwf"', false);
+        }
+
+        // Computers list: each PC's checkbox says whether its edition has UWF; the page script shows the UWF group only for those.
+        $html = (string) $this->get(route('admin.protection.devices'))->assertOk()->getContent();
+        foreach ([[$edu, '1'], [$uwf, '1'], [$pro, '0'], [$unknown, '0']] as [$device, $flag]) {
+            $this->assertMatchesRegularExpression('/name="device_ids\[\]" value="'.$device->id.'" data-uwf="'.$flag.'"/', $html, $device->hostname);
+        }
+        $this->assertStringContainsString('optgroup[data-op-group="uwf"]', $html);
+    }
+
+    public function test_the_edition_rule(): void
+    {
+        $this->assertTrue(UwfBaseline::editionSupports('uwf', null));
+        $this->assertTrue(UwfBaseline::editionSupports(null, [['id' => 'uwf', 'available' => false, 'reason' => 'feature_not_installed']]));
+        $this->assertTrue(UwfBaseline::editionSupports('vhdx', [['id' => 'uwf', 'available' => true, 'reason' => 'ok']]));
+        $this->assertFalse(UwfBaseline::editionSupports(null, [['id' => 'uwf', 'available' => false, 'reason' => 'edition_unsupported']]));
+        $this->assertFalse(UwfBaseline::editionSupports('vhdx', [['id' => 'vhdx', 'available' => true, 'reason' => 'ok']]));
+        $this->assertFalse(UwfBaseline::editionSupports(null, null));
     }
 
     public function test_the_pc_page_offers_set_up_uwf_now_on_a_pc_uwf_can_protect(): void
