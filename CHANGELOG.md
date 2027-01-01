@@ -10,6 +10,28 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+- **Server upgrades no longer fill the disk.** `dmsctl upgrade` first checks that the shared folder and Docker's folder
+  have at least 5 GB free (`DMS_UPGRADE_MIN_FREE_GB`; it removes unused image layers and old build cache before it gives
+  up, and changes nothing when there is still not enough). After a successful upgrade it removes untagged image layers and
+  build cache older than a week, and it keeps the newest 10 pre-upgrade database dumps (`DMS_UPGRADE_KEEP_DUMPS`;
+  `dmsctl backup` archives are never deleted). Container logs are rotated (10 MB, 5 files per container). The health
+  check after an upgrade now also loads the sign-in page, so an upgrade whose pages fail is rolled back. `dmsctl upgrade
+  --branch` now also works on a server that was installed from one release tag. nginx no longer shows its version.
+- **Long package imports and imaging files no longer fail while they still run.** The queue gave a job to a second worker
+  after 90 seconds, which then marked an import or an imaging file failed although the first worker finished it. Jobs
+  are now only handed on after 65 minutes (longer than the longest job).
+- **Queue and scheduler containers give their files back to the web server.** A daily log file those containers created
+  first belonged to root, and the dashboard could then no longer write its log.
+- **Faster Overview page on large sites.** New database indexes for the job counts and the audit log per day.
+- **Turkish dates in every month.** Date labels such as the hourly sign-in chart were only translated for November and
+  December; every month is now translated.
+- **One unreadable secret setting no longer resets the other settings.** Only that setting falls back to its default.
+- **Agent 1.15.13.** A program that writes a lot of error output (DISM, msiexec, PowerShell) can no longer hang a job, and
+  the BitLocker drive, the time zone and the time servers of a policy are checked before they are used in a command.
+- **Relay gateway:** the server certificate must name the server, as the agent already required.
+- **Laravel 12.78** (security fix for an operator injection in whereRelation, wherePivot and whereNot; DMS did not use
+  the affected form).
+
 - **Microsoft UWF actions only for PCs that have UWF.** The Microsoft UWF group of the action list is no longer offered for
   PCs whose Windows edition has no UWF (Pro, Home) or that never reported their edition. On the Computers list it appears
   once a ticked PC has UWF (or "all matching devices" is chosen) and disappears again when none does; on a PC page it is

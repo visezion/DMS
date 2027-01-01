@@ -34,6 +34,17 @@ class UiTextLocalizer
     /** @var array<string,string>|null a dictionary that replaces the files (tests) */
     private static ?array $fake = null;
 
+    private const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    /**
+     * Short month names per locale, in the order of EN_MONTHS. Date labels ("Dec 29", "Dec 29 14:00: 3 successful, 0 failed")
+     * are collected from the pages on the day they were written, so the dictionary only holds the months seen then; compile()
+     * derives the other eleven from each of them (field report: on 1 January every chart label was English in Turkish).
+     */
+    private const LOCALE_MONTHS = [
+        'tr' => ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
+    ];
+
     /** Tests: use this dictionary instead of lang/{locale}/runtime*.php (null restores the files). */
     public static function fake(?array $map): void
     {
@@ -539,7 +550,7 @@ class UiTextLocalizer
             return null;
         }
         if (self::$fake !== null) {
-            return self::$compiled[$locale] ??= $this->compile(self::$fake, 'fake');
+            return self::$compiled[$locale] ??= $this->compile(self::$fake, 'fake', $locale);
         }
         $files = array_values(array_filter(array_merge(
             [lang_path($locale.DIRECTORY_SEPARATOR.'runtime.php')],
@@ -561,11 +572,44 @@ class UiTextLocalizer
             }
         }
 
-        return self::$compiled[$locale] = $this->compile($map, $stamp);
+        return self::$compiled[$locale] = $this->compile($map, $stamp, $locale);
+    }
+
+    /**
+     * For every numbered phrase with a short month name next to a number ("Dec #") whose translation holds the same month in
+     * this locale, the same phrase for each other month. Phrases already in the dictionary are never replaced.
+     *
+     * @param  array<string,string>  $numbered
+     * @return array<string,string>
+     */
+    private static function withAllMonths(array $numbered, string $locale): array
+    {
+        $local = self::LOCALE_MONTHS[$locale] ?? null;
+        if ($local === null) {
+            return $numbered;
+        }
+        $derived = [];
+        foreach ($numbered as $phrase => $translation) {
+            foreach (self::EN_MONTHS as $i => $month) {
+                $pattern = '/\b'.$month.'(?= #)/';
+                $localPattern = '/(?<!\p{L})'.preg_quote($local[$i], '/').'(?!\p{L})/u';
+                if (! preg_match($pattern, $phrase) || ! preg_match($localPattern, $translation)) {
+                    continue;
+                }
+                foreach (self::EN_MONTHS as $j => $other) {
+                    if ($j === $i) {
+                        continue;
+                    }
+                    $derived[(string) preg_replace($pattern, $other, $phrase)] ??= (string) preg_replace($localPattern, $local[$j], $translation);
+                }
+            }
+        }
+
+        return $numbered + $derived;
     }
 
     /** @return array{exact:array<string,string>,numbered:array<string,string>,index:array<string,list<string>>,stamp:string} */
-    private function compile(array $map, string $stamp): array
+    private function compile(array $map, string $stamp, string $locale = ''): array
     {
         $exact = [];
         $numbered = [];
@@ -591,6 +635,8 @@ class UiTextLocalizer
             usort($phrases, fn (string $a, string $b) => strlen($b) <=> strlen($a));
             $index[$key] = $phrases;
         }
+
+        $numbered = self::withAllMonths($numbered, $locale);
 
         return ['exact' => $exact, 'numbered' => $numbered, 'index' => $index, 'stamp' => $stamp];
     }

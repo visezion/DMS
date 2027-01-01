@@ -130,11 +130,16 @@ class SettingsService
                     continue;
                 }
 
-                $raw = (string) $row->value;
-                if ($row->is_secret) {
-                    $raw = Crypt::decryptString($raw);
+                // One unreadable secret (APP_KEY changed, damaged row) only loses that setting, never the ones after it.
+                try {
+                    $raw = (string) $row->value;
+                    if ($row->is_secret) {
+                        $raw = Crypt::decryptString($raw);
+                    }
+                    $this->cache[$row->key] = json_decode($raw, true);
+                } catch (Throwable $exception) {
+                    report(new \RuntimeException("Platform setting [{$row->key}] could not be read; its default is used.", 0, $exception));
                 }
-                $this->cache[$row->key] = json_decode($raw, true);
             }
         } catch (Throwable $exception) {
             report($exception);
