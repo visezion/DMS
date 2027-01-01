@@ -1317,6 +1317,12 @@
                             li.style.setProperty('--i', String(list.children.length));
                             var item = document.createElement('a');
                             var active = a.classList.contains('is-active') || a.getAttribute('aria-current') === 'page';
+                            if (active) {
+                                // This page itself is the more exact match: it takes over from a broader row the card
+                                // marked, so exactly one row is selected (two would both get the shared transition
+                                // name, and the browser drops the page animation with "duplicate view-transition-name").
+                                list.querySelectorAll('a.mu-groupmenu__item.is-active').forEach(function (o) { o.classList.remove('is-active'); o.removeAttribute('aria-current'); });
+                            }
                             item.className = 'mu-groupmenu__item' + (active ? ' is-active' : '');
                             item.href = a.href;
                             if (active) item.setAttribute('aria-current', 'page');

@@ -4,6 +4,7 @@ namespace App\Support\Protection;
 
 use App\Services\Protection\ProtectionStatus;
 use App\Services\Protection\ProtectionTime;
+use App\Support\Admin\UiText;
 
 /**
  * Display helpers shared by the Workstation Protection pages. Pure formatting: nothing here decides a protection
@@ -466,23 +467,28 @@ final class ProtectionFormat
         $time = (string) ($schedule['local_start_time'] ?? '');
         $zone = (string) ($schedule['timezone'] ?? '');
 
-        $when = match ($rule['type'] ?? null) {
-            'once' => 'Once on '.($rule['start_date'] ?? '?'),
-            'daily' => $interval === 1 ? 'Every day' : 'Every '.$interval.' days',
-            'weekly' => ($interval === 1 ? 'Every week' : 'Every '.$interval.' weeks').' on '.self::weekdays($rule['weekdays'] ?? []),
-            'monthly' => ($interval === 1 ? 'Every month' : 'Every '.$interval.' months').' on day '.($rule['day_of_month'] ?? '?'),
-            default => 'Unknown recurrence',
+        // Whole-sentence templates, translated as one phrase (the page translator cannot reorder words around the day names and
+        // the time zone), then filled in. Day names are translated one by one.
+        $type = $rule['type'] ?? null;
+        $template = match ($type) {
+            'once' => 'Once on :date at :time (:zone)',
+            'daily' => $interval === 1 ? 'Every day at :time (:zone), :range' : 'Every :n days at :time (:zone), :range',
+            'weekly' => $interval === 1 ? 'Every week on :days at :time (:zone), :range' : 'Every :n weeks on :days at :time (:zone), :range',
+            'monthly' => $interval === 1 ? 'Every month on day :day at :time (:zone), :range' : 'Every :n months on day :day at :time (:zone), :range',
+            default => 'Unknown recurrence at :time (:zone), :range',
         };
+        $range = empty($rule['end_date']) ? UiText::t('from :start') : UiText::t('from :start until :end');
+        $days = collect(explode(', ', self::weekdays($rule['weekdays'] ?? [])))->filter()->map(fn (string $d) => UiText::t($d))->implode(', ');
 
-        $text = $when.' at '.$time.' ('.$zone.')';
-        if (($rule['type'] ?? null) !== 'once') {
-            $text .= ', from '.($rule['start_date'] ?? '?');
-            if (! empty($rule['end_date'])) {
-                $text .= ' until '.$rule['end_date'];
-            }
-        }
-
-        return $text;
+        return strtr(UiText::t($template), [
+            ':range' => strtr($range, [':start' => (string) ($rule['start_date'] ?? '?'), ':end' => (string) ($rule['end_date'] ?? '')]),
+            ':date' => (string) ($rule['start_date'] ?? '?'),
+            ':days' => $days,
+            ':day' => (string) ($rule['day_of_month'] ?? '?'),
+            ':n' => (string) $interval,
+            ':time' => $time,
+            ':zone' => $zone,
+        ]);
     }
 
     /**

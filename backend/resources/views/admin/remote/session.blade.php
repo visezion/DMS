@@ -25,7 +25,7 @@
             <div class="md:col-span-2"><dt class="text-xs uppercase text-slate-500">Reason</dt><dd>{{ $session->reason }}</dd></div>
             <div><dt class="text-xs uppercase text-slate-500">Person at the PC</dt><dd data-consent>{{ $consent[$session->consent_result] ?? $session->consent_result }}@if ($session->consent_user) ({{ $session->consent_user }})@endif</dd></div>
             <div><dt class="text-xs uppercase text-slate-500">State</dt><dd>{{ $label[$session->status] ?? $session->status }}</dd></div>
-            @if ($approver)<div><dt class="text-xs uppercase text-slate-500">Approved by</dt><dd>{{ $approver->name }} at {{ $session->approved_at?->format('Y-m-d H:i') }}</dd></div>@endif
+            @if ($approver)<div><dt class="text-xs uppercase text-slate-500">Approved by</dt><dd><span translate="no">{{ $approver->name }}</span> <span>at {{ $session->approved_at?->format('Y-m-d H:i') }}</span></dd></div>@endif
             @if ($session->started_at)<div><dt class="text-xs uppercase text-slate-500">Opened</dt><dd>{{ $session->started_at->format('Y-m-d H:i') }}@if ($session->ended_at) to {{ $session->ended_at->format('H:i') }}@endif</dd></div>@endif
             @if ($session->note)<div class="md:col-span-2"><dt class="text-xs uppercase text-slate-500">Note</dt><dd>{{ $session->note }}</dd></div>@endif
         </dl>

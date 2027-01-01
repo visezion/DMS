@@ -18,8 +18,9 @@
     @include('partials.modern-desk.ops-patch-run')
     <x-ui.hero :tone="$heroTone" data-run-summary>
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-sm text-slate-600">Window {{ $run->window_start?->format('Y-m-d H:i') }} to {{ $run->window_end?->format($run->window_end?->isSameDay($run->window_start) ? 'H:i' : 'Y-m-d H:i') }}. @if ($ring) Ring {{ $ring->name }}. @endif
-                If a PC fails the check: {{ $run->on_failure === 'refreeze_anyway' ? 'freeze it anyway and alert' : 'keep it unfrozen and alert' }}.</p>
+            {{-- One sentence per span and the ring name marked as data, so each part is translated on its own. --}}
+            <p class="text-sm text-slate-600"><span>Window {{ $run->window_start?->format('Y-m-d H:i') }} to {{ $run->window_end?->format($run->window_end?->isSameDay($run->window_start) ? 'H:i' : 'Y-m-d H:i') }}.</span> @if ($ring)<span>Ring:</span> <span translate="no">{{ $ring->name }}</span>. @endif
+                <span>If a PC fails the check: {{ $run->on_failure === 'refreeze_anyway' ? 'freeze it anyway and alert' : 'keep it unfrozen and alert' }}.</span></p>
             <x-ui.badge :tone="$statusTone" data-run-status>{{ str_replace('_', ' ', $run->status) }}</x-ui.badge>
         </div>
         @if ($run->status === 'awaiting_approval')

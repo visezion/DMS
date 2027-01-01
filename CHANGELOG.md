@@ -23,8 +23,13 @@ The release workflow copies the section of a version into its GitHub release, so
 - **Queue and scheduler containers give their files back to the web server.** A daily log file those containers created
   first belonged to root, and the dashboard could then no longer write its log.
 - **Faster Overview page on large sites.** New database indexes for the job counts and the audit log per day.
-- **Turkish dates in every month.** Date labels such as the hourly sign-in chart were only translated for November and
-  December; every month is now translated.
+- **Turkish on pages with real data.** Date labels such as the hourly sign-in chart were only translated for November and
+  December, and times such as "last seen 2 weeks ago" only up to days; every month and every unit is now translated.
+  A crawl of every page in Turkish also found English text on maintenance schedules (page help and the schedule
+  sentence), the recovery answer page, Updates runs, Imaging, remote sessions, disk usage bars and the start page; all
+  of it is translated now.
+- **Modern view: one selected row in the Software menu.** On Imaging pages the menu card could mark two rows as
+  selected, and the browser then skipped the page animation with a console error.
 - **One unreadable secret setting no longer resets the other settings.** Only that setting falls back to its default.
 - **Agent 1.15.13.** A program that writes a lot of error output (DISM, msiexec, PowerShell) can no longer hang a job, and
   the BitLocker drive, the time zone and the time servers of a policy are checked before they are used in a command.
