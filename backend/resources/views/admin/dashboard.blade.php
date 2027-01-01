@@ -3,6 +3,8 @@
         // Real numbers only: everything below comes from the controller's counts and queries (see App\Services\Dashboard\OverviewPanels). No score or trend is invented here.
         $user = auth()->user();
         $can = fn (string $slug): bool => (bool) $user?->hasPermission($slug);
+        // Security hardening opens for Super Admins only (its controller checks that): other roles see the score without a link.
+        $canHardening = ! empty(\App\Support\Navigation\NavContext::forRequest()->flags()['super']);
         $canDevices = $can('devices.read') || $can('devices.write');
         $canJobs = $can('jobs.read') || $can('jobs.write');
         $canPolicies = $can('policies.read') || $can('policies.write');
@@ -80,7 +82,7 @@
             ['label' => 'Policies', 'icon' => 'scroll-text', 'url' => route('admin.policies'), 'show' => $canPolicies],
             ['label' => 'Workstation Protection', 'icon' => 'shield-check', 'url' => route('admin.protection.overview'), 'show' => $can('protection.view')],
             ['label' => 'Helpdesk', 'icon' => 'life-buoy', 'url' => route('admin.helpdesk.index'), 'show' => $can('helpdesk.view')],
-            ['label' => 'Agent delivery', 'icon' => 'download', 'url' => route('admin.agent'), 'show' => true],
+            ['label' => 'Agent delivery', 'icon' => 'download', 'url' => route('admin.agent'), 'show' => $can('jobs.write')],
         ], fn (array $q): bool => $q['show']));
 
         $statusBadge = fn (?string $s): array => match ($s) {
@@ -105,7 +107,7 @@
             ['key' => 'compliance', 'label' => 'Policy compliance', 'value' => $complianceRate !== null ? $pct($complianceRate) : 'No data', 'icon' => 'shield-check',
                 'c' => $complianceRate === null ? 'slate' : ($nonCompliant > 0 ? 'orange' : 'green'), 'url' => $canPolicies ? route('admin.policies') : null,
                 'sub' => $complianceRate !== null ? $complianceCompliant.' of '.$complianceTotal.' results' : 'No compliance results reported yet'],
-            ['key' => 'security', 'label' => 'Security score', 'value' => $pct($securityScore), 'icon' => 'shield-alert', 'c' => ['success' => 'green', 'warning' => 'orange', 'danger' => 'red'][$securityTone], 'url' => route('admin.security-hardening'),
+            ['key' => 'security', 'label' => 'Security score', 'value' => $pct($securityScore), 'icon' => 'shield-alert', 'c' => ['success' => 'green', 'warning' => 'orange', 'danger' => 'red'][$securityTone], 'url' => $canHardening ? route('admin.security-hardening') : null,
                 'sub' => null, 'pill' => $securityScore >= 85 ? 'Good' : 'Needs attention', 'valueTone' => $securityTone],
         ];
 
@@ -574,7 +576,7 @@
             {{-- Security posture: the hardening score as a gauge, and the state of command signing. --}}
             <x-ui.card title="Security posture" data-security-card>
                 <x-slot:actions>
-                    <x-ui.button variant="ghost" size="sm" :href="route('admin.security-hardening')">Open</x-ui.button>
+                    @if ($canHardening)<x-ui.button variant="ghost" size="sm" :href="route('admin.security-hardening')">Open</x-ui.button>@endif
                 </x-slot:actions>
                 <div class="ov-sec">
                     <div class="ov-gauge" data-security-gauge>

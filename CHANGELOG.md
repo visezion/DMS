@@ -10,6 +10,17 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+- **An integration whose saved secret cannot be decrypted no longer breaks its form.** After a database is restored onto
+  a server with another application key, saving that integration answered with an error page. The unreadable secret now
+  counts as not set (it is logged once and kept as it is), the form asks for it again and saves. The same applies to SNMP
+  credentials. The backup recipient format message is now translated.
+- **Limited roles see only what they may use.** An end-to-end test signed in as read-only, helpdesk and empty roles.
+  Buttons, links and forms that lead to an action the role lacks are now hidden or read-only (the server already refused
+  them; no data was at risk): Enroll, Re-enroll, Delete, New policy, Create group, Agent delivery, the Security score link
+  and others, in both views. A user who is disabled while signed in is signed out at the next click with "Account is
+  disabled." instead of "Access denied" on every page. The 403 page no longer adds a bare "Forbidden". The "View users and
+  roles" and "Change users and roles" permissions say in the role editor that they are Super Admin only, which is how
+  they always worked. The public request form and the sign-in page follow the browser language on a first visit.
 - **Server upgrades no longer fill the disk.** `dmsctl upgrade` first checks that the shared folder and Docker's folder
   have at least 5 GB free (`DMS_UPGRADE_MIN_FREE_GB`; it removes unused image layers and old build cache before it gives
   up, and changes nothing when there is still not enough). After a successful upgrade it removes untagged image layers and

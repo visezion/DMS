@@ -155,7 +155,7 @@
         @if ($policies->hasPages())<div>{{ $policies->links() }}</div>@endif
 
         {{-- Create a policy --}}
-        <x-ui.card id="create-policy" title="Create Policy" description="Start from a preset, or type your own." icon="plus" class="scroll-mt-20">
+        <x-ui.card id="create-policy" data-perm-form-section title="Create Policy" description="Start from a preset, or type your own." icon="plus" class="scroll-mt-20">
             <ol class="ds-steps">
                 <x-ui.step number="1" :state="$hasCreateErrors ? 'done' : 'current'" title="Pick a starting point">
                     <p class="ds-help">Each preset fills in the name, category and rule. You can change everything afterwards.</p>

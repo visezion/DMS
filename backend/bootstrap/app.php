@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
             SetPreferredLocale::class,
             ApplyLocalizedUiStrings::class,
             ResolveTenantContext::class,
+            \App\Http\Middleware\SignOutDisabledUser::class,
         ]);
         // The chosen language, readable without the session: error pages of unknown addresses (no route, no session) use it.
         $middleware->encryptCookies(except: [SetPreferredLocale::COOKIE]);

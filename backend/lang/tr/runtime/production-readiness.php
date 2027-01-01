@@ -238,4 +238,11 @@ return [
     'directory server' => 'dizin sunucusu',
     'single sign-on' => 'çoklu oturum açma',
     'credential access' => 'kimlik bilgisi erişimi',
+    'Your role cannot change this.' => 'Rolünüz bunu değiştiremez.',
+    'User and role pages open only for Super Admins. Giving this to another role adds nothing.' => 'Kullanıcı ve rol sayfaları yalnızca Süper Yöneticiler için açılır. Bu izni başka bir role vermek bir şey eklemez.',
+    'Only Super Admins can create, change or disable users and roles. Giving this to another role adds nothing.' => 'Kullanıcıları ve rolleri yalnızca Süper Yöneticiler oluşturabilir, değiştirebilir veya devre dışı bırakabilir. Bu izni başka bir role vermek bir şey eklemez.',
+    'Only Super Admins can open this page and change user accounts. The "View users and roles" and "Change users and roles" permissions give another role nothing here.' => 'Bu sayfayı yalnızca Süper Yöneticiler açabilir ve kullanıcı hesaplarını değiştirebilir. "Kullanıcıları ve rolleri görüntüle" ve "Kullanıcıları ve rolleri değiştir" izinleri başka bir role burada bir şey vermez.',
+    'Only Super Admins can open this page and change roles. The "View users and roles" and "Change users and roles" permissions give another role nothing here.' => 'Bu sayfayı yalnızca Süper Yöneticiler açabilir ve rolleri değiştirebilir. "Kullanıcıları ve rolleri görüntüle" ve "Kullanıcıları ve rolleri değiştir" izinleri başka bir role burada bir şey vermez.',
+    'A role only sees what it may use: buttons, links and forms for actions the role lacks are hidden or shown read-only, and the server refuses them anyway. Users and roles themselves are managed by Super Admins only. A user who is disabled while signed in is signed out at the next click and sees why.' => 'Bir rol yalnızca kullanabileceğini görür: rolün sahip olmadığı işlemlere giden düğmeler, bağlantılar ve formlar gizlenir veya salt okunur gösterilir; sunucu bunları zaten reddeder. Kullanıcıları ve rolleri yalnızca Süper Yöneticiler yönetir. Oturumu açıkken devre dışı bırakılan bir kullanıcının oturumu bir sonraki tıklamada kapatılır ve nedeni gösterilir.',
+    'The backup recipient must look like dmsr#:<public key>.' => 'Yedek alıcısı dmsr#:<genel anahtar> biçiminde olmalıdır.',
 ];

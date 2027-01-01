@@ -218,6 +218,7 @@
                     'Access Control creates staff users, roles, and permission sets so teams only see or change the modules they own.',
                     'Audit Logs record important admin and device-side actions for forensics, compliance, and rollback analysis.',
                     'Admin Notes provide a lightweight internal knowledge base for change windows, exceptions, and operator reminders.',
+                    'A role only sees what it may use: buttons, links and forms for actions the role lacks are hidden or shown read-only, and the server refuses them anyway. Users and roles themselves are managed by Super Admins only. A user who is disabled while signed in is signed out at the next click and sees why.',
                     'In Modern view, Users is a badge wall: each account is an ID badge with its roles, a light for active and one for MFA; Edit User flips the badge open to the same edit form.',
                     'In Modern view, Roles are keycards showing what each role opens, grouped by area, and how many people hold it; Edit Permissions opens the same permission checkboxes.',
                     'In Modern view with several tenants, the SaaS dashboard is a city skyline: each tenant is a building sized by its devices and lit by its online devices, with the totals on the horizon; click a building to see that tenant and switch to it. SaaS tenants is a departures board with each tenant\'s state, usage and the forms to switch context or edit it.',

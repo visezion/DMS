@@ -13,8 +13,9 @@ final class PermissionLabels
 {
     /** @var array<string,array{0:string,1:string}> slug => [name, what it allows] */
     private const CATALOG = [
-        'access.read' => ['View users and roles', 'See user accounts, roles and the permissions each role has.'],
-        'access.write' => ['Change users and roles', 'Create, edit and deactivate user accounts, and create roles or change what they allow.'],
+        // Users and roles open for the Super Admin role only (the controllers check it), so these two alone give no access.
+        'access.read' => ['View users and roles', 'User and role pages open only for Super Admins. Giving this to another role adds nothing.'],
+        'access.write' => ['Change users and roles', 'Only Super Admins can create, change or disable users and roles. Giving this to another role adds nothing.'],
         'ai.use' => ['Use AI helpers', 'Use the optional AI helpers for summaries, explanations and drafts. They only suggest.'],
         'app_control.view' => ['View application control', 'See application control reports and audit results.'],
         'app_control.audit' => ['Audit application control', 'Create and edit application control policies in audit mode, which only records what would be blocked.'],

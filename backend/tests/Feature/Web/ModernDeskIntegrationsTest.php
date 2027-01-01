@@ -106,5 +106,21 @@ class ModernDeskIntegrationsTest extends TestCase
         $this->assertStringContainsString('data-secrets-unreadable', $edit);
         $this->assertStringNotContainsString('other-key-secret-456', $edit);
         $this->assertSame([], array_values(app(UiTextLocalizer::class)->untranslated($edit, 'tr')));
+
+        // Saving the form used to answer 500 (the model's change check decrypted the old value). With the secret entered
+        // again it saves, and the new value is readable under the current key.
+        $this->withSession(['locale' => 'en'])->post(route('admin.integrations.update', $inst->id), [
+            'name' => 'Restored mail',
+            'config' => ['host' => 'mail.example.org', 'port' => 587, 'encryption' => 'starttls', 'username' => 'dms', 'password' => 'entered-again-789', 'from_address' => 'dms@example.org', 'recipients' => 'it@example.org'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('entered-again-789', app(ConnectorManager::class)->readSecrets($inst->fresh())['password'] ?? null);
+        // A plain save of another column does not touch a value that cannot be read.
+        \Illuminate\Support\Facades\DB::table('connector_instances')->where('id', $inst->id)
+            ->update(['secrets' => $other->encryptString(json_encode(['password' => 'other-key-secret-456']))]);
+        $fresh = $inst->fresh();
+        $raw = $fresh->getRawOriginal('secrets');
+        $this->assertSame([], $fresh->secrets);
+        $fresh->forceFill(['name' => 'Renamed'])->save();
+        $this->assertSame($raw, \Illuminate\Support\Facades\DB::table('connector_instances')->where('id', $inst->id)->value('secrets'));
     }
 }

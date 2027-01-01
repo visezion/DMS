@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\TolerantEncryptedArray;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -47,7 +48,8 @@ class ConnectorInstance extends Model
     {
         return [
             'config' => 'array',
-            'secrets' => 'encrypted:array',
+            // Encrypted like encrypted:array, but a value the current key cannot decrypt reads as empty instead of a 500.
+            'secrets' => TolerantEncryptedArray::class,
             'enabled' => 'boolean',
             'last_checked_at' => 'datetime',
             'last_ok_at' => 'datetime',
