@@ -2,9 +2,17 @@
 # the only published port is nginx (APP_PORT). Database and cache are NOT reachable from the host.
 # For local development add the override (from deploy/docker):
 #   docker compose --env-file docker.env -f docker-compose.prod.yml -f compose.dev.yml up -d --build
+# Container logs (docker logs) are rotated: the default json-file driver keeps everything and fills the disk.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 x-app: &app
   image: ${COMPOSE_PROJECT_NAME:-dms}-app:latest
   restart: unless-stopped
+  logging: *default-logging
   working_dir: /var/www/html
   volumes:
     # Runtime state and configuration only, not source code.
@@ -62,6 +70,13 @@ services:
         condition: service_healthy
       app:
         condition: service_started
+    healthcheck:
+      # The scheduler script refreshes this heartbeat file every 10s.
+      test: ["CMD-SHELL", "test $$(( $$(date -u +%s) - $$(cat /var/www/html/storage/runtime/scheduler-heartbeat 2>/dev/null || echo 0) )) -lt 60"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   # Health-probe stub only (see docs/strategy/STABILISATION.md); candidate for removal.
   agent-backend:
@@ -84,6 +99,7 @@ services:
       target: web
     image: ${COMPOSE_PROJECT_NAME:-dms}-web:latest
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "${APP_PORT:-80}:80"
     volumes:
@@ -116,6 +132,7 @@ services:
       dockerfile: deploy/Dockerfile
     image: ${COMPOSE_PROJECT_NAME:-dms}-auth-service:latest
     restart: unless-stopped
+    logging: *default-logging
     network_mode: "service:nginx"
     user: "82:82"
     read_only: true
@@ -151,6 +168,7 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-dms}
       POSTGRES_USER: ${POSTGRES_USER:-dms}
@@ -169,6 +187,7 @@ services:
   valkey:
     image: valkey/valkey:8-alpine
     restart: unless-stopped
+    logging: *default-logging
     command: valkey-server --appendonly yes
     volumes:
       - valkey_data:/data

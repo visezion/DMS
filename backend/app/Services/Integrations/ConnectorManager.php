@@ -264,11 +264,11 @@ class ConnectorManager
      */
     public function readSecrets(ConnectorInstance $instance): ?array
     {
-        try {
-            return (array) ($instance->secrets ?? []);
-        } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+        if (\App\Casts\TolerantEncryptedArray::unreadable($instance)) {
             return null;
         }
+
+        return (array) ($instance->secrets ?? []);
     }
 
     /**

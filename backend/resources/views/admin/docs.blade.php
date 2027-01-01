@@ -218,6 +218,7 @@
                     'Access Control creates staff users, roles, and permission sets so teams only see or change the modules they own.',
                     'Audit Logs record important admin and device-side actions for forensics, compliance, and rollback analysis.',
                     'Admin Notes provide a lightweight internal knowledge base for change windows, exceptions, and operator reminders.',
+                    'A role only sees what it may use: buttons, links and forms for actions the role lacks are hidden or shown read-only, and the server refuses them anyway. Users and roles themselves are managed by Super Admins only. A user who is disabled while signed in is signed out at the next click and sees why.',
                     'In Modern view, Users is a badge wall: each account is an ID badge with its roles, a light for active and one for MFA; Edit User flips the badge open to the same edit form.',
                     'In Modern view, Roles are keycards showing what each role opens, grouped by area, and how many people hold it; Edit Permissions opens the same permission checkboxes.',
                     'In Modern view with several tenants, the SaaS dashboard is a city skyline: each tenant is a building sized by its devices and lit by its online devices, with the totals on the horizon; click a building to see that tenant and switch to it. SaaS tenants is a departures board with each tenant\'s state, usage and the forms to switch context or edit it.',
@@ -738,7 +739,7 @@
                 <ul>
                     <li><strong>Stable release:</strong> a tag <code>vX.Y.Z</code> on GitHub, published only after every test and check passed. Pre-releases (<code>v1.0.0-rc.1</code>) and branches are for test servers.</li>
                     <li><strong>Check:</strong> <code>sudo dmsctl version</code> shows the installed version and the newest stable release.</li>
-                    <li><strong>Upgrade:</strong> <code>sudo dmsctl upgrade</code> installs the newest stable release: database dump, build, migrations, health check, and the previous version back if something fails.</li>
+                    <li><strong>Upgrade:</strong> <code>sudo dmsctl upgrade</code> installs the newest stable release: free-disk check, database dump, build, migrations, a health check that includes the sign-in page, and the previous version back if something fails. Afterwards it removes unused image layers and old build cache and keeps the newest 10 pre-upgrade dumps.</li>
                     <li><strong>Going back:</strong> downgrades are refused, because database changes are not undone. Restore a backup made with the older version instead.</li>
                     <li><strong>From GitHub:</strong> an organization can let GitHub install each stable release on its server after a person approves it (<code>docs/RELEASING.md</code>). It is off until configured.</li>
                 </ul>

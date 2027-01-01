@@ -11,7 +11,7 @@ return [
     'Check:' => 'Denetleme:',
     'shows the installed version and the newest stable release.' => 'yüklü sürümü ve en yeni kararlı sürümü gösterir.',
     'Upgrade:' => 'Yükseltme:',
-    'installs the newest stable release: database dump, build, migrations, health check, and the previous version back if something fails.' => 'en yeni kararlı sürümü yükler: veritabanı dökümü, derleme, geçişler, sağlık denetimi ve bir sorun olursa önceki sürüme geri dönüş.',
+    'installs the newest stable release: free-disk check, database dump, build, migrations, a health check that includes the sign-in page, and the previous version back if something fails. Afterwards it removes unused image layers and old build cache and keeps the newest 10 pre-upgrade dumps.' => 'en yeni kararlı sürümü yükler: boş disk denetimi, veritabanı dökümü, derleme, geçişler, oturum açma sayfasını da içeren bir sağlık denetimi ve bir sorun olursa önceki sürüme geri dönüş. Ardından kullanılmayan imaj katmanlarını ve eski derleme önbelleğini siler, yükseltme öncesi alınan en yeni 10 dökümü tutar.',
     'Going back:' => 'Geri dönme:',
     'downgrades are refused, because database changes are not undone. Restore a backup made with the older version instead.' => 'veritabanı değişiklikleri geri alınmadığı için eski sürüme dönüş reddedilir. Bunun yerine eski sürümle alınmış bir yedeği geri yükleyin.',
     'From GitHub:' => 'GitHub\'dan:',

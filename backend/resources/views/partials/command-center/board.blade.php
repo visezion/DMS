@@ -161,7 +161,7 @@
         ['Create group', 'folder-plus', route('admin.groups.create-page'), $can('groups.write')],
         ['Workstation Protection', 'shield-check', route('admin.protection.overview'), $can('protection.view')],
         ['Helpdesk', 'life-buoy', route('admin.helpdesk.index'), $can('helpdesk.view')],
-        ['Agent delivery', 'download', route('admin.agent'), true],
+        ['Agent delivery', 'download', route('admin.agent'), $can('jobs.write')],
     ], fn (array $q): bool => $q[3]));
     $dotR = count($orbit) > 160 ? 2.4 : (count($orbit) > 60 ? 3 : 3.8);
     // The console panel is one block of fixed-width text, which the page translator cannot match: its words are translated here.
@@ -175,7 +175,7 @@
                 <h2 class="cc-h" id="cc-areas"><x-icon name="layers" :size="18" /> <span>Areas</span></h2>
                 <ul class="cc-nav">
                     @if ($can('devices.read'))<li><a href="{{ route('admin.devices') }}"><x-icon name="monitor" :size="18" /> <span>Devices</span></a></li>@endif
-                    @if ($can('groups.read') || $can('devices.read'))<li><a href="{{ route('admin.groups') }}"><x-icon name="boxes" :size="18" /> <span>Groups</span> <span class="cc-count" translate="no">{{ count($groupOptions ?? []) }}</span></a></li>@endif
+                    @if ($can('groups.read'))<li><a href="{{ route('admin.groups') }}"><x-icon name="boxes" :size="18" /> <span>Groups</span> <span class="cc-count" translate="no">{{ count($groupOptions ?? []) }}</span></a></li>@endif
                     @if ($can('jobs.read'))<li><a href="{{ route('admin.jobs') }}"><x-icon name="zap" :size="18" /> <span>Jobs</span></a></li>@endif
                     @if ($can('policies.read'))<li><a href="{{ route('admin.policies') }}"><x-icon name="shield-check" :size="18" /> <span>Policies</span> <span class="cc-count" translate="no">{{ (int) $m['policies_total'] }}</span></a></li>@endif
                     @if ($can('packages.read'))<li><a href="{{ route('admin.packages') }}"><x-icon name="package" :size="18" /> <span>Software</span> <span class="cc-count" translate="no">{{ (int) $m['packages_total'] }}</span></a></li>@endif
@@ -372,7 +372,7 @@
             {{-- Security posture and scheduled power: the two areas whose numbers are not shown anywhere else on the board. --}}
             <div class="cc-duo">
                 <section class="cc-panel cc-glass" aria-labelledby="cc-sec-h" data-security-card>
-                    <h2 class="cc-h" id="cc-sec-h"><x-icon name="lock-keyhole" :size="18" /> <span>Security posture</span> <a class="cc-open" href="{{ route('admin.security-hardening') }}"><span>Open</span> <x-icon name="arrow-right" :size="14" /></a></h2>
+                    <h2 class="cc-h" id="cc-sec-h"><x-icon name="lock-keyhole" :size="18" /> <span>Security posture</span>@if (! empty(\App\Support\Navigation\NavContext::forRequest()->flags()['super'])) <a class="cc-open" href="{{ route('admin.security-hardening') }}"><span>Open</span> <x-icon name="arrow-right" :size="14" /></a>@endif</h2>
                     <div class="cc-gauge" data-security-gauge>
                         <svg viewBox="0 0 220 124" aria-hidden="true" focusable="false">
                             <path class="cc-gauge-track" d="M20 112 A90 90 0 0 1 200 112" pathLength="100" />

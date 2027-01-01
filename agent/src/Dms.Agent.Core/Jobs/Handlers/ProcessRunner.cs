@@ -81,10 +81,13 @@ internal static class ProcessRunner
         process.StandardInput.Close();
         CancellationToken kill = KillOnCancel.Value;
         using CancellationTokenRegistration killRegistration = kill.CanBeCanceled ? kill.Register(() => TryKillTree(process)) : default;
-        string stdout = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-        string stderr = await process.StandardError.ReadToEndAsync(cancellationToken);
+        // Both pipes are drained at the same time: reading one to the end first deadlocks when the child fills the other
+        // pipe's buffer (about 4 KB to 64 KB, e.g. DISM, msiexec or PowerShell writing many errors) and then waits for it.
+        Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        Task<string> stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        await Task.WhenAll(stdoutTask, stderrTask);
         await process.WaitForExitAsync(cancellationToken);
-        return (process.ExitCode, stdout, stderr);
+        return (process.ExitCode, await stdoutTask, await stderrTask);
     }
 
     /// <summary>Exit code reported when a policy command is stopped because its time limit passed (same value as GNU timeout).</summary>

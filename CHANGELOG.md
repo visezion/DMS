@@ -10,6 +10,44 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+- **An integration whose saved secret cannot be decrypted no longer breaks its form.** After a database is restored onto
+  a server with another application key, saving that integration answered with an error page. The unreadable secret now
+  counts as not set (it is logged once and kept as it is), the form asks for it again and saves. The same applies to SNMP
+  credentials. The backup recipient format message is now translated.
+- **Limited roles see only what they may use.** An end-to-end test signed in as read-only, helpdesk and empty roles.
+  Buttons, links and forms that lead to an action the role lacks are now hidden or read-only (the server already refused
+  them; no data was at risk): Enroll, Re-enroll, Delete, New policy, Create group, Agent delivery, the Security score link
+  and others, in both views. A user who is disabled while signed in is signed out at the next click with "Account is
+  disabled." instead of "Access denied" on every page. The 403 page no longer adds a bare "Forbidden". The "View users and
+  roles" and "Change users and roles" permissions say in the role editor that they are Super Admin only, which is how
+  they always worked. The public request form and the sign-in page follow the browser language on a first visit.
+- **Server upgrades no longer fill the disk.** `dmsctl upgrade` first checks that the shared folder and Docker's folder
+  have at least 5 GB free (`DMS_UPGRADE_MIN_FREE_GB`; it removes unused image layers and old build cache before it gives
+  up, and changes nothing when there is still not enough). After a successful upgrade it removes untagged image layers and
+  build cache older than a week, and it keeps the newest 10 pre-upgrade database dumps (`DMS_UPGRADE_KEEP_DUMPS`;
+  `dmsctl backup` archives are never deleted). Container logs are rotated (10 MB, 5 files per container). The health
+  check after an upgrade now also loads the sign-in page, so an upgrade whose pages fail is rolled back. `dmsctl upgrade
+  --branch` now also works on a server that was installed from one release tag. nginx no longer shows its version.
+- **Long package imports and imaging files no longer fail while they still run.** The queue gave a job to a second worker
+  after 90 seconds, which then marked an import or an imaging file failed although the first worker finished it. Jobs
+  are now only handed on after 65 minutes (longer than the longest job).
+- **Queue and scheduler containers give their files back to the web server.** A daily log file those containers created
+  first belonged to root, and the dashboard could then no longer write its log.
+- **Faster Overview page on large sites.** New database indexes for the job counts and the audit log per day.
+- **Turkish on pages with real data.** Date labels such as the hourly sign-in chart were only translated for November and
+  December, and times such as "last seen 2 weeks ago" only up to days; every month and every unit is now translated.
+  A crawl of every page in Turkish also found English text on maintenance schedules (page help and the schedule
+  sentence), the recovery answer page, Updates runs, Imaging, remote sessions, disk usage bars and the start page; all
+  of it is translated now.
+- **Modern view: one selected row in the Software menu.** On Imaging pages the menu card could mark two rows as
+  selected, and the browser then skipped the page animation with a console error.
+- **One unreadable secret setting no longer resets the other settings.** Only that setting falls back to its default.
+- **Agent 1.15.13.** A program that writes a lot of error output (DISM, msiexec, PowerShell) can no longer hang a job, and
+  the BitLocker drive, the time zone and the time servers of a policy are checked before they are used in a command.
+- **Relay gateway:** the server certificate must name the server, as the agent already required.
+- **Laravel 12.78** (security fix for an operator injection in whereRelation, wherePivot and whereNot; DMS did not use
+  the affected form).
+
 - **Microsoft UWF actions only for PCs that have UWF.** The Microsoft UWF group of the action list is no longer offered for
   PCs whose Windows edition has no UWF (Pro, Home) or that never reported their edition. On the Computers list it appears
   once a ticked PC has UWF (or "all matching devices" is chosen) and disappears again when none does; on a PC page it is

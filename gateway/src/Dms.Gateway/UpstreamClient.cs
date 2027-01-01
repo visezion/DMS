@@ -118,9 +118,16 @@ public sealed class UpstreamClient : IDisposable
         {
             var pins = new X509Certificate2Collection();
             pins.ImportFromPemFile(options.CaPemPath);
-            handler.SslOptions.RemoteCertificateValidationCallback = (_, cert, chain, _) =>
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, cert, chain, errors) =>
             {
                 if (cert is null || chain is null)
+                {
+                    return false;
+                }
+
+                // The pin replaces the trust store, not the host name check: a certificate the same internal CA issued for
+                // another host must not be accepted for the DMS server (same rule as the agent's pinned-CA validator).
+                if ((errors & (System.Net.Security.SslPolicyErrors.RemoteCertificateNameMismatch | System.Net.Security.SslPolicyErrors.RemoteCertificateNotAvailable)) != 0)
                 {
                     return false;
                 }

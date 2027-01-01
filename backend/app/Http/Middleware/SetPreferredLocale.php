@@ -37,6 +37,9 @@ class SetPreferredLocale
             $cookieLocale = (string) $request->cookies->get(self::COOKIE, '');
             if ($cookieLocale !== '' && LocaleManager::isSupported($cookieLocale)) {
                 $locale = LocaleManager::normalize($cookieLocale);
+            } elseif (($browser = self::browserLocale($request)) !== null) {
+                // First visit from this browser (public request form, login page): the language the browser asks for, when DMS has it.
+                $locale = $browser;
             }
         }
 
@@ -54,5 +57,21 @@ class SetPreferredLocale
         }
 
         return $response;
+    }
+
+    /** The first supported language in the browser's Accept-Language list, or null (then the configured default stays). */
+    private static function browserLocale(Request $request): ?string
+    {
+        if (! $request->headers->has('Accept-Language')) {
+            return null;
+        }
+        foreach ($request->getLanguages() as $language) {
+            $primary = strtolower(strtok(str_replace('_', '-', (string) $language), '-') ?: '');
+            if ($primary !== '' && LocaleManager::isSupported($primary)) {
+                return LocaleManager::normalize($primary);
+            }
+        }
+
+        return null;
     }
 }

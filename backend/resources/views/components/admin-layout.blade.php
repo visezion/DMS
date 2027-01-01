@@ -681,11 +681,11 @@
                                 <p class="mt-2 text-xs text-slate-600">The server restarts it by itself. If this stays, check it on the server: <span translate="no" class="font-mono">sudo dmsctl logs agent-backend</span></p>
                                 <p class="mt-2 text-[11px] text-slate-600">This check refreshes automatically every 10 seconds. Closing this notice hides it in this browser tab until the service has recovered and stops again.</p>
                             </details>
-                            @unless(request()->routeIs('admin.agent'))
+                            @if(! request()->routeIs('admin.agent') && $navContext->allows(['route' => 'admin.agent']))
                             <div class="mt-2 flex flex-wrap gap-2">
                                 <a href="{{ route('admin.agent') }}" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Open agent delivery</a>
                             </div>
-                            @endunless
+                            @endif
                         </div>
                     </div>
                     <button type="button" id="runtime-alert-close" class="shrink-0 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-800">Close</button>
@@ -1317,6 +1317,12 @@
                             li.style.setProperty('--i', String(list.children.length));
                             var item = document.createElement('a');
                             var active = a.classList.contains('is-active') || a.getAttribute('aria-current') === 'page';
+                            if (active) {
+                                // This page itself is the more exact match: it takes over from a broader row the card
+                                // marked, so exactly one row is selected (two would both get the shared transition
+                                // name, and the browser drops the page animation with "duplicate view-transition-name").
+                                list.querySelectorAll('a.mu-groupmenu__item.is-active').forEach(function (o) { o.classList.remove('is-active'); o.removeAttribute('aria-current'); });
+                            }
                             item.className = 'mu-groupmenu__item' + (active ? ' is-active' : '');
                             item.href = a.href;
                             if (active) item.setAttribute('aria-current', 'page');
@@ -1417,6 +1423,100 @@
         }
     })();
 </script>
+@php($deniedRoutes = \App\Support\Navigation\DeniedRoutes::forContext($navContext))
+@if ($deniedRoutes !== [])
+{{-- Limited roles: buttons, links and forms that lead to an address this user may not use are hidden or disabled, so the page
+     never offers an action that only ends in "Access denied". The server refuses those requests anyway (App\Support\Navigation\DeniedRoutes). --}}
+<span hidden data-perm-readonly-note>{{ \App\Support\Admin\UiText::t('Your role cannot change this.') }}</span>
+<script data-perm-guard>
+    (function () {
+        var rows = @json($deniedRoutes).map(function (r) { return [r[0].split('|'), new RegExp(r[1]), r[2]]; });
+        var base = @json(rtrim((string) parse_url(url('/'), PHP_URL_PATH), '/'));
+        var noteEl = document.querySelector('[data-perm-readonly-note]');
+        var note = noteEl ? noteEl.textContent : '';
+        var FIELD = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=image]):not([type=reset]), select, textarea';
+        function denied(method, href) {
+            var u;
+            try { u = new URL(href, location.href); } catch (e) { return false; }
+            if (u.origin !== location.origin) return false;
+            var path = u.pathname;
+            if (base && path.indexOf(base + '/') === 0) path = path.slice(base.length);
+            for (var i = 0; i < rows.length; i++) {
+                if (rows[i][0].indexOf(method) !== -1 && rows[i][1].test(path)) return rows[i][2] === 1;
+            }
+            return false;
+        }
+        function hide(el) { el.hidden = true; el.style.setProperty('display', 'none', 'important'); el.setAttribute('data-perm-hidden', ''); }
+        function guardForm(f) {
+            var action = f.getAttribute('action');
+            if (!action) return;
+            var override = f.querySelector('input[name="_method"]');
+            var method = ((override && override.value) || f.getAttribute('method') || 'GET').toUpperCase();
+            if (!denied(method, action)) return;
+            f.setAttribute('data-perm-readonly', '');
+            if (note) f.title = note;
+            Array.prototype.forEach.call(f.querySelectorAll('input, select, textarea, button'), function (el) {
+                var type = (el.getAttribute('type') || '').toLowerCase();
+                var submits = (el.tagName === 'BUTTON' && (type === '' || type === 'submit')) || (el.tagName === 'INPUT' && (type === 'submit' || type === 'image'));
+                el.disabled = true;
+                if (submits) hide(el);
+            });
+            if (f.id) {
+                Array.prototype.forEach.call(document.querySelectorAll('[form="' + f.id.replace(/"/g, '') + '"]'), function (el) { el.disabled = true; hide(el); });
+            }
+            // A form that was only an action button leaves nothing to read: it goes.
+            if (!f.querySelector(FIELD) && (f.innerText || '').trim() === '') hide(f);
+        }
+        // Everything in the element is a form this user cannot send (a "create" card), apart from a heading or a short note.
+        function onlyRefusedForms(el) {
+            if (el.matches('form[data-perm-readonly]')) return true;
+            if (!el.querySelector('form[data-perm-readonly]') || el.querySelector('form:not([data-perm-readonly])')) return false;
+            // A section marked data-perm-form-section exists only for its form (a "create" card with presets and help).
+            if (el.hasAttribute('data-perm-form-section')) return true;
+            var rest = el.cloneNode(true);
+            Array.prototype.forEach.call(rest.querySelectorAll('form'), function (f) { f.remove(); });
+            return (rest.textContent || '').trim().length < 200;
+        }
+        function guardJump(a, href) {
+            var target = href.length > 1 ? document.getElementById(decodeURIComponent(href.slice(1))) : null;
+            if (!target || !onlyRefusedForms(target)) return;
+            hide(a);
+            if (!target.matches('form')) hide(target);
+        }
+        function guardLink(a) {
+            var href = a.getAttribute('href');
+            if (href && href.charAt(0) === '#') { guardJump(a, href); return; }
+            if (!href || /^(mailto|tel|javascript):/i.test(href) || a.hasAttribute('download')) return;
+            if (!denied('GET', href)) return;
+            var parent = a.parentElement;
+            var inText = parent && Array.prototype.some.call(parent.childNodes, function (n) { return n !== a && n.nodeType === 3 && n.textContent.trim() !== ''; });
+            var parts = Array.prototype.filter.call(a.querySelectorAll('*'), function (el) { return !el.closest('svg') && el.tagName !== 'svg' && el.children.length === 0 && el.textContent.trim() !== ''; }).length;
+            if (inText || parts > 1) {
+                // Running text or a tile that shows information: keep what it says, drop the link.
+                var span = document.createElement('span');
+                span.className = inText ? '' : a.className;
+                while (a.firstChild) span.appendChild(a.firstChild);
+                span.setAttribute('data-perm-unlinked', '');
+                a.replaceWith(span);
+            } else {
+                hide(a);
+            }
+        }
+        function apply(root) {
+            if (!root || root.nodeType !== 1) return;
+            var forms = root.tagName === 'FORM' ? [root] : Array.prototype.slice.call(root.querySelectorAll('form'));
+            forms.forEach(guardForm);
+            Array.prototype.forEach.call(root.querySelectorAll('[data-perm-form-section]'), function (el) { if (onlyRefusedForms(el)) hide(el); });
+            var links = root.tagName === 'A' ? [root] : Array.prototype.slice.call(root.querySelectorAll('a[href]'));
+            links.forEach(guardLink);
+        }
+        apply(document.body);
+        new MutationObserver(function (changes) {
+            changes.forEach(function (c) { Array.prototype.forEach.call(c.addedNodes, apply); });
+        }).observe(document.body, { childList: true, subtree: true });
+    })();
+</script>
+@endif
     @include('partials.command-palette', ['paletteEntries' => $paletteEntries])
 </body>
 </html>

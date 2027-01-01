@@ -178,6 +178,70 @@ http_health() {
   curl -fsSkL --max-time 10 -o /dev/null "$url"
 }
 
+# The sign-in page boots sessions, the cache, the database and the views. /up alone answered while every page returned 500
+# when the disk was full (field report 2026-12-17), so an upgrade only counts as good when this page answers too.
+http_signin_page() {
+  local port="" url
+  port="$(env_get "$DOCKER_ENV" APP_PORT)"; port="${port:-80}"
+  if tls_active; then
+    url="https://127.0.0.1:$(tls_port)/admin/login"
+  else
+    url="http://127.0.0.1:${port}/admin/login"
+  fi
+  curl -fsSkL --max-time 15 -o /dev/null "$url"
+}
+
+app_ready() { # app_ready [TRIES]: retried, because php-fpm may still be warming up right after a restart
+  local tries="${1:-20}" i
+  for ((i = 1; i <= tries; i++)); do
+    if http_health && http_signin_page; then
+      return 0
+    fi
+    sleep 3
+  done
+  return 1
+}
+
+# Free space in whole GB on the file system holding $1; prints nothing when it cannot be read.
+free_gb() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 {print int($4 / 1048576)}' || true; }
+
+docker_root_dir() { "$DOCKER_BIN" info --format '{{.DockerRootDir}}' 2>/dev/null || true; }
+
+# Every upgrade builds new images: the superseded ones become untagged layers and the build cache grows (field report
+# 2026-12-17: after about 70 upgrades a 48 GB disk was full). Removes only untagged layers and build cache older than
+# DMS_BUILD_CACHE_KEEP (default one week). Never volumes, never tagged images (the :rollback tags stay), never containers.
+prune_build_leftovers() {
+  "$DOCKER_BIN" image prune --force >/dev/null 2>&1 || true
+  "$DOCKER_BIN" builder prune --force --filter "until=${DMS_BUILD_CACHE_KEEP:-168h}" >/dev/null 2>&1 || true
+}
+
+# An upgrade needs room for the database dump and the new images. Tries a prune first; stops before anything changes.
+upgrade_disk_check() {
+  local min="${DMS_UPGRADE_MIN_FREE_GB:-5}" dir free
+  [[ "$min" =~ ^[0-9]+$ ]] || min=5
+  for dir in "$SHARED_DIR" "$(docker_root_dir)"; do
+    [[ -n "$dir" && -d "$dir" ]] || continue
+    free="$(free_gb "$dir")"
+    [[ -n "$free" ]] || continue
+    if (( free < min )); then
+      warn "Only ${free} GB free on $dir. Removing unused Docker image layers and old build cache first."
+      prune_build_leftovers
+      free="$(free_gb "$dir")"; free="${free:-0}"
+      (( free >= min )) || fail "Only ${free} GB free on $dir; an upgrade needs at least ${min} GB (database dump and new images). Nothing was changed. Free some space (dmsctl doctor, docker system df) and retry."
+    fi
+  done
+}
+
+# Keeps the newest DMS_UPGRADE_KEEP_DUMPS (default 10) pre-upgrade dumps; dmsctl backup archives are never touched.
+rotate_upgrade_dumps() {
+  local keep="${DMS_UPGRADE_KEEP_DUMPS:-10}" dumps=() i
+  [[ "$keep" =~ ^[0-9]+$ && "$keep" -ge 1 ]] || keep=10
+  mapfile -t dumps < <(ls -1t "$BACKUP_DIR"/pre-upgrade-*.dump 2>/dev/null || true)
+  for ((i = keep; i < ${#dumps[@]}; i++)); do
+    rm -f -- "${dumps[$i]}"
+  done
+}
+
 # ----------------------------------------------------------------------------------------------- install
 
 cmd_install() {
@@ -647,6 +711,8 @@ cmd_upgrade() {
     log "Upgrading $(installed_version) -> $target"
   fi
 
+  upgrade_disk_check
+
   local stamp dump project
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   project="$(env_get "$DOCKER_ENV" COMPOSE_PROJECT_NAME)"; project="${project:-dms}"
@@ -657,6 +723,7 @@ cmd_upgrade() {
   compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' >"$dump"
   [[ -s "$dump" ]] || fail "Pre-upgrade dump is empty; aborting before touching anything."
   chmod 600 "$dump"
+  rotate_upgrade_dumps
 
   log "Tagging the running images for rollback"
   local img
@@ -676,7 +743,11 @@ cmd_upgrade() {
     before="$(git -C "$REPO_DIR" rev-parse HEAD)"
     local ref="@{upstream}"
     if [[ -n "$BRANCH" ]]; then
-      git -C "$REPO_DIR" fetch --quiet origin "$BRANCH"
+      git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || fail "'$BRANCH' is not a valid branch name. Nothing was changed."
+      # Explicit refspec: a clone made for one tag or branch maps nothing else, and a plain "fetch origin BRANCH" then
+      # leaves origin/BRANCH unset (field report: "origin/main - not something we can merge").
+      git -C "$REPO_DIR" fetch --quiet origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" \
+        || fail "Cannot fetch branch $BRANCH from $(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || echo origin). Nothing was changed."
       ref="origin/$BRANCH"
     else
       git -C "$REPO_DIR" fetch --quiet origin
@@ -691,11 +762,14 @@ cmd_upgrade() {
   local ok=1
   prepare_dirs # also gives storage back to the web user if an older dmsctl created root-owned files there
   { compose build && compose up -d && wait_healthy 100 && artisan migrate --force --no-interaction \
-      && artisan config:cache --no-interaction >/dev/null && sleep 5 && http_health; } || ok=0
+      && artisan config:cache --no-interaction >/dev/null && app_ready 20; } || ok=0
 
   if [[ "$ok" -eq 1 ]]; then
     log "Upgrade succeeded."
+    # Workers that survived the recreate (same image) pick up the new code and configuration after their current job.
+    artisan queue:restart --no-interaction >/dev/null 2>&1 || true
     ensure_trust_root
+    prune_build_leftovers
     return 0
   fi
 
@@ -710,7 +784,7 @@ cmd_upgrade() {
   else
     warn "Database migrations are NOT reverted automatically. If the old version misbehaves, restore: $dump (re-run with DMS_UPGRADE_RESTORE_DB=1, or use pg_restore)."
   fi
-  wait_healthy 60 && http_health && warn "The previous version is serving again." || warn "The previous version is not healthy either: dmsctl status; docker compose logs app"
+  wait_healthy 60 && app_ready 20 && warn "The previous version is serving again." || warn "The previous version is not healthy either: dmsctl status; docker compose logs app"
   exit 1
 }
 

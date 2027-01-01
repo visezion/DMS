@@ -976,6 +976,19 @@ public sealed class PolicyApplyHandler : IJobHandler
         bool resync,
         CancellationToken cancellationToken)
     {
+        // Both go into command lines inside quotes: a quote or a control character would change the arguments.
+        if (timezone.Any(c => c == '"' || char.IsControl(c)))
+        {
+            return (false, "time timezone contains characters that are not allowed");
+        }
+        foreach (string server in ntpServers)
+        {
+            if (server.Length > 253 || server.Any(c => c == '"' || char.IsWhiteSpace(c) || char.IsControl(c)))
+            {
+                return (false, "time ntp server is not a valid host name or address");
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(timezone))
         {
             var tzResult = await ProcessRunner.RunAsync("tzutil", $"/s \"{timezone}\"", cancellationToken);
@@ -1852,6 +1865,12 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
         if (string.IsNullOrWhiteSpace(drive))
         {
             drive = "C:";
+        }
+        // The drive goes unquoted into the manage-bde command line: only a drive letter is accepted.
+        drive = drive.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(drive, "^[A-Za-z]:$"))
+        {
+            return (false, "bitlocker drive must be a drive letter such as C:");
         }
         bool required = !config.TryGetProperty("required", out var requiredNode) || requiredNode.ValueKind != JsonValueKind.False;
         bool autoEnable = config.TryGetProperty("auto_enable", out var autoNode) && autoNode.ValueKind == JsonValueKind.True;

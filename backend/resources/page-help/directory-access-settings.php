@@ -283,7 +283,7 @@ return [
             'A red "super-admin" tag for users that hold the super-admin role.',
         ],
         'know' => [
-            'You need the "View users and roles" permission to open this page. Changing accounts needs "Change users and roles".',
+            'Only Super Admins can open this page and change user accounts. The "View users and roles" and "Change users and roles" permissions give another role nothing here.',
             'You cannot delete or deactivate your own account.',
             'At least one active platform super-admin must always remain.',
             'Only roles from the same scope as the user can be assigned. Inactive users fail every permission check.',
@@ -306,7 +306,7 @@ return [
             'A note on the super-admin card that it cannot be edited.',
         ],
         'know' => [
-            'You need the "View users and roles" permission to open this page. Changing roles needs "Change users and roles".',
+            'Only Super Admins can open this page and change roles. The "View users and roles" and "Change users and roles" permissions give another role nothing here.',
             'The super-admin role has fixed full access. It cannot be edited or deleted.',
             'A slug uses lowercase letters, numbers, dots, dashes or underscores and must be unique.',
             'Keep roles small and specific. Changes take effect for all users with the role.',

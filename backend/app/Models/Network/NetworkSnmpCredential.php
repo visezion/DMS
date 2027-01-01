@@ -19,6 +19,6 @@ class NetworkSnmpCredential extends Model
 
     protected function casts(): array
     {
-        return ['secrets' => 'encrypted:array'];
+        return ['secrets' => \App\Casts\TolerantEncryptedArray::class];
     }
 }
