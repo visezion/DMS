@@ -10,6 +10,10 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.17.0] - 2027-01-02
+
+### Changed and fixed
+
 - **An integration whose saved secret cannot be decrypted no longer breaks its form.** After a database is restored onto
   a server with another application key, saving that integration answered with an error page. The unreadable secret now
   counts as not set (it is logged once and kept as it is), the form asks for it again and saves. The same applies to SNMP
@@ -47,7 +51,6 @@ The release workflow copies the section of a version into its GitHub release, so
 - **Relay gateway:** the server certificate must name the server, as the agent already required.
 - **Laravel 12.78** (security fix for an operator injection in whereRelation, wherePivot and whereNot; DMS did not use
   the affected form).
-
 - **Microsoft UWF actions only for PCs that have UWF.** The Microsoft UWF group of the action list is no longer offered for
   PCs whose Windows edition has no UWF (Pro, Home) or that never reported their edition. On the Computers list it appears
   once a ticked PC has UWF (or "all matching devices" is chosen) and disappears again when none does; on a PC page it is
