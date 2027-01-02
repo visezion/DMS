@@ -1,3 +1,10 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-production-readiness">
+            <p class="font-medium text-slate-900">0.17.0: Production readiness: limited roles see only what they may use, safer server upgrades and Turkish everywhere.</p>
+            <p>- New: buttons, links and forms that lead to an action a role lacks are hidden or read-only, in both views. A user who is disabled while signed in is signed out at the next click. The sign-in page follows the browser language on a first visit.</p>
+            <p>- New: server upgrades check for free disk space first, keep the newest 10 database dumps, clean up old image layers and rotate container logs. An upgrade whose pages fail is rolled back.</p>
+            <p>- Fixed: an integration whose saved secret cannot be decrypted asks for it again instead of showing an error page; long package imports no longer fail while they still run; dates and times are translated for every month and unit.</p>
+            <p>- Agent 1.15.13: a program that writes a lot of error output can no longer hang a job.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-modern-view-uwf">
             <p class="font-medium text-slate-900">0.16.0: Modern view, Microsoft UWF on the Computers page, a lock-screen sign-in and DMS Desktop.</p>
             <p>- New: the Modern view button in the top bar turns the dashboard into a desktop. Every menu group is its own app with its own design and menu, in black-and-white glass over the Branding wallpaper. The Classic view stays as it was, and you can switch at any time.</p>
